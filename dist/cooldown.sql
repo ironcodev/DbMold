@@ -1,1 +1,1 @@
-exec Assert.CleanUp 'dbo'
+exec sstr._drop_helpers 'dbo'
