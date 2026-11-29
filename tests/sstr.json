@@ -6,7 +6,7 @@
       "skip": true
     },
     "column_exists": {
-      "skip": false
+      "skip": true
     },
     "column_info": {
       "skip": true
@@ -57,6 +57,7 @@
     },
     "is_decimal": { "skip": true },
     "is_integer": { "skip": true },
-    "_create_table_parse_spec.test": { "skip": true }
+    "_create_table_parse_spec.test": { "skip": true },
+    "_create_table_validate_columns": { "skip": false }
   }
 }

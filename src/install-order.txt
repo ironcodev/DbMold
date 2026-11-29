@@ -71,3 +71,4 @@ functions/record_exists.sql
 procedures/create_default.sql
 procedures/create_column.sql
 procedures/_create_table_parse_spec.sql
+procedures/_create_table_validate_columns.sql

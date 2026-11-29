@@ -207,11 +207,15 @@ begin
         select 1
         from #create_table_column_work
         where
-            ([nullable_type] is not null and
-                ([nullable_type] <> 3 or [nullable_value] not in (N'true', N'false')))
-            or
-            ([sparse_type] is not null and
-                ([sparse_type] <> 3 or [sparse_value] not in (N'true', N'false')))
+            [computed_type] is null
+            and
+            (
+                ([nullable_type] is not null and
+                    ([nullable_type] <> 3 or [nullable_value] not in (N'true', N'false')))
+                or
+                ([sparse_type] is not null and
+                    ([sparse_type] <> 3 or [sparse_value] not in (N'true', N'false')))
+            )
     )
         throw 50000, N'_create_table_validate_columns: nullable and sparse must be JSON booleans.', 1;
 
@@ -381,11 +385,11 @@ begin
         w.[ordinal],
         parsed.[metadata],
         case json_value(parsed.[metadata], N'$.is_nullable')
-            when N'true' then 1
+            when N'1' then 1
             else 0
         end,
         case json_value(parsed.[metadata], N'$.is_valid')
-            when N'true' then 1
+            when N'1' then 1
             else 0
         end,
         json_value(parsed.[metadata], N'$.validation_error')
