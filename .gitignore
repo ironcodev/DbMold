@@ -25,3 +25,4 @@ sstr.config.dev.json
 Thumbs.db
 
 .zshrc
+.env
