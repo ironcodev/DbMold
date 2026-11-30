@@ -103,8 +103,8 @@ All objects live in the `mold` schema. Naming follows a simple rule:
 | `m.column_info`              | `table` | Type, nullability, default, etc.   |
 
 Detailed references live in [`docs/`](docs/): [`create_table`](docs/create_table.md),
-[`create_column`](docs/create_column.md), [`table_exists`](docs/table_exists.md),
-[`column_exists`](docs/column_exists.md).
+[`create_column`](docs/create_column.md), [`create_foreign_key`](docs/create_foreign_key.md),
+[`table_exists`](docs/table_exists.md), [`column_exists`](docs/column_exists.md).
 
 ---
 
@@ -154,8 +154,8 @@ EXEC m.create_table @spec = N'{
 
 ```sql
 EXEC m.create_foreign_key @spec = N'{
-  "parent":     "sales.OrderDetails.OrderId",
-  "child":      "sales.Orders.Id",
+  "child":      "sales.OrderDetails.OrderId",
+  "parent":     "sales.Orders.Id",
   "deleteRule": "cascade",
   "updateRule": "cascade"
 }';

@@ -65,6 +65,7 @@
     "_create_table_validate_existing": { "skip": true },
     "_create_table_build_sql": { "skip": true },
     "_create_table_apply_columns": { "skip": true },
-    "create_table": { "skip": false }
+    "create_table": { "skip": true },
+    "create_foreign_key": { "skip": false }
   }
 }
