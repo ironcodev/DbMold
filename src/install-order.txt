@@ -71,6 +71,7 @@ functions/record_exists.sql
 procedures/create_default.sql
 procedures/create_column.sql
 procedures/create_foreign_key.sql
+procedures/drop_column.sql
 procedures/create_table/_create_table_parse_spec.sql
 procedures/create_table/_create_table_validate_columns.sql
 procedures/create_table/_create_table_validate_primary_key.sql

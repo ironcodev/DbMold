@@ -66,6 +66,7 @@
     "_create_table_build_sql": { "skip": true },
     "_create_table_apply_columns": { "skip": true },
     "create_table": { "skip": true },
-    "create_foreign_key": { "skip": false }
+    "create_foreign_key": { "skip": true },
+    "drop_column": { "skip": false }
   }
 }

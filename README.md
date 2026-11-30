@@ -104,7 +104,8 @@ All objects live in the `mold` schema. Naming follows a simple rule:
 
 Detailed references live in [`docs/`](docs/): [`create_table`](docs/create_table.md),
 [`create_column`](docs/create_column.md), [`create_foreign_key`](docs/create_foreign_key.md),
-[`table_exists`](docs/table_exists.md), [`column_exists`](docs/column_exists.md).
+[`drop_column`](docs/drop_column.md), [`table_exists`](docs/table_exists.md),
+[`column_exists`](docs/column_exists.md).
 
 ---
 
@@ -174,7 +175,7 @@ IF m.column_exists('sales.Products.IsShipped') = 1
 ### Drop (idempotent)
 
 ```sql
-EXEC m.drop_column 'sales.Products.IsShipped';
+EXEC m.drop_column @spec = N'{ "name": "sales.Products.IsShipped" }';
 EXEC m.drop_table  'tmp1';
 ```
 
