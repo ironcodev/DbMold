@@ -1,3 +1,23 @@
+-- =============================================
+-- $(SchemaName)._create_table_build_sql
+-- =============================================
+-- SQL-generation helper for create_table (new / absent-table path).
+--
+-- Reads the normalized staging tables #create_table_spec,
+-- #create_table_target, #create_table_columns, #create_table_primary_key,
+-- #create_table_primary_key_columns, and #create_table_filegroups, then writes
+-- exactly one complete CREATE TABLE statement (columns, primary key, and
+-- applicable ON / TEXTIMAGE_ON clauses) into #create_table_sql ([sql]).
+--
+-- It does not execute the generated statement, start or commit a transaction,
+-- or acquire locks; those belong to the public create_table orchestrator.
+--
+-- Placement: data and text/image filegroups default to PRIMARY. TEXTIMAGE_ON
+-- is emitted only when a column requires LOB storage (byte_length = -1,
+-- system_type_id 34/35/99/241, or is_assembly_type = 1). A clustered primary
+-- key shares the data filegroup; a nonclustered primary key is placed on its
+-- explicit filegroup, or PRIMARY when omitted.
+-- =============================================
 create or alter procedure $(SchemaName)._create_table_build_sql
 as
 begin

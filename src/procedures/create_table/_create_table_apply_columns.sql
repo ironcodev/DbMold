@@ -1,3 +1,19 @@
+-- =============================================
+-- $(SchemaName)._create_table_apply_columns
+-- =============================================
+-- Column-convergence helper for create_table (existing-table path).
+--
+-- Reads #create_table_spec (dry_run, timeout), #create_table_target
+-- (schema/table/exists), and #create_table_columns (ordinal,
+-- column_spec_json). For each column in ordinal order it injects
+-- table/dryRun/timeout into the column spec and delegates to create_column,
+-- capturing each result (status, detail) into #create_table_apply_results.
+--
+-- create_column is treated as a black box: it decides CREATED/ALTERED/
+-- NO CHANGE/DRY RUN and is transaction-aware. This helper does not begin or
+-- commit a transaction or acquire locks; the public create_table orchestrator
+-- owns those. Errors propagate via THROW (50000).
+-- =============================================
 create or alter procedure $(SchemaName)._create_table_apply_columns
 as
 begin

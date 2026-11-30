@@ -6942,6 +6942,26 @@ go
 -- ---------------------------------------------
 -- procedures/create_table/_create_table_build_sql.sql
 -- ---------------------------------------------
+-- =============================================
+-- m._create_table_build_sql
+-- =============================================
+-- SQL-generation helper for create_table (new / absent-table path).
+--
+-- Reads the normalized staging tables #create_table_spec,
+-- #create_table_target, #create_table_columns, #create_table_primary_key,
+-- #create_table_primary_key_columns, and #create_table_filegroups, then writes
+-- exactly one complete CREATE TABLE statement (columns, primary key, and
+-- applicable ON / TEXTIMAGE_ON clauses) into #create_table_sql ([sql]).
+--
+-- It does not execute the generated statement, start or commit a transaction,
+-- or acquire locks; those belong to the public create_table orchestrator.
+--
+-- Placement: data and text/image filegroups default to PRIMARY. TEXTIMAGE_ON
+-- is emitted only when a column requires LOB storage (byte_length = -1,
+-- system_type_id 34/35/99/241, or is_assembly_type = 1). A clustered primary
+-- key shares the data filegroup; a nonclustered primary key is placed on its
+-- explicit filegroup, or PRIMARY when omitted.
+-- =============================================
 create or alter procedure m._create_table_build_sql
 as
 begin
@@ -7146,6 +7166,22 @@ go
 -- ---------------------------------------------
 -- procedures/create_table/_create_table_apply_columns.sql
 -- ---------------------------------------------
+-- =============================================
+-- m._create_table_apply_columns
+-- =============================================
+-- Column-convergence helper for create_table (existing-table path).
+--
+-- Reads #create_table_spec (dry_run, timeout), #create_table_target
+-- (schema/table/exists), and #create_table_columns (ordinal,
+-- column_spec_json). For each column in ordinal order it injects
+-- table/dryRun/timeout into the column spec and delegates to create_column,
+-- capturing each result (status, detail) into #create_table_apply_results.
+--
+-- create_column is treated as a black box: it decides CREATED/ALTERED/
+-- NO CHANGE/DRY RUN and is transaction-aware. This helper does not begin or
+-- commit a transaction or acquire locks; the public create_table orchestrator
+-- owns those. Errors propagate via THROW (50000).
+-- =============================================
 create or alter procedure m._create_table_apply_columns
 as
 begin
@@ -7249,6 +7285,34 @@ go
 -- ---------------------------------------------
 -- procedures/create_table.sql
 -- ---------------------------------------------
+-- =============================================
+-- m.create_table
+-- =============================================
+-- Creates a new table or converges an existing table additively from a JSON
+-- specification. Idempotent: re-running the same spec is safe.
+--
+-- Input (@spec nvarchar(max)):
+--   { "name": "schema.table", "columns": [ { "name", "type", ... } ],
+--     "primaryKey": ..., "filegroups": { "data", "textImage" },
+--     "dryRun": bool, "timeout": int }
+--
+-- Result: one row (status, detail).
+--   status  'CREATED' | 'ALTERED' | 'NO CHANGE' | 'DRY RUN'
+--   detail  human-readable summary, or the generated SQL for a dry run.
+--
+-- Behavior:
+--   - New table: emits and executes one CREATE TABLE (columns + primary key)
+--     via _create_table_build_sql.
+--   - Existing table: validates compatibility via
+--     _create_table_validate_existing, then converges columns via
+--     _create_table_apply_columns (delegating to create_column).
+--   - Foreign keys and ordinary indexes are out of scope; unspecified columns
+--     are never dropped or altered. The operation is additive/convergent, not
+--     a destructive schema synchronizer.
+--   - Owns a transaction and an application lock on
+--     create_table:db.schema.table; inside a caller-owned transaction it uses
+--     a savepoint.
+-- =============================================
 create or alter procedure m.create_table
     @spec nvarchar(max)
 as
