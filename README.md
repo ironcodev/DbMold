@@ -30,7 +30,7 @@ DbMold collapses all of this into a single call:
 ```sql
 EXEC m.create_column @spec = N'{
   "table": "sales.Products",
-  "column": "DiscountPrice",
+  "name": "DiscountPrice",
   "type": "int",
   "nullable": true,
   "default":  "0"
@@ -78,7 +78,7 @@ All objects live in the `mold` schema. Naming follows a simple rule:
 |-----------------|------------------|--------------------------|
 | Procedure       | `verb_noun`      | `m.create_column`     |
 | Predicate (UDF) | `noun_verb`      | `m.column_exists`     |
-| Getter (UDF)    | `verb_noun`      | `m.get_default`       |
+| Getter (UDF)    | `verb_noun`      | `m.column_default`   |
 
 ### Procedures (idempotent)
 
@@ -86,6 +86,7 @@ All objects live in the `mold` schema. Naming follows a simple rule:
 |---------------------------------|---------------------------------------------------|
 | `m.create_table`             | Creates or syncs a table with its columns.          |
 | `m.create_column`            | Creates or syncs a column (type, nullability, default). |
+| `m.create_default`           | Creates or syncs a default constraint.              |
 | `m.create_foreign_key`       | Creates or syncs a foreign key.                     |
 | `m.drop_table`               | Drops a table if it exists.                        |
 | `m.drop_column`              | Drops a column if it exists.                       |
@@ -98,8 +99,12 @@ All objects live in the `mold` schema. Naming follows a simple rule:
 | `m.table_exists`             | `bit`   | Does the table (or temp table) exist? |
 | `m.column_exists`            | `bit`   | Does the column exist?             |
 | `m.default_exists`           | `bit`   | Does the column have this default? |
-| `m.get_default`              | `nvarchar(max)` | Current default of a column. |
-| `m.column_info`          | `table` | Type, nullability, default, etc.   |
+| `m.column_default`           | `nvarchar(max)` | Current default of a column. |
+| `m.column_info`              | `table` | Type, nullability, default, etc.   |
+
+Detailed references live in [`docs/`](docs/): [`create_table`](docs/create_table.md),
+[`create_column`](docs/create_column.md), [`table_exists`](docs/table_exists.md),
+[`column_exists`](docs/column_exists.md).
 
 ---
 
@@ -110,22 +115,24 @@ All objects live in the `mold` schema. Naming follows a simple rule:
 ```sql
 EXEC m.create_column @spec = N'{
   "table": "sales.Products",
-  "column": "DiscountPrice",
+  "name": "DiscountPrice",
   "type": "int",
   "nullable": true,
   "default": "0"
 }';
 ```
 
-You don't need to specify all props. `nullable` is `true` and `default` is empty by default.
+You don't need to specify all props. `nullable` defaults to `false` (`NOT NULL`)
+unless the type carries a `?` marker, and an omitted `default` is left untouched.
 
 
 ```sql
 EXEC m.create_column @spec = N'{
   "table": "sales.Products",
-  "column": "AltDesc",
+  "name": "AltDesc",
   "type": "nvarchar(300)"
 }';
+```
 
 ### Create a table
 
@@ -133,12 +140,15 @@ EXEC m.create_column @spec = N'{
 EXEC m.create_table @spec = N'{
   "name": "sales.Docs",
   "columns": [
-    { "name": "Id", "type": "int", "nullable": false, "identity": true },
+    { "name": "Id", "type": "int", "identity": { "seed": 1, "increment": 1 } },
     { "name": "Body", "type": "nvarchar(max)", "nullable": true }
   ],
-  "textimage": "FLG_BLOB"
+  "primaryKey": "Id"
 }';
 ```
+
+> See [`create_table`](docs/create_table.md) for the full specification:
+> the three `primaryKey` forms, `filegroups`, and all column attributes.
 
 ### Create a foreign key
 
@@ -166,6 +176,34 @@ IF m.column_exists('sales.Products.IsShipped') = 1
 ```sql
 EXEC m.drop_column 'sales.Products.IsShipped';
 EXEC m.drop_table  'tmp1';
+```
+
+---
+
+## Testing
+
+Tests use [sstr](https://www.npmjs.com/package/sql-server-test-runner)
+(`sql-server-test-runner`), a small T-SQL unit-test runner. Each object has a
+matching `tests/**/*.test.sql` whose test procedures live in the `sstr` schema.
+
+```bash
+npm run build      # regenerate dist/ from src/
+npm run test:m     # run tests against schema `m`
+npm run test:mold  # run tests against schema `mold`
+```
+
+`npm run test:*` first regenerates `dist/` (via a `pretest` hook), then runs the
+suite through `sstr` against a local SQL Server. Requirements:
+
+- `sqlcmd` on `PATH` (the [SQL Server command-line tools](https://learn.microsoft.com/sql/tools/sqlcmd)).
+- A running local SQL Server instance (connection details are in
+  `sstr.config.m.json` / `sstr.config.mold.json`).
+
+To run a single test file, toggle it in [`tests/sstr.json`](tests/sstr.json)
+(`"skip": false`). You can also invoke the runner directly:
+
+```bash
+sstr run -c sstr.config.m.json
 ```
 
 ---
@@ -218,7 +256,8 @@ your real rollback.
 
 ## Requirements
 
-- SQL Server 2016 or later (for `JSON_VALUE` and `FOR JSON`).
+- SQL Server 2019 or later (`STRING_AGG` requires 2017+;
+  `OPTIMIZE_FOR_SEQUENTIAL_KEY` requires 2019+).
 - No CLR, no external assemblies, no special permissions beyond
   `CREATE PROCEDURE`, `CREATE FUNCTION`, `ALTER`, and `EXECUTE`.
 
