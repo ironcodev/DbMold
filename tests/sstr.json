@@ -61,6 +61,7 @@
     "_create_table_validate_columns": { "skip": true },
     "_create_table_validate_primary_key": { "skip": true },
     "_create_table_validate_filegroups": { "skip": true },
-    "_create_table_inspect": { "skip": true }
+    "_create_table_inspect": { "skip": true },
+    "_create_table_validate_existing": { "skip": false }
   }
 }

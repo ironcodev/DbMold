@@ -23,3 +23,5 @@ sstr.config.dev.json
 # OS
 .DS_Store
 Thumbs.db
+
+.zshrc
