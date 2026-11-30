@@ -78,3 +78,4 @@ procedures/create_table/_create_table_inspect.sql
 procedures/create_table/_create_table_validate_existing.sql
 procedures/create_table/_create_table_build_sql.sql
 procedures/create_table/_create_table_apply_columns.sql
+procedures/create_table.sql
