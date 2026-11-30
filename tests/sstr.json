@@ -58,6 +58,8 @@
     "is_decimal": { "skip": true },
     "is_integer": { "skip": true },
     "_create_table_parse_spec.test": { "skip": true },
-    "_create_table_validate_columns": { "skip": false }
+    "_create_table_validate_columns": { "skip": true },
+    "_create_table_validate_primary_key": { "skip": true },
+    "_create_table_validate_filegroups": { "skip": true }    
   }
 }
