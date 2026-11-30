@@ -74,3 +74,4 @@ procedures/create_table/_create_table_parse_spec.sql
 procedures/create_table/_create_table_validate_columns.sql
 procedures/create_table/_create_table_validate_primary_key.sql
 procedures/create_table/_create_table_validate_filegroups.sql
+procedures/create_table/_create_table_inspect.sql
