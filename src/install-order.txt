@@ -61,6 +61,7 @@ functions/column_xml_info.sql
 functions/column_summary.sql
 functions/column_exists.sql
 functions/column_dependencies.sql
+functions/table_dependencies.sql
 functions/column_type_change.sql
 functions/table_exists.sql
 functions/table_info.sql

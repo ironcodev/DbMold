@@ -53,6 +53,9 @@
     "column_dependencies": {
       "skip": true
     },
+    "table_dependencies": {
+      "skip": false
+    },
     "column_type_change": {
       "logExecution": true,
       "skip": true
