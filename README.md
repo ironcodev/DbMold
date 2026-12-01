@@ -90,6 +90,7 @@ All objects live in the `mold` schema. Naming follows a simple rule:
 | `m.create_foreign_key`       | Creates or syncs a foreign key.                     |
 | `m.drop_table`               | Drops a table if it exists.                        |
 | `m.drop_column`              | Drops a column if it exists.                       |
+| `m.drop_default`             | Drops a column's default constraint if it exists.  |
 | `m.drop_foreign_key`         | Drops a foreign key if it exists.                  |
 
 ### Functions

@@ -100,10 +100,13 @@
       "skip": true
     },
     "create_foreign_key": {
-      "skip": false
+      "skip": true
     },
     "drop_column": {
       "skip": true
+    },
+    "drop_default": {
+      "skip": false
     },
     "drop_foreign_key": {
       "skip": true

@@ -6,7 +6,6 @@
 02_debug.sql
 
 helpers/functions/base64_to_varbinary.sql
-helpers/functions/base64_to_varbinary.sql
 helpers/functions/hex_to_varbinary.sql
 helpers/functions/is_integer.sql
 helpers/functions/is_decimal.sql
@@ -70,6 +69,7 @@ functions/table_summary.sql
 functions/record_exists.sql
 
 procedures/create_default.sql
+procedures/drop_default.sql
 procedures/create_column.sql
 procedures/create_foreign_key.sql
 procedures/drop_column.sql
