@@ -113,7 +113,7 @@ AS
 BEGIN
     EXEC dbo.index_exists_setup;
 
-    DECLARE @desc bit = $(SchemaName).index_exists(N'dbo.__sstr_ixex_tbl', N'["Price DESC"]', NULL);
+    DECLARE @desc bit = $(SchemaName).index_exists(N'dbo.__sstr_ixex_tbl', N'[{"name":"Price","sort":"desc"}]', NULL);
     EXEC Assert.Equals @desc, 1;
 
     DECLARE @asc bit = $(SchemaName).index_exists(N'dbo.__sstr_ixex_tbl', N'["Price"]', NULL);
@@ -155,25 +155,25 @@ AS
 BEGIN
     EXEC dbo.index_exists_setup;
 
-    DECLARE @result bit = $(SchemaName).index_exists(N'dbo.__sstr_ixex_tbl', N'["Price DESC"]', N'UX_ixex_code');
+    DECLARE @result bit = $(SchemaName).index_exists(N'dbo.__sstr_ixex_tbl', N'[{"name":"Price","sort":"desc"}]', N'UX_ixex_code');
     EXEC Assert.Equals @result, 0;
 
     EXEC dbo.index_exists_teardown;
 END
 GO
 
--- 12. Recognizes an explicit " ASC" sort token.
+-- 12. Recognizes an object-form column with an explicit ascending sort.
 CREATE OR ALTER PROCEDURE sstr.index_exists_should_recognize_explicit_asc
 AS
 BEGIN
     EXEC dbo.index_exists_setup;
 
     -- UX_ixex_code is ascending on Code.
-    DECLARE @code bit = $(SchemaName).index_exists(N'dbo.__sstr_ixex_tbl', N'["Code ASC"]', NULL);
+    DECLARE @code bit = $(SchemaName).index_exists(N'dbo.__sstr_ixex_tbl', N'[{"name":"Code","sort":"asc"}]', NULL);
     EXEC Assert.Equals @code, 1;
 
-    -- IX_ixex_price is descending on Price, so "Price ASC" must not match it.
-    DECLARE @price bit = $(SchemaName).index_exists(N'dbo.__sstr_ixex_tbl', N'["Price ASC"]', NULL);
+    -- IX_ixex_price is descending on Price, so ascending Price must not match it.
+    DECLARE @price bit = $(SchemaName).index_exists(N'dbo.__sstr_ixex_tbl', N'[{"name":"Price","sort":"asc"}]', NULL);
     EXEC Assert.Equals @price, 0;
 
     EXEC dbo.index_exists_teardown;

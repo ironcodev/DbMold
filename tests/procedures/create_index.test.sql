@@ -153,7 +153,7 @@ BEGIN
     EXEC $(SchemaName).create_index @spec = N'{
         "name": "IX_ci_created",
         "table": "dbo.__sstr_ci_tbl",
-        "columns": [ "CreatedAt DESC" ]
+        "columns": [ { "name": "CreatedAt", "sort": "desc" } ]
     }';
 
     DECLARE @is_desc bit =
@@ -361,8 +361,8 @@ BEGIN
 END
 GO
 
--- 14. Recognizes an explicit " ASC" sort token.
-CREATE OR ALTER PROCEDURE sstr.create_index_should_recognize_explicit_asc
+-- 14. Accepts an object-form column with an explicit ascending sort.
+CREATE OR ALTER PROCEDURE sstr.create_index_should_accept_object_form_column
 AS
 BEGIN
     EXEC dbo.create_index_setup;
@@ -370,11 +370,34 @@ BEGIN
     EXEC $(SchemaName).create_index @spec = N'{
         "name": "IX_ci_price",
         "table": "dbo.__sstr_ci_tbl",
-        "columns": [ "Price ASC" ]
+        "columns": [ { "name": "Price", "sort": "asc" } ]
     }';
 
     DECLARE @exists bit = $(SchemaName).index_exists(N'dbo.__sstr_ci_tbl', NULL, N'IX_ci_price');
     EXEC Assert.Equals @exists, 1;
+
+    EXEC dbo.create_index_teardown;
+END
+GO
+
+-- 15. Invalid sort order -> error.
+CREATE OR ALTER PROCEDURE sstr.create_index_should_error_for_invalid_sort
+AS
+BEGIN
+    EXEC dbo.create_index_setup;
+
+    DECLARE @caught bit = 0;
+    BEGIN TRY
+        EXEC $(SchemaName).create_index @spec = N'{
+            "name": "IX_ci_price",
+            "table": "dbo.__sstr_ci_tbl",
+            "columns": [ { "name": "Price", "sort": "bogus" } ]
+        }';
+    END TRY
+    BEGIN CATCH
+        SET @caught = 1;
+    END CATCH
+    EXEC Assert.Equals @caught, 1;
 
     EXEC dbo.create_index_teardown;
 END

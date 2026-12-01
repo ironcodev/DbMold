@@ -37,6 +37,7 @@ helpers/functions/varbinary_to_hex.sql
 helpers/procedures/str_compare.sql
 
 functions/_normalize_default.sql
+functions/_index_column_info.sql
 functions/string_length.sql
 functions/string_max_length.sql
 functions/default_schema.sql

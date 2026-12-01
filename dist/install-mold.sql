@@ -1425,6 +1425,63 @@ GO
 go
 
 -- ---------------------------------------------
+-- functions/_index_column_info.sql
+-- ---------------------------------------------
+-- =============================================
+-- mold._index_column_info
+-- =============================================
+-- Parses a single index key-column element into a name and sort order.
+--
+-- @column accepts one of:
+--   'Code'                           -> name = 'Code',  sort = ASC
+--   '[Code]'                         -> name = 'Code',  sort = ASC
+--   '{"name":"Price","sort":"desc"}' -> name = 'Price', sort = DESC
+--   '{"name":"Price"}'               -> name = 'Price', sort = ASC (default)
+--   '{"name":"Price","sort":"foo"}'  -> name = 'Price', sort = FOO, valid = 0
+--
+-- A plain string is always treated as the column name with ascending sort;
+-- there is no trailing " ASC"/" DESC" suffix. Sort order is expressed with
+-- the object form only.
+--
+-- Returns a single row:
+--   name              sysname      -- bracket-stripped, trimmed column name
+--   sort_order        nvarchar(20) -- 'ASC' | 'DESC' | raw (uppercased) sort
+--   sort_order_valid  bit          -- 0 when sort is neither ASC nor DESC
+--
+-- The function never raises. Callers decide how to handle sort_order_valid = 0
+-- (procedures can THROW; table-valued functions stay lenient).
+-- =============================================
+CREATE OR ALTER FUNCTION mold._index_column_info
+(
+    @column nvarchar(max)
+)
+RETURNS TABLE
+AS
+RETURN
+(
+    SELECT
+        [name]           = CAST(LTRIM(RTRIM(REPLACE(REPLACE(p.raw_name, N'[', N''), N']', N''))) AS sysname),
+        sort_order       = CAST(ISNULL(sn.sort_norm, N'ASC') AS nvarchar(20)),
+        sort_order_valid = CASE
+                               WHEN sn.sort_norm IS NULL OR sn.sort_norm IN (N'ASC', N'DESC')
+                                   THEN CAST(1 AS bit)
+                               ELSE CAST(0 AS bit)
+                           END
+    FROM (SELECT raw = @column) r
+    CROSS APPLY (SELECT is_object = CASE WHEN LEFT(LTRIM(r.raw), 1) = N'{' THEN 1 ELSE 0 END) o
+    CROSS APPLY
+    (
+        SELECT
+            raw_name = CASE WHEN o.is_object = 1 THEN JSON_VALUE(r.raw, N'$.name') ELSE r.raw END,
+            raw_sort = CASE WHEN o.is_object = 1 THEN JSON_VALUE(r.raw, N'$.sort') ELSE NULL END
+    ) p
+    CROSS APPLY (SELECT sort_norm = UPPER(LTRIM(RTRIM(p.raw_sort)))) sn
+);
+GO
+
+go
+
+-- ---------------------------------------------
 -- functions/string_length.sql
 -- ---------------------------------------------
 CREATE OR ALTER FUNCTION mold._string_length
@@ -4339,9 +4396,10 @@ go
 --   'Db.Schema.Table'       -> Db.Schema.Table
 --   '[sales].[My.Table]'    -> sales.[My.Table]
 --
--- @columns (optional) is a JSON array of key columns, each optionally ending
--- with " ASC" or " DESC", e.g. N'["Code","Price DESC"]'. When supplied, only
--- indexes whose key columns match (in order) are returned.
+-- @columns (optional) is a JSON array of key columns. Each entry is a plain
+-- name (ascending) or an object {"name": ..., "sort": "asc"|"desc"}, e.g.
+-- N'["Code", {"name":"Price","sort":"desc"}]'. When supplied, only indexes
+-- whose key columns match (in order) are returned.
 --
 -- @index_name (optional) is an index name. When supplied, only that index is
 -- returned.
@@ -4396,26 +4454,10 @@ RETURN
     spec AS
     (
         SELECT key_columns = STRING_AGG(
-                   QUOTENAME(e.col) + CASE WHEN b.is_desc = 1 THEN N' DESC' ELSE N'' END,
+                   QUOTENAME(ci.[name]) + CASE WHEN ci.sort_order = N'DESC' THEN N' DESC' ELSE N'' END,
                    N', ') WITHIN GROUP (ORDER BY CONVERT(int, k.[key]))
         FROM OPENJSON(@columns) k
-        CROSS APPLY (SELECT v = LTRIM(RTRIM(k.[value]))) a
-        CROSS APPLY
-        (
-            SELECT
-                is_desc = CASE WHEN UPPER(RIGHT(a.v, 5)) = N' DESC' THEN 1 ELSE 0 END,
-                is_asc  = CASE WHEN UPPER(RIGHT(a.v, 4)) = N' ASC'  THEN 1 ELSE 0 END
-        ) b
-        CROSS APPLY
-        (
-            SELECT base =
-                CASE
-                    WHEN b.is_desc = 1 THEN LEFT(a.v, LEN(a.v) - 5)
-                    WHEN b.is_asc  = 1 THEN LEFT(a.v, LEN(a.v) - 4)
-                    ELSE a.v
-                END
-        ) d
-        CROSS APPLY (SELECT col = LTRIM(RTRIM(REPLACE(REPLACE(d.base, N'[', N''), N']', N'')))) e
+        CROSS APPLY mold._index_column_info(k.[value]) ci
     )
     SELECT
         [object_id]                     = p.[object_id],
@@ -6232,7 +6274,7 @@ go
 --   {
 --     "name":      "IX_products_code",   -- optional (see default below)
 --     "table":     "products",           -- required: Tbl | Schema.Tbl | Db.Schema.Tbl
---     "columns":   [ "code" ],           -- required; each may end with " ASC" or " DESC"
+--     "columns":   [ "code" ],           -- required; each entry is a name or {"name":..., "sort":"asc|desc"}
 --     "include":   [ "price" ],          -- optional; INCLUDE columns (nonclustered only)
 --     "unique":    false,                -- optional, default false
 --     "clustered": false,                -- optional, default false
@@ -6404,32 +6446,26 @@ BEGIN
     DECLARE @key_cols TABLE (ord int, name sysname, is_desc bit);
     DECLARE @inc_cols TABLE (ord int, name sysname);
 
+    -- Validate sort order before parsing (the helper cannot raise).
+    IF EXISTS
+    (
+        SELECT 1
+        FROM OPENJSON(@spec, N'$.columns') k
+        CROSS APPLY mold._index_column_info(k.[value]) ci
+        WHERE ci.sort_order_valid = 0
+    )
+        THROW 50000, N'create_index: a key column has an invalid sort order (expected "asc" or "desc").', 1;
+
     INSERT @key_cols (ord, name, is_desc)
     SELECT
         ord     = CONVERT(int, k.[key]) + 1,
         name    = c.name,
-        is_desc = b.is_desc
+        is_desc = CASE WHEN ci.sort_order = N'DESC' THEN 1 ELSE 0 END
     FROM OPENJSON(@spec, N'$.columns') k
-    CROSS APPLY (SELECT v = LTRIM(RTRIM(k.[value]))) a
-    CROSS APPLY
-    (
-        SELECT
-            is_desc = CASE WHEN UPPER(RIGHT(a.v, 5)) = N' DESC' THEN 1 ELSE 0 END,
-            is_asc  = CASE WHEN UPPER(RIGHT(a.v, 4)) = N' ASC'  THEN 1 ELSE 0 END
-    ) b
-    CROSS APPLY
-    (
-        SELECT base =
-            CASE
-                WHEN b.is_desc = 1 THEN LEFT(a.v, LEN(a.v) - 5)
-                WHEN b.is_asc  = 1 THEN LEFT(a.v, LEN(a.v) - 4)
-                ELSE a.v
-            END
-    ) d
-    CROSS APPLY (SELECT col = LTRIM(RTRIM(REPLACE(REPLACE(d.base, N'[', N''), N']', N'')))) e
+    CROSS APPLY mold._index_column_info(k.[value]) ci
     INNER JOIN sys.columns c
         ON c.object_id = @table_id
-       AND c.name = e.col;
+       AND c.name = ci.[name];
 
     IF (SELECT COUNT(*) FROM @key_cols) <> (SELECT COUNT(*) FROM OPENJSON(@spec, N'$.columns'))
         THROW 50000, N'create_index: one or more key columns do not exist on the table.', 1;
@@ -6800,7 +6836,8 @@ go
 --   }
 --
 --   "table" accepts 'Table', 'Schema.Table', or 'Db.Schema.Table'.
---   "columns" entries may end with " DESC" and must be matched in order.
+--   "columns" entries are a plain name (ascending) or an object
+--   {"name": ..., "sort": "asc"|"desc"}, and must match in order.
 --
 -- Resolution:
 --   - "columns" (requires "table"): drops the single index on that table whose
@@ -6900,6 +6937,16 @@ BEGIN
             SELECT status = N'NO CHANGE', detail = N'index does not exist';
             RETURN;
         END;
+
+        -- Validate sort order (the helper cannot raise).
+        IF EXISTS
+        (
+            SELECT 1
+            FROM OPENJSON(@spec, N'$.columns') k
+            CROSS APPLY mold._index_column_info(k.[value]) ci
+            WHERE ci.sort_order_valid = 0
+        )
+            THROW 50000, N'drop_index: a key column has an invalid sort order (expected "asc" or "desc").', 1;
 
         -- Delegate key-column matching to index_info.
         INSERT @matched (schema_name, table_name, index_name, is_primary_key, is_unique_constraint)

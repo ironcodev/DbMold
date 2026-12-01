@@ -139,7 +139,7 @@ BEGIN
     EXEC dbo.index_info_setup;
 
     DECLARE @name sysname =
-        (SELECT index_name FROM $(SchemaName).index_info(N'dbo.__sstr_ixinfo_tbl', N'["Price DESC"]', NULL));
+        (SELECT index_name FROM $(SchemaName).index_info(N'dbo.__sstr_ixinfo_tbl', N'[{"name":"Price","sort":"desc"}]', NULL));
     EXEC Assert.Equals @name, N'IX_ixinfo_price';
 
     EXEC dbo.index_info_teardown;
@@ -181,7 +181,7 @@ BEGIN
     EXEC dbo.index_info_setup;
 
     DECLARE @match int =
-        (SELECT COUNT(*) FROM $(SchemaName).index_info(N'dbo.__sstr_ixinfo_tbl', N'["Price DESC"]', N'IX_ixinfo_price'));
+        (SELECT COUNT(*) FROM $(SchemaName).index_info(N'dbo.__sstr_ixinfo_tbl', N'[{"name":"Price","sort":"desc"}]', N'IX_ixinfo_price'));
     EXEC Assert.Equals @match, 1;
 
     DECLARE @mismatch int =

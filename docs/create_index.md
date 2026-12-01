@@ -65,7 +65,7 @@ On error, no row is returned; the procedure `THROW`s instead.
 |-------------|------------------|----------|---------|--------------------------------------------------------------------|
 | `name`      | string           | no       | derived | Index name. Defaults to `IX_<table>_<col1>X<col2>…`.               |
 | `table`     | string           | yes      | —       | Table: `Tbl`, `Schema.Tbl`, or `Db.Schema.Tbl`.                    |
-| `columns`   | string[]         | yes      | —       | Key columns; each may end with `" ASC"` or `" DESC"`.              |
+| `columns`   | array            | yes      | —       | Key columns; each is `"name"` or `{"name":"…","sort":"asc"/"desc"}`. |
 | `include`   | string[]         | no       | —       | `INCLUDE` columns (nonclustered only).                             |
 | `unique`    | boolean          | no       | `false` | Unique index.                                                      |
 | `clustered` | boolean          | no       | `false` | Clustered index.                                                   |
@@ -159,7 +159,7 @@ EXEC m.create_index @spec = N'{
 ```sql
 EXEC m.create_index @spec = N'{
   "table": "sales.Products",
-  "columns": [ "CreatedAt DESC", "Id" ],
+  "columns": [ { "name": "CreatedAt", "sort": "desc" }, "Id" ],
   "dryRun": true
 }';
 ```

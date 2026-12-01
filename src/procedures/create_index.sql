@@ -8,7 +8,7 @@
 --   {
 --     "name":      "IX_products_code",   -- optional (see default below)
 --     "table":     "products",           -- required: Tbl | Schema.Tbl | Db.Schema.Tbl
---     "columns":   [ "code" ],           -- required; each may end with " ASC" or " DESC"
+--     "columns":   [ "code" ],           -- required; each entry is a name or {"name":..., "sort":"asc|desc"}
 --     "include":   [ "price" ],          -- optional; INCLUDE columns (nonclustered only)
 --     "unique":    false,                -- optional, default false
 --     "clustered": false,                -- optional, default false
@@ -180,32 +180,26 @@ BEGIN
     DECLARE @key_cols TABLE (ord int, name sysname, is_desc bit);
     DECLARE @inc_cols TABLE (ord int, name sysname);
 
+    -- Validate sort order before parsing (the helper cannot raise).
+    IF EXISTS
+    (
+        SELECT 1
+        FROM OPENJSON(@spec, N'$.columns') k
+        CROSS APPLY $(SchemaName)._index_column_info(k.[value]) ci
+        WHERE ci.sort_order_valid = 0
+    )
+        THROW 50000, N'create_index: a key column has an invalid sort order (expected "asc" or "desc").', 1;
+
     INSERT @key_cols (ord, name, is_desc)
     SELECT
         ord     = CONVERT(int, k.[key]) + 1,
         name    = c.name,
-        is_desc = b.is_desc
+        is_desc = CASE WHEN ci.sort_order = N'DESC' THEN 1 ELSE 0 END
     FROM OPENJSON(@spec, N'$.columns') k
-    CROSS APPLY (SELECT v = LTRIM(RTRIM(k.[value]))) a
-    CROSS APPLY
-    (
-        SELECT
-            is_desc = CASE WHEN UPPER(RIGHT(a.v, 5)) = N' DESC' THEN 1 ELSE 0 END,
-            is_asc  = CASE WHEN UPPER(RIGHT(a.v, 4)) = N' ASC'  THEN 1 ELSE 0 END
-    ) b
-    CROSS APPLY
-    (
-        SELECT base =
-            CASE
-                WHEN b.is_desc = 1 THEN LEFT(a.v, LEN(a.v) - 5)
-                WHEN b.is_asc  = 1 THEN LEFT(a.v, LEN(a.v) - 4)
-                ELSE a.v
-            END
-    ) d
-    CROSS APPLY (SELECT col = LTRIM(RTRIM(REPLACE(REPLACE(d.base, N'[', N''), N']', N'')))) e
+    CROSS APPLY $(SchemaName)._index_column_info(k.[value]) ci
     INNER JOIN sys.columns c
         ON c.object_id = @table_id
-       AND c.name = e.col;
+       AND c.name = ci.[name];
 
     IF (SELECT COUNT(*) FROM @key_cols) <> (SELECT COUNT(*) FROM OPENJSON(@spec, N'$.columns'))
         THROW 50000, N'create_index: one or more key columns do not exist on the table.', 1;

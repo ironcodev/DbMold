@@ -46,6 +46,9 @@
     "_normalize_default": {
       "skip": true
     },
+    "_index_column_info": {
+      "skip": false
+    },
     "parse_column_list": {
       "logExecution": true,
       "skip": true

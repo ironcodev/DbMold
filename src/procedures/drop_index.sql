@@ -16,7 +16,8 @@
 --   }
 --
 --   "table" accepts 'Table', 'Schema.Table', or 'Db.Schema.Table'.
---   "columns" entries may end with " DESC" and must be matched in order.
+--   "columns" entries are a plain name (ascending) or an object
+--   {"name": ..., "sort": "asc"|"desc"}, and must match in order.
 --
 -- Resolution:
 --   - "columns" (requires "table"): drops the single index on that table whose
@@ -116,6 +117,16 @@ BEGIN
             SELECT status = N'NO CHANGE', detail = N'index does not exist';
             RETURN;
         END;
+
+        -- Validate sort order (the helper cannot raise).
+        IF EXISTS
+        (
+            SELECT 1
+            FROM OPENJSON(@spec, N'$.columns') k
+            CROSS APPLY $(SchemaName)._index_column_info(k.[value]) ci
+            WHERE ci.sort_order_valid = 0
+        )
+            THROW 50000, N'drop_index: a key column has an invalid sort order (expected "asc" or "desc").', 1;
 
         -- Delegate key-column matching to index_info.
         INSERT @matched (schema_name, table_name, index_name, is_primary_key, is_unique_constraint)

@@ -159,7 +159,7 @@ BEGIN
 
     EXEC $(SchemaName).drop_index @spec = N'{
         "table": "dbo.__sstr_di_tbl1",
-        "columns": [ "Price DESC" ]
+        "columns": [ { "name": "Price", "sort": "desc" } ]
     }';
 
     DECLARE @gone bit = $(SchemaName).index_exists(N'dbo.__sstr_di_tbl1', NULL, N'IX_di_price');
@@ -374,6 +374,28 @@ BEGIN
         EXEC $(SchemaName).drop_index @spec = N'{
             "table": "dbo.__sstr_di_tbl1",
             "columns": [ "Id" ]
+        }';
+    END TRY
+    BEGIN CATCH
+        SET @caught = 1;
+    END CATCH
+    EXEC Assert.Equals @caught, 1;
+
+    EXEC dbo.drop_index_teardown;
+END
+GO
+
+-- 19. Invalid sort order -> error.
+CREATE OR ALTER PROCEDURE sstr.drop_index_should_error_for_invalid_sort
+AS
+BEGIN
+    EXEC dbo.drop_index_setup;
+
+    DECLARE @caught bit = 0;
+    BEGIN TRY
+        EXEC $(SchemaName).drop_index @spec = N'{
+            "table": "dbo.__sstr_di_tbl1",
+            "columns": [ { "name": "Price", "sort": "bogus" } ]
         }';
     END TRY
     BEGIN CATCH
