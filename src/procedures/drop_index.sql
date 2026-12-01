@@ -20,8 +20,7 @@
 --
 -- Resolution:
 --   - "columns" (requires "table"): drops the single index on that table whose
---     key columns match. Primary-key and unique-constraint backing indexes are
---     excluded from matching.
+--     key columns match.
 --   - "name" + "table": drops that index if it exists; otherwise a silent
 --     no-op.
 --   - "name" only: searches the whole database for that name. 0 matches ->
@@ -129,13 +128,11 @@ BEGIN
         CROSS APPLY (SELECT base = CASE WHEN b.is_desc = 1 THEN LEFT(a.v, LEN(a.v) - 5) ELSE a.v END) d
         CROSS APPLY (SELECT col = LTRIM(RTRIM(REPLACE(REPLACE(d.base, N'[', N''), N']', N'')))) e;
 
-        -- Match b-tree, non-constraint indexes by their key columns.
+        -- Match b-tree indexes by their key columns (including constraint-backed).
         INSERT @matched (schema_name, table_name, index_name, is_primary_key, is_unique_constraint)
         SELECT schema_name, table_name, index_name, is_primary_key, is_unique_constraint
         FROM $(SchemaName).index_info(@table, NULL)
         WHERE [type] IN (1, 2)
-          AND is_primary_key = 0
-          AND is_unique_constraint = 0
           AND LOWER(key_columns) = LOWER(@key_list);
     END
     ELSE IF @has_name = 1 AND @has_table = 1
@@ -170,7 +167,12 @@ BEGIN
     END;
 
     IF (SELECT COUNT(*) FROM @matched) > 1
-        THROW 50000, N'drop_index: the specification matches more than one index; specify "table".', 1;
+    BEGIN
+        IF @has_columns = 1
+            THROW 50000, N'drop_index: the columns match more than one index; specify "name".', 1;
+        ELSE
+            THROW 50000, N'drop_index: the name matches more than one index; specify "table".', 1;
+    END;
 
     DECLARE
         @target_schema sysname,

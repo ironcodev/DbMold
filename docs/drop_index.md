@@ -65,10 +65,11 @@ On error, no row is returned; the procedure `THROW`s instead.
 | `name` only                 | Search the whole database: **0** → `NO CHANGE`; **1** → drop; **2+** → error (specify `table`). |
 
 - `columns` matching ignores the index name — handy when you only know the
-  table and columns. It always targets plain (non-constraint) indexes.
-- A primary-key or unique-constraint backing index matched by `name` is
-  **refused** unless `forceDrop` is `true`, in which case it is dropped with
-  `ALTER TABLE ... DROP CONSTRAINT`.
+  table and columns.
+- A primary-key or unique-constraint backing index is **refused** unless
+  `forceDrop` is `true`, in which case it is dropped with
+  `ALTER TABLE ... DROP CONSTRAINT`. This applies to both `name` and `columns`
+  matching.
 
 ---
 

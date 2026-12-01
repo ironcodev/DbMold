@@ -319,3 +319,68 @@ BEGIN
     EXEC dbo.drop_index_teardown;
 END
 GO
+
+-- 16. Columns matching a PK with forceDrop: false -> refused.
+CREATE OR ALTER PROCEDURE sstr.drop_index_should_refuse_pk_by_columns
+AS
+BEGIN
+    EXEC dbo.drop_index_setup;
+
+    DECLARE @caught bit = 0;
+    BEGIN TRY
+        EXEC $(SchemaName).drop_index @spec = N'{
+            "table": "dbo.__sstr_di_tbl1",
+            "columns": [ "Id" ]
+        }';
+    END TRY
+    BEGIN CATCH
+        SET @caught = 1;
+    END CATCH
+    EXEC Assert.Equals @caught, 1;
+
+    EXEC dbo.drop_index_teardown;
+END
+GO
+
+-- 17. Columns matching a PK with forceDrop: true -> dropped.
+CREATE OR ALTER PROCEDURE sstr.drop_index_should_force_drop_pk_by_columns
+AS
+BEGIN
+    EXEC dbo.drop_index_setup;
+
+    EXEC $(SchemaName).drop_index @spec = N'{
+        "table": "dbo.__sstr_di_tbl1",
+        "columns": [ "Id" ],
+        "forceDrop": true
+    }';
+
+    DECLARE @gone bit = $(SchemaName).index_exists(N'dbo.__sstr_di_tbl1', N'PK___sstr_di_tbl1');
+    EXEC Assert.Equals @gone, 0;
+
+    EXEC dbo.drop_index_teardown;
+END
+GO
+
+-- 18. Columns matching both a PK and a plain index -> ambiguous error.
+CREATE OR ALTER PROCEDURE sstr.drop_index_should_error_when_columns_match_multiple
+AS
+BEGIN
+    EXEC dbo.drop_index_setup;
+
+    CREATE NONCLUSTERED INDEX IX_di_id ON dbo.__sstr_di_tbl1 (Id);
+
+    DECLARE @caught bit = 0;
+    BEGIN TRY
+        EXEC $(SchemaName).drop_index @spec = N'{
+            "table": "dbo.__sstr_di_tbl1",
+            "columns": [ "Id" ]
+        }';
+    END TRY
+    BEGIN CATCH
+        SET @caught = 1;
+    END CATCH
+    EXEC Assert.Equals @caught, 1;
+
+    EXEC dbo.drop_index_teardown;
+END
+GO
