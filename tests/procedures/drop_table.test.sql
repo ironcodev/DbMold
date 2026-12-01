@@ -55,11 +55,13 @@ as
 begin
     set nocount on;
 
-    if object_id(N'$(SchemaName).drop_tbl_data_test', N'U') is not null
-        drop table $(SchemaName).drop_tbl_data_test;
+    exec sp_executesql N'
+        if object_id(N''$(SchemaName).drop_tbl_data_test'', N''U'') is not null
+            drop table $(SchemaName).drop_tbl_data_test;
 
-    create table $(SchemaName).drop_tbl_data_test ([Id] int not null);
-    insert into $(SchemaName).drop_tbl_data_test ([Id]) values (1);
+        create table $(SchemaName).drop_tbl_data_test ([Id] int not null);
+        insert into $(SchemaName).drop_tbl_data_test ([Id]) values (1);
+    ';
 
     declare @error int = 0;
     begin try
@@ -83,17 +85,13 @@ as
 begin
     set nocount on;
 
-    declare @query nvarchar(max)
+    exec sp_executesql N'
+        if object_id(N''$(SchemaName).drop_tbl_data2_test'', N''U'') is not null
+            drop table $(SchemaName).drop_tbl_data2_test;
 
-    set @query = N'
-    if object_id(N''m.drop_tbl_data2_test'', N''U'') is not null
-        drop table m.drop_tbl_data2_test;
-
-    create table m.drop_tbl_data2_test ([Id] int not null);
-    insert into m.drop_tbl_data2_test ([Id]) values (1);
+        create table $(SchemaName).drop_tbl_data2_test ([Id] int not null);
+        insert into $(SchemaName).drop_tbl_data2_test ([Id]) values (1);
     ';
-
-    exec sp_executesql @query;
     
     exec $(SchemaName).drop_table @spec = N'{
         "name": "$(SchemaName).drop_tbl_data2_test",
