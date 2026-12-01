@@ -64,6 +64,8 @@ functions/table_dependencies.sql
 functions/column_type_change.sql
 functions/table_exists.sql
 functions/table_info.sql
+functions/index_info.sql
+functions/index_exists.sql
 functions/table_api.sql
 functions/table_summary.sql
 functions/record_exists.sql
@@ -72,6 +74,7 @@ procedures/create_default.sql
 procedures/drop_default.sql
 procedures/create_column.sql
 procedures/create_foreign_key.sql
+procedures/create_index.sql
 procedures/drop_column.sql
 procedures/drop_foreign_key.sql
 procedures/drop_table.sql

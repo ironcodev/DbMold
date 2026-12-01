@@ -88,6 +88,7 @@ All objects live in the `mold` schema. Naming follows a simple rule:
 | `m.create_column`            | Creates or syncs a column (type, nullability, default). |
 | `m.create_default`           | Creates or syncs a default constraint.              |
 | `m.create_foreign_key`       | Creates or syncs a foreign key.                     |
+| `m.create_index`             | Creates or syncs an index.                          |
 | `m.drop_table`               | Drops a table if it exists.                        |
 | `m.drop_column`              | Drops a column if it exists.                       |
 | `m.drop_default`             | Drops a column's default constraint if it exists.  |
@@ -102,6 +103,8 @@ All objects live in the `mold` schema. Naming follows a simple rule:
 | `m.default_exists`           | `bit`   | Does the column have this default? |
 | `m.column_default`           | `nvarchar(max)` | Current default of a column. |
 | `m.column_info`              | `table` | Type, nullability, default, etc.   |
+| `m.index_exists`             | `bit`   | Does the table have this index?    |
+| `m.index_info`               | `table` | Index definition and options.      |
 
 Detailed references live in [`docs/`](docs/): [`create_table`](docs/create_table.md),
 [`create_column`](docs/create_column.md), [`create_foreign_key`](docs/create_foreign_key.md),

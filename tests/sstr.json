@@ -66,6 +66,9 @@
     "create_default": {
       "skip": true
     },
+    "create_index": {
+      "skip": false
+    },
     "is_decimal": {
       "skip": true
     },
@@ -106,7 +109,7 @@
       "skip": true
     },
     "drop_default": {
-      "skip": false
+      "skip": true
     },
     "drop_foreign_key": {
       "skip": true
