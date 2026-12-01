@@ -5,21 +5,21 @@ GO
 create or alter proc dbo.drop_foreign_key_setup
 as
 begin
-    if object_id(N'$(SchemaName).drop_fk_child_test', N'U') is not null
-        drop table $(SchemaName).drop_fk_child_test;
-    if object_id(N'$(SchemaName).drop_fk_parent_test', N'U') is not null
-        drop table $(SchemaName).drop_fk_parent_test;
+    if object_id(N'sstr.drop_fk_child_test', N'U') is not null
+        drop table sstr.drop_fk_child_test;
+    if object_id(N'sstr.drop_fk_parent_test', N'U') is not null
+        drop table sstr.drop_fk_parent_test;
 
-    create table $(SchemaName).drop_fk_parent_test
+    create table sstr.drop_fk_parent_test
     (
         [Id] int not null constraint [PK_drop_fk_parent_test] primary key
     );
 
-    create table $(SchemaName).drop_fk_child_test
+    create table sstr.drop_fk_child_test
     (
         [Id] int not null,
         [ParentId] int null,
-        constraint [FK_drop_fk_test] foreign key ([ParentId]) references $(SchemaName).drop_fk_parent_test([Id])
+        constraint [FK_drop_fk_test] foreign key ([ParentId]) references sstr.drop_fk_parent_test([Id])
     );
 end
 GO
@@ -27,10 +27,10 @@ GO
 create or alter proc dbo.drop_foreign_key_teardown
 as
 begin
-    if object_id(N'$(SchemaName).drop_fk_child_test', N'U') is not null
-        drop table $(SchemaName).drop_fk_child_test;
-    if object_id(N'$(SchemaName).drop_fk_parent_test', N'U') is not null
-        drop table $(SchemaName).drop_fk_parent_test;
+    if object_id(N'sstr.drop_fk_child_test', N'U') is not null
+        drop table sstr.drop_fk_child_test;
+    if object_id(N'sstr.drop_fk_parent_test', N'U') is not null
+        drop table sstr.drop_fk_parent_test;
 end
 GO
 
@@ -57,11 +57,11 @@ begin
     exec dbo.drop_foreign_key_setup;
 
     exec $(SchemaName).drop_foreign_key @spec = N'{
-        "column": "$(SchemaName).drop_fk_child_test.ParentId"
+        "column": "sstr.drop_fk_child_test.ParentId"
     }';
 
     declare @count int;
-    select @count = count(*) from sys.foreign_keys where parent_object_id = object_id(N'$(SchemaName).drop_fk_child_test');
+    select @count = count(*) from sys.foreign_keys where parent_object_id = object_id(N'sstr.drop_fk_child_test');
     exec Assert.Equals @count, 0, 'child-side fk dropped';
 
     exec dbo.drop_foreign_key_teardown;
@@ -74,11 +74,11 @@ begin
     exec dbo.drop_foreign_key_setup;
 
     exec $(SchemaName).drop_foreign_key @spec = N'{
-        "column": "$(SchemaName).drop_fk_parent_test.Id"
+        "column": "sstr.drop_fk_parent_test.Id"
     }';
 
     declare @count int;
-    select @count = count(*) from sys.foreign_keys where parent_object_id = object_id(N'$(SchemaName).drop_fk_child_test');
+    select @count = count(*) from sys.foreign_keys where parent_object_id = object_id(N'sstr.drop_fk_child_test');
     exec Assert.Equals @count, 0, 'parent-side fk dropped';
 
     exec dbo.drop_foreign_key_teardown;
@@ -118,30 +118,30 @@ as
 begin
     set nocount on;
 
-    if object_id(N'$(SchemaName).drop_fk_comp_child_test', N'U') is not null
-        drop table $(SchemaName).drop_fk_comp_child_test;
-    if object_id(N'$(SchemaName).drop_fk_comp_parent_test', N'U') is not null
-        drop table $(SchemaName).drop_fk_comp_parent_test;
+    if object_id(N'sstr.drop_fk_comp_child_test', N'U') is not null
+        drop table sstr.drop_fk_comp_child_test;
+    if object_id(N'sstr.drop_fk_comp_parent_test', N'U') is not null
+        drop table sstr.drop_fk_comp_parent_test;
 
-    create table $(SchemaName).drop_fk_comp_parent_test
+    create table sstr.drop_fk_comp_parent_test
     (
         [A] int not null,
         [B] int not null,
         constraint [PK_drop_fk_comp_parent_test] primary key ([A], [B])
     );
 
-    create table $(SchemaName).drop_fk_comp_child_test
+    create table sstr.drop_fk_comp_child_test
     (
         [Id] int not null,
         [PA] int null,
         [PB] int null,
-        constraint [FK_drop_fk_comp_test] foreign key ([PA], [PB]) references $(SchemaName).drop_fk_comp_parent_test([A], [B])
+        constraint [FK_drop_fk_comp_test] foreign key ([PA], [PB]) references sstr.drop_fk_comp_parent_test([A], [B])
     );
 
     declare @error int = 0;
     begin try
         exec $(SchemaName).drop_foreign_key @spec = N'{
-            "column": "$(SchemaName).drop_fk_comp_child_test.PA"
+            "column": "sstr.drop_fk_comp_child_test.PA"
         }';
     end try
     begin catch
@@ -150,8 +150,8 @@ begin
 
     exec Assert.Equals @error, 50000, 'composite subset raises';
 
-    drop table $(SchemaName).drop_fk_comp_child_test;
-    drop table $(SchemaName).drop_fk_comp_parent_test;
+    drop table sstr.drop_fk_comp_child_test;
+    drop table sstr.drop_fk_comp_parent_test;
 end
 GO
 
@@ -160,36 +160,36 @@ as
 begin
     set nocount on;
 
-    if object_id(N'$(SchemaName).drop_fk_comp2_child_test', N'U') is not null
-        drop table $(SchemaName).drop_fk_comp2_child_test;
-    if object_id(N'$(SchemaName).drop_fk_comp2_parent_test', N'U') is not null
-        drop table $(SchemaName).drop_fk_comp2_parent_test;
+    if object_id(N'sstr.drop_fk_comp2_child_test', N'U') is not null
+        drop table sstr.drop_fk_comp2_child_test;
+    if object_id(N'sstr.drop_fk_comp2_parent_test', N'U') is not null
+        drop table sstr.drop_fk_comp2_parent_test;
 
-    create table $(SchemaName).drop_fk_comp2_parent_test
+    create table sstr.drop_fk_comp2_parent_test
     (
         [A] int not null,
         [B] int not null,
         constraint [PK_drop_fk_comp2_parent_test] primary key ([A], [B])
     );
 
-    create table $(SchemaName).drop_fk_comp2_child_test
+    create table sstr.drop_fk_comp2_child_test
     (
         [Id] int not null,
         [PA] int null,
         [PB] int null,
-        constraint [FK_drop_fk_comp2_test] foreign key ([PA], [PB]) references $(SchemaName).drop_fk_comp2_parent_test([A], [B])
+        constraint [FK_drop_fk_comp2_test] foreign key ([PA], [PB]) references sstr.drop_fk_comp2_parent_test([A], [B])
     );
 
     exec $(SchemaName).drop_foreign_key @spec = N'{
-        "column": "$(SchemaName).drop_fk_comp2_child_test(PA,PB)"
+        "column": "sstr.drop_fk_comp2_child_test(PA,PB)"
     }';
 
     declare @count int;
-    select @count = count(*) from sys.foreign_keys where parent_object_id = object_id(N'$(SchemaName).drop_fk_comp2_child_test');
+    select @count = count(*) from sys.foreign_keys where parent_object_id = object_id(N'sstr.drop_fk_comp2_child_test');
     exec Assert.Equals @count, 0, 'composite fk dropped';
 
-    drop table $(SchemaName).drop_fk_comp2_child_test;
-    drop table $(SchemaName).drop_fk_comp2_parent_test;
+    drop table sstr.drop_fk_comp2_child_test;
+    drop table sstr.drop_fk_comp2_parent_test;
 end
 GO
 
@@ -200,7 +200,7 @@ begin
 
     exec $(SchemaName).drop_foreign_key @spec = N'{
         "name": "FK_drop_fk_test",
-        "column": "$(SchemaName).drop_fk_child_test.ParentId"
+        "column": "sstr.drop_fk_child_test.ParentId"
     }';
 
     declare @count int;
@@ -220,7 +220,7 @@ begin
     begin try
         exec $(SchemaName).drop_foreign_key @spec = N'{
             "name": "FK_WrongName",
-            "column": "$(SchemaName).drop_fk_child_test.ParentId"
+            "column": "sstr.drop_fk_child_test.ParentId"
         }';
     end try
     begin catch

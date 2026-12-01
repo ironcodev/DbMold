@@ -7,24 +7,24 @@ as
 begin
     set nocount on;
 
-    if object_id(N'$(SchemaName).drop_col_basic_test', N'U') is not null
-        drop table $(SchemaName).drop_col_basic_test;
+    if object_id(N'sstr.drop_col_basic_test', N'U') is not null
+        drop table sstr.drop_col_basic_test;
 
-    create table $(SchemaName).drop_col_basic_test
+    create table sstr.drop_col_basic_test
     (
         [Id] int not null,
         [OldPrice] int null
     );
 
     exec $(SchemaName).drop_column @spec = N'{
-        "name": "$(SchemaName).drop_col_basic_test.OldPrice"
+        "name": "sstr.drop_col_basic_test.OldPrice"
     }';
 
-    declare @exists bit = $(SchemaName).column_exists(N'$(SchemaName).drop_col_basic_test.OldPrice');
+    declare @exists bit = $(SchemaName).column_exists(N'sstr.drop_col_basic_test.OldPrice');
 
     exec Assert.Equals @exists, 0, 'column dropped';
 
-    drop table $(SchemaName).drop_col_basic_test;
+    drop table sstr.drop_col_basic_test;
 end
 GO
 
@@ -33,20 +33,20 @@ as
 begin
     set nocount on;
 
-    if object_id(N'$(SchemaName).drop_col_missing_test', N'U') is not null
-        drop table $(SchemaName).drop_col_missing_test;
+    if object_id(N'sstr.drop_col_missing_test', N'U') is not null
+        drop table sstr.drop_col_missing_test;
 
-    create table $(SchemaName).drop_col_missing_test ([Id] int not null);
+    create table sstr.drop_col_missing_test ([Id] int not null);
 
     exec $(SchemaName).drop_column @spec = N'{
-        "name": "$(SchemaName).drop_col_missing_test.NoSuchColumn"
+        "name": "sstr.drop_col_missing_test.NoSuchColumn"
     }';
 
-    declare @table_exists bit = $(SchemaName).table_exists(N'$(SchemaName).drop_col_missing_test');
+    declare @table_exists bit = $(SchemaName).table_exists(N'sstr.drop_col_missing_test');
 
     exec Assert.Equals @table_exists, 1, 'table untouched';
 
-    drop table $(SchemaName).drop_col_missing_test;
+    drop table sstr.drop_col_missing_test;
 end
 GO
 
@@ -70,24 +70,24 @@ as
 begin
     set nocount on;
 
-    if object_id(N'$(SchemaName).drop_col_default_test', N'U') is not null
-        drop table $(SchemaName).drop_col_default_test;
+    if object_id(N'sstr.drop_col_default_test', N'U') is not null
+        drop table sstr.drop_col_default_test;
 
-    create table $(SchemaName).drop_col_default_test
+    create table sstr.drop_col_default_test
     (
         [Id] int not null,
         [WithDefault] int not null constraint [DF_drop_col_default_test_WithDefault] default (0)
     );
 
     exec $(SchemaName).drop_column @spec = N'{
-        "name": "$(SchemaName).drop_col_default_test.WithDefault"
+        "name": "sstr.drop_col_default_test.WithDefault"
     }';
 
-    declare @exists bit = $(SchemaName).column_exists(N'$(SchemaName).drop_col_default_test.WithDefault');
+    declare @exists bit = $(SchemaName).column_exists(N'sstr.drop_col_default_test.WithDefault');
 
     exec Assert.Equals @exists, 0, 'column with default dropped';
 
-    drop table $(SchemaName).drop_col_default_test;
+    drop table sstr.drop_col_default_test;
 end
 GO
 
@@ -96,22 +96,22 @@ as
 begin
     set nocount on;
 
-    if object_id(N'$(SchemaName).drop_col_data_test', N'U') is not null
-        drop table $(SchemaName).drop_col_data_test;
+    if object_id(N'sstr.drop_col_data_test', N'U') is not null
+        drop table sstr.drop_col_data_test;
 
-    create table $(SchemaName).drop_col_data_test
+    create table sstr.drop_col_data_test
     (
         [Id] int not null,
         [WithData] int null
     );
 
-    insert into $(SchemaName).drop_col_data_test ([Id], [WithData]) values (1, 42);
+    insert into sstr.drop_col_data_test ([Id], [WithData]) values (1, 42);
 
     declare @error int = 0;
 
     begin try
         exec $(SchemaName).drop_column @spec = N'{
-            "name": "$(SchemaName).drop_col_data_test.WithData"
+            "name": "sstr.drop_col_data_test.WithData"
         }';
     end try
     begin catch
@@ -120,11 +120,11 @@ begin
 
     exec Assert.Equals @error, 50000, 'data protected';
 
-    declare @exists bit = $(SchemaName).column_exists(N'$(SchemaName).drop_col_data_test.WithData');
+    declare @exists bit = $(SchemaName).column_exists(N'sstr.drop_col_data_test.WithData');
 
     exec Assert.Equals @exists, 1, 'column still exists';
 
-    drop table $(SchemaName).drop_col_data_test;
+    drop table sstr.drop_col_data_test;
 end
 GO
 
@@ -133,27 +133,27 @@ as
 begin
     set nocount on;
 
-    if object_id(N'$(SchemaName).drop_col_data2_test', N'U') is not null
-        drop table $(SchemaName).drop_col_data2_test;
+    if object_id(N'sstr.drop_col_data2_test', N'U') is not null
+        drop table sstr.drop_col_data2_test;
 
-    create table $(SchemaName).drop_col_data2_test
+    create table sstr.drop_col_data2_test
     (
         [Id] int not null,
         [WithData] int null
     );
 
-    insert into $(SchemaName).drop_col_data2_test ([Id], [WithData]) values (1, 42);
+    insert into sstr.drop_col_data2_test ([Id], [WithData]) values (1, 42);
 
     exec $(SchemaName).drop_column @spec = N'{
-        "name": "$(SchemaName).drop_col_data2_test.WithData",
+        "name": "sstr.drop_col_data2_test.WithData",
         "dropData": true
     }';
 
-    declare @exists bit = $(SchemaName).column_exists(N'$(SchemaName).drop_col_data2_test.WithData');
+    declare @exists bit = $(SchemaName).column_exists(N'sstr.drop_col_data2_test.WithData');
 
     exec Assert.Equals @exists, 0, 'column with data dropped';
 
-    drop table $(SchemaName).drop_col_data2_test;
+    drop table sstr.drop_col_data2_test;
 end
 GO
 
@@ -162,28 +162,28 @@ as
 begin
     set nocount on;
 
-    if object_id(N'$(SchemaName).drop_col_fk_child_test', N'U') is not null
-        drop table $(SchemaName).drop_col_fk_child_test;
-    if object_id(N'$(SchemaName).drop_col_fk_parent_test', N'U') is not null
-        drop table $(SchemaName).drop_col_fk_parent_test;
+    if object_id(N'sstr.drop_col_fk_child_test', N'U') is not null
+        drop table sstr.drop_col_fk_child_test;
+    if object_id(N'sstr.drop_col_fk_parent_test', N'U') is not null
+        drop table sstr.drop_col_fk_parent_test;
 
-    create table $(SchemaName).drop_col_fk_parent_test
+    create table sstr.drop_col_fk_parent_test
     (
         [Id] int not null constraint [PK_drop_col_fk_parent_test] primary key
     );
 
-    create table $(SchemaName).drop_col_fk_child_test
+    create table sstr.drop_col_fk_child_test
     (
         [Id] int not null,
         [ParentId] int null,
-        constraint [FK_drop_col_fk_child_test] foreign key ([ParentId]) references $(SchemaName).drop_col_fk_parent_test([Id])
+        constraint [FK_drop_col_fk_child_test] foreign key ([ParentId]) references sstr.drop_col_fk_parent_test([Id])
     );
 
     declare @error int = 0;
 
     begin try
         exec $(SchemaName).drop_column @spec = N'{
-            "name": "$(SchemaName).drop_col_fk_child_test.ParentId",
+            "name": "sstr.drop_col_fk_child_test.ParentId",
             "dropFk": false
         }';
     end try
@@ -193,12 +193,12 @@ begin
 
     exec Assert.Equals @error, 50000, 'fk protected';
 
-    declare @exists bit = $(SchemaName).column_exists(N'$(SchemaName).drop_col_fk_child_test.ParentId');
+    declare @exists bit = $(SchemaName).column_exists(N'sstr.drop_col_fk_child_test.ParentId');
 
     exec Assert.Equals @exists, 1, 'column still exists';
 
-    drop table $(SchemaName).drop_col_fk_child_test;
-    drop table $(SchemaName).drop_col_fk_parent_test;
+    drop table sstr.drop_col_fk_child_test;
+    drop table sstr.drop_col_fk_parent_test;
 end
 GO
 
@@ -207,33 +207,33 @@ as
 begin
     set nocount on;
 
-    if object_id(N'$(SchemaName).drop_col_fk2_child_test', N'U') is not null
-        drop table $(SchemaName).drop_col_fk2_child_test;
-    if object_id(N'$(SchemaName).drop_col_fk2_parent_test', N'U') is not null
-        drop table $(SchemaName).drop_col_fk2_parent_test;
+    if object_id(N'sstr.drop_col_fk2_child_test', N'U') is not null
+        drop table sstr.drop_col_fk2_child_test;
+    if object_id(N'sstr.drop_col_fk2_parent_test', N'U') is not null
+        drop table sstr.drop_col_fk2_parent_test;
 
-    create table $(SchemaName).drop_col_fk2_parent_test
+    create table sstr.drop_col_fk2_parent_test
     (
         [Id] int not null constraint [PK_drop_col_fk2_parent_test] primary key
     );
 
-    create table $(SchemaName).drop_col_fk2_child_test
+    create table sstr.drop_col_fk2_child_test
     (
         [Id] int not null,
         [ParentId] int null,
-        constraint [FK_drop_col_fk2_child_test] foreign key ([ParentId]) references $(SchemaName).drop_col_fk2_parent_test([Id])
+        constraint [FK_drop_col_fk2_child_test] foreign key ([ParentId]) references sstr.drop_col_fk2_parent_test([Id])
     );
 
     exec $(SchemaName).drop_column @spec = N'{
-        "name": "$(SchemaName).drop_col_fk2_child_test.ParentId"
+        "name": "sstr.drop_col_fk2_child_test.ParentId"
     }';
 
-    declare @exists bit = $(SchemaName).column_exists(N'$(SchemaName).drop_col_fk2_child_test.ParentId');
+    declare @exists bit = $(SchemaName).column_exists(N'sstr.drop_col_fk2_child_test.ParentId');
 
     exec Assert.Equals @exists, 0, 'column with outgoing fk dropped';
 
-    drop table $(SchemaName).drop_col_fk2_child_test;
-    drop table $(SchemaName).drop_col_fk2_parent_test;
+    drop table sstr.drop_col_fk2_child_test;
+    drop table sstr.drop_col_fk2_parent_test;
 end
 GO
 
@@ -242,28 +242,28 @@ as
 begin
     set nocount on;
 
-    if object_id(N'$(SchemaName).drop_col_infk_child_test', N'U') is not null
-        drop table $(SchemaName).drop_col_infk_child_test;
-    if object_id(N'$(SchemaName).drop_col_infk_parent_test', N'U') is not null
-        drop table $(SchemaName).drop_col_infk_parent_test;
+    if object_id(N'sstr.drop_col_infk_child_test', N'U') is not null
+        drop table sstr.drop_col_infk_child_test;
+    if object_id(N'sstr.drop_col_infk_parent_test', N'U') is not null
+        drop table sstr.drop_col_infk_parent_test;
 
-    create table $(SchemaName).drop_col_infk_parent_test
+    create table sstr.drop_col_infk_parent_test
     (
         [Id] int not null constraint [PK_drop_col_infk_parent_test] primary key
     );
 
-    create table $(SchemaName).drop_col_infk_child_test
+    create table sstr.drop_col_infk_child_test
     (
         [Id] int not null,
         [ParentId] int null,
-        constraint [FK_drop_col_infk_child_test] foreign key ([ParentId]) references $(SchemaName).drop_col_infk_parent_test([Id])
+        constraint [FK_drop_col_infk_child_test] foreign key ([ParentId]) references sstr.drop_col_infk_parent_test([Id])
     );
 
     declare @error int = 0;
 
     begin try
         exec $(SchemaName).drop_column @spec = N'{
-            "name": "$(SchemaName).drop_col_infk_parent_test.Id",
+            "name": "sstr.drop_col_infk_parent_test.Id",
             "dropFk": false
         }';
     end try
@@ -273,8 +273,8 @@ begin
 
     exec Assert.Equals @error, 50000, 'incoming fk protected';
 
-    drop table $(SchemaName).drop_col_infk_child_test;
-    drop table $(SchemaName).drop_col_infk_parent_test;
+    drop table sstr.drop_col_infk_child_test;
+    drop table sstr.drop_col_infk_parent_test;
 end
 GO
 
@@ -283,25 +283,25 @@ as
 begin
     set nocount on;
 
-    if object_id(N'$(SchemaName).drop_col_dry_test', N'U') is not null
-        drop table $(SchemaName).drop_col_dry_test;
+    if object_id(N'sstr.drop_col_dry_test', N'U') is not null
+        drop table sstr.drop_col_dry_test;
 
-    create table $(SchemaName).drop_col_dry_test
+    create table sstr.drop_col_dry_test
     (
         [Id] int not null,
         [OldPrice] int null
     );
 
     exec $(SchemaName).drop_column @spec = N'{
-        "name": "$(SchemaName).drop_col_dry_test.OldPrice",
+        "name": "sstr.drop_col_dry_test.OldPrice",
         "dryRun": true
     }';
 
-    declare @exists bit = $(SchemaName).column_exists(N'$(SchemaName).drop_col_dry_test.OldPrice');
+    declare @exists bit = $(SchemaName).column_exists(N'sstr.drop_col_dry_test.OldPrice');
 
     exec Assert.Equals @exists, 1, 'column not dropped in dry run';
 
-    drop table $(SchemaName).drop_col_dry_test;
+    drop table sstr.drop_col_dry_test;
 end
 GO
 

@@ -5,18 +5,18 @@ GO
 create or alter proc dbo.create_foreign_key_setup
 as
 begin
-    if object_id(N'$(SchemaName).create_fk_child_test', N'U') is not null
-        drop table $(SchemaName).create_fk_child_test;
+    if object_id(N'sstr.create_fk_child_test', N'U') is not null
+        drop table sstr.create_fk_child_test;
 
-    if object_id(N'$(SchemaName).create_fk_parent_test', N'U') is not null
-        drop table $(SchemaName).create_fk_parent_test;
+    if object_id(N'sstr.create_fk_parent_test', N'U') is not null
+        drop table sstr.create_fk_parent_test;
 
-    create table $(SchemaName).create_fk_parent_test
+    create table sstr.create_fk_parent_test
     (
         [Id] int not null constraint [PK_create_fk_parent_test] primary key
     );
 
-    create table $(SchemaName).create_fk_child_test
+    create table sstr.create_fk_child_test
     (
         [Id] int not null,
         [ParentId] int null
@@ -27,11 +27,11 @@ GO
 create or alter proc dbo.create_foreign_key_teardown
 as
 begin
-    if object_id(N'$(SchemaName).create_fk_child_test', N'U') is not null
-        drop table $(SchemaName).create_fk_child_test;
+    if object_id(N'sstr.create_fk_child_test', N'U') is not null
+        drop table sstr.create_fk_child_test;
 
-    if object_id(N'$(SchemaName).create_fk_parent_test', N'U') is not null
-        drop table $(SchemaName).create_fk_parent_test;
+    if object_id(N'sstr.create_fk_parent_test', N'U') is not null
+        drop table sstr.create_fk_parent_test;
 end
 GO
 
@@ -41,13 +41,13 @@ begin
     exec dbo.create_foreign_key_setup;
 
     exec $(SchemaName).create_foreign_key @spec = N'{
-        "child": "$(SchemaName).create_fk_child_test.ParentId",
-        "parent": "$(SchemaName).create_fk_parent_test.Id"
+        "child": "sstr.create_fk_child_test.ParentId",
+        "parent": "sstr.create_fk_parent_test.Id"
     }';
 
     declare @exists bit = $(SchemaName).foreign_key_exists(
-        N'$(SchemaName).create_fk_child_test.ParentId',
-        N'$(SchemaName).create_fk_parent_test.Id');
+        N'sstr.create_fk_child_test.ParentId',
+        N'sstr.create_fk_parent_test.Id');
 
     exec Assert.Equals @exists, 1, 'foreign key created';
 
@@ -61,20 +61,20 @@ begin
     exec dbo.create_foreign_key_setup;
 
     exec $(SchemaName).create_foreign_key @spec = N'{
-        "child": "$(SchemaName).create_fk_child_test.ParentId",
-        "parent": "$(SchemaName).create_fk_parent_test.Id"
+        "child": "sstr.create_fk_child_test.ParentId",
+        "parent": "sstr.create_fk_parent_test.Id"
     }';
 
     exec $(SchemaName).create_foreign_key @spec = N'{
-        "child": "$(SchemaName).create_fk_child_test.ParentId",
-        "parent": "$(SchemaName).create_fk_parent_test.Id"
+        "child": "sstr.create_fk_child_test.ParentId",
+        "parent": "sstr.create_fk_parent_test.Id"
     }';
 
     declare @count int;
 
     select @count = count(*)
     from sys.foreign_keys
-    where parent_object_id = object_id(N'$(SchemaName).create_fk_child_test');
+    where parent_object_id = object_id(N'sstr.create_fk_child_test');
 
     exec Assert.Equals @count, 1, 'exactly one foreign key';
 
@@ -89,15 +89,15 @@ begin
 
     exec $(SchemaName).create_foreign_key @spec = N'{
         "name": "FK_Custom",
-        "child": "$(SchemaName).create_fk_child_test.ParentId",
-        "parent": "$(SchemaName).create_fk_parent_test.Id"
+        "child": "sstr.create_fk_child_test.ParentId",
+        "parent": "sstr.create_fk_parent_test.Id"
     }';
 
     declare @name sysname;
 
     select @name = [name]
     from sys.foreign_keys
-    where parent_object_id = object_id(N'$(SchemaName).create_fk_child_test');
+    where parent_object_id = object_id(N'sstr.create_fk_child_test');
 
     exec Assert.Equals @name, N'FK_Custom', 'custom constraint name';
 
@@ -111,14 +111,14 @@ begin
     exec dbo.create_foreign_key_setup;
 
     exec $(SchemaName).create_foreign_key @spec = N'{
-        "child": "$(SchemaName).create_fk_child_test.ParentId",
-        "parent": "$(SchemaName).create_fk_parent_test.Id",
+        "child": "sstr.create_fk_child_test.ParentId",
+        "parent": "sstr.create_fk_parent_test.Id",
         "deleteRule": "cascade"
     }';
 
     exec $(SchemaName).create_foreign_key @spec = N'{
-        "child": "$(SchemaName).create_fk_child_test.ParentId",
-        "parent": "$(SchemaName).create_fk_parent_test.Id",
+        "child": "sstr.create_fk_child_test.ParentId",
+        "parent": "sstr.create_fk_parent_test.Id",
         "deleteRule": "noaction"
     }';
 
@@ -126,7 +126,7 @@ begin
 
     select @rule = delete_referential_action_desc
     from sys.foreign_keys
-    where parent_object_id = object_id(N'$(SchemaName).create_fk_child_test');
+    where parent_object_id = object_id(N'sstr.create_fk_child_test');
 
     exec Assert.Equals @rule, N'NO_ACTION', 'delete rule converged';
 
@@ -140,14 +140,14 @@ begin
     exec dbo.create_foreign_key_setup;
 
     exec $(SchemaName).create_foreign_key @spec = N'{
-        "child": "$(SchemaName).create_fk_child_test.ParentId",
-        "parent": "$(SchemaName).create_fk_parent_test.Id",
+        "child": "sstr.create_fk_child_test.ParentId",
+        "parent": "sstr.create_fk_parent_test.Id",
         "dryRun": true
     }';
 
     declare @exists bit = $(SchemaName).foreign_key_exists(
-        N'$(SchemaName).create_fk_child_test.ParentId',
-        N'$(SchemaName).create_fk_parent_test.Id');
+        N'sstr.create_fk_child_test.ParentId',
+        N'sstr.create_fk_parent_test.Id');
 
     exec Assert.Equals @exists, 0, 'foreign key not created in dry run';
 
@@ -158,20 +158,20 @@ GO
 create or alter proc sstr.create_foreign_key_composite
 as
 begin
-    if object_id(N'$(SchemaName).create_fk_comp_child_test', N'U') is not null
-        drop table $(SchemaName).create_fk_comp_child_test;
+    if object_id(N'sstr.create_fk_comp_child_test', N'U') is not null
+        drop table sstr.create_fk_comp_child_test;
 
-    if object_id(N'$(SchemaName).create_fk_comp_parent_test', N'U') is not null
-        drop table $(SchemaName).create_fk_comp_parent_test;
+    if object_id(N'sstr.create_fk_comp_parent_test', N'U') is not null
+        drop table sstr.create_fk_comp_parent_test;
 
-    create table $(SchemaName).create_fk_comp_parent_test
+    create table sstr.create_fk_comp_parent_test
     (
         [A] int not null,
         [B] int not null,
         constraint [PK_create_fk_comp_parent_test] primary key ([A], [B])
     );
 
-    create table $(SchemaName).create_fk_comp_child_test
+    create table sstr.create_fk_comp_child_test
     (
         [Id] int not null,
         [PA] int null,
@@ -179,36 +179,36 @@ begin
     );
 
     exec $(SchemaName).create_foreign_key @spec = N'{
-        "child": "$(SchemaName).create_fk_comp_child_test(PA,PB)",
-        "parent": "$(SchemaName).create_fk_comp_parent_test(A,B)"
+        "child": "sstr.create_fk_comp_child_test(PA,PB)",
+        "parent": "sstr.create_fk_comp_parent_test(A,B)"
     }';
 
     declare @exists bit = $(SchemaName).foreign_key_exists(
-        N'$(SchemaName).create_fk_comp_child_test(PA,PB)',
-        N'$(SchemaName).create_fk_comp_parent_test(A,B)');
+        N'sstr.create_fk_comp_child_test(PA,PB)',
+        N'sstr.create_fk_comp_parent_test(A,B)');
 
     exec Assert.Equals @exists, 1, 'composite foreign key created';
 
-    drop table $(SchemaName).create_fk_comp_child_test;
-    drop table $(SchemaName).create_fk_comp_parent_test;
+    drop table sstr.create_fk_comp_child_test;
+    drop table sstr.create_fk_comp_parent_test;
 end
 GO
 
 create or alter proc sstr.create_foreign_key_parent_not_unique
 as
 begin
-    if object_id(N'$(SchemaName).create_fk_child_test2', N'U') is not null
-        drop table $(SchemaName).create_fk_child_test2;
+    if object_id(N'sstr.create_fk_child_test2', N'U') is not null
+        drop table sstr.create_fk_child_test2;
 
-    if object_id(N'$(SchemaName).create_fk_parent_nonunique_test', N'U') is not null
-        drop table $(SchemaName).create_fk_parent_nonunique_test;
+    if object_id(N'sstr.create_fk_parent_nonunique_test', N'U') is not null
+        drop table sstr.create_fk_parent_nonunique_test;
 
-    create table $(SchemaName).create_fk_parent_nonunique_test
+    create table sstr.create_fk_parent_nonunique_test
     (
         [Id] int not null
     );
 
-    create table $(SchemaName).create_fk_child_test2
+    create table sstr.create_fk_child_test2
     (
         [Id] int not null,
         [ParentId] int null
@@ -218,8 +218,8 @@ begin
 
     begin try
         exec $(SchemaName).create_foreign_key @spec = N'{
-            "child": "$(SchemaName).create_fk_child_test2.ParentId",
-            "parent": "$(SchemaName).create_fk_parent_nonunique_test.Id"
+            "child": "sstr.create_fk_child_test2.ParentId",
+            "parent": "sstr.create_fk_parent_nonunique_test.Id"
         }';
     end try
     begin catch
@@ -228,8 +228,8 @@ begin
 
     exec Assert.Equals @error, 50000, 'parent must be unique';
 
-    drop table $(SchemaName).create_fk_child_test2;
-    drop table $(SchemaName).create_fk_parent_nonunique_test;
+    drop table sstr.create_fk_child_test2;
+    drop table sstr.create_fk_parent_nonunique_test;
 end
 GO
 
@@ -259,7 +259,7 @@ begin
 
     begin try
         exec $(SchemaName).create_foreign_key @spec = N'{
-            "parent": "$(SchemaName).create_fk_parent_test.Id"
+            "parent": "sstr.create_fk_parent_test.Id"
         }';
     end try
     begin catch
