@@ -54,7 +54,7 @@
       "skip": true
     },
     "table_dependencies": {
-      "skip": false
+      "skip": true
     },
     "column_type_change": {
       "logExecution": true,
@@ -107,6 +107,9 @@
     },
     "drop_foreign_key": {
       "skip": true
+    },
+    "drop_table": {
+      "skip": false
     }
   }
 }
