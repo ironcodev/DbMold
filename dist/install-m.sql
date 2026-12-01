@@ -3911,6 +3911,7 @@ RETURN
       AND
       (
           @dependency_type IS NULL
+          OR @dependency_type = ''
           OR dependency_type = @dependency_type
       )
 );

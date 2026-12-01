@@ -49,6 +49,18 @@ GO
 CREATE OR ALTER PROCEDURE dbo.table_dependencies_teardown
 AS
 BEGIN
+    IF EXISTS
+    (
+        SELECT 1
+        FROM sys.security_policies
+        WHERE name = N'__sstr_tdep_policy'
+          AND schema_id = SCHEMA_ID(N'dbo')
+    )
+        DROP SECURITY POLICY dbo.__sstr_tdep_policy;
+
+    IF OBJECT_ID(N'dbo.__sstr_tdep_predicate', N'IF') IS NOT NULL
+        DROP FUNCTION dbo.__sstr_tdep_predicate;
+
     IF OBJECT_ID(N'dbo.__sstr_tdep_tr', N'TR') IS NOT NULL
         DROP TRIGGER dbo.__sstr_tdep_tr;
 
@@ -425,5 +437,57 @@ BEGIN
     EXEC Assert.Equals @cnt, 0;
 
     DROP TABLE dbo.__sstr_tdep_empty;
+END
+GO
+
+
+-- =============================================
+-- Security-policy dependencies
+-- =============================================
+
+CREATE OR ALTER PROCEDURE sstr.table_dependencies_finds_security_policy
+AS
+BEGIN
+    EXEC dbo.table_dependencies_setup;
+
+    EXEC(N'CREATE FUNCTION dbo.__sstr_tdep_predicate(@Id int)
+           RETURNS TABLE
+           WITH SCHEMABINDING
+           AS
+           RETURN SELECT 1 AS result WHERE @Id = 1;');
+
+    EXEC(N'CREATE SECURITY POLICY dbo.__sstr_tdep_policy
+           ADD FILTER PREDICATE dbo.__sstr_tdep_predicate(Id)
+               ON dbo.__sstr_tdep_tbl
+           WITH (STATE = OFF);');
+
+    DECLARE @has_policy bit = 0;
+
+    IF EXISTS
+    (
+        SELECT 1
+        FROM $(SchemaName).table_dependencies(N'dbo.__sstr_tdep_tbl', NULL)
+        WHERE type = N'security policy'
+          AND dependency = N'[dbo].[__sstr_tdep_policy]'
+    )
+        SET @has_policy = 1;
+
+    EXEC Assert.Equals @has_policy, 1;
+END
+GO
+
+-- =============================================
+-- Cross-database input
+-- =============================================
+
+CREATE OR ALTER PROCEDURE sstr.table_dependencies_cross_database_table_empty
+AS
+BEGIN
+    DECLARE @cnt int;
+
+    SELECT @cnt = COUNT(*)
+    FROM $(SchemaName).table_dependencies(N'OtherDb.dbo.__sstr_tdep_tbl', NULL);
+
+    EXEC Assert.Equals @cnt, 0;
 END
 GO
