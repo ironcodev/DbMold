@@ -67,6 +67,12 @@
       "skip": true
     },
     "create_index": {
+      "skip": true
+    },
+    "index_exists": {
+      "skip": false
+    },
+    "index_info": {
       "skip": false
     },
     "is_decimal": {
