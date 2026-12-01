@@ -15,7 +15,7 @@ BEGIN
         Price int          NULL
     );
 
-    CREATE UNIQUE NONCLUSTERED INDEX UX_ixinfo_code ON dbo.__sstr_ixinfo_tbl (Code);
+    CREATE UNIQUE NONCLUSTERED INDEX UX_ixinfo_code  ON dbo.__sstr_ixinfo_tbl (Code);
     CREATE NONCLUSTERED INDEX IX_ixinfo_price ON dbo.__sstr_ixinfo_tbl (Price DESC) INCLUDE (Code);
 END
 GO
@@ -35,7 +35,7 @@ BEGIN
     EXEC dbo.index_info_setup;
 
     DECLARE @keys nvarchar(max) =
-        (SELECT key_columns FROM $(SchemaName).index_info(N'dbo.__sstr_ixinfo_tbl', N'IX_ixinfo_price'));
+        (SELECT key_columns FROM $(SchemaName).index_info(N'dbo.__sstr_ixinfo_tbl', NULL, N'IX_ixinfo_price'));
     EXEC Assert.MaxEquals @keys, N'[Price] DESC';
 
     EXEC dbo.index_info_teardown;
@@ -49,7 +49,7 @@ BEGIN
     EXEC dbo.index_info_setup;
 
     DECLARE @inc nvarchar(max) =
-        (SELECT include_columns FROM $(SchemaName).index_info(N'dbo.__sstr_ixinfo_tbl', N'IX_ixinfo_price'));
+        (SELECT include_columns FROM $(SchemaName).index_info(N'dbo.__sstr_ixinfo_tbl', NULL, N'IX_ixinfo_price'));
     EXEC Assert.MaxEquals @inc, N'[Code]';
 
     EXEC dbo.index_info_teardown;
@@ -62,10 +62,10 @@ AS
 BEGIN
     EXEC dbo.index_info_setup;
 
-    DECLARE @u bit = (SELECT is_unique FROM $(SchemaName).index_info(N'dbo.__sstr_ixinfo_tbl', N'UX_ixinfo_code'));
+    DECLARE @u bit = (SELECT is_unique FROM $(SchemaName).index_info(N'dbo.__sstr_ixinfo_tbl', NULL, N'UX_ixinfo_code'));
     EXEC Assert.Equals @u, 1;
 
-    DECLARE @nu bit = (SELECT is_unique FROM $(SchemaName).index_info(N'dbo.__sstr_ixinfo_tbl', N'IX_ixinfo_price'));
+    DECLARE @nu bit = (SELECT is_unique FROM $(SchemaName).index_info(N'dbo.__sstr_ixinfo_tbl', NULL, N'IX_ixinfo_price'));
     EXEC Assert.Equals @nu, 0;
 
     EXEC dbo.index_info_teardown;
@@ -79,11 +79,11 @@ BEGIN
     EXEC dbo.index_info_setup;
 
     DECLARE @is_pk bit =
-        (SELECT is_primary_key FROM $(SchemaName).index_info(N'dbo.__sstr_ixinfo_tbl', N'PK___sstr_ixinfo_tbl'));
+        (SELECT is_primary_key FROM $(SchemaName).index_info(N'dbo.__sstr_ixinfo_tbl', NULL, N'PK___sstr_ixinfo_tbl'));
     EXEC Assert.Equals @is_pk, 1;
 
     DECLARE @type tinyint =
-        (SELECT [type] FROM $(SchemaName).index_info(N'dbo.__sstr_ixinfo_tbl', N'PK___sstr_ixinfo_tbl'));
+        (SELECT [type] FROM $(SchemaName).index_info(N'dbo.__sstr_ixinfo_tbl', NULL, N'PK___sstr_ixinfo_tbl'));
     EXEC Assert.Equals @type, 1;
 
     EXEC dbo.index_info_teardown;
@@ -97,22 +97,96 @@ BEGIN
     EXEC dbo.index_info_setup;
 
     DECLARE @count int =
-        (SELECT COUNT(*) FROM $(SchemaName).index_info(N'dbo.__sstr_ixinfo_tbl', N'IX_no_such'));
+        (SELECT COUNT(*) FROM $(SchemaName).index_info(N'dbo.__sstr_ixinfo_tbl', NULL, N'IX_no_such'));
     EXEC Assert.Equals @count, 0;
 
     EXEC dbo.index_info_teardown;
 END
 GO
 
--- 6. Returns all indexes when the name is NULL.
-CREATE OR ALTER PROCEDURE sstr.index_info_should_return_all_indexes_when_name_null
+-- 6. Returns all indexes when no filter is given.
+CREATE OR ALTER PROCEDURE sstr.index_info_should_return_all_indexes_when_no_filter
 AS
 BEGIN
     EXEC dbo.index_info_setup;
 
     DECLARE @count int =
-        (SELECT COUNT(*) FROM $(SchemaName).index_info(N'dbo.__sstr_ixinfo_tbl', NULL));
+        (SELECT COUNT(*) FROM $(SchemaName).index_info(N'dbo.__sstr_ixinfo_tbl', NULL, NULL));
     EXEC Assert.Equals @count, 3;   -- PK + UX + IX
+
+    EXEC dbo.index_info_teardown;
+END
+GO
+
+-- 7. Matches an index by its key columns.
+CREATE OR ALTER PROCEDURE sstr.index_info_should_match_by_columns
+AS
+BEGIN
+    EXEC dbo.index_info_setup;
+
+    DECLARE @name sysname =
+        (SELECT index_name FROM $(SchemaName).index_info(N'dbo.__sstr_ixinfo_tbl', N'["Code"]', NULL));
+    EXEC Assert.Equals @name, N'UX_ixinfo_code';
+
+    EXEC dbo.index_info_teardown;
+END
+GO
+
+-- 8. Columns matching respects the DESC direction.
+CREATE OR ALTER PROCEDURE sstr.index_info_should_respect_desc_direction
+AS
+BEGIN
+    EXEC dbo.index_info_setup;
+
+    DECLARE @name sysname =
+        (SELECT index_name FROM $(SchemaName).index_info(N'dbo.__sstr_ixinfo_tbl', N'["Price DESC"]', NULL));
+    EXEC Assert.Equals @name, N'IX_ixinfo_price';
+
+    EXEC dbo.index_info_teardown;
+END
+GO
+
+-- 9. Columns matching includes constraint-backed indexes.
+CREATE OR ALTER PROCEDURE sstr.index_info_should_include_constraint_backed_by_columns
+AS
+BEGIN
+    EXEC dbo.index_info_setup;
+
+    DECLARE @is_pk bit =
+        (SELECT is_primary_key FROM $(SchemaName).index_info(N'dbo.__sstr_ixinfo_tbl', N'["Id"]', NULL));
+    EXEC Assert.Equals @is_pk, 1;
+
+    EXEC dbo.index_info_teardown;
+END
+GO
+
+-- 10. Returns no rows when no index matches the columns.
+CREATE OR ALTER PROCEDURE sstr.index_info_should_return_empty_for_nonmatching_columns
+AS
+BEGIN
+    EXEC dbo.index_info_setup;
+
+    DECLARE @count int =
+        (SELECT COUNT(*) FROM $(SchemaName).index_info(N'dbo.__sstr_ixinfo_tbl', N'["NoSuchColumn"]', NULL));
+    EXEC Assert.Equals @count, 0;
+
+    EXEC dbo.index_info_teardown;
+END
+GO
+
+-- 11. Name + columns both apply.
+CREATE OR ALTER PROCEDURE sstr.index_info_should_combine_name_and_columns
+AS
+BEGIN
+    EXEC dbo.index_info_setup;
+
+    DECLARE @match int =
+        (SELECT COUNT(*) FROM $(SchemaName).index_info(N'dbo.__sstr_ixinfo_tbl', N'["Price DESC"]', N'IX_ixinfo_price'));
+    EXEC Assert.Equals @match, 1;
+
+    DECLARE @mismatch int =
+        (SELECT COUNT(*) FROM $(SchemaName).index_info(N'dbo.__sstr_ixinfo_tbl', N'["Code"]', N'IX_ixinfo_price'));
+    EXEC Assert.Equals @mismatch, 0;
 
     EXEC dbo.index_info_teardown;
 END

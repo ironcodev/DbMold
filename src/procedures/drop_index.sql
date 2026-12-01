@@ -117,23 +117,11 @@ BEGIN
             RETURN;
         END;
 
-        DECLARE @key_list nvarchar(max);
-
-        SELECT @key_list = STRING_AGG(
-                   QUOTENAME(e.col) + CASE WHEN b.is_desc = 1 THEN N' DESC' ELSE N'' END,
-                   N', ') WITHIN GROUP (ORDER BY CONVERT(int, k.[key]))
-        FROM OPENJSON(@spec, N'$.columns') k
-        CROSS APPLY (SELECT v = LTRIM(RTRIM(k.[value]))) a
-        CROSS APPLY (SELECT is_desc = CASE WHEN UPPER(RIGHT(a.v, 5)) = N' DESC' THEN 1 ELSE 0 END) b
-        CROSS APPLY (SELECT base = CASE WHEN b.is_desc = 1 THEN LEFT(a.v, LEN(a.v) - 5) ELSE a.v END) d
-        CROSS APPLY (SELECT col = LTRIM(RTRIM(REPLACE(REPLACE(d.base, N'[', N''), N']', N'')))) e;
-
-        -- Match b-tree indexes by their key columns (including constraint-backed).
+        -- Delegate key-column matching to index_info.
         INSERT @matched (schema_name, table_name, index_name, is_primary_key, is_unique_constraint)
         SELECT schema_name, table_name, index_name, is_primary_key, is_unique_constraint
-        FROM $(SchemaName).index_info(@table, NULL)
-        WHERE [type] IN (1, 2)
-          AND LOWER(key_columns) = LOWER(@key_list);
+        FROM $(SchemaName).index_info(@table, JSON_QUERY(@spec, N'$.columns'), NULL)
+        WHERE [type] IN (1, 2);
     END
     ELSE IF @has_name = 1 AND @has_table = 1
     BEGIN
@@ -145,7 +133,7 @@ BEGIN
 
         INSERT @matched (schema_name, table_name, index_name, is_primary_key, is_unique_constraint)
         SELECT schema_name, table_name, index_name, is_primary_key, is_unique_constraint
-        FROM $(SchemaName).index_info(@table, @name);
+        FROM $(SchemaName).index_info(@table, NULL, @name);
     END
     ELSE -- name only: search the whole database
     BEGIN

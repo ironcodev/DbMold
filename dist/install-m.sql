@@ -4331,14 +4331,23 @@ go
 -- =============================================
 -- m.index_info
 -- =============================================
--- Returns detailed information for the b-tree indexes of a table, one row
--- per index. When @index_name is supplied, at most one row is returned.
+-- Returns detailed information for the indexes of a table, one row per index.
 --
 -- Input formats for @table:
 --   'Table'                 -> dbo.Table
 --   'Schema.Table'          -> Schema.Table
 --   'Db.Schema.Table'       -> Db.Schema.Table
 --   '[sales].[My.Table]'    -> sales.[My.Table]
+--
+-- @columns (optional) is a JSON array of key columns, each optionally ending
+-- with " DESC", e.g. N'["Code","Price DESC"]'. When supplied, only indexes
+-- whose key columns match (in order) are returned.
+--
+-- @index_name (optional) is an index name. When supplied, only that index is
+-- returned.
+--
+-- When both @columns and @index_name are supplied, both filters apply. When
+-- neither is supplied, every index of the table is returned.
 --
 -- Returns (one row per index):
 --   object_id, db, schema_name, table_name,
@@ -4352,6 +4361,8 @@ go
 --
 -- Notes:
 --   - Heaps (index_id = 0) and hypothetical indexes are excluded.
+--   - Constraint-backed indexes (primary key / unique constraint) are also
+--     reported; use is_primary_key / is_unique_constraint to tell them apart.
 --   - key_columns / include_columns are QUOTENAME'd, ordered lists.
 --     Key columns carry a trailing ' DESC' marker when descending.
 --   - data_compression is NULL when the index's partitions disagree, and
@@ -4363,13 +4374,15 @@ go
 CREATE OR ALTER FUNCTION m.index_info
 (
     @table      m.object_name,
+    @columns    nvarchar(max) = NULL,
     @index_name sysname = NULL
 )
 RETURNS TABLE
 AS
 RETURN
 (
-    WITH parsed AS
+    WITH
+    parsed AS
     (
         SELECT
             p.[object_id],
@@ -4379,6 +4392,17 @@ RETURN
         FROM m.parse_table_name(@table) p
         WHERE p.[db] = DB_NAME()
           AND p.[table] IS NOT NULL
+    ),
+    spec AS
+    (
+        SELECT key_columns = STRING_AGG(
+                   QUOTENAME(e.col) + CASE WHEN b.is_desc = 1 THEN N' DESC' ELSE N'' END,
+                   N', ') WITHIN GROUP (ORDER BY CONVERT(int, k.[key]))
+        FROM OPENJSON(@columns) k
+        CROSS APPLY (SELECT v = LTRIM(RTRIM(k.[value]))) a
+        CROSS APPLY (SELECT is_desc = CASE WHEN UPPER(RIGHT(a.v, 5)) = N' DESC' THEN 1 ELSE 0 END) b
+        CROSS APPLY (SELECT base = CASE WHEN b.is_desc = 1 THEN LEFT(a.v, LEN(a.v) - 5) ELSE a.v END) d
+        CROSS APPLY (SELECT col = LTRIM(RTRIM(REPLACE(REPLACE(d.base, N'[', N''), N']', N'')))) e
     )
     SELECT
         [object_id]                     = p.[object_id],
@@ -4452,9 +4476,11 @@ RETURN
               AND ic.index_id  = i.index_id
               AND ic.is_included_column = 1
         ) inc
+        CROSS JOIN spec
     WHERE i.index_id > 0
       AND i.is_hypothetical = 0
       AND (@index_name IS NULL OR i.name = @index_name)
+      AND (@columns IS NULL OR LOWER(kc.key_columns) = LOWER(spec.key_columns))
 );
 GO
 
@@ -4466,31 +4492,37 @@ go
 -- =============================================
 -- m.index_exists
 -- =============================================
--- Returns 1 if the table has a b-tree index with the given name, 0
+-- Returns 1 if the table has an index matching the given filters, 0
 -- otherwise.
 --
 -- @table accepts the same forms as index_info/table_exists:
 --   'Table', 'Schema.Table', 'Db.Schema.Table', '[sales].[My.Table]'.
 --
--- Only current-database user tables are recognized. Constraint-backed
--- indexes (primary key / unique constraint) are also reported, because
--- they appear in sys.indexes; callers that need to distinguish them
--- should query index_info directly.
+-- @columns (optional) is a JSON array of key columns, e.g. N'["Code"]'.
+-- @index_name (optional) is an index name.
+--
+--   - @columns only   -> 1 if any index has those key columns.
+--   - @index_name only-> 1 if an index with that name exists.
+--   - both            -> 1 if an index matches BOTH filters.
+--   - neither         -> 1 if the table has at least one index.
+--
+-- Constraint-backed indexes (primary key / unique constraint) are also
+-- reported; query index_info directly to distinguish them.
 -- =============================================
 CREATE OR ALTER FUNCTION m.index_exists
 (
     @table      m.object_name,
-    @index_name sysname
+    @columns    nvarchar(max) = NULL,
+    @index_name sysname = NULL
 )
 RETURNS bit
 AS
 BEGIN
     IF m.is_empty(@table) = 1
-        OR m.is_empty(@index_name) = 1
         RETURN 0;
 
     RETURN CASE
-        WHEN EXISTS (SELECT 1 FROM m.index_info(@table, @index_name))
+        WHEN EXISTS (SELECT 1 FROM m.index_info(@table, @columns, @index_name))
             THEN 1
         ELSE 0
     END;
@@ -6562,7 +6594,7 @@ BEGIN
             data_compression,
             key_columns,
             include_columns
-        FROM m.index_info(@table, @name);
+        FROM m.index_info(@table, NULL, @name);
 
         ------------------------------------------------------------------
         -- 9. CREATE path
@@ -6843,23 +6875,11 @@ BEGIN
             RETURN;
         END;
 
-        DECLARE @key_list nvarchar(max);
-
-        SELECT @key_list = STRING_AGG(
-                   QUOTENAME(e.col) + CASE WHEN b.is_desc = 1 THEN N' DESC' ELSE N'' END,
-                   N', ') WITHIN GROUP (ORDER BY CONVERT(int, k.[key]))
-        FROM OPENJSON(@spec, N'$.columns') k
-        CROSS APPLY (SELECT v = LTRIM(RTRIM(k.[value]))) a
-        CROSS APPLY (SELECT is_desc = CASE WHEN UPPER(RIGHT(a.v, 5)) = N' DESC' THEN 1 ELSE 0 END) b
-        CROSS APPLY (SELECT base = CASE WHEN b.is_desc = 1 THEN LEFT(a.v, LEN(a.v) - 5) ELSE a.v END) d
-        CROSS APPLY (SELECT col = LTRIM(RTRIM(REPLACE(REPLACE(d.base, N'[', N''), N']', N'')))) e;
-
-        -- Match b-tree indexes by their key columns (including constraint-backed).
+        -- Delegate key-column matching to index_info.
         INSERT @matched (schema_name, table_name, index_name, is_primary_key, is_unique_constraint)
         SELECT schema_name, table_name, index_name, is_primary_key, is_unique_constraint
-        FROM m.index_info(@table, NULL)
-        WHERE [type] IN (1, 2)
-          AND LOWER(key_columns) = LOWER(@key_list);
+        FROM m.index_info(@table, JSON_QUERY(@spec, N'$.columns'), NULL)
+        WHERE [type] IN (1, 2);
     END
     ELSE IF @has_name = 1 AND @has_table = 1
     BEGIN
@@ -6871,7 +6891,7 @@ BEGIN
 
         INSERT @matched (schema_name, table_name, index_name, is_primary_key, is_unique_constraint)
         SELECT schema_name, table_name, index_name, is_primary_key, is_unique_constraint
-        FROM m.index_info(@table, @name);
+        FROM m.index_info(@table, NULL, @name);
     END
     ELSE -- name only: search the whole database
     BEGIN

@@ -383,7 +383,7 @@ BEGIN
             data_compression,
             key_columns,
             include_columns
-        FROM $(SchemaName).index_info(@table, @name);
+        FROM $(SchemaName).index_info(@table, NULL, @name);
 
         ------------------------------------------------------------------
         -- 9. CREATE path
