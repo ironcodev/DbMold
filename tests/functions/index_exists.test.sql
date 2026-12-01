@@ -161,3 +161,21 @@ BEGIN
     EXEC dbo.index_exists_teardown;
 END
 GO
+
+-- 12. Recognizes an explicit " ASC" sort token.
+CREATE OR ALTER PROCEDURE sstr.index_exists_should_recognize_explicit_asc
+AS
+BEGIN
+    EXEC dbo.index_exists_setup;
+
+    -- UX_ixex_code is ascending on Code.
+    DECLARE @code bit = $(SchemaName).index_exists(N'dbo.__sstr_ixex_tbl', N'["Code ASC"]', NULL);
+    EXEC Assert.Equals @code, 1;
+
+    -- IX_ixex_price is descending on Price, so "Price ASC" must not match it.
+    DECLARE @price bit = $(SchemaName).index_exists(N'dbo.__sstr_ixex_tbl', N'["Price ASC"]', NULL);
+    EXEC Assert.Equals @price, 0;
+
+    EXEC dbo.index_exists_teardown;
+END
+GO

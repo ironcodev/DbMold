@@ -10,8 +10,8 @@
 --   '[sales].[My.Table]'    -> sales.[My.Table]
 --
 -- @columns (optional) is a JSON array of key columns, each optionally ending
--- with " DESC", e.g. N'["Code","Price DESC"]'. When supplied, only indexes
--- whose key columns match (in order) are returned.
+-- with " ASC" or " DESC", e.g. N'["Code","Price DESC"]'. When supplied, only
+-- indexes whose key columns match (in order) are returned.
 --
 -- @index_name (optional) is an index name. When supplied, only that index is
 -- returned.
@@ -70,8 +70,21 @@ RETURN
                    N', ') WITHIN GROUP (ORDER BY CONVERT(int, k.[key]))
         FROM OPENJSON(@columns) k
         CROSS APPLY (SELECT v = LTRIM(RTRIM(k.[value]))) a
-        CROSS APPLY (SELECT is_desc = CASE WHEN UPPER(RIGHT(a.v, 5)) = N' DESC' THEN 1 ELSE 0 END) b
-        CROSS APPLY (SELECT base = CASE WHEN b.is_desc = 1 THEN LEFT(a.v, LEN(a.v) - 5) ELSE a.v END) d
+        CROSS APPLY
+        (
+            SELECT
+                is_desc = CASE WHEN UPPER(RIGHT(a.v, 5)) = N' DESC' THEN 1 ELSE 0 END,
+                is_asc  = CASE WHEN UPPER(RIGHT(a.v, 4)) = N' ASC'  THEN 1 ELSE 0 END
+        ) b
+        CROSS APPLY
+        (
+            SELECT base =
+                CASE
+                    WHEN b.is_desc = 1 THEN LEFT(a.v, LEN(a.v) - 5)
+                    WHEN b.is_asc  = 1 THEN LEFT(a.v, LEN(a.v) - 4)
+                    ELSE a.v
+                END
+        ) d
         CROSS APPLY (SELECT col = LTRIM(RTRIM(REPLACE(REPLACE(d.base, N'[', N''), N']', N'')))) e
     )
     SELECT

@@ -51,7 +51,7 @@ Only current-database user tables are recognized.
 | given      | given         | `1` if an index matches **both**.               |
 | —          | —             | `1` if the table has at least one index.        |
 
-`@columns` entries may end with `" DESC"` and must match the index key in
+`@columns` entries may end with `" ASC"` or `" DESC"` and must match the index key in
 order and direction.
 
 | Situation                          | Result |

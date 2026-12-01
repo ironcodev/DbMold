@@ -8,7 +8,7 @@
 --   {
 --     "name":      "IX_products_code",   -- optional (see default below)
 --     "table":     "products",           -- required: Tbl | Schema.Tbl | Db.Schema.Tbl
---     "columns":   [ "code" ],           -- required; each may end with " DESC"
+--     "columns":   [ "code" ],           -- required; each may end with " ASC" or " DESC"
 --     "include":   [ "price" ],          -- optional; INCLUDE columns (nonclustered only)
 --     "unique":    false,                -- optional, default false
 --     "clustered": false,                -- optional, default false
@@ -187,8 +187,21 @@ BEGIN
         is_desc = b.is_desc
     FROM OPENJSON(@spec, N'$.columns') k
     CROSS APPLY (SELECT v = LTRIM(RTRIM(k.[value]))) a
-    CROSS APPLY (SELECT is_desc = CASE WHEN UPPER(RIGHT(a.v, 5)) = N' DESC' THEN 1 ELSE 0 END) b
-    CROSS APPLY (SELECT base = CASE WHEN b.is_desc = 1 THEN LEFT(a.v, LEN(a.v) - 5) ELSE a.v END) d
+    CROSS APPLY
+    (
+        SELECT
+            is_desc = CASE WHEN UPPER(RIGHT(a.v, 5)) = N' DESC' THEN 1 ELSE 0 END,
+            is_asc  = CASE WHEN UPPER(RIGHT(a.v, 4)) = N' ASC'  THEN 1 ELSE 0 END
+    ) b
+    CROSS APPLY
+    (
+        SELECT base =
+            CASE
+                WHEN b.is_desc = 1 THEN LEFT(a.v, LEN(a.v) - 5)
+                WHEN b.is_asc  = 1 THEN LEFT(a.v, LEN(a.v) - 4)
+                ELSE a.v
+            END
+    ) d
     CROSS APPLY (SELECT col = LTRIM(RTRIM(REPLACE(REPLACE(d.base, N'[', N''), N']', N'')))) e
     INNER JOIN sys.columns c
         ON c.object_id = @table_id

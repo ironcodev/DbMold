@@ -45,7 +45,7 @@ On error, no row is returned; the procedure `THROW`s instead.
 | Property  | Type      | Required | Default | Description                                  |
 |-----------|-----------|----------|---------|----------------------------------------------|
 | `name`    | string    | yes\*    | —       | Index name.                                  |
-| `columns` | string[]  | yes\*    | —       | Key columns; each may end with `" DESC"`.    |
+| `columns` | string[]  | yes\*    | —       | Key columns; each may end with `" ASC"` or `" DESC"`. |
 | `table`   | string    | no\*\*   | —       | Table: `Tbl`, `Schema.Tbl`, or `Db.Schema.Tbl`. |
 | `dryRun`  | boolean   | no       | `false` | Generate SQL without executing it.           |
 | `forceDrop` | boolean | no       | `false` | Drop a PK/unique constraint via `DROP CONSTRAINT`. |

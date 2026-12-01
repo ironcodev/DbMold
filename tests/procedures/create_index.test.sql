@@ -360,3 +360,22 @@ BEGIN
     EXEC dbo.create_index_teardown;
 END
 GO
+
+-- 14. Recognizes an explicit " ASC" sort token.
+CREATE OR ALTER PROCEDURE sstr.create_index_should_recognize_explicit_asc
+AS
+BEGIN
+    EXEC dbo.create_index_setup;
+
+    EXEC $(SchemaName).create_index @spec = N'{
+        "name": "IX_ci_price",
+        "table": "dbo.__sstr_ci_tbl",
+        "columns": [ "Price ASC" ]
+    }';
+
+    DECLARE @exists bit = $(SchemaName).index_exists(N'dbo.__sstr_ci_tbl', NULL, N'IX_ci_price');
+    EXEC Assert.Equals @exists, 1;
+
+    EXEC dbo.create_index_teardown;
+END
+GO
