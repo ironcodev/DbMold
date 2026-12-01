@@ -75,6 +75,7 @@ procedures/drop_default.sql
 procedures/create_column.sql
 procedures/create_foreign_key.sql
 procedures/create_index.sql
+procedures/drop_index.sql
 procedures/drop_column.sql
 procedures/drop_foreign_key.sql
 procedures/drop_table.sql

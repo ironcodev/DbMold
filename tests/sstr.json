@@ -70,10 +70,10 @@
       "skip": true
     },
     "index_exists": {
-      "skip": false
+      "skip": true
     },
     "index_info": {
-      "skip": false
+      "skip": true
     },
     "is_decimal": {
       "skip": true
@@ -119,6 +119,9 @@
     },
     "drop_foreign_key": {
       "skip": true
+    },
+    "drop_index": {
+      "skip": false
     },
     "drop_table": {
       "skip": true

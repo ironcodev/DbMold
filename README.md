@@ -93,6 +93,7 @@ All objects live in the `mold` schema. Naming follows a simple rule:
 | `m.drop_column`              | Drops a column if it exists.                       |
 | `m.drop_default`             | Drops a column's default constraint if it exists.  |
 | `m.drop_foreign_key`         | Drops a foreign key if it exists.                  |
+| `m.drop_index`               | Drops an index if it exists.                        |
 
 ### Functions
 
