@@ -33,6 +33,7 @@ helpers/functions/string_compare.sql
 helpers/functions/string_equals.sql
 helpers/functions/varbinary_to_base64.sql
 helpers/functions/varbinary_to_hex.sql
+helpers/functions/pagination_info.sql
 
 helpers/procedures/str_compare.sql
 
@@ -51,11 +52,14 @@ functions/parse_column_name.sql
 functions/parse_column_list.sql
 functions/default_exists.sql
 functions/foreign_key_exists.sql
+functions/foreign_info.sql
 functions/primary_key_exists.sql
 functions/column_default.sql
 functions/column_info.sql
 functions/column_foreign_keys.sql
 functions/column_api.sql
+functions/column_type.sql
+functions/column_has_foreign_key.sql
 functions/column_type_info.sql
 functions/column_xml_info.sql
 functions/column_summary.sql
@@ -69,6 +73,7 @@ functions/index_info.sql
 functions/index_exists.sql
 functions/table_api.sql
 functions/table_summary.sql
+functions/type_info.sql
 functions/record_exists.sql
 
 procedures/create_default.sql
@@ -89,3 +94,4 @@ procedures/create_table/_create_table_validate_existing.sql
 procedures/create_table/_create_table_build_sql.sql
 procedures/create_table/_create_table_apply_columns.sql
 procedures/create_table.sql
+procedures/set_column_desc.sql
