@@ -114,6 +114,29 @@ Detailed references live in [`docs/`](docs/): [`create_table`](docs/create_table
 
 ---
 
+## Two kinds of objects
+
+DbMold is actually two libraries in one:
+
+### Schema-management API (finite, closed)
+
+Everything in [`src/functions/`](src/functions/) and [`src/procedures/`](src/procedures/)
+is about **schema management and idempotency** — create/drop/inspect tables,
+columns, primary keys, foreign keys, defaults, indexes, and so on. This set is
+deliberately **finite**: there are only so many schema object kinds.
+
+### General-purpose helpers (open, growing)
+
+Everything in [`src/helpers/`](src/helpers/) is **not** about schema management or
+idempotency. These are pure helpers that operate just on their inputs, not tables, and rows,
+They are useful in any project: `is_integer`, `is_decimal`, `is_empty`,
+`pad_left`, `pad_right`, `trim_whitespace`, `json_equals`,
+`base64_to_varbinary` / `varbinary_to_base64`, `hex_to_varbinary` /
+`varbinary_to_hex`, `pagination_info`, `str_compare`, and more. New helpers are
+welcome here; the schema-management API is closed.
+
+---
+
 ## Examples
 
 ### Add a column (idempotent)
