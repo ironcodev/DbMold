@@ -9,14 +9,14 @@ Returns whether a column exists on a user table.
 ```sql
 CREATE OR ALTER FUNCTION column_exists
 (
-    @name nvarchar(776)
+    @column $(SchemaName).object_name
 )
 RETURNS bit
 ```
 
 | Parameter | Type             | Description                                  |
 |-----------|------------------|----------------------------------------------|
-| `@name`   | `nvarchar(776)`  | Qualified column name. See "Input formats".   |
+| `@column` | `$(SchemaName).object_name`  | Qualified column name. See "Input formats".   |
 
 **Returns:** `bit` — `1` if the column exists on a user table, `0` otherwise.
 
@@ -35,7 +35,7 @@ The last dot separates the column from the object. Everything before it is treat
 
 ### Default schema
 
-If the object part has no dot, it is resolved against the **`dbo`** schema — **not** the caller's `DEFAULT_SCHEMA`.
+If the object part has no dot, it is resolved against the the caller's `DEFAULT_SCHEMA` or **`dbo`** if caller's schema is `NULL`.
 
 ### Quoted names
 
@@ -59,9 +59,9 @@ IF column_exists('sales.Products.DiscountPrice') = 1
 
 | Situation                                    | Result |
 |----------------------------------------------|--------|
-| `@name` is `NULL`                            | `0`    |
-| `@name` is empty or whitespace-only          | `0`    |
-| `@name` contains no dot                      | `0`    |
+| `@column` is `NULL`                            | `0`    |
+| `@column` is empty or whitespace-only          | `0`    |
+| `@column` contains no dot                      | `0`    |
 | Object part starts with `#`                  | `0` (temp tables are not supported) |
 | Object does not exist                        | `0`    |
 | Object is a view                             | `0`    |

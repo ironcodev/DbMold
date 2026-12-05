@@ -48,7 +48,7 @@ GO
 --   ALTER   (column present)
 --     - type       : widening, narrowing (with data check), or lateral
 --                    nvarchar<->varchar (with data and collation checks),
---                    as classified by column_type_change. Family changes
+--                    as classified by _column_type_change. Family changes
 --                    and unsupported conversions are refused.
 --     - nullable   : toggled; NULL -> NOT NULL scans existing rows first.
 --     - sparse     : toggled.
@@ -535,7 +535,7 @@ BEGIN
                         @needs_data_check = requires_data_check,
                         @needs_collation_check = requires_collation_check,
                         @reason = reason
-                    FROM $(SchemaName).column_type_change(
+                    FROM $(SchemaName)._column_type_change(
                         @from_type, @from_length, @from_precision, @from_scale,
                         @to_type,   @to_length,   @to_precision,   @to_scale
                     );

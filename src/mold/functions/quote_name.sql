@@ -10,8 +10,8 @@ as
 begin
 	RETURN
 	(
-		                QUOTENAME($(SchemaName).resolve_db(@db))
-		       + N'.' + QUOTENAME($(SchemaName).resolve_schema(@db, @schema))
+		                QUOTENAME($(SchemaName)._resolve_db(@db, @table))
+		       + N'.' + QUOTENAME($(SchemaName)._resolve_schema(@db, @schema, @table))
 		+ ISNULL(N'.' + QUOTENAME(@table), N'')
 		+ ISNULL(N'.' + QUOTENAME(@column), N'')
 	);

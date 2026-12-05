@@ -1,5 +1,5 @@
 -- =============================================
--- $(SchemaName).table_info
+-- $(SchemaName).table_columns_info
 -- =============================================
 -- Returns detailed information for every column in a table.
 --
@@ -25,7 +25,7 @@
 --     database's system catalog views.
 -- =============================================
 
-CREATE OR ALTER FUNCTION $(SchemaName).table_info
+CREATE OR ALTER FUNCTION $(SchemaName).table_columns_info
 (
     @name $(SchemaName).object_name
 )

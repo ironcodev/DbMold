@@ -45,7 +45,7 @@ GO
 
 CREATE OR ALTER FUNCTION $(SchemaName).string_length
 (
-    @type sysname,
+    @type       sysname,
     @max_length int
 )
 RETURNS int

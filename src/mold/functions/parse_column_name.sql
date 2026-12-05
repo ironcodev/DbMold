@@ -1,3 +1,4 @@
+-- Supports temp tables
 create or alter function $(SchemaName).parse_column_name
 (
 	@name $(SchemaName).object_name
@@ -9,6 +10,7 @@ returns @result table
 	[schema] 		sysname null,
 	[table] 		sysname null,
 	[column] 		sysname null,
+	[real_table]	sysname null,
 	[quoted_table]	$(SchemaName).object_name null,
 	[quoted_column]	$(SchemaName).object_name null
 )
@@ -17,10 +19,12 @@ begin
 	if $(SchemaName).is_null_or_empty(@name) = 1
 		return
 	
-	declare @db		sysname
-	declare @schema sysname
-	declare @table	sysname
-	declare @column sysname
+	declare @object_id 	int
+	declare @db			sysname
+	declare @schema 	sysname
+	declare @table		sysname
+	declare @column 	sysname
+	declare @real_table sysname
 
 	declare @part1 sysname
 	declare @part2 sysname
@@ -58,8 +62,12 @@ begin
 		set @column = @part4
 	end
 
-	set @db = $(SchemaName).resolve_db(@db)
-	set @schema = $(SchemaName).resolve_schema(@db, @schema);
+	set @object_id = $(SchemaName).object_id(@db, @schema, @table, N'U')
+	set @db = $(SchemaName)._resolve_db(@db, @table)
+	set @schema = $(SchemaName)._resolve_schema(@db, @schema, @table);
+
+	if @db = N'tempdb' and @object_id is not null
+		set @real_table = (select name from tempdb.sys.tables where object_id = @object_id)
 
 	insert into @result
 	(
@@ -68,16 +76,18 @@ begin
 		[schema],
 		[table],
 		[column],
+		[real_table],
 		[quoted_table],
 		[quoted_column]
 	)
 	values
 	(
-		$(SchemaName).object_id(@db, @schema, @table, N'U'),
+		@object_id,
 		@db,
     	@schema,
 		@table,
 		@column,
+		@real_table,
 		$(SchemaName).quote_name(@db, @schema, @table, null),
 		$(SchemaName).quote_name(@db, @schema, @table, @column)
 	)

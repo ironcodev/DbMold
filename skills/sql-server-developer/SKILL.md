@@ -5,20 +5,27 @@ description: Use when writing or reviewing T-SQL for Microsoft SQL Server. Cover
 
 # SQL Server Developer — Skill (for AI Agents)
 
-You are writing or reviewing T-SQL for Microsoft SQL Server. Apply these rules.
+You are writing or reviewing `T-SQL` for `Microsoft SQL Server`. Apply these rules.
 Assume the target version is the one stated by the project; never use features
 newer than it.
 
+## T-SQL stored procedure & function authoring
+- writing `CREATE OR ALTER PROCEDURE/FUNCTION` with proper error handling (`TRY...CATCH`, `THROW`, `RAISERROR`), `RETURN` values, and table-valued UDFs.
+
+## Metadata introspection
+querying `sys.tables`, `sys.columns`, `sys.types`, `sys.default_constraints`, `sys.foreign_keys`, `sys.foreign_key_columns`, `sys.schemas`, and `OBJECT_ID/COL_LENGTH/COLUMNPROPERTY`.
+
 ## Version gates
 
-- `JSON_*` (`OPENJSON`, `JSON_VALUE`, `JSON_QUERY`, `ISJSON`): 2016+
-- `DROP INDEX IF EXISTS`, `DROP TABLE IF EXISTS`: 2016+
+- `JSON_*` (`OPENJSON`, `JSON_VALUE`, `JSON_QUERY`, `ISJSON`): 2017+
+- `DROP INDEX IF EXISTS`, `DROP TABLE IF EXISTS`: 2017+
 - `STRING_AGG`, `STRING_ESCAPE`, `TRANSLATE`, `TRIM`: 2017+
 - `OPTIMIZE_FOR_SEQUENTIAL_KEY`: 2019+
 
 ## Idempotent DDL
 
-Make DDL safe to re-run. Pattern:
+- "check → compare → create/alter/no-op" logic;
+- Make DDL safe to re-run. example pattern:
 
 ```sql
 IF OBJECT_ID(N'dbo.Foo', N'U') IS NULL
@@ -28,6 +35,16 @@ IF OBJECT_ID(N'dbo.Foo', N'U') IS NULL
 - Check `sys.objects` / `sys.schemas` / `sys.types` before `CREATE`.
 - Wrap multi-statement changes in a transaction with `SET XACT_ABORT ON` +
   `BEGIN TRY/CATCH`; check `XACT_STATE()` before COMMIT/ROLLBACK.
+- do not rely on auto-generated names for defaults and constraints that differ per server, use a contract for naming if no name specified.
+
+## SQL Server Version Compatibility
+`SQL Server 2017+` feature matrix — `JSON` functions, `CREATE OR ALTER`, `STRING_AGG`, `TRIM`, `DROP ... IF EXISTS`. Know which features are safe for the stated minimum.
+
+### Cross-version testing
+- validating behavior on 2017, 2019, 2022 (and ideally Azure SQL / SQL Server on Linux).
+
+### Collation & case-sensitivity
+— metadata queries must work under case-sensitive collations (`Latin1_General_CS_AS`).
 
 ## Catalog views (know these)
 
@@ -53,12 +70,11 @@ IF OBJECT_ID(N'dbo.Foo', N'U') IS NULL
 
 ## Name handling
 
-- `QUOTENAME(name)` to quote an identifier; `PARSENAME(name, n)` to split a
-  dotted name (`1` object, `2` schema, `3` db, `4` server).
+- `QUOTENAME(name)` to quote an identifier;
 - `OBJECT_ID(N'db.schema.object', N'U')` returns the id or NULL.
 - Resolve unqualified names against `dbo` explicitly for portability.
 
-## JSON
+## JSON in T-SQL (SQL Server 2017+)
 
 - `JSON_VALUE(path)` = scalar; `JSON_QUERY(path)` = object/array; `OPENJSON(...)`
   = rowset.
@@ -66,6 +82,7 @@ IF OBJECT_ID(N'dbo.Foo', N'U') IS NULL
   JSON in lax mode.
 - `STRING_AGG(expr, sep) WITHIN GROUP (ORDER BY ...)` — order is significant.
 - In an inline TVF, use `OPENJSON` via `CROSS APPLY`.
+- handling nested arrays (e.g., columns array in `m.create_table`), defaults, and type coercion (`bit`, `int`).
 
 ## Dynamic SQL
 
@@ -80,7 +97,7 @@ IF OBJECT_ID(N'dbo.Foo', N'U') IS NULL
 - `sp_getapplock @LockOwner='Transaction'` to serialize concurrent helpers;
   acquire it only after a transaction is open.
 
-## UDF restrictions (important)
+## UDF restrictions
 
 - Scalar UDFs: **no `THROW`/`RAISERROR`, no side effects, no dynamic SQL, no
   temp tables** (use table variables), no non-deterministic functions without
@@ -93,9 +110,12 @@ IF OBJECT_ID(N'dbo.Foo', N'U') IS NULL
 
 - `DROP INDEX name ON schema.table` requires the table; index names are unique
   per table only.
-- You cannot `DROP INDEX` a PK or unique-constraint backing index — use
+- You cannot `DROP INDEX` a PK or `unique-constraint` backing index — use
   `ALTER TABLE ... DROP CONSTRAINT`.
 - Cross-database foreign keys are not supported.
 - String comparisons follow the database collation (often case-insensitive).
 - Dropping a table removes its own indexes/constraints; incoming FKs on other
   tables must be dropped first.
+
+## Permissions & security
+- `CREATE PROCEDURE`, `CREATE FUNCTION`, `ALTER`, `EXECUTE`; avoiding SQL injection via whitelisting identifier characters before `QUOTENAME`.

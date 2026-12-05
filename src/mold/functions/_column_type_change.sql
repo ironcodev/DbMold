@@ -1,5 +1,5 @@
 -- =============================================
--- $(SchemaName).column_type_change
+-- $(SchemaName)._column_type_change
 -- =============================================
 -- Classifies a proposed type change and reports what, if anything, must be
 -- verified before ALTER COLUMN can run.
@@ -31,7 +31,7 @@
 --   - The function only classifies; it does not query data. The caller performs
 --     the data and collation checks named by the returned flags.
 -- =============================================
-CREATE OR ALTER FUNCTION $(SchemaName).column_type_change
+CREATE OR ALTER FUNCTION $(SchemaName)._column_type_change
 (
     @from_type      sysname,
     @from_length    int,

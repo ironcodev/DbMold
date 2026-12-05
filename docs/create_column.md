@@ -77,7 +77,7 @@ trailing `?` marks the column nullable (`varchar(100)?`).
   `ALTER TABLE`.
 - **Column present** — converges supported type changes, nullability, sparse
   settings, and a supplied default:
-  - Type changes are classified by `column_type_change`; unsupported family
+  - Type changes are classified by `_column_type_change`; unsupported family
     changes/conversions are refused. Narrowing and `NULL` → `NOT NULL` changes
     check existing data.
   - A default is added/replaced only when `default` is supplied; an omitted

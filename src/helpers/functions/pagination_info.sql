@@ -1,24 +1,29 @@
 create or alter function $(SchemaName).pagination_info
 (
 	@page			int,
-	@page_size		int
+	@page_size		int,
+	@record_count	int,
+	@pages_length	int
 )
 returns @result
 table
 (
-	[page]			int,
-	[page_size]		int,
-	[record_count]	int,
-	[page_count]	int,
-	[from]			int,
-	[to]			int
+	[page]			int not null default(0),
+	[page_size]		int not null default(0),
+	[record_count]	int not null default(0),
+	[page_count]	int not null default(0),
+	[from_page]		int not null default(0),
+	[to_page]		int not null default(0),
+	[from_row]		int not null default(0),
+	[to_row]		int not null default(0)
 )
 as
 begin
-	declare @record_count	int
 	declare @page_count		int
-	declare @from			int
-	declare @to				int
+	declare @from_page		int
+	declare @to_page		int
+	declare @from_row		int
+	declare @to_row			int
 
 	set @page			= isnull(@page, 1)
 	set @page_size		= isnull(@page_size, 10)
@@ -41,16 +46,19 @@ begin
 	if @page > @page_count
 		set @page = @page_count
 
-	set @from = (@page - 1) * @page_size + 1
-	set @to = @from + @page_size - 1
+	set @from_row = (@page - 1) * @page_size + 1
+	set @to_row = @from_page + @page_size - 1
+
+	set @from_page = @page
+	set @to_page = @page + @pages_length
 
 	insert into @result
 	(
-		[page], [page_size], [record_count], [page_count], [from], [to]
+		[page], [page_size], [record_count], [page_count], [from_page], [to_page], [from_row], [to_row]
 	)
 	values
 	(
-		@page, @page_size, @record_count, @page_count, @from, @to
+		@page, @page_size, @record_count, @page_count, @from_page, @to_page, @from_row, @to_row
 	)
 
 	return

@@ -16,7 +16,7 @@
     "column_foreign_keys": {
       "skip": true
     },
-    "table_info": {
+    "table_columns_info": {
       "skip": true
     },
     "default_exists": {
@@ -59,7 +59,7 @@
     "table_dependencies": {
       "skip": true
     },
-    "column_type_change": {
+    "_column_type_change": {
       "logExecution": true,
       "skip": true
     },

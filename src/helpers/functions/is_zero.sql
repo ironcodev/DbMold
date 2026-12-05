@@ -1,4 +1,4 @@
-create or alter function $(SchemaName).is_decimal_zero
+create or alter function $(SchemaName).is_zero
 (
     @x varchar(50)
 )

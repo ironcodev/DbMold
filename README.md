@@ -1,16 +1,108 @@
-# DbMold
+# `DbMold`
 
-> **Mold your SQL Server schema — idempotent, forward-only, dependency-free.**
+> **Mold your SQL Server database schema — in json, easy, dependency-free and idempotent.**
 
-DbMold is a tiny set of T-SQL stored procedures and functions that make
-schema changes **safe to run multiple times**. No external tools, no
-libraries, no SQLCLR — just `EXEC m.create_column @spec = N'{...}'`.
+`DbMold` is a package containing helper `T-SQL` stored procedures and functions that 
+comes in handy in tackling SQL Server databases and makes development easier.
 
-It is designed for database developers who write deployment scripts and
-want to stop re-implementing the same "does this object exist? does it have
-the right definition? should I create or alter it?" logic over and over.
+## Features
+
+- **Dependency-free**: pure T-SQL, no CLR, no external library.
+- **Declarative vs. imperative**: sits between raw DDL and full migration engines (`Flyway`/`Liquibase`/`EF`).
+- **JSON specs**: one JSON string `@spec` parameter per procedure/udf, easy to call in `.sql` script or from any programming language.
+- **up/down agnostic**: can be used in any update script in either direction, **up** (updating) or **down** (downgrading).
+- **Idempotent**: safe to run repeatedly; no-op when nothing changes.
+- **CI/CD friendly**: drop the scripts into any deployment pipeline.
+- **Safe**: all identifiers are validated and quoted with `QUOTENAME` before being concatenated into dynamic SQL.
+
+## Two sets of API
+
+`DbMold` is actually two libraries in one and contains two sets of api:
+
+### Schema-management API (finite, closed)
+**Source**: [`./src/mold`](src/mold/)
+
+A closed set of helpers that focus on **schema management** and make this job both **easy** and **idempotent** (**safe to run multiple times**).
+
+These helpers usually are suitable for migration scripts, come in handy for DBAs.
+
+> Helpers whose name starts with underline are meant for internal operations performed by other top-level helpers.
+They should not be assumed as `DbMold` api.
+
+### General-purpose helpers (open, growing)
+**Source**: [`./src/helpers`](src/helpers/)
+General-purpose procedures/functions that operate just on their inputs, not tables, and rows.
+
+They are useful in any project and can be used in back-end codes, other stored procedures, functions,
+views, etc. They come in handy for developers.
+
+Examples: `is_decimal`, `is_empty`, `pad_left`, `pad_right`, `trim_whitespace`, `json_equals`,
+`base64`/`hex` from/to `varbinary` conversion, `pagination_info`, `str_compare`, and more.
+
+The list is open and growing. So, new helpers are welcomed and can be added in the future.
 
 ---
+
+## What `DbMold` is *not*
+- It is **not** a migration tool to handle databse update/downgrade. It does not track versions, order
+  scripts, or compute a plan. Use your own changeset tool for that.
+- It is **not** a replacement for `Flyway`, `Liquibase`, or `EF Migrations`.
+Those tools manage *when* and *in what order* migrations run; DbMold
+  makes each *individual* migration idempotent and safe.
+- It is **not** an audit tool that logs database schema changes.
+- It is **not** a database maintenance, backup or rollback tool.
+- It is **not** a tester or test runner that tests other stored procedures or functions.
+- It is **not** a database tuning tool, detecting and resolving performance issues.
+- It is **not** a data manipulation tool handling batch or bulk insert/update/delete operations.
+- It is **not** a database design tool that helps in designing tables and satisfying business requirements.
+- It is **not** a sp-template engine or tool that helps in writing stored procedures, functions, views, etc.
+- It is **not** a data-science, business-intelligence or data search tool.
+
+Most of the above items are `high-level` jobs/tools/requirements.
+
+`DbMold` is in general a `Mid-level` tool that is aimed to make low-level `T-SQL` scripting easier.
+
+`DbMold` is not designed to be used for a specific usage. It is a handy set of helpers that can be used by
+any sql server developer, anywhere for any usage or requirement.
+
+## Target and Requirements
+- SQL Server 2017 or later;
+  `OPTIMIZE_FOR_SEQUENTIAL_KEY` requires 2019+.
+
+> `DbMold` schema management helpers generally work only
+on current database. No `cross-database` schema operation is supported.
+
+## Installation
+
+There are two ways to install `DbMold` on a database:
+
+- Manual
+- Through CLI
+
+### **Manual**
+
+`DbMold` ships with two install scripts:
+
+- `dist/install-mold.sql` — creates the `mold` schema (descriptive name).
+- `dist/install-m.sql` — creates the `m` schema (shorthand for `mold`,
+  the first letter of the project name).
+
+Both expose the same API; only the schema name differs. Pick the one
+that fits your preferences:
+
+- Use `mold` if you value readability and brand recognition.
+- Use `m` if you prefer a short, memorable prefix — especially useful
+  when the package is used heavily and every keystroke counts.
+
+> In `DbMold` documentation and examples, we used the shorter `m` schema.
+
+Run the script on your database. The helpers will be created.
+
+> The `install` scripts are also idempotent. It doesn't matter how many times you run them.
+They drop existing procedures/functions (if already existed) and create them again.
+
+### Through CLI
+You can also use the cli `dbmold` tool that prompts you a database connection, connects to it and installs the scripts onto it. Refer to [CLI reference](docs/cli-reference.md) for more information.
 
 ## Why?
 
@@ -25,10 +117,10 @@ painful. To "just add a column", you must:
 5. Build the right `ALTER` statement.
 6. Wrap everything in error handling.
 
-DbMold collapses all of this into a single call:
+`DbMold` collapses all of this into a single call:
 
 ```sql
-EXEC m.create_column @spec = N'{
+EXEC m.create_column N'{
   "table": "sales.Products",
   "name": "DiscountPrice",
   "type": "int",
@@ -38,74 +130,157 @@ EXEC m.create_column @spec = N'{
 ```
 
 Run it once, run it a hundred times — the result is the same, and you never
-get an error because "the column already exists".
+get a "the column already exists" error.
 
 ---
 
-## Installation
+## Specification
+### Categories
+`DbMold`'s schema management helpers mainly fall into 5 categories:
 
-DbMold ships with two install scripts:
+| Category | Description | Example |
+|----------|-------------|---------|
+| **Creat/Alter:** | create/update/sync an object | `create_table`, `create_column`, `create_default`, etc. |
+| **Existence Check:** | check object existence |  `table_exists`, `column_exists`, `default_exists`, etc. |
+| **Getting information:** | getting information for an object |  `column_info`, `table_columns_info`, `index_info`, etc. |
+| **Dropping objects:** | drop an object |  `drop_table`, `drop_column`, `drop_default`, `drop_index`, etc. |
+| **Parsing:** | parse a string |  `parse_table_name`, `parse_column_name`, `parse_type`, etc. |
 
-- `dist/install-mold.sql` — creates the `mold` schema (descriptive name).
-- `dist/install-m.sql` — creates the `m` schema (shorthand for `mold`,
-  the first letter of the project name).
+### Target objects
+schema helpers in `DbMold` work mainly on the following objects:
 
-Both expose the same API; only the schema name differs. Pick the one
-that fits your preferences:
+- `tables`
+- `columns`
+- `constraints`
+  - `default`
+  - `check`
+  - `unique`
+- `foreign keys`
+- `primary keys`
+- `indexes`
+- `types`
+- `sequences`
 
-- Use `mold` if you value readability and brand recognition.
-- Use `m` if you prefer a short, memorable prefix — especially useful
-  when the package is used heavily and every keystroke counts.
+### Naming
+`DbMold` follows `snake-case` in naming (procedures, functions, columns of returned tables in TVF functions, etc.).
 
-> In this document, we used the shorter `m` schema in the examples provided.
+### Source-code
+`DbMold` uses `lower-case` for reserved keywords such as `select`, `from`, `create`, `alter`
+instead of `SELECT`, `FROM`, `CREATE`, `ALTER`. This is just a matter of preference, does not have any effect
+on the functionality of provided api. This choice had no reason but less pressing keys on keyboard (`s` requires pressing
+just `s` whereas `S` requires pressing `s` and a `shift` key).
 
-- You can also use the cli `dbmold` tool to install `DbMold API` into your database of choice. Refer to [CLI reference](#cli-reference) for more information.
+## API Reference (schema-management)
 
-## Features
+Naming of schmema management procedures/functions follows a simple rule:
 
-- **Idempotent**: safe to run repeatedly; no-op when nothing changes.
-- **Forward-only**: no `down` scripts. Fix forward with a new migration.
-- **Dependency-free**: pure T-SQL, no CLR, no external library.
-- **CI/CD friendly**: drop the scripts into any deployment pipeline.
-- **JSON specs**: one parameter per procedure, easy to build from any language.
-- **Safe**: all identifiers are validated and quoted with `QUOTENAME`.
+| Helper type     | Pattern          | Example(s)                            |
+|-----------------|------------------|---------------------------------------|
+| Procedure (SP)  | `verb_noun`      | `create_column`, `create_table`, `create_foreign_key` |
+| Function (UDF)  | `noun_verb`      | `column_exists`, `column_default`, `table_exists` |
 
-## API
+### Procedures
+#### Create/Alter
+| Name                       | Purpose                                           |
+|----------------------------|---------------------------------------------------|
+| `create_table`             | Creates/Updates a table's columns, primary key and filegroups. |
+| `create_column`            | Creates/Updates a column (type, nullability, default, etc.). |
+| `create_default`           | Creates/Updates a default constraint.              |
+| `create_foreign_key`       | Creates/Updates a foreign key.                     |
+| `create_index`             | Creates/Updates an index.                          |
 
-All objects live in the `mold` schema. Naming follows a simple rule:
-
-| Kind            | Pattern          | Example                  |
-|-----------------|------------------|--------------------------|
-| Procedure       | `verb_noun`      | `m.create_column`     |
-| Predicate (UDF) | `noun_verb`      | `m.column_exists`     |
-| Getter (UDF)    | `verb_noun`      | `m.column_default`   |
-
-### Procedures (idempotent)
-
-| Object                          | Purpose                                           |
-|---------------------------------|---------------------------------------------------|
-| `m.create_table`             | Creates or syncs a table with its columns.          |
-| `m.create_column`            | Creates or syncs a column (type, nullability, default). |
-| `m.create_default`           | Creates or syncs a default constraint.              |
-| `m.create_foreign_key`       | Creates or syncs a foreign key.                     |
-| `m.create_index`             | Creates or syncs an index.                          |
-| `m.drop_table`               | Drops a table if it exists.                        |
-| `m.drop_column`              | Drops a column if it exists.                       |
-| `m.drop_default`             | Drops a column's default constraint if it exists.  |
-| `m.drop_foreign_key`         | Drops a foreign key if it exists.                  |
-| `m.drop_index`               | Drops an index if it exists.                        |
+#### Drop
+| Name                       | Purpose                                           |
+|----------------------------|---------------------------------------------------|
+| `drop_table`               | Drops a table if it exists.                        |
+| `drop_column`              | Drops a column if it exists.                       |
+| `drop_default`             | Drops a column's default constraint if it exists.  |
+| `drop_foreign_key`         | Drops a foreign key if it exists.                  |
+| `drop_index`               | Drops an index if it exists.                        |
 
 ### Functions
+#### Existence check
+| Name                 | Returns | Purpose                            |
+|----------------------|---------|------------------------------------|
+| `table_exists`       | `bit`   | Does the given table (or temp table) exist? |
+| `column_exists`      | `bit`   | Does the given column exist?             |
+| `default_exists`     | `bit`   | Does the given column have this default? |
+| `index_exists`       | `bit`   | Does the given index exist?    |
+| `foreign_key_exists` | `bit`   | Does the given foreign key exist?    |
+| `primary_key_exists` | `bit`   | Does the given primary key exist?    |
+| `record_exists`      | `bit`   | Does the given record exist?    |
 
-| Object                          | Returns | Purpose                            |
-|---------------------------------|---------|------------------------------------|
-| `m.table_exists`             | `bit`   | Does the table (or temp table) exist? |
-| `m.column_exists`            | `bit`   | Does the column exist?             |
-| `m.default_exists`           | `bit`   | Does the column have this default? |
-| `m.column_default`           | `nvarchar(max)` | Current default of a column. |
-| `m.column_info`              | `table` | Type, nullability, default, etc.   |
-| `m.index_exists`             | `bit`   | Does the table have this index?    |
-| `m.index_info`               | `table` | Index definition and options.      |
+#### Getting information
+| Name                    | Returns | Purpose                            |
+|-------------------------|---------|------------------------------------|
+| `column_info`           | `table` | returns detailed information of a column (its type, nullability, length, identity, default, computed info, parent/reference column, etc.).   |
+| `column_summary`        | `table` | returns summarized information of a column.   |
+| `column_type_info`      | `table` | returns type information of a column.   |
+| `column_xml_info`       | `table` | returns xml information of a column if its type is `xml`.   |
+| `table_columns_info`    | `table` | returns detailed information of columns of a table.      |
+| `table_columns_summary` | `table` | returns summarized information of columns of a table.      |
+| `index_info`            | `table` | returns definition and options of an index.      |
+| `type_info`             | `table` | returns detailed information of a given type, e.g. `varchar(100)`, `int`, `decimal(10, 3)` , `time(2)`, etc..   |
+
+##### Column api
+| Name                       | Returns | Purpose                            |
+|----------------------------|---------|------------------------------------|
+| `is_nullable` | `bit` | returns `true` if given column is nullable, otherwise `false`. |
+| `is_identity` | `bit` | returns `true` if given column is identity, otherwise `false`. |
+| `is_sparse` | `bit` | returns `true` if given column is sparse. , otherwise `false` |
+| `is_computed` | `bit` | returns `true` if given column is computed, otherwise `false`. |
+| `is_filestream` | `bit` | returns `true` if given column is filestream, otherwise `false`. |
+| `is_xml` | `bit` | returns `true` if given column is xml, otherwise `false`. |
+| `is_rowguidcol` | `bit` | returns `true` if given column is `rowguid`, otherwise `false`. |
+| `is_primary_key` | `bit` | returns `true` if given column is `primary key` or participates in a composite `primary key`, otherwise `false`. |
+| `is_foreign_key` | `bit` | returns `true` if given column is `foreign key` or participates in a composite `foreign key`, otherwise `false`. |
+| `column_parent` | `nvarchar(max)` | returns given column's parent/referenced column if the column participates in a `foreign key` relation |
+| `column_typename` | `sysname` | returns type name of a column excluding its length, e.g. `varchar`, `time`, `decimal`. |
+| `column_type` | `nvarchar(517)` | returns user-friendly type name of a column, including its length/size, e.g. `varchar(10)`, `decimal(10,3)`, etc. |
+| `column_collation` | `sysname` | returns collation of a column. |
+| `column_desc` | `nvarchar(max)` | returns description of a column. |
+| `column_scale` | `tinyint` | returns `scale` of a column. |
+| `column_precision` | `tinyint` | returns `precision` of a column. |
+| `column_max_length` | `int` | returns `max_length` of a column. |
+| `column_length` | `int` | returns high-level `length` of a column: `nvarchar` => (`max_length` / 2); `text`,`ntext`,`max` => -1; other non-string types => 0. |
+| `column_formula` | `nvarchar(max)` | returns computed definition of a column. |
+| `column_fk_name` | `nvarchar(max)` | returns foreign key name(s) - comma-separated- of a column if it participates in a `foreign key` relationship. |
+| `column_pk_name` | `sysname` | returns primary key name of a column if it participates in a `primary key` |
+| `column_default` | `nvarchar(max)` | returns default value of a column. |
+| `column_dependencies` | `table` | returns all dependencies a column as a table (`dependency`, `type`). |
+| `column_foreign_keys` | `table` | returns list of `incoming` and/or `outgoing` foreign keys of a column. |
+| `column_has_foreign_key` | `bit` | returns `true` if column participates in a foreign key relationship, otherwise `false`. |
+
+##### Table api
+| Name                       | Returns | Purpose                            |
+|----------------------------|---------|------------------------------------|
+| `has_incoming_foreign_key` | `bit` | returns `true` if given table has at list one `incoming` foreign key, otherwise `false` |
+| `has_outgoing_foreign_key` | `bit` | returns `true` if given table has at list one `outgoing` foreign key, otherwise `false` |
+| `has_primary_key` | `bit` | returns `true` if given table has a `primary key`, otherwise `false` |
+| `has_identity` | `bit` | returns `true` if given table has an identity column, otherwise `false` |
+| `has_filestream` | `bit` | returns `true` if given table has a `filestream` column, otherwise `false` |
+| `has_xml` | `bit` | returns `true` if given table has a `xml` column, otherwise `false` |
+| `has_computed_columns` | `bit` | returns `true` if given table has a computed column, otherwise `false` |
+| `has_sparse_columns` | `bit` | returns `true` if given table has a sparse column, otherwise `false` |
+| `has_persisted_columns` | `bit` | returns `true` if given table has a persisted computed column, otherwise `false` |
+| `has_column_of_type` | `bit` | returns `true` if given table has a column of given type, otherwise `false` |
+
+#### Parsing
+| Name                         | Returns | Purpose                            |
+|------------------------------|---------|------------------------------------|
+| `parse_type`         | `table` | Parses given type and returns its detailed information, e.g. `parse_type('decimal(10,3)')`, `parse_type('varchar(max)')`, `parse_type('datetime2(7)')`.   |
+| `parse_column_name`  | `table` | returns detailed `db/schema/table/column` info for a given column (supports single column only).  |
+| `parse_column_list`  | `table` | returns detailed `db/schema/table/column` info for a given column in the format `MyTable(Col1, Col2)` or `MyTable.MyCol`. |
+| `parse_table_name`   | `table` | returns detailed `db/schema/table` info for a given table name. |
+
+#### Other
+| Name                         | Returns | Purpose                            |
+|------------------------------|---------|------------------------------------|
+| `object_id`           | `int` | returns `object_id` of an object based on separated argumentes (`@db`, `@schema`, `@name` and `@type`). |
+| `column_default`           | `nvarchar(max)` | Current default of a column. |
+| `quote_name`           | `$(SchemaName).object_name` | returns final `quoted` name based on given separated `db/schema/table/column` arguments. |
+| `string_length`       | `int` | returns final length of a string type based on its name and max_length. for example `string_length('nvarchar', 100)` returns `50` since `nvarchar` is unocide and final length of the string will be `50`. It does reverse of what `string_max_length` performs. |
+| `string_max_length`   | `int` | returns `max_length` of a string type based on its name and given length. for example  `string_max_length('nvarchar', 10)` returns `20`, since `nvarchar` is unicode. It does reverse of what `string_length` performs. |
 
 Detailed references live in [`docs/`](docs/): [`create_table`](docs/create_table.md),
 [`create_column`](docs/create_column.md), [`create_foreign_key`](docs/create_foreign_key.md),
@@ -114,106 +289,46 @@ Detailed references live in [`docs/`](docs/): [`create_table`](docs/create_table
 
 ---
 
-## Two kinds of objects
+## API Reference (general-purpose)
 
-DbMold is actually two libraries in one:
+The general-purpose non-schema management helpers follow no conventions in their naming but `snake-case`.
 
-### Schema-management API (finite, closed)
-
-Everything in [`src/functions/`](src/functions/) and [`src/procedures/`](src/procedures/)
-is about **schema management and idempotency** — create/drop/inspect tables,
-columns, primary keys, foreign keys, defaults, indexes, and so on. This set is
-deliberately **finite**: there are only so many schema object kinds.
-
-### General-purpose helpers (open, growing)
-
-Everything in [`src/helpers/`](src/helpers/) is **not** about schema management or
-idempotency. These are pure helpers that operate just on their inputs, not tables, and rows,
-They are useful in any project: `is_integer`, `is_decimal`, `is_empty`,
-`pad_left`, `pad_right`, `trim_whitespace`, `json_equals`,
-`base64_to_varbinary` / `varbinary_to_base64`, `hex_to_varbinary` /
-`varbinary_to_hex`, `pagination_info`, `str_compare`, and more. New helpers are
-welcome here; the schema-management API is closed.
-
----
-
-## Examples
-
-### Add a column (idempotent)
-
-```sql
-EXEC m.create_column @spec = N'{
-  "table": "sales.Products",
-  "name": "DiscountPrice",
-  "type": "int",
-  "nullable": true,
-  "default": "0"
-}';
-```
-
-You don't need to specify all props. `nullable` defaults to `false` (`NOT NULL`)
-unless the type carries a `?` marker, and an omitted `default` is left untouched.
-
-
-```sql
-EXEC m.create_column @spec = N'{
-  "table": "sales.Products",
-  "name": "AltDesc",
-  "type": "nvarchar(300)"
-}';
-```
-
-### Create a table
-
-```sql
-EXEC m.create_table @spec = N'{
-  "name": "sales.Docs",
-  "columns": [
-    { "name": "Id", "type": "int", "identity": { "seed": 1, "increment": 1 } },
-    { "name": "Body", "type": "nvarchar(max)", "nullable": true }
-  ],
-  "primaryKey": "Id"
-}';
-```
-
-> See [`create_table`](docs/create_table.md) for the full specification:
-> the three `primaryKey` forms, `filegroups`, and all column attributes.
-
-### Create a foreign key
-
-```sql
-EXEC m.create_foreign_key @spec = N'{
-  "child":      "sales.OrderDetails.OrderId",
-  "parent":     "sales.Orders.Id",
-  "deleteRule": "cascade",
-  "updateRule": "cascade"
-}';
-```
-
-### Check existence
-
-```sql
-IF m.table_exists('sales.Products') = 1
-    PRINT 'Table exists.';
-
-IF m.column_exists('sales.Products.IsShipped') = 1
-    PRINT 'Column exists.';
-```
-
-### Drop (idempotent)
-
-```sql
-EXEC m.drop_column @spec = N'{ "name": "sales.Products.IsShipped" }';
-EXEC m.drop_table  'tmp1';
-```
-
----
+| Name                       | Returns | Purpose                                           |
+|----------------------------|---------|------------------------------------------|
+| `base64_to_varbinary` | `varbinary(max)` | converts given `based64` string into byte array |
+| `hex_to_varbinary` | `bit` | converts given `hex` string into byte array |
+| `is_decimal` | `bit` | returns `true` if given argument contains a decimal number, otherwise `false` |
+| `is_zero` | `bit` | returns `true` if given argument contains zero number (either  as integer or decimal), otherwise `false` |
+| `is_empty` | `bit` | returns `true` if given argument if `NULL`, zero-length string or whitespace only string, otherwise `false` |
+| `is_integer` | `bit` | returns `true` if given argument contains an `integer` number, otherwise `false` |
+| `is_null_or_empty` | `bit` | returns `true` if given argument if `NULL` or zero-length string, otherwise `false` |
+| `is_null_or_whitespace` | `bit` | returns `true` if given argument if `NULL`, zero-length string or whitespace only string, otherwise `false` (same as `is_empty`) |
+| `is_whitespace` | `bit` | returns `true` if given value consists of only whitesapce characters, otherwise `false` |
+| `json_array_equals` | `bit` | returns `true` if the two json array strings are equal, otherwise `false` |
+| `json_object_equals` | `bit` | returns `true` if the two json object strings are equal, otherwise `false` |
+| `json_equals` | `bit` | returns `true` if the two json values are equal, otherwise `false` |
+| `list_equals` | `bit` | returns `true` the two comma-separated list of items are equal, otherwise `false` |
+| `pad_left` | `nvarchar(max)` | pads more characters to the left side of a string value if its length is less than given size |
+| `pad_right` | `nvarchar(max)` | pads more characters to the right side of a string value if its length is less than given size |
+| `pagination_info` | `table` | based on a `page`, `page_size`, `record_count` value, validates the arguments and returns back a table containing information useful for pagination, including `page_count`, `from_row`, `to_row` |
+| `quote` | `nvarchar(max)` | encloses a string with quotation characters if required |
+| `shift_left` | `bigint` | shifts given integer value by given number of bits to left |
+| `shift_right` | `bigint` | shifts given integer value by given number of bits to right |
+| `string_compare` | `smallint` | compares two strings in either `case-insensitive` or `case-sensitive` way (based on the requested casing) and returns `1`, `0` or `-1` based on the result. |
+| `string_equals` | `bit` | checks equality of two strings in either `case-sensitive` or `case-insaensitive` way (based on waht requested) |
+| `trim_both` | `nvarchar(max)` | trimms all characters from both sides of a string |
+| `trim_invisible_characters` | `nvarchar(max)` | trimms invisible characters in a string |
+| `trim_left` | `nvarchar(max)` | trimms given characters from the left side of a string|
+| `trim_right` | `nvarchar(max)` | trimms given characters from the right side of a string |
+| `trim_trailing_zeros` | `nvarchar(max)` | trimms traling zeros from the right side of  a string |
+| `trim_whitespace` | `nvarchar(max)` | trims all whitespace characters from both sides of a string (trimms any types of whitespace characters, unicode, non-unicode, compared to SQL Server's own `TRIM` function that only supports non-unicode characters getting trimmed ) |
+| `varbinary_to_base64` | `nvarchar(max)` | converts a byte array (`varbinary`) to base64 string |
+| `varbinary_to_hex` | `nvarchar(max)` | converts a byte array (`varbinary`) to hex string |
 
 ## Testing
-
-Tests use [sstr](https://www.npmjs.com/package/sql-server-test-runner)
-(`sql-server-test-runner`), a small T-SQL unit-test runner. Each object has a
-matching `tests/**/*.test.sql` whose test procedures live in the `sstr` schema.
+`DbMold` uses [sql-server-test-runner](https://www.npmjs.com/package/sql-server-test-runner) for unit testing its
+procedures/functions, a small T-SQL unit-test runner. Each object has a
+matching `tests/**/*.test.sql` whose test procedures live in the `sstr` schema. All unit tests are located in `./tests` folder.
 
 ```bash
 npm run build      # regenerate dist/ from src/
@@ -237,187 +352,68 @@ sstr run -c sstr.config.m.json
 
 ---
 
-## Design principles
+## Examples
 
-1. **Idempotency over cleverness.** Every procedure is a no-op when the
-   target already matches the spec. No errors, no side effects.
-2. **Forward-only.** DbMold does not ship `down` scripts. If a migration
-   was wrong, write a new one. This mirrors how mature teams run
-   production databases.
-3. **No SQLCLR, no external tools.** Everything is T-SQL, deployable into
-   any SQL Server instance, including locked-down ones.
-4. **Safe dynamic SQL.** All identifiers are validated against a whitelist
-   and quoted with `QUOTENAME` before being concatenated into dynamic SQL.
-5. **One parameter per procedure.** A single `@spec` JSON parameter keeps
-   the API stable and makes it easy to build calls from C#, Python, or
-   any CI/CD tool.
+### Add/Update a column to a table
 
----
-
-## What DbMold is *not*
-
-- It is **not** a migration engine. It does not track versions, order
-  scripts, or compute a plan. Use your own changeset tool for that.
-- It is **not** a replacement for Flyway, Liquibase, or EF Migrations.
-  Those tools manage *when* and *in what order* migrations run; DbMold
-  makes each *individual* migration idempotent and safe.
-- It is **not** a backup or rollback tool. See "Rollback" below.
-
----
-
-## Rollback
-
-DbMold is **forward-only** by design. We do not provide `down` scripts,
-and we recommend you don't write them either:
-
-- `down` scripts are rarely tested and often broken.
-- `down` cannot restore data that a `up` migration has deleted or transformed.
-- Running `down` in production is riskier than the original migration.
-
-If a deployment goes wrong, fix forward: write a new migration that
-compensates. For local development, drop and recreate the database —
-it's faster and safer than a `down` script.
-
-For production, take a snapshot or backup **before** deploying. That is
-your real rollback.
-
----
-
-## Requirements
-
-- SQL Server 2019 or later (`STRING_AGG` requires 2017+;
-  `OPTIMIZE_FOR_SEQUENTIAL_KEY` requires 2019+).
-- No CLR, no external assemblies, no special permissions beyond
-  `CREATE PROCEDURE`, `CREATE FUNCTION`, `ALTER`, and `EXECUTE`.
-
----
-
-
-## CLI Reference
-
-DbMold ships with an optional CLI that installs one or both schemas
-directly into your database:
-
-```bash
-npx dbmold install
+```sql
+EXEC m.create_column @spec = N'{
+  "table": "sales.Products",
+  "name": "DiscountPrice",
+  "type": "int?",
+  "default": "0"
+}';
 ```
 
-### Commands
+You don't need to specify all props. While there is a `nullable` prop that defaults to `false` (`NOT NULL`),
+when the `type` prop ends in `?` marker, it means the columns should be assumed `nullable`. Also, an omitted `default` prop means column's `default` should be left untouched if column already exists.
 
-| Command   | Description                                              |
-|-----------|----------------------------------------------------------|
-| `install` | Install one or both schemas into the target database.    |
-| `connect` | Test the connection to the target database.              |
-| `help`    | Show help.                                               |
+> See [`create_column`](docs/create_column.md) for the full specification:
 
-### Options
+### Create a table
 
-| Flag                     | Description                                              |
-|--------------------------|----------------------------------------------------------|
-| `-c`, `--config <path>`  | Use the specified config file (default: `dbmold.config.json`). |
-| `-e`, `--env <name>`     | Merge `dbmold.config.<name>.json` over the base config. Defaults to `DBMOLD_ENV` if set. |
-| `-v`, `--version`        | Print the version number and exit.                       |
-| `-?`, `/?`               | Show help and exit.                                      |
-
-### Configuration
-
-By default, DbMold looks for `dbmold.config.json` in the current
-directory. If not found, it prompts for connection details.
-
-You can point to a different file explicitly:
-
-```bash
-npx dbmold install -c myconfig.json
-npx dbmold connect --config=./envs/prod.json
+```sql
+EXEC m.create_table @spec = N'{
+  "name": "sales.Docs",
+  "columns": [
+    { "name": "Id", "type": "int", "identity": { "seed": 1, "increment": 1 } },
+    { "name": "Body", "type": "nvarchar(max)?" }
+  ],
+  "primaryKey": "Id"
+}';
 ```
 
-> **Note**: When `-c` / `--config` is provided, DbMold **requires** the
-> file to exist. It does not fall back to prompts. This makes the
-> behavior predictable in scripts and CI.
+> See [`create_table`](docs/create_table.md) for the full specification.
 
-In the prompt (or config file), choose which schema(s) to install:
+### Create a foreign key
 
-- `mold` — the full name.
-- `m` — the shorthand.
-- `both` — install both side-by-side.
-
-### Environments
-
-DbMold supports environment-specific config files. If a file named
-`<base>.<env>.json` exists next to the base config, it is merged over
-the base (recursively; arrays and scalars are replaced).
-
-The base name follows the `-c` / `--config` value:
-
-| Base config              | `--env prod` → env file          |
-|--------------------------|----------------------------------|
-| `dbmold.config.json`     | `dbmold.config.prod.json`        |
-| `myconfig.json`          | `myconfig.prod.json`             |
-| `config`                 | `config.prod.json`               |
-
-The env name is chosen in this order:
-
-1. `--env` / `-e` flag.
-2. `DBMOLD_ENV` environment variable.
-3. (No env.)
-
-**Example**:
-
-```bash
-# Uses dbmold.config.json + dbmold.config.prod.json (if it exists)
-npx dbmold install --env prod
-
-# Same, using the env variable
-DBMOLD_ENV=prod npx dbmold install
-
-# Custom base + env
-npx dbmold install -c myconfig.json -e staging
-# → myconfig.json + myconfig.staging.json
+```sql
+EXEC m.create_foreign_key @spec = N'{
+  "child":      "sales.OrderDetails.OrderId",
+  "parent":     "sales.Orders.Id",
+  "deleteRule": "cascade",
+  "updateRule": "cascade"
+}';
 ```
 
-> **Note**: If the env-specific file does not exist, only the base
-> config is used. No error is raised.
+### Check existence
 
-### Requirements
+```sql
+IF m.table_exists('sales.Products') = 1
+    PRINT 'Table exists.';
 
-- **`sqlcmd`** must be on PATH. It is part of the
-  [SQL Server Command Line Utilities](https://learn.microsoft.com/sql/tools/sqlcmd).
-
-### Authentication
-
-DbMold supports two authentication modes, controlled by
-`trustedConnection`:
-
-- **`trustedConnection: false`** (default): SQL Authentication.
-  Requires `user` and `password`.
-- **`trustedConnection: true`**: Windows Integrated Authentication.
-  Requires no credentials.
-
-### Config file
-
-```json
-{
-  "server": "localhost",
-  "database": "MyApp",
-  "user": "sa",
-  "password": "YourStrong!Passw0rd",
-  "trustedConnection": false,
-  "trustServerCertificate": true,
-  "encrypt": false,
-  "schemas": ["mold", "m"]
-}
+IF m.column_exists('sales.Products.IsShipped') = 1
+    PRINT 'Column exists.';
 ```
 
-For Windows Authentication, omit `user`/`password` and set
-`"trustedConnection": true`.
+### Drop
 
-**Notes**:
-- `server` is optional. If omitted, `localhost` is used.
-- `dist/install-*.sql` must exist. Run `npm run build` first, or install
-  DbMold from npm (which ships with pre-built `dist/`).
-- `dbmold.config.json` may contain secrets. Add it to `.gitignore`.
+```sql
+EXEC m.drop_column N'{ "name": "sales.Products.IsShipped" }';
+EXEC m.drop_table  '#tmp1';
+```
 
-See `dbmold.config.example.json` for the full format.
+---
 
 ## Contributing
 
@@ -425,8 +421,7 @@ Issues and pull requests are welcome. Please:
 
 - Keep the API small and focused.
 - Add tests for any new behavior.
-- Follow the naming convention (`verb_noun` for procedures and getters,
-  `noun_verb` for predicates).
+- Follow the naming rule, source-code convention.
 - Keep the code T-SQL-only.
 
 ---

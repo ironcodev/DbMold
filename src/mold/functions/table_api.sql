@@ -1,8 +1,16 @@
-CREATE OR ALTER FUNCTION $(SchemaName).has_foreign_key(@name $(SchemaName).object_name)
+CREATE OR ALTER FUNCTION $(SchemaName).has_incoming_foreign_key(@name $(SchemaName).object_name)
 RETURNS bit
 AS
 BEGIN
     RETURN CASE WHEN EXISTS (SELECT 1 FROM $(SchemaName).column_foreign_keys(@name, 'in')) THEN 1 ELSE 0 END;
+END;
+GO
+
+CREATE OR ALTER FUNCTION $(SchemaName).has_outgoing_foreign_key(@name $(SchemaName).object_name)
+RETURNS bit
+AS
+BEGIN
+    RETURN CASE WHEN EXISTS (SELECT 1 FROM $(SchemaName).column_foreign_keys(@name, 'out')) THEN 1 ELSE 0 END;
 END;
 GO
 

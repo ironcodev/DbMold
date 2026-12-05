@@ -1,13 +1,13 @@
 CREATE OR ALTER FUNCTION $(SchemaName).is_empty
 (
-    @x nvarchar(max)
+    @value nvarchar(max)
 )
 RETURNS bit
 AS
 BEGIN
     RETURN CASE
-        WHEN @x IS NULL
-          OR DATALENGTH($(SchemaName).trim_whitespace(@x)) = 0
+        WHEN @value IS NULL
+          OR DATALENGTH($(SchemaName).trim_whitespace(@value)) = 0
         THEN 1
         ELSE 0
     END;

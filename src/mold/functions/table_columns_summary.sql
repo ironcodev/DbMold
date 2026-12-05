@@ -1,4 +1,4 @@
-CREATE OR ALTER FUNCTION $(SchemaName).table_summary
+CREATE OR ALTER FUNCTION $(SchemaName).table_columns_summary
 (
     @name $(SchemaName).object_name
 )

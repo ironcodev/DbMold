@@ -7,9 +7,7 @@ AS
 BEGIN
     RETURN CASE
         WHEN @value IS NULL
-          OR DATALENGTH(
-                $(SchemaName).trim_whitespace(@value)
-             ) = 0
+          OR DATALENGTH($(SchemaName).trim_whitespace(@value)) = 0
         THEN 1
         ELSE 0
     END;

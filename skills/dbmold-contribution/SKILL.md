@@ -6,9 +6,31 @@ description: Use when adding or modifying DbMold objects (schema-management proc
 # DbMold — Skill (for AI Agents)
 
 You are contributing to **DbMold**: an idempotent, forward-only, dependency-free
-T-SQL schema-molding library for SQL Server 2019+. Follow these rules exactly.
+T-SQL schema-molding library for SQL Server 2017+. Follow these rules exactly.
 Do **not** re-read the whole repo — this file plus the nearest analog object is
 sufficient context.
+
+## Target/Supported database
+- DbMold targets SQL Server 2017+ database.
+
+## Single Database, Not Corss-Database
+- Almost all sp/udf helpers in DbMold work just on current database. Cross-database operation is not supported.
+
+## Make use of project's api
+- Make use of sp/udf helpers in the project in developing other/new helpers.
+
+## Database Schema Design & Migration Concepts
+### Idempotent DDL design
+— understanding why every procedure must be a safe no-op when the target matches.
+
+### Forward-only migration philosophy
+— no down scripts; compensating migrations; backup/snapshot as real rollback.
+
+### Declarative vs. imperative schema management
+— `DbMold` sits between raw DDL and full migration engines (`Flyway`/`Liquibase`/`EF`); knowing the boundary is important so scope stays small.
+
+### Foreign key modeling
+— parent/child column pairs, composite keys (potential future feature), delete/update rules (cascade, set null, no action).
 
 ## Invariants (never violate)
 
@@ -118,3 +140,34 @@ lenient.
 - `grep` + targeted `read` (offset/limit); no full-file reads or re-reads.
 - `edit` over full-file `write`.
 - Terse: do the work + a ≤3-line summary.
+
+## JavaScript / TypeScript (CLI)
+The `dbmold` CLI is `Node-based` (`npx dbmold`).
+
+### Node.js CLI development
+— argument parsing (-c/--config, -e/--env, -v, -?), exit codes, --help output, npx packaging.
+
+### Config file handling
+— loading `dbmold.config.json`, recursive merge of <base>.<env>.json over the base (arrays and scalars replaced), env resolution order (`--env` → `DBMOLD_ENV` → none).
+
+### Process spawning
+— invoking `sqlcmd` from `Node` (`child_process.spawn`), passing credentials safely (avoiding secrets in `argv` where possible; note `sqlcmd` limitations), handling `PATH` lookup and missing-sqlcmd errors.
+
+### Interactive prompts
+— prompting for connection details when no config file is present (but not when -c is given — that must fail hard).
+
+### Cross-platform behavior
+— Windows vs. macOS/Linux path handling, sqlcmd availability.
+
+## Build & Distribution
+### Build pipeline
+— generating dist/install-mold.sql and dist/install-m.sql (e.g., npm run build), ensuring dist/ ships with the npm package.
+
+### npm packaging
+— files field, bin entry for dbmold, versioning, npx compatibility, pre-built dist/ in the tarball.
+
+### SQL script assembly
+— deterministic ordering of procedures/functions, idempotent install scripts (CREATE OR ALTER or IF NOT EXISTS), schema creation (mold/m).
+
+### Dual-schema generation
+— same API emitted under two schema names without code duplication (template substitution or a single source rendered twice).
