@@ -113,13 +113,13 @@ begin
     exec $(SchemaName).create_foreign_key @spec = N'{
         "child": "sstr.create_fk_child_test.ParentId",
         "parent": "sstr.create_fk_parent_test.Id",
-        "deleteRule": "cascade"
+        "onDelete": "cascade"
     }';
 
     exec $(SchemaName).create_foreign_key @spec = N'{
         "child": "sstr.create_fk_child_test.ParentId",
         "parent": "sstr.create_fk_parent_test.Id",
-        "deleteRule": "noaction"
+        "onDelete": "noaction"
     }';
 
     declare @rule nvarchar(60);

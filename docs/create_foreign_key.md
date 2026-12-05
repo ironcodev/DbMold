@@ -36,8 +36,8 @@ On error, no row is returned; the procedure `THROW`s instead.
   "name":       "FK_OrderDetails_Orders",
   "child":      "sales.OrderDetails.OrderId",
   "parent":     "sales.Orders.Id",
-  "deleteRule": "cascade",
-  "updateRule": "noaction",
+  "onDelete": "cascade",
+  "onUpdate": "noaction",
   "dryRun":     false,
   "timeout":    10000
 }
@@ -48,8 +48,8 @@ On error, no row is returned; the procedure `THROW`s instead.
 | `name`       | string  | no       | `FK_<child>_<parent>` | Constraint name.                                   |
 | `child`      | string  | yes      | —                     | Referencing column(s).                             |
 | `parent`     | string  | yes      | —                     | Referenced column(s).                              |
-| `deleteRule` | string  | no       | `noaction`            | `noaction` · `cascade` · `setnull` · `setdefault`. |
-| `updateRule` | string  | no       | `noaction`            | `noaction` · `cascade` · `setnull` · `setdefault`. |
+| `onDelete` | string  | no       | `noaction`            | `noaction` · `cascade` · `setnull` · `setdefault`. |
+| `onUpdate` | string  | no       | `noaction`            | `noaction` · `cascade` · `setnull` · `setdefault`. |
 | `dryRun`     | boolean | no       | `false`               | Generate SQL without executing it.                 |
 | `timeout`    | integer | no       | `10000`               | App-lock timeout in ms.                            |
 
@@ -89,7 +89,7 @@ EXEC m.create_foreign_key @spec = N'{
   "name":       "FK_OrderLines_Orders",
   "child":      "sales.OrderLines(OrderId,LineNo)",
   "parent":     "sales.Orders(Id,Version)",
-  "deleteRule": "cascade"
+  "onDelete": "cascade"
 }';
 ```
 

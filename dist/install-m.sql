@@ -1370,7 +1370,7 @@ begin
 	)
 	values
 	(
-		@page, @page_size, @record_count, @page_count, @from_page, @to_page, @from_row, @to_row,
+		@page, @page_size, @record_count, @page_count, @from_page, @to_page, @from_row, @to_row
 	)
 
 	return
@@ -1450,3 +1450,946 @@ begin
 end
 go
 
+
+-- ---------------------------------------------
+-- mold/functions/_normalize_default.sql
+-- ---------------------------------------------
+-- =============================================
+-- m._normalize_default
+-- =============================================
+-- Normalizes a default-constraint definition for comparison.
+--
+--   - trims whitespace
+--   - strips wrapping parentheses (repeatedly, up to 10 levels)
+--
+-- Examples:
+--   '((10))'      -> '10'
+--   '(getdate())' -> 'getdate()'
+--   'N''x'''      -> 'N''x'''
+--   NULL          -> NULL
+-- =============================================
+CREATE OR ALTER FUNCTION m._normalize_default
+(
+    @value nvarchar(max)
+)
+RETURNS nvarchar(max)
+AS
+BEGIN
+    IF @value IS NULL
+        RETURN NULL;
+
+    DECLARE @v nvarchar(max) = LTRIM(RTRIM(@value));
+    DECLARE @i int = 0;
+
+    -- Strip wrapping parentheses up to 20 levels deep.
+    WHILE @i < 20
+      AND LEN(@v) >= 2
+      AND LEFT(@v, 1) = N'('
+      AND RIGHT(@v, 1) = N')'
+    BEGIN
+        SET @v = LTRIM(RTRIM(SUBSTRING(@v, 2, LEN(@v) - 2)));
+        SET @i += 1;
+    END
+
+    RETURN @v;
+END;
+GO
+
+go
+
+-- ---------------------------------------------
+-- mold/functions/string_length.sql
+-- ---------------------------------------------
+CREATE OR ALTER FUNCTION m._string_length
+(
+    @system_type_id int,
+    @max_length int
+)
+RETURNS int
+AS
+BEGIN
+    IF @system_type_id IS NULL
+        RETURN NULL;
+
+    DECLARE @size int = 0;
+
+    ;WITH string_type_families AS
+    (
+        SELECT
+            system_type_id,
+            CASE
+                WHEN name IN (N'varchar', N'char', N'varbinary', N'binary')
+                    THEN N'bytes'
+
+                WHEN name IN (N'nvarchar', N'nchar')
+                    THEN N'unicode'
+
+                WHEN name IN (N'text', N'ntext', N'xml', N'image')
+                    THEN N'max'
+            END AS size_family
+        FROM sys.types
+        WHERE user_type_id = system_type_id
+          AND is_user_defined = 0
+    )
+    SELECT @size =
+        CASE size_family
+            WHEN N'bytes'   THEN @max_length
+            WHEN N'unicode' THEN CASE WHEN @max_length = -1 THEN -1 ELSE @max_length / 2 END
+            WHEN N'max'     THEN -1
+            ELSE 0
+        END
+    FROM string_type_families
+    WHERE system_type_id = @system_type_id;
+
+    RETURN @size;
+END;
+GO
+
+CREATE OR ALTER FUNCTION m.string_length
+(
+    @type       sysname,
+    @max_length int
+)
+RETURNS int
+AS
+BEGIN
+    RETURN (
+        SELECT m._string_length(bt.system_type_id, @max_length)
+        FROM            sys.types AS rt -- requested type
+            INNER JOIN  sys.types AS bt -- base type
+                ON bt.user_type_id = rt.system_type_id AND bt.user_type_id = bt.system_type_id
+        WHERE rt.user_type_id = TYPE_ID(@type)
+    )
+END;
+GO
+
+go
+
+-- ---------------------------------------------
+-- mold/functions/string_max_length.sql
+-- ---------------------------------------------
+create or alter function m._string_max_length
+(
+    @system_type_id int,
+    @length int
+)
+returns int
+as
+begin
+    if @system_type_id is null
+        return null;
+
+    declare @max_length int = 0;
+
+    ;with string_type_families as
+    (
+        select
+            system_type_id,
+            case
+                when name in (N'varchar', N'char', N'varbinary', N'binary')
+                    then N'bytes'
+
+                when name in (N'nvarchar', N'nchar')
+                    then N'unicode'
+
+                when name in (N'text', N'ntext', N'xml', N'image')
+                    then N'max'
+            end size_family
+        from sys.types
+        where user_type_id = system_type_id
+            and is_user_defined = 0
+    )
+    select @max_length =
+        case size_family
+            when N'bytes'   then @length
+            when N'unicode' then case when @length = -1 then -1 else @length * 2 end
+            when N'max'     then -1
+            else 0
+        end
+    from string_type_families
+    where system_type_id = @system_type_id;
+
+    return @max_length;
+end;
+go
+
+create or alter function m.string_max_length
+(
+    @type sysname,
+    @length int
+)
+returns int
+as
+begin
+    return
+    (
+        select m._string_max_length(bt.system_type_id, @length)
+        from            sys.types rt -- requested type
+            inner join  sys.types bt
+                on  bt.user_type_id = rt.system_type_id
+                    and bt.user_type_id = bt.system_type_id
+        where rt.user_type_id = type_id(@type)
+    );
+end;
+go
+
+
+-- ---------------------------------------------
+-- mold/functions/_resolve_db.sql
+-- ---------------------------------------------
+create or alter function m._resolve_db(@db sysname, @table sysname)
+returns sysname
+as
+begin
+	return
+	(
+		case when left(@table, 1) = '#' then 'tempdb'
+		else
+			case when m.is_null_or_empty(@db) = 1 THEN DB_NAME() else @db end
+		end
+	);
+end
+go
+
+
+-- ---------------------------------------------
+-- mold/functions/_resolve_schema.sql
+-- ---------------------------------------------
+create or alter function m._resolve_schema(@db sysname, @schema sysname, @table sysname)
+returns sysname
+as
+begin
+	return
+	(
+		case m._resolve_db(@db, @table)
+			when N'tempdb' then N'dbo'
+			when DB_NAME() then ISNULL(@schema, ISNULL(SCHEMA_NAME(), N'dbo'))
+			else N'dbo'
+		end
+	);
+end
+go
+
+
+-- ---------------------------------------------
+-- mold/functions/quote_name.sql
+-- ---------------------------------------------
+create or alter function m.quote_name
+(
+	@db			sysname,
+	@schema		sysname,
+	@table		sysname,
+	@column		sysname
+)
+returns m.object_name
+as
+begin
+	RETURN
+	(
+		                QUOTENAME(m._resolve_db(@db, @table))
+		       + N'.' + QUOTENAME(m._resolve_schema(@db, @schema, @table))
+		+ ISNULL(N'.' + QUOTENAME(@table), N'')
+		+ ISNULL(N'.' + QUOTENAME(@column), N'')
+	);
+end
+go
+
+
+-- ---------------------------------------------
+-- mold/functions/object_id.sql
+-- ---------------------------------------------
+create or alter function m.object_id
+(
+	@db		sysname,
+	@schema	sysname,
+	@name	sysname,
+	@type	nvarchar(60)
+)
+returns int
+as
+begin
+	return object_id(m.quote_name(@db, @schema, @name, null), @type)
+end
+go
+
+
+-- ---------------------------------------------
+-- mold/functions/parse_table_name.sql
+-- ---------------------------------------------
+-- Supports temp tables
+create or alter function m.parse_table_name
+(
+	@name m.object_name
+)
+returns @result table 
+(
+	[object_id]		int null,
+	[db] 			sysname null,
+	[schema] 		sysname null,
+	[table] 		sysname null,
+	[column] 		sysname null,
+	[real_table]	sysname null,
+	[quoted_table]	m.object_name null,
+	[quoted_column]	m.object_name null
+)
+as
+begin
+	if m.is_null_or_empty(@name) = 1
+		return
+	
+	declare @object_id 	int
+	declare @db 		sysname
+	declare @schema 	sysname
+	declare @table 		sysname
+	declare @real_table sysname
+	declare @column 	sysname
+
+	declare @part1 sysname
+	declare @part2 sysname
+	declare @part3 sysname
+	declare @part4 sysname
+
+	select
+		@part1 = parsename(@name, 4),
+		@part2 = parsename(@name, 3),
+		@part3 = parsename(@name, 2),
+		@part4 = parsename(@name, 1)
+
+	if @part1 is null and @part2 is null and @part3 is null
+	begin
+		set @table = @part4
+	end
+	else
+	if @part1 is null and @part2 is null
+	begin
+		set @schema = @part3
+		set @table = @part4
+	end
+	else
+	if @part1 is null
+	begin
+		set @db = @part2
+		set @schema = @part3
+		set @table = @part4
+	end
+	else
+	begin
+		set @db = @part1
+		set @schema = @part2
+		set @table = @part3
+		set @column = @part4
+	end
+
+	set @object_id = m.object_id(@db, @schema, @table, N'U')
+	set @db = m._resolve_db(@db, @table)
+	set @schema = m._resolve_schema(@db, @schema, @table);
+
+	if @db = N'tempdb' and @object_id is not null
+		set @real_table = (select name from tempdb.sys.tables where object_id = @object_id)
+	else
+		set @real_table = @table
+
+	insert into @result
+	(
+		[object_id],
+		[db],
+		[schema],
+		[table],
+		[column],
+		[real_table],
+		[quoted_table]
+	)
+	values
+	(
+		@object_id,
+		@db,
+    	@schema,
+		@table,
+		@column,
+		@real_table,
+		m.quote_name(@db, @schema, @table, null)
+	)
+	
+	return
+end
+go
+
+
+-- ---------------------------------------------
+-- mold/functions/parse_type.sql
+-- ---------------------------------------------
+-- =============================================
+-- m.parse_type
+-- =============================================
+-- Parses a T-SQL type declaration string and returns a single row of
+-- normalized metadata describing the type. Intended as the single
+-- source of truth for type resolution inside create_column (and any
+-- other helper that needs to reason about a column's declared type).
+--
+-- Accepts (whitespace- and bracket-tolerant):
+--   'int'
+--   'varchar(100)'
+--   'nvarchar(max)'
+--   'decimal(18,2)'
+--   'datetime2(7)'
+--   'uniqueidentifier'
+--   '[dbo].[MyUdt]'
+--   'varchar(100)?'   -- is_nullable
+--
+-- Returns one row with:
+--   base_type_name, type_schema, type_name, normalized_type,
+--   args, arg1, arg2,
+--   system_type_id, user_type_id, type_schema_id,
+--   is_user_defined, is_table_type, is_assembly_type, collation_name,
+--   is_max, char_length, byte_length, precision, scale, fractional_scale,
+--   is_valid, validation_error, is_nullable
+--
+-- Notes:
+--   - char_length is in CHARACTERS for nchar/nvarchar and BYTES otherwise.
+--   - byte_length matches what sys.columns.max_length would store
+--     (-1 for max); use it when comparing against column_info.max_length.
+--   - is_valid = 0 when the base type is unknown, arguments are malformed,
+--     or the type is a user-defined table type. Callers should THROW
+--     using validation_error verbatim.
+-- =============================================
+CREATE OR ALTER FUNCTION m.parse_type
+(
+    @type nvarchar(4000)
+)
+RETURNS TABLE
+AS
+RETURN
+(
+    WITH
+    trimmed AS
+    (
+        select value = trim(@type)
+    ),
+    src AS
+    (
+        SELECT
+            cleaned = case
+                        when right(t.value, 1) = '?' then
+                            left(t.value, len(t.value) - 1)
+                        else t.value
+                    end,
+            is_nullable = case when right(t.value, 1) = '?' then 1 else 0 end
+        FROM trimmed as t
+    ),
+    split AS
+    (
+        SELECT
+            base_name = LTRIM(RTRIM(
+                            CASE WHEN CHARINDEX(N'(', s.cleaned) > 0
+                                 THEN LEFT(s.cleaned, CHARINDEX(N'(', s.cleaned) - 1)
+                                 ELSE s.cleaned END)),
+            args      = CASE
+                            WHEN CHARINDEX(N'(', s.cleaned) > 0
+                                 AND RIGHT(s.cleaned, 1) = N')'
+                                THEN SUBSTRING(s.cleaned,
+                                               CHARINDEX(N'(', s.cleaned) + 1,
+                                               LEN(s.cleaned) - CHARINDEX(N'(', s.cleaned) - 1)
+                            ELSE NULL
+                        END
+        FROM src AS s
+    ),
+    norm AS
+    (
+        SELECT
+            base_clean  = LTRIM(RTRIM(
+                              CASE
+                                  WHEN PARSENAME(REPLACE(REPLACE(split.base_name, N'[', N''), N']', N''), 2) IS NOT NULL
+                                      THEN PARSENAME(REPLACE(REPLACE(split.base_name, N'[', N''), N']', N''), 1)
+                                  ELSE REPLACE(REPLACE(split.base_name, N'[', N''), N']', N'')
+                              END)),
+            schema_part = CASE
+                              WHEN PARSENAME(REPLACE(REPLACE(split.base_name, N'[', N''), N']', N''), 2) IS NOT NULL
+                                  THEN PARSENAME(REPLACE(REPLACE(split.base_name, N'[', N''), N']', N''), 2)
+                              ELSE NULL
+                          END,
+            args = split.args
+        FROM split
+    ),
+    argsplit AS
+    (
+        SELECT
+            n.base_clean,
+            n.schema_part,
+            n.args,
+            p1 = CASE
+                     WHEN n.args IS NULL THEN NULL
+                     WHEN CHARINDEX(N',', n.args) > 0
+                         THEN LTRIM(RTRIM(LEFT(n.args, CHARINDEX(N',', n.args) - 1)))
+                     ELSE LTRIM(RTRIM(n.args))
+                 END,
+            p2 = CASE
+                     WHEN n.args IS NULL THEN NULL
+                     WHEN CHARINDEX(N',', n.args) > 0
+                         THEN LTRIM(RTRIM(SUBSTRING(n.args, CHARINDEX(N',', n.args) + 1, 4000)))
+                     ELSE NULL
+                 END
+        FROM norm AS n
+    ),
+    resolved AS
+    (
+        SELECT
+            a.base_clean,
+            a.schema_part,
+            a.args,
+            a.p1,
+            a.p2,
+            t.system_type_id,
+            t.user_type_id,
+            t.name        AS type_name,
+            t.schema_id   AS type_schema_id,
+            t.is_user_defined,
+            t.is_table_type,
+            t.is_assembly_type,
+            t.max_length,
+            t.precision,
+            t.scale,
+            t.collation_name
+        FROM argsplit AS a
+        OUTER APPLY
+        (
+            SELECT TOP (1) *
+            FROM sys.types AS t
+            WHERE t.name = a.base_clean
+              AND (a.schema_part IS NULL OR t.schema_id = SCHEMA_ID(a.schema_part))
+            ORDER BY
+                t.is_user_defined ASC,
+                CASE WHEN a.schema_part IS NOT NULL AND t.schema_id = SCHEMA_ID(a.schema_part) THEN 0 ELSE 1 END,
+                CASE WHEN t.schema_id = SCHEMA_ID(N'dbo') THEN 0 ELSE 1 END
+        ) AS t
+    ),
+    interpreted AS
+    (
+        SELECT
+            r.base_clean,
+            r.schema_part,
+            r.args,
+            r.p1,
+            r.p2,
+            r.system_type_id,
+            r.user_type_id,
+            r.type_name,
+            r.type_schema_id,
+            r.is_user_defined,
+            r.is_table_type,
+            r.is_assembly_type,
+            r.collation_name,
+
+            is_max = CASE WHEN LOWER(ISNULL(r.p1, N'')) = N'max' THEN 1 ELSE 0 END,
+
+                        char_length =
+                CASE
+                    WHEN r.type_name IN (N'char', N'varchar', N'binary', N'varbinary') THEN
+                        CASE
+                            WHEN LOWER(ISNULL(r.p1, N'')) = N'max' THEN -1
+                            WHEN r.p1 IS NOT NULL THEN TRY_CAST(r.p1 AS int)
+                            ELSE 1                                  -- default length is 1
+                        END
+                    WHEN r.type_name IN (N'nchar', N'nvarchar') THEN
+                        CASE
+                            WHEN LOWER(ISNULL(r.p1, N'')) = N'max' THEN -1
+                            WHEN r.p1 IS NOT NULL THEN TRY_CAST(r.p1 AS int)
+                            ELSE 1                                  -- default length is 1 char
+                        END
+                    ELSE NULL
+                END,
+
+            num_precision =
+                CASE
+                    WHEN r.type_name IN (N'decimal', N'numeric') THEN
+                        CASE WHEN r.p1 IS NOT NULL THEN TRY_CAST(r.p1 AS int)
+                             ELSE r.precision END
+                    WHEN r.type_name IN (N'tinyint', N'smallint', N'int', N'bigint',
+                                         N'money', N'smallmoney', N'float', N'real',
+                                         N'datetime', N'datetime2', N'datetimeoffset',
+                                         N'time', N'bit')
+                        THEN r.precision
+                    ELSE NULL
+                END,
+
+            num_scale =
+                CASE
+                    WHEN r.type_name IN (N'decimal', N'numeric') THEN
+                        CASE WHEN r.p2 IS NOT NULL THEN TRY_CAST(r.p2 AS int)
+                             WHEN r.p1 IS NOT NULL THEN 0
+                             ELSE r.scale END
+                    WHEN r.type_name IN (N'datetime2', N'datetimeoffset', N'time') THEN
+                        CASE WHEN r.p1 IS NOT NULL THEN TRY_CAST(r.p1 AS int)
+                             ELSE r.scale END
+                    WHEN r.type_name IN (N'money', N'smallmoney') THEN r.scale
+                    ELSE NULL
+                END,
+
+            frac_scale =
+                CASE
+                    WHEN r.type_name IN (N'datetime2', N'datetimeoffset', N'time') THEN
+                        CASE WHEN r.p1 IS NOT NULL THEN TRY_CAST(r.p1 AS int)
+                             ELSE r.scale END
+                    ELSE NULL
+                END,
+
+            byte_length =
+                CASE
+                    WHEN r.type_name IN (N'nchar', N'nvarchar') THEN
+                        CASE
+                            WHEN LOWER(ISNULL(r.p1, N'')) = N'max' THEN -1
+                            WHEN r.p1 IS NOT NULL THEN TRY_CAST(r.p1 AS int) * 2
+                            ELSE 2                                  -- 1 char = 2 bytes
+                        END
+                    WHEN r.type_name IN (N'char', N'varchar', N'binary', N'varbinary') THEN
+                        CASE
+                            WHEN LOWER(ISNULL(r.p1, N'')) = N'max' THEN -1
+                            WHEN r.p1 IS NOT NULL THEN TRY_CAST(r.p1 AS int)
+                            ELSE 1                                  -- default length is 1 byte
+                        END
+                    ELSE r.max_length
+                END,
+
+            has_unknown_base_type =
+                CASE WHEN r.type_name IS NULL THEN 1 ELSE 0 END,
+
+            has_bad_arg =
+                CASE
+                    WHEN r.args IS NULL THEN 0
+                    WHEN r.type_name IN (N'char', N'varchar', N'nchar', N'nvarchar',
+                                         N'binary', N'varbinary')
+                         AND NOT (LOWER(r.p1) = N'max'
+                                  OR (TRY_CAST(r.p1 AS int) IS NOT NULL AND TRY_CAST(r.p1 AS int) > 0))
+                        THEN 1
+                    WHEN r.type_name IN (N'decimal', N'numeric')
+                         AND (TRY_CAST(r.p1 AS int) IS NULL
+                              OR TRY_CAST(r.p1 AS int) NOT BETWEEN 1 AND 38
+                              OR (r.p2 IS NOT NULL AND (TRY_CAST(r.p2 AS int) IS NULL OR TRY_CAST(r.p2 AS int) < 0))
+                              OR (r.p2 IS NOT NULL AND TRY_CAST(r.p2 AS int) > TRY_CAST(r.p1 AS int)))
+                        THEN 1
+                    WHEN r.type_name IN (N'datetime2', N'datetimeoffset', N'time')
+                         AND (TRY_CAST(r.p1 AS int) IS NULL OR TRY_CAST(r.p1 AS int) NOT BETWEEN 0 AND 7)
+                        THEN 1
+                    WHEN r.type_name NOT IN (N'char', N'varchar', N'nchar', N'nvarchar',
+                                             N'binary', N'varbinary',
+                                             N'decimal', N'numeric',
+                                             N'datetime2', N'datetimeoffset', N'time')
+                         AND r.p1 IS NOT NULL
+                        THEN 1
+                    ELSE 0
+                END,
+
+            normalized_type =
+                CASE
+                    WHEN r.type_name IS NULL THEN NULL
+
+                        WHEN r.type_name IN (N'char', N'varchar', N'binary', N'varbinary') THEN
+                            r.type_name + N'('
+                            + (CASE
+                                WHEN LOWER(ISNULL(r.p1, N'')) = N'max' THEN N'max'
+                                WHEN r.p1 IS NOT NULL THEN r.p1
+                                ELSE N'1'
+                            END)
+                            + N')'
+
+                    WHEN r.type_name IN (N'nchar', N'nvarchar') THEN
+                        r.type_name + N'('
+                        + (CASE
+                               WHEN LOWER(ISNULL(r.p1, N'')) = N'max' THEN N'max'
+                               WHEN r.p1 IS NOT NULL THEN r.p1
+                               ELSE N'1'
+                           END)
+                        + N')'
+
+                    WHEN r.type_name IN (N'decimal', N'numeric') THEN
+                        r.type_name + N'('
+                        + CAST(ISNULL(TRY_CAST(r.p1 AS int), r.precision) AS nvarchar(20))
+                        + N','
+                        + CAST(ISNULL(TRY_CAST(r.p2 AS int), 0) AS nvarchar(20))
+                        + N')'
+
+                    WHEN r.type_name IN (N'datetime2', N'datetimeoffset', N'time') THEN
+                        r.type_name + N'('
+                        + CAST(ISNULL(TRY_CAST(r.p1 AS int), r.scale) AS nvarchar(20))
+                        + N')'
+
+                    WHEN r.is_user_defined = 1 AND r.schema_part IS NOT NULL THEN
+                        QUOTENAME(r.schema_part) + N'.' + QUOTENAME(r.type_name)
+
+                    ELSE r.type_name
+                END
+        FROM resolved AS r
+    )
+    SELECT
+        base_type_name     = i.base_clean,
+        type_schema        = i.schema_part,
+        type_name          = i.type_name,
+        normalized_type    = i.normalized_type,
+        args               = i.args,
+        arg1               = i.p1,
+        arg2               = i.p2,
+
+        system_type_id     = i.system_type_id,
+        user_type_id       = i.user_type_id,
+        type_schema_id     = i.type_schema_id,
+        is_user_defined    = i.is_user_defined,
+        is_table_type      = i.is_table_type,
+        is_assembly_type   = i.is_assembly_type,
+        collation_name     = i.collation_name,
+
+        is_max             = i.is_max,
+        char_length        = i.char_length,
+        byte_length        = i.byte_length,
+        precision          = i.num_precision,
+        scale              = i.num_scale,
+        fractional_scale   = i.frac_scale,
+
+        is_valid           = CASE
+                                 WHEN i.has_unknown_base_type = 1 THEN 0
+                                 WHEN i.has_bad_arg = 1 THEN 0
+                                 WHEN i.is_table_type = 1 THEN 0
+                                 ELSE 1
+                             END,
+        validation_error   =
+            CASE
+                WHEN i.has_unknown_base_type = 1
+                    THEN N'Unknown type name: ' + ISNULL(i.base_clean, N'(null)')
+                WHEN i.is_table_type = 1
+                    THEN N'User-defined table types cannot be used as column types: ' + i.base_clean
+                WHEN i.has_bad_arg = 1
+                    THEN N'Invalid argument(s) for type ' + i.base_clean + N': (' + ISNULL(i.args, N'') + N')'
+                ELSE NULL
+            END,
+        s.is_nullable
+    FROM interpreted i, src s
+);
+go
+
+
+-- ---------------------------------------------
+-- mold/functions/parse_column_name.sql
+-- ---------------------------------------------
+-- Supports temp tables
+create or alter function m.parse_column_name
+(
+	@name m.object_name
+)
+returns @result table 
+(
+	[object_id]		int null,
+	[db] 			sysname null,
+	[schema] 		sysname null,
+	[table] 		sysname null,
+	[column] 		sysname null,
+	[real_table]	sysname null,
+	[quoted_table]	m.object_name null,
+	[quoted_column]	m.object_name null
+)
+as
+begin
+	if m.is_null_or_empty(@name) = 1
+		return
+	
+	declare @object_id 	int
+	declare @db			sysname
+	declare @schema 	sysname
+	declare @table		sysname
+	declare @column 	sysname
+	declare @real_table sysname
+
+	declare @part1 sysname
+	declare @part2 sysname
+	declare @part3 sysname
+	declare @part4 sysname
+
+	select
+		@part1 = parsename(@name, 4),
+		@part2 = parsename(@name, 3),
+		@part3 = parsename(@name, 2),
+		@part4 = parsename(@name, 1)
+
+	if @part1 is null and @part2 is null and @part3 is null
+	begin
+		set @column = @part4
+	end
+	else
+	if @part1 is null and @part2 is null
+	begin
+		set @table = @part3
+		set @column = @part4
+	end
+	else
+	if @part1 is null
+	begin
+		set @schema = @part2
+		set @table = @part3
+		set @column = @part4
+	end
+	else
+	begin
+		set @db = @part1
+		set @schema = @part2
+		set @table = @part3
+		set @column = @part4
+	end
+
+	set @object_id = m.object_id(@db, @schema, @table, N'U')
+	set @db = m._resolve_db(@db, @table)
+	set @schema = m._resolve_schema(@db, @schema, @table);
+
+	if @db = N'tempdb' and @object_id is not null
+		set @real_table = (select name from tempdb.sys.tables where object_id = @object_id)
+	else
+		set @real_table = @table
+
+	insert into @result
+	(
+		[object_id],
+		[db],
+		[schema],
+		[table],
+		[column],
+		[real_table],
+		[quoted_table],
+		[quoted_column]
+	)
+	values
+	(
+		@object_id,
+		@db,
+    	@schema,
+		@table,
+		@column,
+		@real_table,
+		m.quote_name(@db, @schema, @table, null),
+		m.quote_name(@db, @schema, @table, @column)
+	)
+
+	return
+end
+
+go
+
+
+-- ---------------------------------------------
+-- mold/functions/parse_column_list.sql
+-- ---------------------------------------------
+-- =============================================
+-- m.parse_column_list
+-- =============================================
+CREATE OR ALTER FUNCTION m.parse_column_list
+(
+    @name nvarchar(2000)
+)
+RETURNS TABLE
+AS
+RETURN
+    WITH
+        parsed AS
+        (
+            SELECT
+                ends_with_rparen =
+                    CASE
+                        WHEN LEN(@name) >= 1 AND RIGHT(@name, 1) = N')' THEN 1
+                        ELSE 0
+                    END
+        ),
+        nums AS
+        (
+            SELECT TOP (LEN(@name))
+                n = ROW_NUMBER() OVER (ORDER BY (SELECT NULL))
+            FROM sys.all_objects a CROSS JOIN sys.all_objects b
+        ),
+        positions AS
+        (
+            SELECT
+                n = nums.n,
+                ch = SUBSTRING(@name, nums.n, 1)
+            FROM nums
+        ),
+        depth_calc AS
+        (
+            SELECT
+                n, ch,
+                depth = SUM(
+                    CASE
+                        WHEN ch = N']' THEN 1
+                        WHEN ch = N'[' THEN -1
+                        ELSE 0
+                    END
+                ) OVER (ORDER BY n ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING)
+            FROM positions
+        ),
+        matching_open AS
+        (
+            SELECT TOP (1) n AS open_pos
+            FROM depth_calc
+            WHERE ch = N'('
+                AND ISNULL(depth, 0) = 0
+                AND (SELECT ends_with_rparen FROM parsed) = 1
+            ORDER BY n DESC
+        ),
+        parts AS
+        (
+            SELECT
+                table_part =
+                    CASE
+                        WHEN (SELECT open_pos FROM matching_open) IS NOT NULL THEN
+                            m.trim_right(
+                                LEFT(@name, (SELECT open_pos FROM matching_open) - 1),
+                                N'.', 0)
+                        ELSE @name
+                    END,
+                column_part =
+                    CASE
+                        WHEN (SELECT open_pos FROM matching_open) IS NOT NULL THEN
+                            SUBSTRING(@name,
+                                (SELECT open_pos FROM matching_open) + 1,
+                                LEN(@name) - (SELECT open_pos FROM matching_open) - 1)
+                        ELSE NULL
+                    END
+            FROM parsed
+        ),
+        tbl AS
+        (
+            SELECT
+                pt.[object_id],
+                pt.[db],
+                pt.[schema],
+                pt.[table],
+                pp.column_part
+            FROM parts pp
+            CROSS APPLY m.parse_table_name(pp.table_part) pt
+        )
+    -- Branch 1: multi-column form.
+    SELECT
+        [object_id] = t.object_id,
+        [db]        = t.[db],
+        [schema]    = t.[schema],
+        [table]     = t.[table],
+        [column]    = LTRIM(RTRIM(j.[value])),
+        [ord]       = j.[key] + 1
+    FROM tbl t
+    CROSS APPLY OPENJSON(
+        N'[' + ISNULL(
+            N'"' + REPLACE(REPLACE(t.column_part, N'"', N'""'), N',', N'","') + N'"',
+            N'null'
+        ) + N']'
+    ) j
+    WHERE t.column_part IS NOT NULL
+
+    UNION ALL
+
+    -- Branch 2: single-column form.
+    SELECT
+        [object_id] = pc.[object_id],
+        [db]        = pc.[db],
+        [schema]    = pc.[schema],
+        [table]     = pc.[table],
+        [column]    = pc.[column],
+        [ord]       = 1
+    FROM m.parse_column_name(@name) pc
+    WHERE NOT EXISTS (SELECT 1 FROM parts WHERE column_part IS NOT NULL)
+        AND pc.[column] IS NOT NULL;
+GO
+
+go

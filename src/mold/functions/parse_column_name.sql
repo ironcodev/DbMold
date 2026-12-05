@@ -68,6 +68,8 @@ begin
 
 	if @db = N'tempdb' and @object_id is not null
 		set @real_table = (select name from tempdb.sys.tables where object_id = @object_id)
+	else
+		set @real_table = @table
 
 	insert into @result
 	(

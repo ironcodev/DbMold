@@ -39,7 +39,7 @@ views, etc. They come in handy for developers.
 Examples: `is_decimal`, `is_empty`, `pad_left`, `pad_right`, `trim_whitespace`, `json_equals`,
 `base64`/`hex` from/to `varbinary` conversion, `pagination_info`, `str_compare`, and more.
 
-The list is open and growing. So, new helpers are welcomed and can be added in the future.
+The list is open and growing. So, new helpers are welcome and can be added in the future.
 
 ---
 
@@ -172,7 +172,7 @@ just `s` whereas `S` requires pressing `s` and a `shift` key).
 
 ## API Reference (schema-management)
 
-Naming of schmema management procedures/functions follows a simple rule:
+Naming of schema management procedures/functions follows a simple rule:
 
 | Helper type     | Pattern          | Example(s)                            |
 |-----------------|------------------|---------------------------------------|
@@ -213,16 +213,16 @@ Naming of schmema management procedures/functions follows a simple rule:
 #### Getting information
 | Name                    | Returns | Purpose                            |
 |-------------------------|---------|------------------------------------|
-| `column_info`           | `table` | returns detailed information of a column (its type, nullability, length, identity, default, computed info, parent/reference column, etc.).   |
-| `column_summary`        | `table` | returns summarized information of a column.   |
-| `column_type_info`      | `table` | returns type information of a column.   |
-| `column_xml_info`       | `table` | returns xml information of a column if its type is `xml`.   |
-| `table_columns_info`    | `table` | returns detailed information of columns of a table.      |
-| `table_columns_summary` | `table` | returns summarized information of columns of a table.      |
+| *`column_info`           | `table` | returns detailed information of a column (its type, nullability, length, identity, default, computed info, parent/reference column, etc.).  |
+| *`column_summary`        | `table` | returns summarized information of a column. can also return summarized information of all columns of a table if receives a table name. |
+| *`column_type_info`      | `table` | returns type information of a column.   |
+| *`column_xml_info`       | `table` | returns xml information of a column if its type is `xml`.   |
 | `index_info`            | `table` | returns definition and options of an index.      |
 | `type_info`             | `table` | returns detailed information of a given type, e.g. `varchar(100)`, `int`, `decimal(10, 3)` , `time(2)`, etc..   |
 
-##### Column api
+* can work on all columns of a table if receives a table name.
+
+#### Column api
 | Name                       | Returns | Purpose                            |
 |----------------------------|---------|------------------------------------|
 | `is_nullable` | `bit` | returns `true` if given column is nullable, otherwise `false`. |
@@ -251,7 +251,7 @@ Naming of schmema management procedures/functions follows a simple rule:
 | `column_foreign_keys` | `table` | returns list of `incoming` and/or `outgoing` foreign keys of a column. |
 | `column_has_foreign_key` | `bit` | returns `true` if column participates in a foreign key relationship, otherwise `false`. |
 
-##### Table api
+#### Table api
 | Name                       | Returns | Purpose                            |
 |----------------------------|---------|------------------------------------|
 | `has_incoming_foreign_key` | `bit` | returns `true` if given table has at list one `incoming` foreign key, otherwise `false` |
@@ -327,8 +327,8 @@ The general-purpose non-schema management helpers follow no conventions in their
 
 ## Testing
 `DbMold` uses [sql-server-test-runner](https://www.npmjs.com/package/sql-server-test-runner) for unit testing its
-procedures/functions, a small T-SQL unit-test runner. Each object has a
-matching `tests/**/*.test.sql` whose test procedures live in the `sstr` schema. All unit tests are located in `./tests` folder.
+procedures/functions. Each object has a
+matching `tests/**/*.test.sql` and test procedures live in the `sstr` schema.
 
 ```bash
 npm run build      # regenerate dist/ from src/
@@ -357,7 +357,7 @@ sstr run -c sstr.config.m.json
 ### Add/Update a column to a table
 
 ```sql
-EXEC m.create_column @spec = N'{
+EXEC m.create_column N'{
   "table": "sales.Products",
   "name": "DiscountPrice",
   "type": "int?",
@@ -365,15 +365,14 @@ EXEC m.create_column @spec = N'{
 }';
 ```
 
-You don't need to specify all props. While there is a `nullable` prop that defaults to `false` (`NOT NULL`),
-when the `type` prop ends in `?` marker, it means the columns should be assumed `nullable`. Also, an omitted `default` prop means column's `default` should be left untouched if column already exists.
+You don't need to specify all props. For instance, there is a `nullable` prop that defaults to `false` (`NOT NULL`). Passing `true` means the column is nullable. However, when the `type` prop ends in `?`, has the same meaning. Also, an omitted `default` prop means column's `default` should be left untouched if column already exists.
 
 > See [`create_column`](docs/create_column.md) for the full specification:
 
 ### Create a table
 
 ```sql
-EXEC m.create_table @spec = N'{
+EXEC m.create_table N'{
   "name": "sales.Docs",
   "columns": [
     { "name": "Id", "type": "int", "identity": { "seed": 1, "increment": 1 } },
@@ -388,11 +387,11 @@ EXEC m.create_table @spec = N'{
 ### Create a foreign key
 
 ```sql
-EXEC m.create_foreign_key @spec = N'{
-  "child":      "sales.OrderDetails.OrderId",
-  "parent":     "sales.Orders.Id",
-  "deleteRule": "cascade",
-  "updateRule": "cascade"
+EXEC m.create_foreign_key N'{
+  "child": "sales.OrderDetails.OrderId",
+  "parent": "sales.Orders.Id",
+  "onDelete": "cascade",
+  "onUpdate": "cascade"
 }';
 ```
 
@@ -410,7 +409,7 @@ IF m.column_exists('sales.Products.IsShipped') = 1
 
 ```sql
 EXEC m.drop_column N'{ "name": "sales.Products.IsShipped" }';
-EXEC m.drop_table  '#tmp1';
+EXEC m.drop_table '#tmp1';
 ```
 
 ---

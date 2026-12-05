@@ -9,8 +9,8 @@
 --     "name":       "FK_OrderDetails_Orders",       -- optional constraint name
 --     "child":      "sales.OrderDetails.OrderId",   -- referencing column(s)
 --     "parent":     "sales.Orders.Id",              -- referenced column(s)
---     "deleteRule": "cascade",                      -- optional
---     "updateRule": "noaction",                     -- optional
+--     "onDelete": "cascade",                      -- optional
+--     "onUpdate": "noaction",                     -- optional
 --     "dryRun":     false,
 --     "timeout":    10000
 --   }
@@ -18,7 +18,7 @@
 --   "child" is the referencing (foreign-key) side; "parent" is the referenced
 --   (primary-key / unique) side. Both accept 'schema.table.column' or, for
 --   composite keys, 'schema.table(col1,col2)'.
---   deleteRule/updateRule: noaction | cascade | setnull | setdefault.
+--   onDelete/onUpdate: noaction | cascade | setnull | setdefault.
 --
 -- Result: one row (status, detail).
 --   status  'CREATED' | 'ALTERED' | 'NO CHANGE' | 'DRY RUN'
@@ -56,8 +56,8 @@ begin
         @name = j.[name],
         @child = j.[child],
         @parent = j.[parent],
-        @delete_rule = lower(isnull(j.[deleteRule], N'noaction')),
-        @update_rule = lower(isnull(j.[updateRule], N'noaction')),
+        @delete_rule = lower(isnull(j.[onDelete], N'noaction')),
+        @update_rule = lower(isnull(j.[onUpdate], N'noaction')),
         @dry_run = isnull(try_cast(json_value(@spec, N'$.dryRun') as bit), 0),
         @timeout = isnull(try_cast(json_value(@spec, N'$.timeout') as int), 10000)
     from openjson(@spec)
@@ -66,8 +66,8 @@ begin
         [name]       sysname        N'$.name',
         [child]      nvarchar(2000) N'$.child',
         [parent]     nvarchar(2000) N'$.parent',
-        [deleteRule] nvarchar(20)   N'$.deleteRule',
-        [updateRule] nvarchar(20)   N'$.updateRule'
+        [onDelete] nvarchar(20)   N'$.onDelete',
+        [onUpdate] nvarchar(20)   N'$.onUpdate'
     ) j;
 
     if @child is null or $(SchemaName).is_empty(@child) = 1
@@ -77,10 +77,10 @@ begin
         throw 50000, N'create_foreign_key: "parent" is required.', 1;
 
     if @delete_rule not in (N'noaction', N'cascade', N'setnull', N'setdefault')
-        throw 50000, N'create_foreign_key: invalid "deleteRule".', 1;
+        throw 50000, N'create_foreign_key: invalid "onDelete".', 1;
 
     if @update_rule not in (N'noaction', N'cascade', N'setnull', N'setdefault')
-        throw 50000, N'create_foreign_key: invalid "updateRule".', 1;
+        throw 50000, N'create_foreign_key: invalid "onUpdate".', 1;
 
     declare @child_cols table
     (
