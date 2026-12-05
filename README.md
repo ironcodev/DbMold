@@ -295,10 +295,10 @@ Naming of schema management procedures/functions follows a simple rule:
 | `string_length`       | `int` | returns final length of a string type based on its name and max_length. for example `string_length('nvarchar', 100)` returns `50` since `nvarchar` is unocide and final length of the string will be `50`. It does reverse of what `string_max_length` performs. |
 | `string_max_length`   | `int` | returns `max_length` of a string type based on its name and given length. for example  `string_max_length('nvarchar', 10)` returns `20`, since `nvarchar` is unicode. It does reverse of what `string_length` performs. |
 
-Detailed references live in [`docs/`](docs/): [`create_table`](docs/create_table.md),
-[`create_column`](docs/create_column.md), [`create_foreign_key`](docs/create_foreign_key.md),
-[`drop_column`](docs/drop_column.md), [`drop_foreign_key`](docs/drop_foreign_key.md),
-[`table_exists`](docs/table_exists.md), [`column_exists`](docs/column_exists.md).
+Detailed references live in [`docs/`](docs/): [`create_table`](docs/api/mold/create_table.md),
+[`create_column`](docs/api/mold/create_column.md), [`create_foreign_key`](docs/api/mold/create_foreign_key.md),
+[`drop_column`](docs/api/mold/drop_column.md), [`drop_foreign_key`](docs/api/mold/drop_foreign_key.md),
+[`table_exists`](docs/api/mold/table_exists.md), [`column_exists`](docs/api/mold/column_exists.md).
 
 ---
 
@@ -380,7 +380,7 @@ EXEC m.create_column N'{
 
 You don't need to specify all props. For instance, there is a `nullable` prop that defaults to `false` (`NOT NULL`). Passing `true` means the column is nullable. However, when the `type` prop ends in `?`, has the same meaning. Also, an omitted `default` prop means column's `default` should be left untouched if column already exists.
 
-> See [`create_column`](docs/create_column.md) for the full specification:
+> See [`create_column`](docs/api/mold/create_column.md) for the full specification:
 
 ### Create a table
 
@@ -395,7 +395,7 @@ EXEC m.create_table N'{
 }';
 ```
 
-> See [`create_table`](docs/create_table.md) for the full specification.
+> See [`create_table`](docs/api/mold/create_table.md) for the full specification.
 
 ### Create a foreign key
 
