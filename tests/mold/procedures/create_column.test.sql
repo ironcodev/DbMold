@@ -11,13 +11,13 @@ begin
     if object_id(N'dbo.__sstr_cc_tbl', N'U') is not null drop table dbo.__sstr_cc_tbl;
     create table dbo.__sstr_cc_tbl
     (
-        Id int not null constraint PK_cc_tbl PRIMARY KEY
+        Id int not null constraint PK_cc_tbl primary key
     );
 
     if object_id(N'dbo.__sstr_cc_data', N'U') is not null drop table dbo.__sstr_cc_data;
     create table dbo.__sstr_cc_data
     (
-        Id    int not null constraint PK_cc_data PRIMARY KEY,
+        Id    int not null constraint PK_cc_data primary key,
         Qty   int null,
         Price decimal(18,2) null
     );

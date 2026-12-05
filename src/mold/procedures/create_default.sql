@@ -20,6 +20,10 @@
 --            quoting strings.
 --   @name    Optional constraint name. If null, the default name is
 --            DF_<table>_<column>.
+--
+-- Depends on:
+--      $(SchemaName).parse_column_name
+--      $(SchemaName)._normalize_default
 -- =============================================
 create or alter procedure $(SchemaName).create_default
 (

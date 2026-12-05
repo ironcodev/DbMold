@@ -41,6 +41,10 @@
 --     2 = PAGE).
 --   - no_recompute comes from sys.stats (statistics_norecompute).
 --   - Catalog metadata is read from the current database only.
+--
+-- Depends on:
+--      $(SchemaName).parse_table_name
+--      $(SchemaName)._index_column_info
 -- =============================================
 create or alter function $(SchemaName).index_info
 (

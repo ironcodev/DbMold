@@ -1,32 +1,35 @@
-/*
-    Function: primary_key_exists
-
-    Description:
-        Determines whether the specified table has a primary key whose
-        complete column list matches the supplied columns in the same order.
-
-    Input:
-        @name - A table-and-column specification accepted by parse_column_list.
-                Examples:
-                    N'dbo.Users.Id'
-                    N'dbo.UserRoles(UserId,RoleId)'
-
-    Returns:
-        bit
-            1 - The table's primary key contains exactly the supplied columns,
-                in the supplied order.
-            0 - The table does not exist, has no primary key, the supplied
-                columns do not exactly match its primary key, the input is
-                invalid, or the specification refers to another database.
-
-    Notes:
-        - Uses parse_column_list to parse the input.
-        - Checks metadata in the current database only. A scalar UDF cannot
-          use dynamic SQL to inspect an arbitrary database.
-        - Composite-key column order is significant.
-        - A partial or superset column list is not considered a match.
-*/
-
+-- =============================================
+-- $(SchemaName).primary_key_exists
+-- =============================================
+--    Description:
+--        Determines whether the specified table has a primary key whose
+--        complete column list matches the supplied columns in the same order.
+--
+--    Input:
+--        @name - A table-and-column specification accepted by parse_column_list.
+--                Examples:
+--                    N'dbo.Users.Id'
+--                    N'dbo.UserRoles(UserId,RoleId)'
+--
+--    Returns:
+--        bit
+--            1 - The table's primary key contains exactly the supplied columns,
+--                in the supplied order.
+--            0 - The table does not exist, has no primary key, the supplied
+--                columns do not exactly match its primary key, the input is
+--                invalid, or the specification refers to another database.
+--
+--    Notes:
+--        - Uses parse_column_list to parse the input.
+--        - Checks metadata in the current database only. A scalar UDF cannot
+--          use dynamic SQL to inspect an arbitrary database.
+--        - Composite-key column order is significant.
+--        - A partial or superset column list is not considered a match.
+--
+-- Depends on:
+--      $(SchemaName).is_empty
+--      $(SchemaName).parse_column_list
+-- =============================================
 create or alter function $(SchemaName).primary_key_exists
 (
     @name nvarchar(1000)

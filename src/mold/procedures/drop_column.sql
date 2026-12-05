@@ -28,6 +28,11 @@
 --   - A column that contains non-null data is dropped only when "dropData" is
 --     true; otherwise the call is refused.
 --   - Owns a transaction and an application lock on the table.
+--
+-- Depends on:
+--      $(SchemaName).is_empty
+--      $(SchemaName).parse_colum_name
+--      $(SchemaName).column_foreign_keys
 -- =============================================
 create or alter procedure $(SchemaName).drop_column
     @spec nvarchar(max)

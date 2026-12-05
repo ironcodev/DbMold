@@ -4,7 +4,8 @@
 -- parses a string assuming it contains a column name,
 -- and returns its db, schema, table, column parts as a row.
 --
--- Supports temp tables as well.
+-- Notes:
+--	- Supports temp tables as well.
 --
 -- Input formats:
 --   'Table.Column'                  -> {db_name()}.dbo.Table.Column

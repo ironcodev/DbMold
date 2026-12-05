@@ -16,7 +16,7 @@ begin
 
     create table dbo.__sstr_ti_tbl1
     (
-        Id int not null PRIMARY KEY,
+        Id int not null primary key,
         Name nvarchar(50) null
     );
 end

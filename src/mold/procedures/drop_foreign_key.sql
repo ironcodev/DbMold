@@ -28,6 +28,10 @@
 --     FKs on "column"; a mismatch raises. A missing column is a silent no-op.
 --   - A missing FK (or missing column/table) is a silent 'NO CHANGE'.
 --   - Uses a transaction (no app-lock; alter table takes Sch-M locks).
+--
+-- Depends on:
+--      $(SchemaName).is_empty
+--      $(SchemaName).parse_colum_list
 -- =============================================
 create or alter procedure $(SchemaName).drop_foreign_key
     @spec nvarchar(max)

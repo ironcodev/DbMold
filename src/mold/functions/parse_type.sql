@@ -31,6 +31,8 @@
 --   - is_valid = 0 when the base type is unknown, arguments are malformed,
 --     or the type is a user-defined table type. Callers should throw
 --     using validation_error verbatim.
+--
+-- Depends on: nothing
 -- =============================================
 create or alter function $(SchemaName).parse_type
 (

@@ -42,15 +42,15 @@ begin
 
     create table dbo.__sstr_cp_master
     (
-        Id int not null IDENTITY(1,1) PRIMARY KEY,
+        Id int not null IDENTITY(1,1) primary key,
         Name nvarchar(100) not null DEFAULT (N'unknown')
     );
 
     create table dbo.__sstr_cp_detail
     (
-        ChildId  int not null constraint PK_gci_detail PRIMARY KEY,
+        ChildId  int not null constraint PK_gci_detail primary key,
         ParentId int null constraint FK_gci_detail_ChildId
-                        FOREIGN KEY REFERENCES dbo.__sstr_cp_master(Id)
+                        FOREIGN key REFERENCES dbo.__sstr_cp_master(Id)
     );
 
     -- multi fk scenario
@@ -61,12 +61,12 @@ begin
 
     create table dbo.__sstr_cp_parent_a
     (
-        Id int not null constraint PK_gci_parent_a PRIMARY KEY
+        Id int not null constraint PK_gci_parent_a primary key
     );
 
     create table dbo.__sstr_cp_parent_b
     (
-        Id int not null constraint PK_gci_parent_b PRIMARY KEY
+        Id int not null constraint PK_gci_parent_b primary key
     );
 
     if object_id('dbo.__sstr_cp_multi_fk', 'U') is not null
@@ -75,8 +75,8 @@ begin
     create table dbo.__sstr_cp_multi_fk
     (
         RefId int null
-            constraint FK_gci_multi_fk_a FOREIGN KEY REFERENCES dbo.__sstr_cp_parent_a(Id),
-            constraint FK_gci_multi_fk_b FOREIGN KEY (RefId) REFERENCES dbo.__sstr_cp_parent_b(Id)
+            constraint FK_gci_multi_fk_a FOREIGN key REFERENCES dbo.__sstr_cp_parent_a(Id),
+            constraint FK_gci_multi_fk_b FOREIGN key (RefId) REFERENCES dbo.__sstr_cp_parent_b(Id)
     );
 end
 go

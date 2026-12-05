@@ -4,7 +4,8 @@
 -- parses a string assuming it contains a table name,
 -- and returns its db, schema, table parts as a row.
 --
--- Supports temp tables as well.
+-- Notes:
+--	- Supports temp tables as well.
 --
 -- Input formats:
 --   'Table'                  -> {db_name()}.dbo.Table

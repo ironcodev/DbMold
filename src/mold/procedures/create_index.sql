@@ -13,7 +13,7 @@
 --     "unique":    false,                -- optional, default false
 --     "clustered": false,                -- optional, default false
 --     "filter":    "code is not null",   -- optional; filtered-index where predicate
---     "filegroup": "PRIMARY",            -- optional; omit to inherit the table's filegroup
+--     "filegroup": "primary",            -- optional; omit to inherit the table's filegroup
 --     "rebuild":   false,                -- optional; force a rebuild even when unchanged
 --     "dryRun":    false,                -- optional
 --     "timeout":   10000,                -- optional, lock timeout ms
@@ -66,6 +66,13 @@
 --   50010  existing index cannot be converged (clustered/filegroup/constraint)
 --   50011  table already has a clustered index
 --   50020  caller transaction is not committable
+--
+-- Depends on:
+--      $(SchemaName).is_empty
+--      $(SchemaName).parse_table_name
+--      $(SchemaName)._index_column_info
+--      $(SchemaName).index_info
+--      $(SchemaName)._normalize_default
 -- =============================================
 create or alter procedure $(SchemaName).create_index
     @spec nvarchar(max)

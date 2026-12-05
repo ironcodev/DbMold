@@ -124,13 +124,13 @@ begin
     values (null, 0, null, 0);
 
     insert into #create_table_existing_primary_key
-    values (1, N'PK_ExistingTable', 1, 0, 0, 1, 1, 0, 0, N'PRIMARY');
+    values (1, N'PK_ExistingTable', 1, 0, 0, 1, 1, 0, 0, N'primary');
 
     insert into #create_table_existing_primary_key_columns ([ordinal], [name])
     values (1, N'Id'), (2, N'TenantId');
 
     insert into #create_table_existing_filegroups
-    values (N'PRIMARY', null);
+    values (N'primary', null);
 
     if @scenario = N'matching'
     begin
@@ -138,7 +138,7 @@ begin
         set [name] = N'PK_ExistingTable',
             [name_supplied] = 1,
             [clustered_supplied] = 1,
-            [filegroup] = N'PRIMARY',
+            [filegroup] = N'primary',
             [filegroup_supplied] = 1,
             [pad_index_supplied] = 1,
             [ignore_dup_key_supplied] = 1,
@@ -148,7 +148,7 @@ begin
             [statistics_norecompute_supplied] = 1;
 
         update #create_table_filegroups
-        set [data_filegroup] = N'PRIMARY',
+        set [data_filegroup] = N'primary',
             [data_filegroup_supplied] = 1;
     end;
     else if @scenario = N'omitted'

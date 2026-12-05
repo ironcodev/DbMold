@@ -37,6 +37,12 @@
 --   - A primary-key or unique-constraint backing index is refused by default.
 --     With "forceDrop": true it is dropped via alter table ... drop constraint.
 --   - Uses a transaction; no application lock (drop index takes a Sch-M lock).
+--
+-- Depends on:
+--      $(SchemaName).is_empty
+--      $(SchemaName).parse_table_name
+--      $(SchemaName)._index_column_info
+--      $(SchemaName).index_info
 -- =============================================
 create or alter procedure $(SchemaName).drop_index
     @spec nvarchar(max)

@@ -12,7 +12,7 @@ begin
 
     create table dbo.__sstr_di_tbl1
     (
-        Id    int          not null constraint PK___sstr_di_tbl1 PRIMARY KEY,
+        Id    int          not null constraint PK___sstr_di_tbl1 primary key,
         Code  nvarchar(50) null,
         Price int          null
     );

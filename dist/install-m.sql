@@ -6,19 +6,18 @@
 -- ---------------------------------------------
 -- 00_schema.sql
 -- ---------------------------------------------
-IF NOT EXISTS (SELECT 1 FROM sys.schemas WHERE name = N'm')
-    EXEC(N'CREATE SCHEMA [m]');
-GO
-IF 'm' = 'mold' AND NOT EXISTS (SELECT 1 FROM sys.tables WHERE name = 'config' AND schema_id = schema_id('m'))
-    CREATE TABLE m.config([key] VARCHAR(100) PRIMARY KEY, [value] NVARCHAR(1000));
-GO
+if not exists (select 1 from sys.schemas where name = N'm')
+    exec(N'create schema [m]');
+go
+if 'm' = 'mold' and not exists (select 1 from sys.tables where name = 'config' and schema_id = schema_id('m'))
+    create table m.config([key] varchar(100) primary key, [value] nvarchar(1000));
+go
 
-IF NOT EXISTS (SELECT 1 FROM sys.types WHERE name = 'object_name' AND schema_id = schema_id('m'))
-    CREATE TYPE m.object_name FROM nvarchar(1035); -- 4 * 258 (return type of QUOTENAME) + 3 (dots)
-
-GO
+if not exists (select 1 from sys.types where name = 'object_name' and schema_id = schema_id('m'))
+    create type m.object_name from nvarchar(1035); -- 4 * 258 (return type of quotename) + 3 (dots)
 
 go
+
 
 -- ---------------------------------------------
 -- 01_config.sql
@@ -133,24 +132,23 @@ go
 -- Examples:
 --   base64_to_varbinary(N'aGVsbG8=') -> 0x68656C6C6F
 --   base64_to_varbinary(N'')         -> 0x
---   base64_to_varbinary(NULL)        -> NULL
+--   base64_to_varbinary(null)        -> null
 -- =============================================
-CREATE OR ALTER FUNCTION [m].[base64_to_varbinary]
+create or alter function [m].[base64_to_varbinary]
 (
-	 @s		VARCHAR(MAX)
+	 @s		varchar(max)
 ) 
-RETURNS VARBINARY(MAX)
-AS
-BEGIN
+returns varbinary(max)
+as
+begin
 	if @s is null return null;
 
     -- SQL Server 2022+: return cast(N'' as xml).value('xs:base64Binary(sql:variable("@s"))', 'varbinary(max)');
     return cast(N'' as xml).value('xs:base64Binary(sql:variable("@s"))', 'varbinary(max)');
-END
-
-GO
+end
 
 go
+
 
 -- ---------------------------------------------
 -- helpers/functions/hex_to_varbinary.sql
@@ -174,7 +172,7 @@ go
 --   hex_to_varbinary(N'ABCD')    -> 0xABCD
 --   hex_to_varbinary(N'abcd')    -> 0xABCD
 --   hex_to_varbinary(N'')        -> 0x
---   hex_to_varbinary(NULL)       -> NULL
+--   hex_to_varbinary(null)       -> null
 --   hex_to_varbinary(N'ABC')     -> error: xs:hexBinary requires an even number of digits
 -- =============================================
 create or alter function m.hex_to_varbinary
@@ -197,31 +195,30 @@ go
 -- ---------------------------------------------
 -- helpers/functions/is_integer.sql
 -- ---------------------------------------------
-CREATE OR ALTER FUNCTION m.[is_integer]
+create or alter function m.[is_integer]
 (
-    @x VARCHAR(30)
+    @x varchar(30)
 )
-RETURNS BIT
-AS
-BEGIN
-    DECLARE @digits VARCHAR(30) =
-        CASE
-            WHEN @x LIKE '[+-]%' THEN SUBSTRING(@x, 2, 30)
-            ELSE @x
-        END;
+returns bit
+as
+begin
+    declare @digits varchar(30) =
+        case
+            when @x like '[+-]%' then substring(@x, 2, 30)
+            else @x
+        end;
 
-    RETURN
+    return
     (
-        SELECT ISNULL(
-            (SELECT 0
-             WHERE @digits LIKE '%[^0-9]%'
-                OR @digits = ''
+        select isnull(
+            (select 0
+             where @digits like '%[^0-9]%'
+                or @digits = ''
             ), 1)
     )
-END
-GO
-
+end
 go
+
 
 -- ---------------------------------------------
 -- helpers/functions/is_decimal.sql
@@ -308,60 +305,59 @@ go
 -- helpers/functions/trim_invisible_characters.sql
 -- ---------------------------------------------
 
-CREATE OR ALTER FUNCTION m.trim_invisible_characters
+create or alter function m.trim_invisible_characters
 (
     @value nvarchar(max)
 )
-RETURNS nvarchar(max)
-AS
-BEGIN
-    IF @value IS NULL
-        RETURN NULL;
+returns nvarchar(max)
+as
+begin
+    if @value is null
+        return null;
 
-    DECLARE @length int = DATALENGTH(@value) / 2;
-    DECLARE @codepoint int;
+    declare @length int = datalength(@value) / 2;
+    declare @codepoint int;
 
     -- Trim from the beginning.
-    WHILE @length > 0
-    BEGIN
-        SET @codepoint = UNICODE(LEFT(@value, 1));
+    while @length > 0
+    begin
+        set @codepoint = unicode(left(@value, 1));
 
-        IF NOT
+        if not
         (
-            @codepoint IN (173, 847, 1564, 6158, 65279)
-            OR @codepoint BETWEEN 8203 AND 8207
-            OR @codepoint BETWEEN 8234 AND 8238
-            OR @codepoint BETWEEN 8288 AND 8303
+            @codepoint in (173, 847, 1564, 6158, 65279)
+            or @codepoint between 8203 and 8207
+            or @codepoint between 8234 and 8238
+            or @codepoint between 8288 and 8303
         )
-            BREAK;
+            break;
 
-        SET @value = SUBSTRING(@value, 2, @length - 1);
-        SET @length = @length - 1;
-    END;
+        set @value = substring(@value, 2, @length - 1);
+        set @length = @length - 1;
+    end;
 
     -- Trim from the end.
-    WHILE @length > 0
-    BEGIN
-        SET @codepoint = UNICODE(RIGHT(@value, 1));
+    while @length > 0
+    begin
+        set @codepoint = unicode(right(@value, 1));
 
-        IF NOT
+        if not
         (
-            @codepoint IN (173, 847, 1564, 6158, 65279)
-            OR @codepoint BETWEEN 8203 AND 8207
-            OR @codepoint BETWEEN 8234 AND 8238
-            OR @codepoint BETWEEN 8288 AND 8303
+            @codepoint in (173, 847, 1564, 6158, 65279)
+            or @codepoint between 8203 and 8207
+            or @codepoint between 8234 and 8238
+            or @codepoint between 8288 and 8303
         )
-            BREAK;
+            break;
 
-        SET @value = SUBSTRING(@value, 1, @length - 1);
-        SET @length = @length - 1;
-    END;
+        set @value = substring(@value, 1, @length - 1);
+        set @length = @length - 1;
+    end;
 
-    RETURN @value;
-END;
-GO
-
+    return @value;
+end;
 go
+
 
 -- ---------------------------------------------
 -- helpers/functions/trim_left.sql
@@ -370,54 +366,53 @@ go
 -- m.trim_left
 -- =============================================
 -- Removes every leading character in @chars from @s.
--- Portable replacement for the SQL Server 2022 LEADING form of TRIM.
+-- Portable replacement for the SQL Server 2022 LEADING form of trim.
 --
 -- Examples:
 --   trim_left(N'000124',   N'0', 1)  -> N'124'
 --   trim_left(N'   hello', N' ', 1)  -> N'hello'
 --   trim_left(N'xxabc',    N'x', 1)  -> N'abc'
 --   trim_left(N'XXabc',    N'x', 0)  -> N'XXabc'
---   trim_left(NULL,        N'0', 1)  -> NULL
+--   trim_left(null,        N'0', 1)  -> null
 -- =============================================
-CREATE OR ALTER FUNCTION m.trim_left
+create or alter function m.trim_left
 (
     @s                nvarchar(max),
     @chars            nvarchar(100),
     @case_insensitive bit
 )
-RETURNS nvarchar(max)
-AS
-BEGIN
-    IF @s IS NULL OR @chars IS NULL OR DATALENGTH(@chars) = 0
-        RETURN @s;
+returns nvarchar(max)
+as
+begin
+    if @s is null or @chars is null or datalength(@chars) = 0
+        return @s;
 
-    DECLARE @i int = 1;
-    DECLARE @n int = DATALENGTH(@s) / 2;
+    declare @i int = 1;
+    declare @n int = datalength(@s) / 2;
 
-    WHILE @i <= @n
-    BEGIN
-        IF ISNULL(@case_insensitive, 0) = 1
-        BEGIN
-            IF CHARINDEX(SUBSTRING(@s, @i, 1), @chars) = 0
-                BREAK;
-        END
-        ELSE
-        BEGIN
-            IF CHARINDEX(
-                SUBSTRING(@s, @i, 1) COLLATE Latin1_General_100_BIN2,
-                @chars COLLATE Latin1_General_100_BIN2
+    while @i <= @n
+    begin
+        if isnull(@case_insensitive, 0) = 1
+        begin
+            if charindex(substring(@s, @i, 1), @chars) = 0
+                break;
+        end
+        else
+        begin
+            if charindex(
+                substring(@s, @i, 1) collate Latin1_General_100_BIN2,
+                @chars collate Latin1_General_100_BIN2
             ) = 0
-                BREAK;
-        END;
+                break;
+        end;
 
-        SET @i += 1;
-    END;
+        set @i += 1;
+    end;
 
-    RETURN SUBSTRING(@s, @i, @n - @i + 1);
-END;
-GO
-
+    return substring(@s, @i, @n - @i + 1);
+end;
 go
+
 
 -- ---------------------------------------------
 -- helpers/functions/trim_right.sql
@@ -426,53 +421,52 @@ go
 -- m.trim_right
 -- =============================================
 -- Removes every trailing character in @chars from @s.
--- Portable replacement for the SQL Server 2022 TRAILING form of TRIM.
+-- Portable replacement for the SQL Server 2022 TRAILING form of trim.
 --
 -- Examples:
 --   trim_right(N'124.23000', N'0', 0)  -> N'124.23'
 --   trim_right(N'hello   ',  N' ', 0)  -> N'hello'
 --   trim_right(N'abcxx',     N'x', 1)  -> N'abc'
 --   trim_right(N'abcXX',     N'x', 0)  -> N'abcXX'
---   trim_right(NULL,         N'0', 0)  -> NULL
+--   trim_right(null,         N'0', 0)  -> null
 -- =============================================
-CREATE OR ALTER FUNCTION m.trim_right
+create or alter function m.trim_right
 (
     @s                nvarchar(max),
     @chars            nvarchar(100),
     @case_insensitive bit
 )
-RETURNS nvarchar(max)
-AS
-BEGIN
-    IF @s IS NULL OR @chars IS NULL OR DATALENGTH(@chars) = 0
-        RETURN @s;
+returns nvarchar(max)
+as
+begin
+    if @s is null or @chars is null or datalength(@chars) = 0
+        return @s;
 
-    DECLARE @i int = DATALENGTH(@s) / 2;
+    declare @i int = datalength(@s) / 2;
 
-    WHILE @i > 0
-    BEGIN
-        IF ISNULL(@case_insensitive, 0) = 1
-        BEGIN
-            IF CHARINDEX(SUBSTRING(@s, @i, 1), @chars) = 0
-                BREAK;
-        END
-        ELSE
-        BEGIN
-            IF CHARINDEX(
-                SUBSTRING(@s, @i, 1) COLLATE Latin1_General_100_BIN2,
-                @chars COLLATE Latin1_General_100_BIN2
+    while @i > 0
+    begin
+        if isnull(@case_insensitive, 0) = 1
+        begin
+            if charindex(substring(@s, @i, 1), @chars) = 0
+                break;
+        end
+        else
+        begin
+            if charindex(
+                substring(@s, @i, 1) collate Latin1_General_100_BIN2,
+                @chars collate Latin1_General_100_BIN2
             ) = 0
-                BREAK;
-        END;
+                break;
+        end;
 
-        SET @i -= 1;
-    END;
+        set @i -= 1;
+    end;
 
-    RETURN LEFT(@s, @i);
-END;
-GO
-
+    return left(@s, @i);
+end;
 go
+
 
 -- ---------------------------------------------
 -- helpers/functions/trim_both.sql
@@ -481,15 +475,15 @@ go
 -- m.trim_both
 -- =============================================
 -- Removes every leading and trailing character in @chars from @s.
--- Equivalent to TRIM(@chars FROM @s) on SQL Server 2022, and to
+-- Equivalent to trim(@chars from @s) on SQL Server 2022, and to
 -- m.trim_left(m.trim_right(@s, @chars), @chars)
 -- on older versions.
 -- =============================================
 create or alter function m.trim_both
 (
-    @s     nvarchar(max),
-    @chars nvarchar(100),
-    @case_insensitive bit
+    @s                  nvarchar(max),
+    @chars              nvarchar(100),
+    @case_insensitive   bit
 )
 returns nvarchar(max)
 as
@@ -518,102 +512,100 @@ go
 -- ---------------------------------------------
 -- helpers/functions/trim_whitespace.sql
 -- ---------------------------------------------
-CREATE OR ALTER FUNCTION m.ltrim_whitespace
+create or alter function m.ltrim_whitespace
 (
     @value nvarchar(max)
 )
-RETURNS nvarchar(max)
-AS
-BEGIN
-    IF @value IS NULL
-        RETURN NULL;
+returns nvarchar(max)
+as
+begin
+    if @value is null
+        return null;
 
-    DECLARE @codepoint int;
+    declare @codepoint int;
 
-    WHILE DATALENGTH(@value) > 0
-    BEGIN
-        SET @codepoint = UNICODE(LEFT(@value, 1));
+    while datalength(@value) > 0
+    begin
+        set @codepoint = unicode(left(@value, 1));
 
-        IF NOT
+        if not
         (
-            @codepoint BETWEEN 9 AND 13
-            OR @codepoint IN
+            @codepoint between 9 and 13
+            or @codepoint in
             (
                 32,       -- U+0020 SPACE
-                133,      -- U+0085 NEXT LINE
-                160,      -- U+00A0 NO-BREAK SPACE
+                133,      -- U+0085 next LINE
+                160,      -- U+00A0 NO-break SPACE
                 5760,     -- U+1680 OGHAM SPACE MARK
                 8232,     -- U+2028 LINE SEPARATOR
                 8233,     -- U+2029 PARAGRAPH SEPARATOR
-                8239,     -- U+202F NARROW NO-BREAK SPACE
+                8239,     -- U+202F NARROW NO-break SPACE
                 8287,     -- U+205F MEDIUM MATHEMATICAL SPACE
                 12288     -- U+3000 IDEOGRAPHIC SPACE
             )
-            OR @codepoint BETWEEN 8192 AND 8202
+            or @codepoint between 8192 and 8202
         )
-            BREAK;
+            break;
 
-        SET @value = SUBSTRING(
+        set @value = substring(
             @value,
             2,
-            DATALENGTH(@value) / 2
+            datalength(@value) / 2
         );
-    END;
+    end;
 
-    RETURN @value;
-END;
-GO
+    return @value;
+end;
+go
 
-CREATE OR ALTER FUNCTION m.rtrim_whitespace
+create or alter function m.rtrim_whitespace
 (
     @value nvarchar(max)
 )
-RETURNS nvarchar(max)
-AS
-BEGIN
-    RETURN REVERSE(
+returns nvarchar(max)
+as
+begin
+    return REVERSE(
         m.ltrim_whitespace(
             REVERSE(@value)
         )
     );
-END;
-GO
+end;
+go
 
-CREATE OR ALTER FUNCTION m.trim_whitespace
+create or alter function m.trim_whitespace
 (
     @value nvarchar(max)
 )
-RETURNS nvarchar(max)
-AS
-BEGIN
-    RETURN m.ltrim_whitespace(
+returns nvarchar(max)
+as
+begin
+    return m.ltrim_whitespace(
         m.rtrim_whitespace(@value)
     );
-END;
-GO
-
+end;
 go
+
 
 -- ---------------------------------------------
 -- helpers/functions/is_empty.sql
 -- ---------------------------------------------
-CREATE OR ALTER FUNCTION m.is_empty
+create or alter function m.is_empty
 (
     @value nvarchar(max)
 )
-RETURNS bit
-AS
-BEGIN
-    RETURN CASE
-        WHEN @value IS NULL
-          OR DATALENGTH(m.trim_whitespace(@value)) = 0
-        THEN 1
-        ELSE 0
-    END;
-END;
-GO
-
+returns bit
+as
+begin
+    return case
+        when @value is null
+          or datalength(m.trim_whitespace(@value)) = 0
+        then 1
+        else 0
+    end;
+end;
 go
+
 
 -- ---------------------------------------------
 -- helpers/functions/is_null_or_empty.sql
@@ -623,7 +615,7 @@ returns bit
 as
 begin
     return case
-		when @x is null or DATALENGTH(@x) = 0 then 1
+		when @x is null or datalength(@x) = 0 then 1
 		else 0
 	end
 end
@@ -633,23 +625,22 @@ go
 -- ---------------------------------------------
 -- helpers/functions/is_null_or_whitespace.sql
 -- ---------------------------------------------
-CREATE OR ALTER FUNCTION m.is_null_or_whitespace
+create or alter function m.is_null_or_whitespace
 (
     @value nvarchar(max)
 )
-RETURNS bit
-AS
-BEGIN
-    RETURN CASE
-        WHEN @value IS NULL
-          OR DATALENGTH(m.trim_whitespace(@value)) = 0
-        THEN 1
-        ELSE 0
-    END;
-END;
-GO
-
+returns bit
+as
+begin
+    return case
+        when @value is null
+          or datalength(m.trim_whitespace(@value)) = 0
+        then 1
+        else 0
+    end;
+end;
 go
+
 
 -- ---------------------------------------------
 -- helpers/functions/is_whitespace.sql
@@ -665,368 +656,363 @@ go
 --   is_whitespace(N'   ')      -> 1
 --   is_whitespace(N'  a  ')    -> 0
 --   is_whitespace(N'')         -> 1
---   is_whitespace(NULL)        -> 0
---   is_whitespace(NCHAR(9))    -> 1
---   is_whitespace(N'a' + NCHAR(10) + N'b') -> 0
+--   is_whitespace(null)        -> 0
+--   is_whitespace(nchar(9))    -> 1
+--   is_whitespace(N'a' + nchar(10) + N'b') -> 0
 -- =============================================
-CREATE OR ALTER FUNCTION m.is_whitespace
+create or alter function m.is_whitespace
 (
     @value nvarchar(max)
 )
-RETURNS bit
-AS
-BEGIN
-    IF @value IS NULL
-        RETURN 0;
+returns bit
+as
+begin
+    if @value is null
+        return 0;
 
-    RETURN CASE
-        WHEN DATALENGTH(
+    return case
+        when datalength(
             m.trim_whitespace(@value)
-        ) = 0 THEN 1
-        ELSE 0
-    END;
-END;
-GO
-
+        ) = 0 then 1
+        else 0
+    end;
+end;
 go
+
 
 -- ---------------------------------------------
 -- helpers/functions/json_array_equals.sql
 -- ---------------------------------------------
 create or alter function m.json_array_equals
 (
-    @JsonArray1 NVARCHAR(MAX),
-    @JsonArray2 NVARCHAR(MAX)
+    @JsonArray1 nvarchar(max),
+    @JsonArray2 nvarchar(max)
 )
-RETURNS BIT
-AS
-BEGIN
-    DECLARE @Result BIT = 0
+returns bit
+as
+begin
+    declare @Result bit = 0
     
-    -- Handle NULL cases
-    IF (@JsonArray1 IS NULL AND @JsonArray2 IS NULL)
-        RETURN 1
+    -- Handle null cases
+    if (@JsonArray1 is null and @JsonArray2 is null)
+        return 1
     
-    IF (@JsonArray1 IS NULL OR @JsonArray2 IS NULL)
-        RETURN 0
+    if (@JsonArray1 is null or @JsonArray2 is null)
+        return 0
     
     -- Handle empty strings
-    DECLARE @Trimmed1 NVARCHAR(MAX) = LTRIM(RTRIM(@JsonArray1))
-    DECLARE @Trimmed2 NVARCHAR(MAX) = LTRIM(RTRIM(@JsonArray2))
+    declare @Trimmed1 nvarchar(max) = ltrim(rtrim(@JsonArray1))
+    declare @Trimmed2 nvarchar(max) = ltrim(rtrim(@JsonArray2))
     
-    IF (@Trimmed1 = '[]' AND @Trimmed2 = '[]')
-        RETURN 1
+    if (@Trimmed1 = '[]' and @Trimmed2 = '[]')
+        return 1
         
-    IF (@Trimmed1 = '[]' OR @Trimmed2 = '[]')
-        RETURN 0
+    if (@Trimmed1 = '[]' or @Trimmed2 = '[]')
+        return 0
     
     -- Validate JSON format
-    IF (ISJSON(@JsonArray1) = 0 OR ISJSON(@JsonArray2) = 0)
-        RETURN 0
+    if (ISJSON(@JsonArray1) = 0 or ISJSON(@JsonArray2) = 0)
+        return 0
     
     -- Create table variables for array items
-    DECLARE @Array1 TABLE
+    declare @Array1 table
 	(
-        [position] INT,
-        [type] INT,
-        [value] NVARCHAR(MAX)
+        [position] int,
+        [type] int,
+        [value] nvarchar(max)
     )
     
-    DECLARE @Array2 TABLE
+    declare @Array2 table
 	(
-        [position] INT,
-        [type] INT,
-        [value] NVARCHAR(MAX)
+        [position] int,
+        [type] int,
+        [value] nvarchar(max)
     )
     
     -- Parse arrays
-    INSERT INTO @Array1 ([position], [value], [type])
-    SELECT 
+    insert into @Array1 ([position], [value], [type])
+    select 
         [key],
         [value],
         [type]
-    FROM OPENJSON(@JsonArray1)
+    from openjson(@JsonArray1)
     
-    INSERT INTO @Array2 ([position], [value], [type])
-    SELECT 
+    insert into @Array2 ([position], [value], [type])
+    select 
         [key],
         [value],
         [type]
-    FROM OPENJSON(@JsonArray2)
+    from openjson(@JsonArray2)
     
     -- Check counts
-    DECLARE @Count1 INT, @Count2 INT
+    declare @Count1 int, @Count2 int
 
-    SELECT @Count1 = COUNT(*) FROM @Array1
-    SELECT @Count2 = COUNT(*) FROM @Array2
+    select @Count1 = count(*) from @Array1
+    select @Count2 = count(*) from @Array2
     
-    IF (@Count1 != @Count2)
-        RETURN 0;
+    if (@Count1 != @Count2)
+        return 0;
     
 	-- Check count of items based on their type
-    WITH
-		Counts1 AS
+    with
+		Counts1 as
 		(
-			SELECT [type], COUNT(*) AS [count] FROM @Array1 GROUP BY [type]
+			select [type], count(*) as [count] from @Array1 group by [type]
 		),
-		Counts2 AS
+		Counts2 as
 		(
-			SELECT [type], COUNT(*) AS [count] FROM @Array2 GROUP BY [type]
+			select [type], count(*) as [count] from @Array2 group by [type]
 		),
-		AllItems AS
+		AllItems as
 		(
-			SELECT * FROM Counts1
-			UNION
-			SELECT * FROM Counts2
+			select * from Counts1
+			union
+			select * from Counts2
 		),
-		Comparison AS
+		Comparison as
 		(
-			SELECT 
+			select 
 				AI.[type],
-				ISNULL(C1.[count], 0) AS Count1,
-				ISNULL(C2.[count], 0) AS Count2
-			FROM AllItems AI
-				LEFT JOIN Counts1 C1 ON AI.[type] = C1.[type]
-				LEFT JOIN Counts2 C2 ON AI.[type] = C2.[type]
+				isnull(C1.[count], 0) as Count1,
+				isnull(C2.[count], 0) as Count2
+			from AllItems AI
+				left join Counts1 C1 on AI.[type] = C1.[type]
+				left join Counts2 C2 on AI.[type] = C2.[type]
 		)
-    SELECT @Result = CASE 
-        WHEN EXISTS (SELECT 1 FROM Comparison WHERE Count1 != Count2) THEN 0 
-        ELSE 1 
-    END;
+    select @Result = case 
+        when exists (select 1 from Comparison where Count1 != Count2) then 0 
+        else 1 
+    end;
 
-	IF @Result = 1
-	WITH
-		Sorted1 AS (SELECT * FROM @Array1),
-		Sorted2 AS (SELECT * FROM @Array2)
-	SELECT @Result = CASE 
-		WHEN EXISTS
+	if @Result = 1
+	with
+		Sorted1 as (select * from @Array1),
+		Sorted2 as (select * from @Array2)
+	select @Result = case 
+		when exists
 		(
-			SELECT 1
-			FROM Sorted1 s1
-				INNER JOIN Sorted2 s2 ON s1.[position] = s2.[position]
-			WHERE s1.[type] != s2.[type]
-				OR (s1.[type] in (0,1,2,3) and s1.[value] != s2.[value])	-- null, number, boolean, string
-				OR (s1.[type] = 4 and m.json_array_equals(s1.[value], s2.[value]) = 0)	-- array
-				OR (s1.[type] = 5 and m.json_object_equals(s1.[value], s2.[value]) = 0)	-- object
-		) THEN 0 
-		ELSE 1 
-	END
+			select 1
+			from Sorted1 s1
+				inner join Sorted2 s2 on s1.[position] = s2.[position]
+			where s1.[type] != s2.[type]
+				or (s1.[type] in (0,1,2,3) and s1.[value] != s2.[value])	-- null, number, boolean, string
+				or (s1.[type] = 4 and m.json_array_equals(s1.[value], s2.[value]) = 0)	-- array
+				or (s1.[type] = 5 and m.json_object_equals(s1.[value], s2.[value]) = 0)	-- object
+		) then 0 
+		else 1 
+	end
     
     
-    RETURN @Result
-END
-GO
-
+    return @Result
+end
 go
+
 
 -- ---------------------------------------------
 -- helpers/functions/json_object_equals.sql
 -- ---------------------------------------------
 create or alter function m.json_object_equals
 (
-    @Json1 NVARCHAR(MAX),
-    @Json2 NVARCHAR(MAX)
+    @Json1 nvarchar(max),
+    @Json2 nvarchar(max)
 )
-RETURNS BIT
-AS
-BEGIN
-    DECLARE @Result BIT = 0
+returns bit
+as
+begin
+    declare @Result bit = 0
     
     -- Use table variables instead of temp tables
-    DECLARE @Object1 TABLE
+    declare @Object1 table
 	(
-		[position] INT,
-        [name] NVARCHAR(400),
-        [type] INT,
-        [value] NVARCHAR(MAX)
+		[position] int,
+        [name] nvarchar(400),
+        [type] int,
+        [value] nvarchar(max)
     )
     
-    DECLARE @Object2 TABLE
+    declare @Object2 table
 	(
-		[position] INT,
-        [name] NVARCHAR(400),
-        [type] INT,
-        [value] NVARCHAR(MAX)
+		[position] int,
+        [name] nvarchar(400),
+        [type] int,
+        [value] nvarchar(max)
     )
     
     -- Parse JSON objects
-    INSERT INTO @Object1 ([position], [name], [type], [value])
-    SELECT
-		ROW_NUMBER() OVER (ORDER BY [key]),
+    insert into @Object1 ([position], [name], [type], [value])
+    select
+		row_number() over (order by [key]),
 		[key],
 		[type],
 		[value]
-    FROM OPENJSON(@Json1)
-    ORDER BY [key]
+    from openjson(@Json1)
+    order by [key]
     
-    INSERT INTO @Object2 ([position], [name], [type], [value])
-    SELECT
-		ROW_NUMBER() OVER (ORDER BY [key]),
+    insert into @Object2 ([position], [name], [type], [value])
+    select
+		row_number() over (order by [key]),
 		[key],
 		[type],
 		[value]
-    FROM OPENJSON(@Json2)
-    ORDER BY [key]
+    from openjson(@Json2)
+    order by [key]
     
     -- Check property count
-    DECLARE @Count1 INT, @Count2 INT
+    declare @Count1 int, @Count2 int
 
-    SELECT @Count1 = COUNT(*) FROM @Object1
-    SELECT @Count2 = COUNT(*) FROM @Object2
+    select @Count1 = count(*) from @Object1
+    select @Count2 = count(*) from @Object2
     
-    IF (@Count1 != @Count2)
-        RETURN 0;
+    if (@Count1 != @Count2)
+        return 0;
     
-    WITH
-		Sorted1 AS (SELECT * FROM @Object1),
-		Sorted2 AS (SELECT * FROM @Object2)
-    SELECT @Result = CASE 
-        WHEN EXISTS (
-            SELECT 1
-            FROM Sorted1 s1
-            INNER JOIN Sorted2 s2 ON s1.[position] = s2.[position]
-            WHERE s1.[name] != s2.[name] 
-                OR s1.[type] != s2.[type]
-                OR (s1.[type] in (0,1,2,3) and s1.[value] != s2.[value])	-- null, number, boolean, string
-				OR (s1.[type] = 4 and m.json_array_equals(s1.[value], s2.[value]) = 0)	-- array
-				OR (s1.[type] = 5 and m.json_object_equals(s1.[value], s2.[value]) = 0)	-- object
-        ) THEN 0 
-        ELSE 1 
-    END
+    with
+		Sorted1 as (select * from @Object1),
+		Sorted2 as (select * from @Object2)
+    select @Result = case 
+        when exists (
+            select 1
+            from Sorted1 s1
+            inner join Sorted2 s2 on s1.[position] = s2.[position]
+            where s1.[name] != s2.[name] 
+                or s1.[type] != s2.[type]
+                or (s1.[type] in (0,1,2,3) and s1.[value] != s2.[value])	-- null, number, boolean, string
+				or (s1.[type] = 4 and m.json_array_equals(s1.[value], s2.[value]) = 0)	-- array
+				or (s1.[type] = 5 and m.json_object_equals(s1.[value], s2.[value]) = 0)	-- object
+        ) then 0 
+        else 1 
+    end
     
-    RETURN @Result
-END
-GO
-
+    return @Result
+end
 go
+
 
 -- ---------------------------------------------
 -- helpers/functions/json_equals.sql
 -- ---------------------------------------------
 create or alter function m.json_equals
 (
-    @Json1 NVARCHAR(MAX),
-    @Json2 NVARCHAR(MAX)
+    @Json1 nvarchar(max),
+    @Json2 nvarchar(max)
 )
-RETURNS BIT
-AS
-BEGIN
-    DECLARE @Result BIT = 0
+returns bit
+as
+begin
+    declare @Result bit = 0
     
-    -- Handle NULL cases
-    IF (@Json1 IS NULL AND @Json2 IS NULL)
-        RETURN 1
+    -- Handle null cases
+    if (@Json1 is null and @Json2 is null)
+        return 1
     
-    IF (@Json1 IS NULL OR @Json2 IS NULL)
-        RETURN 0
+    if (@Json1 is null or @Json2 is null)
+        return 0
     
     -- Handle empty strings
-    DECLARE @TrimmedJson1 NVARCHAR(MAX) = LTRIM(RTRIM(@Json1))
-    DECLARE @TrimmedJson2 NVARCHAR(MAX) = LTRIM(RTRIM(@Json2))
+    declare @TrimmedJson1 nvarchar(max) = ltrim(rtrim(@Json1))
+    declare @TrimmedJson2 nvarchar(max) = ltrim(rtrim(@Json2))
     
-    IF (@TrimmedJson1 = '' AND @TrimmedJson2 = '')
-        RETURN 1
+    if (@TrimmedJson1 = '' and @TrimmedJson2 = '')
+        return 1
         
-    IF (@TrimmedJson1 = '' OR @TrimmedJson2 = '')
-        RETURN 0
+    if (@TrimmedJson1 = '' or @TrimmedJson2 = '')
+        return 0
     
     -- Validate JSON format
-    IF (ISJSON(@Json1) = 0 OR ISJSON(@Json2) = 0)
-        RETURN 0
+    if (ISJSON(@Json1) = 0 or ISJSON(@Json2) = 0)
+        return 0
     
     -- Fast path: identical strings
-    IF (@TrimmedJson1 = @TrimmedJson2)
-        RETURN 1
+    if (@TrimmedJson1 = @TrimmedJson2)
+        return 1
     
     -- Check JSON types
-    DECLARE @FirstChar1 CHAR(1) = LEFT(@TrimmedJson1, 1)
-    DECLARE @FirstChar2 CHAR(1) = LEFT(@TrimmedJson2, 1)
+    declare @FirstChar1 char(1) = left(@TrimmedJson1, 1)
+    declare @FirstChar2 char(1) = left(@TrimmedJson2, 1)
     
     -- Different JSON types
-    IF (@FirstChar1 != @FirstChar2)
-        RETURN 0
+    if (@FirstChar1 != @FirstChar2)
+        return 0
     
     -- Arrays
-    IF (@FirstChar1 = '[')
-        RETURN m.json_array_equals(@Json1, @Json2)
+    if (@FirstChar1 = '[')
+        return m.json_array_equals(@Json1, @Json2)
     
     -- Objects
-    IF (@FirstChar1 = '{')
-        RETURN m.json_object_equals(@Json1, @Json2)
+    if (@FirstChar1 = '{')
+        return m.json_object_equals(@Json1, @Json2)
     
     -- Scalars
-    RETURN CASE WHEN @TrimmedJson1 = @TrimmedJson2 THEN 1 ELSE 0 END
-END
-GO
-
+    return case when @TrimmedJson1 = @TrimmedJson2 then 1 else 0 end
+end
 go
+
 
 -- ---------------------------------------------
 -- helpers/functions/list_equals.sql
 -- ---------------------------------------------
-CREATE OR ALTER FUNCTION m.list_equals
+create or alter function m.list_equals
 (
-    @List1 NVARCHAR(MAX),
-    @List2 NVARCHAR(MAX)
+    @List1 nvarchar(max),
+    @List2 nvarchar(max)
 )
-RETURNS BIT
-AS
-BEGIN
-    DECLARE @Result BIT = 0
+returns bit
+as
+begin
+    declare @Result bit = 0
     
-    IF (trim(isnull(@List1, '')) = '' AND trim(isnull(@List2, '')) = '')
-        RETURN 1
+    if (trim(isnull(@List1, '')) = '' and trim(isnull(@List2, '')) = '')
+        return 1
         
-    IF (trim(isnull(@List1, '')) = '' OR trim(isnull(@List2, '')) = '')
-        RETURN 0
+    if (trim(isnull(@List1, '')) = '' or trim(isnull(@List2, '')) = '')
+        return 0
     
     -- Split strings into tables and compare
-    ;WITH CTE_List1 AS (
-        SELECT trim(value) AS Item
-        FROM STRING_SPLIT(@List1, ',')
+    ;with CTE_List1 as (
+        select trim(value) as Item
+        from string_split(@List1, ',')
     ),
-    CTE_List2 AS (
-        SELECT trim(value) AS Item
-        FROM STRING_SPLIT(@List2, ',')
+    CTE_List2 as (
+        select trim(value) as Item
+        from string_split(@List2, ',')
     ),
-    CTE_List1_Counts AS (
-        SELECT Item, COUNT(*) AS Count
-        FROM CTE_List1
-        GROUP BY Item
+    CTE_List1_Counts as (
+        select Item, count(*) as Count
+        from CTE_List1
+        group by Item
     ),
-    CTE_List2_Counts AS (
-        SELECT Item, COUNT(*) AS Count
-        FROM CTE_List2
-        GROUP BY Item
+    CTE_List2_Counts as (
+        select Item, count(*) as Count
+        from CTE_List2
+        group by Item
     ),
-    CTE_AllItems AS (
-        SELECT Item FROM CTE_List1
-        UNION
-        SELECT Item FROM CTE_List2
+    CTE_AllItems as (
+        select Item from CTE_List1
+        union
+        select Item from CTE_List2
     ),
-    CTE_Comparison AS (
-        SELECT 
+    CTE_Comparison as (
+        select 
             AI.Item,
-            ISNULL(L1.Count, 0) AS Count1,
-            ISNULL(L2.Count, 0) AS Count2
-        FROM CTE_AllItems AI
-        LEFT JOIN CTE_List1_Counts L1 ON AI.Item = L1.Item
-        LEFT JOIN CTE_List2_Counts L2 ON AI.Item = L2.Item
+            isnull(L1.Count, 0) as Count1,
+            isnull(L2.Count, 0) as Count2
+        from CTE_AllItems AI
+        left join CTE_List1_Counts L1 on AI.Item = L1.Item
+        left join CTE_List2_Counts L2 on AI.Item = L2.Item
     )
-    SELECT @Result = CASE 
-        WHEN EXISTS (
-            SELECT 1 FROM CTE_Comparison 
-            WHERE Count1 != Count2
-        ) THEN 0 
-        ELSE 1 
-    END
+    select @Result = case 
+        when exists (
+            select 1 from CTE_Comparison 
+            where Count1 != Count2
+        ) then 0 
+        else 1 
+    end
     
-    RETURN @Result
-END
-
-GO
+    return @Result
+end
 
 go
+
 
 -- ---------------------------------------------
 -- helpers/functions/pad_left.sql
@@ -1046,7 +1032,7 @@ go
 --   pad_left(N'7',   N'0', 3)  -> N'007'
 --   pad_left(N'123', N'0', 3)  -> N'123'
 --   pad_left(N'1',   N'0', 0)  -> N'1'
---   pad_left(NULL,   N'0', 3)  -> NULL
+--   pad_left(null,   N'0', 3)  -> null
 -- =============================================
 create or alter function m.pad_left
 (
@@ -1095,7 +1081,7 @@ returns nvarchar(max)
 as
 begin
     return (case
-        when @value is null then N'NULL'
+        when @value is null then N'null'
         when left(@value, 1) = N'''' and right(@value, 1) = N'''' then @value
         else N'''' + @value + N''''
     end);
@@ -1122,9 +1108,8 @@ begin
 	)
 end
 
-GO
-
 go
+
 
 -- ---------------------------------------------
 -- helpers/functions/shift_right.sql
@@ -1143,9 +1128,8 @@ begin
 	)
 end
 
-GO
-
 go
+
 
 -- ---------------------------------------------
 -- helpers/functions/string_compare.sql
@@ -1205,10 +1189,10 @@ go
 -- @ignoreCase 1 = case-insensitive comparison
 --             0 = case-sensitive comparison
 --
--- Null is treated as the empty string, so string_equals(NULL, '') = 1.
+-- Null is treated as the empty string, so string_equals(null, '') = 1.
 -- That matches the two-value semantics of a string comparison; if a
--- caller needs null to be distinct from '', check @a IS NULL and @b IS
--- NULL before calling.
+-- caller needs null to be distinct from '', check @a is null and @b is
+-- null before calling.
 --
 -- Examples:
 --   string_equals(N' a ', N'a',   1, 1) -> 1   -- trim + CI
@@ -1237,11 +1221,11 @@ go
 -- ---------------------------------------------
 -- helpers/functions/varbinary_to_base64.sql
 -- ---------------------------------------------
-SET ANSI_NULLS ON;
-GO
+set ansi_nulls on;
+go
 
-SET QUOTED_IDENTIFIER ON;
-GO
+set quoted_identifier on;
+go
 -- =============================================
 -- m.varbinary_to_base64
 -- =============================================
@@ -1250,22 +1234,21 @@ GO
 -- Examples:
 --   varbinary_to_base64(0x68656C6C6F) -> N'aGVsbG8='
 --   varbinary_to_base64(0x)           -> N''
---   varbinary_to_base64(NULL)         -> NULL
+--   varbinary_to_base64(null)         -> null
 -- =============================================
-CREATE OR ALTER FUNCTION [m].[varbinary_to_base64]
+create or alter function [m].[varbinary_to_base64]
 (
-	 @Value		VARBINARY(MAX)
+	 @Value		varbinary(max)
 ) 
-RETURNS VARCHAR(MAX)
-AS
-BEGIN
+returns varchar(max)
+as
+begin
 	if @value is null return null;
 
     return cast(N'' as xml).value('xs:base64Binary(sql:variable("@value"))', 'nvarchar(max)');
-END
-GO
-
+end
 go
+
 
 -- ---------------------------------------------
 -- helpers/functions/varbinary_to_hex.sql
@@ -1288,7 +1271,7 @@ go
 --   varbinary_to_hex(0xAB)     -> N'AB'
 --   varbinary_to_hex(0xABCD)   -> N'ABCD'
 --   varbinary_to_hex(0x)       -> N''
---   varbinary_to_hex(NULL)     -> NULL
+--   varbinary_to_hex(null)     -> null
 -- =============================================
 create or alter function m.varbinary_to_hex
 (
@@ -1392,7 +1375,7 @@ go
 --              0 = @a equals @b
 --              1 = @a is greater than @b
 --
--- NULL is treated as an empty string.
+-- null is treated as an empty string.
 --
 -- Note:
 -- SQL Server collation comparison semantics apply.
@@ -1425,7 +1408,7 @@ begin
         throw 50001, 'Invalid collation name.', 1;
     end;
 
-    -- Treat NULL as an empty string.
+    -- Treat null as an empty string.
     set @a = isnull(@a, N'');
     set @b = isnull(@b, N'');
 
@@ -1466,104 +1449,158 @@ go
 --   '((10))'      -> '10'
 --   '(getdate())' -> 'getdate()'
 --   'N''x'''      -> 'N''x'''
---   NULL          -> NULL
+--   null          -> null
 -- =============================================
-CREATE OR ALTER FUNCTION m._normalize_default
+create or alter function m._normalize_default
 (
     @value nvarchar(max)
 )
-RETURNS nvarchar(max)
-AS
-BEGIN
-    IF @value IS NULL
-        RETURN NULL;
+returns nvarchar(max)
+as
+begin
+    if @value is null
+        return null;
 
-    DECLARE @v nvarchar(max) = LTRIM(RTRIM(@value));
-    DECLARE @i int = 0;
+    declare @v nvarchar(max) = ltrim(rtrim(@value));
+    declare @i int = 0;
 
     -- Strip wrapping parentheses up to 20 levels deep.
-    WHILE @i < 20
-      AND LEN(@v) >= 2
-      AND LEFT(@v, 1) = N'('
-      AND RIGHT(@v, 1) = N')'
-    BEGIN
-        SET @v = LTRIM(RTRIM(SUBSTRING(@v, 2, LEN(@v) - 2)));
-        SET @i += 1;
-    END
+    while @i < 20
+      and len(@v) >= 2
+      and left(@v, 1) = N'('
+      and right(@v, 1) = N')'
+    begin
+        set @v = ltrim(rtrim(substring(@v, 2, len(@v) - 2)));
+        set @i += 1;
+    end
 
-    RETURN @v;
-END;
-GO
-
+    return @v;
+end;
 go
+
+
+-- ---------------------------------------------
+-- mold/functions/_index_column_info.sql
+-- ---------------------------------------------
+-- =============================================
+-- m._index_column_info
+-- =============================================
+-- Parses a single index key-column element into a name and sort order.
+--
+-- @column accepts one of:
+--   'Code'                           -> name = 'Code',  sort = ASC
+--   '[Code]'                         -> name = 'Code',  sort = ASC
+--   '{"name":"Price","sort":"desc"}' -> name = 'Price', sort = DESC
+--   '{"name":"Price"}'               -> name = 'Price', sort = ASC (default)
+--   '{"name":"Price","sort":"foo"}'  -> name = 'Price', sort = FOO, valid = 0
+--
+-- A plain string is always treated as the column name with ascending sort;
+-- there is no trailing " ASC"/" DESC" suffix. Sort order is expressed with
+-- the object form only.
+--
+-- Returns a single row:
+--   name              sysname      -- bracket-stripped, trimmed column name
+--   sort_order        nvarchar(20) -- 'ASC' | 'DESC' | raw (uppercased) sort
+--   sort_order_valid  bit          -- 0 when sort is neither ASC nor DESC
+--
+-- The function never raises. Callers decide how to handle sort_order_valid = 0
+-- (procedures can throw; table-valued functions stay lenient).
+-- =============================================
+create or alter function m._index_column_info
+(
+    @column nvarchar(max)
+)
+returns table
+as
+return
+(
+    select
+        [name]           = cast(ltrim(rtrim(replace(replace(p.raw_name, N'[', N''), N']', N''))) as sysname),
+        sort_order       = cast(isnull(sn.sort_norm, N'ASC') as nvarchar(20)),
+        sort_order_valid = case
+                               when sn.sort_norm is null or sn.sort_norm in (N'ASC', N'DESC')
+                                   then cast(1 as bit)
+                               else cast(0 as bit)
+                           end
+    from (select raw = @column) r
+    cross apply (select is_object = case when left(ltrim(r.raw), 1) = N'{' then 1 else 0 end) o
+    cross apply
+    (
+        select
+            raw_name = case when o.is_object = 1 then json_value(r.raw, N'$.name') else r.raw end,
+            raw_sort = case when o.is_object = 1 then json_value(r.raw, N'$.sort') else null end
+    ) p
+    cross apply (select sort_norm = upper(ltrim(rtrim(p.raw_sort)))) sn
+);
+go
+
 
 -- ---------------------------------------------
 -- mold/functions/string_length.sql
 -- ---------------------------------------------
-CREATE OR ALTER FUNCTION m._string_length
+create or alter function m._string_length
 (
     @system_type_id int,
     @max_length int
 )
-RETURNS int
-AS
-BEGIN
-    IF @system_type_id IS NULL
-        RETURN NULL;
+returns int
+as
+begin
+    if @system_type_id is null
+        return null;
 
-    DECLARE @size int = 0;
+    declare @size int = 0;
 
-    ;WITH string_type_families AS
+    ;with string_type_families as
     (
-        SELECT
+        select
             system_type_id,
-            CASE
-                WHEN name IN (N'varchar', N'char', N'varbinary', N'binary')
-                    THEN N'bytes'
+            case
+                when name in (N'varchar', N'char', N'varbinary', N'binary')
+                    then N'bytes'
 
-                WHEN name IN (N'nvarchar', N'nchar')
-                    THEN N'unicode'
+                when name in (N'nvarchar', N'nchar')
+                    then N'unicode'
 
-                WHEN name IN (N'text', N'ntext', N'xml', N'image')
-                    THEN N'max'
-            END AS size_family
-        FROM sys.types
-        WHERE user_type_id = system_type_id
-          AND is_user_defined = 0
+                when name in (N'text', N'ntext', N'xml', N'image')
+                    then N'max'
+            end as size_family
+        from sys.types
+        where user_type_id = system_type_id
+          and is_user_defined = 0
     )
-    SELECT @size =
-        CASE size_family
-            WHEN N'bytes'   THEN @max_length
-            WHEN N'unicode' THEN CASE WHEN @max_length = -1 THEN -1 ELSE @max_length / 2 END
-            WHEN N'max'     THEN -1
-            ELSE 0
-        END
-    FROM string_type_families
-    WHERE system_type_id = @system_type_id;
+    select @size =
+        case size_family
+            when N'bytes'   then @max_length
+            when N'unicode' then case when @max_length = -1 then -1 else @max_length / 2 end
+            when N'max'     then -1
+            else 0
+        end
+    from string_type_families
+    where system_type_id = @system_type_id;
 
-    RETURN @size;
-END;
-GO
+    return @size;
+end;
+go
 
-CREATE OR ALTER FUNCTION m.string_length
+create or alter function m.string_length
 (
     @type       sysname,
     @max_length int
 )
-RETURNS int
-AS
-BEGIN
-    RETURN (
-        SELECT m._string_length(bt.system_type_id, @max_length)
-        FROM            sys.types AS rt -- requested type
-            INNER JOIN  sys.types AS bt -- base type
-                ON bt.user_type_id = rt.system_type_id AND bt.user_type_id = bt.system_type_id
-        WHERE rt.user_type_id = TYPE_ID(@type)
+returns int
+as
+begin
+    return (
+        select m._string_length(bt.system_type_id, @max_length)
+        from            sys.types as rt -- requested type
+            inner join  sys.types as bt -- base type
+                on bt.user_type_id = rt.system_type_id and bt.user_type_id = bt.system_type_id
+        where rt.user_type_id = TYPE_ID(@type)
     )
-END;
-GO
-
+end;
 go
+
 
 -- ---------------------------------------------
 -- mold/functions/string_max_length.sql
@@ -1644,16 +1681,16 @@ go
 --
 -- Notes:
 -- 	- ignores @db and returns 'tempdb' if @table starts with # (temp table).
---	- returns DB_NAME() if @db is null or empty (zero-length string).
+--	- returns db_name() if @db is null or empty (zero-length string).
 --	- otherwise returns @db.
 --	- does not check whether the @db database really exists or not.
 --
 -- Examples:
---   m._resolve_db(null, null)				-> DB_NAME()
---   m._resolve_db('', null)				-> DB_NAME()
---   m._resolve_db('', '')					-> DB_NAME()
+--   m._resolve_db(null, null)				-> db_name()
+--   m._resolve_db('', null)				-> db_name()
+--   m._resolve_db('', '')					-> db_name()
 --   m._resolve_db('mydb', 'Table')			-> mydb
---   m._resolve_db(null, 'Table')			-> DB_NAME()
+--   m._resolve_db(null, 'Table')			-> db_name()
 --   m._resolve_db(null, '#Table')			-> tempdb
 --   m._resolve_db('mydb', '#Table')		-> tempdb
 --
@@ -1668,7 +1705,7 @@ begin
 	(
 		case when left(@table, 1) = '#' then 'tempdb'
 		else
-			case when m.is_null_or_empty(@db) = 1 THEN DB_NAME() else @db end
+			case when m.is_null_or_empty(@db) = 1 then db_name() else @db end
 		end
 	);
 end
@@ -1685,16 +1722,16 @@ go
 --
 -- Notes:
 -- 	- ignores @db, @schema and returns 'dbo' if @table starts with # (temp table).
---	- returns SCHEMA_NAME() if @db and @schema are null or empty (zero-length string).
+--	- returns schema_name() if @db and @schema are null or empty (zero-length string).
 --	- otherwise returns @schema if it is not null or 'dbo' as a last fallback.
 --	- does not check whether the @db database or @schema are really exist or not.
 --
 -- Examples:
---   m._resolve_schema(null, null)				-> DB_NAME()
---   m._resolve_schema('', null)				-> DB_NAME()
---   m._resolve_schema('', '')					-> DB_NAME()
+--   m._resolve_schema(null, null)				-> db_name()
+--   m._resolve_schema('', null)				-> db_name()
+--   m._resolve_schema('', '')					-> db_name()
 --   m._resolve_schema('mydb', 'Table')			-> mydb
---   m._resolve_schema(null, 'Table')			-> DB_NAME()
+--   m._resolve_schema(null, 'Table')			-> db_name()
 --   m._resolve_schema(null, '#Table')			-> tempdb
 --   m._resolve_schema('mydb', '#Table')		-> tempdb
 --
@@ -1709,8 +1746,8 @@ begin
 	(
 		case m._resolve_db(@db, @table)
 			when N'tempdb' then N'dbo'
-			when DB_NAME() then ISNULL(@schema, ISNULL(SCHEMA_NAME(), N'dbo'))
-			else ISNULL(@schema, N'dbo')
+			when db_name() then isnull(@schema, isnull(schema_name(), N'dbo'))
+			else isnull(@schema, N'dbo')
 		end
 	);
 end
@@ -1731,12 +1768,12 @@ go
 --	- schema will be 'dbo' if @name starts with #.
 --
 -- Examples:
---   m.quote_name(null, null, 'Table', null)			-> [{DB_NAME()}].[dbo].[Table]
+--   m.quote_name(null, null, 'Table', null)			-> [{db_name()}].[dbo].[Table]
 --   m.quote_name('mydb', null, 'Table', null)			-> [mydb].[dbo].[Table]
---   m.quote_name(null, 'dbo', 'Table', null)			-> [{DB_NAME()}].[dbo].[Table]
---   m.quote_name(null, 'sales', 'Table', null)			-> [{DB_NAME()}].[sales].[Table]
+--   m.quote_name(null, 'dbo', 'Table', null)			-> [{db_name()}].[dbo].[Table]
+--   m.quote_name(null, 'sales', 'Table', null)			-> [{db_name()}].[sales].[Table]
 --   m.quote_name('mydb', 'sales', 'Table', null)		-> [mydb].[sales].[Table]
---   m.quote_name(null, null, 'Table', 'Column')		-> [{DB_NAME()}].[dbo].[Table].[Column]
+--   m.quote_name(null, null, 'Table', 'Column')		-> [{db_name()}].[dbo].[Table].[Column]
 --   m.quote_name(null, null, '#Table', null)			-> [tempdb].[dbo].[Table]
 --   m.quote_name('mydb', null, '#Table', null)			-> [tempdb].[dbo].[Table]
 --   m.quote_name('mydb', 'sales', '#Table', null)		-> [tempdb].[dbo].[Table]
@@ -1756,12 +1793,12 @@ create or alter function m.quote_name
 returns m.object_name
 as
 begin
-	RETURN
+	return
 	(
-		                QUOTENAME(m._resolve_db(@db, @table))
-		       + N'.' + QUOTENAME(m._resolve_schema(@db, @schema, @table))
-		+ ISNULL(N'.' + QUOTENAME(@table), N'')
-		+ ISNULL(N'.' + QUOTENAME(@column), N'')
+		                quotename(m._resolve_db(@db, @table))
+		       + N'.' + quotename(m._resolve_schema(@db, @schema, @table))
+		+ isnull(N'.' + quotename(@table), N'')
+		+ isnull(N'.' + quotename(@column), N'')
 	);
 end
 go
@@ -1819,15 +1856,16 @@ go
 -- parses a string assuming it contains a table name,
 -- and returns its db, schema, table parts as a row.
 --
--- Supports temp tables as well.
+-- Notes:
+--	- Supports temp tables as well.
 --
 -- Input formats:
---   'Table'                  -> {DB_NAME()}.dbo.Table
+--   'Table'                  -> {db_name()}.dbo.Table
 --   '#Table'                 -> tempdb.dbo.#Table
 --   '##Table'                -> tempdb.dbo.##Table
---   'Schema.Table'           -> {DB_NAME()}.Schema.Table
---   'Db.Schema.Table'        -> {DB_NAME()}.Db.Schema.Table
---   '[sales].[My.Table]'	  -> {DB_NAME()}.sales.[My.Table]
+--   'Schema.Table'           -> {db_name()}.Schema.Table
+--   'Db.Schema.Table'        -> {db_name()}.Db.Schema.Table
+--   '[sales].[My.Table]'	  -> {db_name()}.sales.[My.Table]
 --
 -- Returned table:
 -- (
@@ -1980,90 +2018,92 @@ go
 --   - byte_length matches what sys.columns.max_length would store
 --     (-1 for max); use it when comparing against column_info.max_length.
 --   - is_valid = 0 when the base type is unknown, arguments are malformed,
---     or the type is a user-defined table type. Callers should THROW
+--     or the type is a user-defined table type. Callers should throw
 --     using validation_error verbatim.
+--
+-- Depends on: nothing
 -- =============================================
-CREATE OR ALTER FUNCTION m.parse_type
+create or alter function m.parse_type
 (
     @type nvarchar(4000)
 )
-RETURNS TABLE
-AS
-RETURN
+returns table
+as
+return
 (
-    WITH
-    trimmed AS
+    with
+    trimmed as
     (
         select value = trim(@type)
     ),
-    src AS
+    src as
     (
-        SELECT
+        select
             cleaned = case
                         when right(t.value, 1) = '?' then
                             left(t.value, len(t.value) - 1)
                         else t.value
                     end,
             is_nullable = case when right(t.value, 1) = '?' then 1 else 0 end
-        FROM trimmed as t
+        from trimmed as t
     ),
-    split AS
+    split as
     (
-        SELECT
-            base_name = LTRIM(RTRIM(
-                            CASE WHEN CHARINDEX(N'(', s.cleaned) > 0
-                                 THEN LEFT(s.cleaned, CHARINDEX(N'(', s.cleaned) - 1)
-                                 ELSE s.cleaned END)),
-            args      = CASE
-                            WHEN CHARINDEX(N'(', s.cleaned) > 0
-                                 AND RIGHT(s.cleaned, 1) = N')'
-                                THEN SUBSTRING(s.cleaned,
-                                               CHARINDEX(N'(', s.cleaned) + 1,
-                                               LEN(s.cleaned) - CHARINDEX(N'(', s.cleaned) - 1)
-                            ELSE NULL
-                        END
-        FROM src AS s
+        select
+            base_name = ltrim(rtrim(
+                            case when charindex(N'(', s.cleaned) > 0
+                                 then left(s.cleaned, charindex(N'(', s.cleaned) - 1)
+                                 else s.cleaned end)),
+            args      = case
+                            when charindex(N'(', s.cleaned) > 0
+                                 and right(s.cleaned, 1) = N')'
+                                then substring(s.cleaned,
+                                               charindex(N'(', s.cleaned) + 1,
+                                               len(s.cleaned) - charindex(N'(', s.cleaned) - 1)
+                            else null
+                        end
+        from src as s
     ),
-    norm AS
+    norm as
     (
-        SELECT
-            base_clean  = LTRIM(RTRIM(
-                              CASE
-                                  WHEN PARSENAME(REPLACE(REPLACE(split.base_name, N'[', N''), N']', N''), 2) IS NOT NULL
-                                      THEN PARSENAME(REPLACE(REPLACE(split.base_name, N'[', N''), N']', N''), 1)
-                                  ELSE REPLACE(REPLACE(split.base_name, N'[', N''), N']', N'')
-                              END)),
-            schema_part = CASE
-                              WHEN PARSENAME(REPLACE(REPLACE(split.base_name, N'[', N''), N']', N''), 2) IS NOT NULL
-                                  THEN PARSENAME(REPLACE(REPLACE(split.base_name, N'[', N''), N']', N''), 2)
-                              ELSE NULL
-                          END,
+        select
+            base_clean  = ltrim(rtrim(
+                              case
+                                  when PARSENAME(replace(replace(split.base_name, N'[', N''), N']', N''), 2) is not null
+                                      then PARSENAME(replace(replace(split.base_name, N'[', N''), N']', N''), 1)
+                                  else replace(replace(split.base_name, N'[', N''), N']', N'')
+                              end)),
+            schema_part = case
+                              when PARSENAME(replace(replace(split.base_name, N'[', N''), N']', N''), 2) is not null
+                                  then PARSENAME(replace(replace(split.base_name, N'[', N''), N']', N''), 2)
+                              else null
+                          end,
             args = split.args
-        FROM split
+        from split
     ),
-    argsplit AS
+    argsplit as
     (
-        SELECT
+        select
             n.base_clean,
             n.schema_part,
             n.args,
-            p1 = CASE
-                     WHEN n.args IS NULL THEN NULL
-                     WHEN CHARINDEX(N',', n.args) > 0
-                         THEN LTRIM(RTRIM(LEFT(n.args, CHARINDEX(N',', n.args) - 1)))
-                     ELSE LTRIM(RTRIM(n.args))
-                 END,
-            p2 = CASE
-                     WHEN n.args IS NULL THEN NULL
-                     WHEN CHARINDEX(N',', n.args) > 0
-                         THEN LTRIM(RTRIM(SUBSTRING(n.args, CHARINDEX(N',', n.args) + 1, 4000)))
-                     ELSE NULL
-                 END
-        FROM norm AS n
+            p1 = case
+                     when n.args is null then null
+                     when charindex(N',', n.args) > 0
+                         then ltrim(rtrim(left(n.args, charindex(N',', n.args) - 1)))
+                     else ltrim(rtrim(n.args))
+                 end,
+            p2 = case
+                     when n.args is null then null
+                     when charindex(N',', n.args) > 0
+                         then ltrim(rtrim(substring(n.args, charindex(N',', n.args) + 1, 4000)))
+                     else null
+                 end
+        from norm as n
     ),
-    resolved AS
+    resolved as
     (
-        SELECT
+        select
             a.base_clean,
             a.schema_part,
             a.args,
@@ -2071,8 +2111,8 @@ RETURN
             a.p2,
             t.system_type_id,
             t.user_type_id,
-            t.name        AS type_name,
-            t.schema_id   AS type_schema_id,
+            t.name        as type_name,
+            t.schema_id   as type_schema_id,
             t.is_user_defined,
             t.is_table_type,
             t.is_assembly_type,
@@ -2080,22 +2120,22 @@ RETURN
             t.precision,
             t.scale,
             t.collation_name
-        FROM argsplit AS a
-        OUTER APPLY
+        from argsplit as a
+        outer apply
         (
-            SELECT TOP (1) *
-            FROM sys.types AS t
-            WHERE t.name = a.base_clean
-              AND (a.schema_part IS NULL OR t.schema_id = SCHEMA_ID(a.schema_part))
-            ORDER BY
+            select top (1) *
+            from sys.types as t
+            where t.name = a.base_clean
+              and (a.schema_part is null or t.schema_id = SCHEMA_ID(a.schema_part))
+            order by
                 t.is_user_defined ASC,
-                CASE WHEN a.schema_part IS NOT NULL AND t.schema_id = SCHEMA_ID(a.schema_part) THEN 0 ELSE 1 END,
-                CASE WHEN t.schema_id = SCHEMA_ID(N'dbo') THEN 0 ELSE 1 END
-        ) AS t
+                case when a.schema_part is not null and t.schema_id = SCHEMA_ID(a.schema_part) then 0 else 1 end,
+                case when t.schema_id = SCHEMA_ID(N'dbo') then 0 else 1 end
+        ) as t
     ),
-    interpreted AS
+    interpreted as
     (
-        SELECT
+        select
             r.base_clean,
             r.schema_part,
             r.args,
@@ -2110,147 +2150,147 @@ RETURN
             r.is_assembly_type,
             r.collation_name,
 
-            is_max = CASE WHEN LOWER(ISNULL(r.p1, N'')) = N'max' THEN 1 ELSE 0 END,
+            is_max = case when lower(isnull(r.p1, N'')) = N'max' then 1 else 0 end,
 
                         char_length =
-                CASE
-                    WHEN r.type_name IN (N'char', N'varchar', N'binary', N'varbinary') THEN
-                        CASE
-                            WHEN LOWER(ISNULL(r.p1, N'')) = N'max' THEN -1
-                            WHEN r.p1 IS NOT NULL THEN TRY_CAST(r.p1 AS int)
-                            ELSE 1                                  -- default length is 1
-                        END
-                    WHEN r.type_name IN (N'nchar', N'nvarchar') THEN
-                        CASE
-                            WHEN LOWER(ISNULL(r.p1, N'')) = N'max' THEN -1
-                            WHEN r.p1 IS NOT NULL THEN TRY_CAST(r.p1 AS int)
-                            ELSE 1                                  -- default length is 1 char
-                        END
-                    ELSE NULL
-                END,
+                case
+                    when r.type_name in (N'char', N'varchar', N'binary', N'varbinary') then
+                        case
+                            when lower(isnull(r.p1, N'')) = N'max' then -1
+                            when r.p1 is not null then TRY_CAST(r.p1 as int)
+                            else 1                                  -- default length is 1
+                        end
+                    when r.type_name in (N'nchar', N'nvarchar') then
+                        case
+                            when lower(isnull(r.p1, N'')) = N'max' then -1
+                            when r.p1 is not null then TRY_CAST(r.p1 as int)
+                            else 1                                  -- default length is 1 char
+                        end
+                    else null
+                end,
 
             num_precision =
-                CASE
-                    WHEN r.type_name IN (N'decimal', N'numeric') THEN
-                        CASE WHEN r.p1 IS NOT NULL THEN TRY_CAST(r.p1 AS int)
-                             ELSE r.precision END
-                    WHEN r.type_name IN (N'tinyint', N'smallint', N'int', N'bigint',
+                case
+                    when r.type_name in (N'decimal', N'numeric') then
+                        case when r.p1 is not null then TRY_CAST(r.p1 as int)
+                             else r.precision end
+                    when r.type_name in (N'tinyint', N'smallint', N'int', N'bigint',
                                          N'money', N'smallmoney', N'float', N'real',
                                          N'datetime', N'datetime2', N'datetimeoffset',
                                          N'time', N'bit')
-                        THEN r.precision
-                    ELSE NULL
-                END,
+                        then r.precision
+                    else null
+                end,
 
             num_scale =
-                CASE
-                    WHEN r.type_name IN (N'decimal', N'numeric') THEN
-                        CASE WHEN r.p2 IS NOT NULL THEN TRY_CAST(r.p2 AS int)
-                             WHEN r.p1 IS NOT NULL THEN 0
-                             ELSE r.scale END
-                    WHEN r.type_name IN (N'datetime2', N'datetimeoffset', N'time') THEN
-                        CASE WHEN r.p1 IS NOT NULL THEN TRY_CAST(r.p1 AS int)
-                             ELSE r.scale END
-                    WHEN r.type_name IN (N'money', N'smallmoney') THEN r.scale
-                    ELSE NULL
-                END,
+                case
+                    when r.type_name in (N'decimal', N'numeric') then
+                        case when r.p2 is not null then TRY_CAST(r.p2 as int)
+                             when r.p1 is not null then 0
+                             else r.scale end
+                    when r.type_name in (N'datetime2', N'datetimeoffset', N'time') then
+                        case when r.p1 is not null then TRY_CAST(r.p1 as int)
+                             else r.scale end
+                    when r.type_name in (N'money', N'smallmoney') then r.scale
+                    else null
+                end,
 
             frac_scale =
-                CASE
-                    WHEN r.type_name IN (N'datetime2', N'datetimeoffset', N'time') THEN
-                        CASE WHEN r.p1 IS NOT NULL THEN TRY_CAST(r.p1 AS int)
-                             ELSE r.scale END
-                    ELSE NULL
-                END,
+                case
+                    when r.type_name in (N'datetime2', N'datetimeoffset', N'time') then
+                        case when r.p1 is not null then TRY_CAST(r.p1 as int)
+                             else r.scale end
+                    else null
+                end,
 
             byte_length =
-                CASE
-                    WHEN r.type_name IN (N'nchar', N'nvarchar') THEN
-                        CASE
-                            WHEN LOWER(ISNULL(r.p1, N'')) = N'max' THEN -1
-                            WHEN r.p1 IS NOT NULL THEN TRY_CAST(r.p1 AS int) * 2
-                            ELSE 2                                  -- 1 char = 2 bytes
-                        END
-                    WHEN r.type_name IN (N'char', N'varchar', N'binary', N'varbinary') THEN
-                        CASE
-                            WHEN LOWER(ISNULL(r.p1, N'')) = N'max' THEN -1
-                            WHEN r.p1 IS NOT NULL THEN TRY_CAST(r.p1 AS int)
-                            ELSE 1                                  -- default length is 1 byte
-                        END
-                    ELSE r.max_length
-                END,
+                case
+                    when r.type_name in (N'nchar', N'nvarchar') then
+                        case
+                            when lower(isnull(r.p1, N'')) = N'max' then -1
+                            when r.p1 is not null then TRY_CAST(r.p1 as int) * 2
+                            else 2                                  -- 1 char = 2 bytes
+                        end
+                    when r.type_name in (N'char', N'varchar', N'binary', N'varbinary') then
+                        case
+                            when lower(isnull(r.p1, N'')) = N'max' then -1
+                            when r.p1 is not null then TRY_CAST(r.p1 as int)
+                            else 1                                  -- default length is 1 byte
+                        end
+                    else r.max_length
+                end,
 
             has_unknown_base_type =
-                CASE WHEN r.type_name IS NULL THEN 1 ELSE 0 END,
+                case when r.type_name is null then 1 else 0 end,
 
             has_bad_arg =
-                CASE
-                    WHEN r.args IS NULL THEN 0
-                    WHEN r.type_name IN (N'char', N'varchar', N'nchar', N'nvarchar',
+                case
+                    when r.args is null then 0
+                    when r.type_name in (N'char', N'varchar', N'nchar', N'nvarchar',
                                          N'binary', N'varbinary')
-                         AND NOT (LOWER(r.p1) = N'max'
-                                  OR (TRY_CAST(r.p1 AS int) IS NOT NULL AND TRY_CAST(r.p1 AS int) > 0))
-                        THEN 1
-                    WHEN r.type_name IN (N'decimal', N'numeric')
-                         AND (TRY_CAST(r.p1 AS int) IS NULL
-                              OR TRY_CAST(r.p1 AS int) NOT BETWEEN 1 AND 38
-                              OR (r.p2 IS NOT NULL AND (TRY_CAST(r.p2 AS int) IS NULL OR TRY_CAST(r.p2 AS int) < 0))
-                              OR (r.p2 IS NOT NULL AND TRY_CAST(r.p2 AS int) > TRY_CAST(r.p1 AS int)))
-                        THEN 1
-                    WHEN r.type_name IN (N'datetime2', N'datetimeoffset', N'time')
-                         AND (TRY_CAST(r.p1 AS int) IS NULL OR TRY_CAST(r.p1 AS int) NOT BETWEEN 0 AND 7)
-                        THEN 1
-                    WHEN r.type_name NOT IN (N'char', N'varchar', N'nchar', N'nvarchar',
+                         and not (lower(r.p1) = N'max'
+                                  or (TRY_CAST(r.p1 as int) is not null and TRY_CAST(r.p1 as int) > 0))
+                        then 1
+                    when r.type_name in (N'decimal', N'numeric')
+                         and (TRY_CAST(r.p1 as int) is null
+                              or TRY_CAST(r.p1 as int) not between 1 and 38
+                              or (r.p2 is not null and (TRY_CAST(r.p2 as int) is null or TRY_CAST(r.p2 as int) < 0))
+                              or (r.p2 is not null and TRY_CAST(r.p2 as int) > TRY_CAST(r.p1 as int)))
+                        then 1
+                    when r.type_name in (N'datetime2', N'datetimeoffset', N'time')
+                         and (TRY_CAST(r.p1 as int) is null or TRY_CAST(r.p1 as int) not between 0 and 7)
+                        then 1
+                    when r.type_name not in (N'char', N'varchar', N'nchar', N'nvarchar',
                                              N'binary', N'varbinary',
                                              N'decimal', N'numeric',
                                              N'datetime2', N'datetimeoffset', N'time')
-                         AND r.p1 IS NOT NULL
-                        THEN 1
-                    ELSE 0
-                END,
+                         and r.p1 is not null
+                        then 1
+                    else 0
+                end,
 
             normalized_type =
-                CASE
-                    WHEN r.type_name IS NULL THEN NULL
+                case
+                    when r.type_name is null then null
 
-                        WHEN r.type_name IN (N'char', N'varchar', N'binary', N'varbinary') THEN
+                        when r.type_name in (N'char', N'varchar', N'binary', N'varbinary') then
                             r.type_name + N'('
-                            + (CASE
-                                WHEN LOWER(ISNULL(r.p1, N'')) = N'max' THEN N'max'
-                                WHEN r.p1 IS NOT NULL THEN r.p1
-                                ELSE N'1'
-                            END)
+                            + (case
+                                when lower(isnull(r.p1, N'')) = N'max' then N'max'
+                                when r.p1 is not null then r.p1
+                                else N'1'
+                            end)
                             + N')'
 
-                    WHEN r.type_name IN (N'nchar', N'nvarchar') THEN
+                    when r.type_name in (N'nchar', N'nvarchar') then
                         r.type_name + N'('
-                        + (CASE
-                               WHEN LOWER(ISNULL(r.p1, N'')) = N'max' THEN N'max'
-                               WHEN r.p1 IS NOT NULL THEN r.p1
-                               ELSE N'1'
-                           END)
+                        + (case
+                               when lower(isnull(r.p1, N'')) = N'max' then N'max'
+                               when r.p1 is not null then r.p1
+                               else N'1'
+                           end)
                         + N')'
 
-                    WHEN r.type_name IN (N'decimal', N'numeric') THEN
+                    when r.type_name in (N'decimal', N'numeric') then
                         r.type_name + N'('
-                        + CAST(ISNULL(TRY_CAST(r.p1 AS int), r.precision) AS nvarchar(20))
+                        + cast(isnull(TRY_CAST(r.p1 as int), r.precision) as nvarchar(20))
                         + N','
-                        + CAST(ISNULL(TRY_CAST(r.p2 AS int), 0) AS nvarchar(20))
+                        + cast(isnull(TRY_CAST(r.p2 as int), 0) as nvarchar(20))
                         + N')'
 
-                    WHEN r.type_name IN (N'datetime2', N'datetimeoffset', N'time') THEN
+                    when r.type_name in (N'datetime2', N'datetimeoffset', N'time') then
                         r.type_name + N'('
-                        + CAST(ISNULL(TRY_CAST(r.p1 AS int), r.scale) AS nvarchar(20))
+                        + cast(isnull(TRY_CAST(r.p1 as int), r.scale) as nvarchar(20))
                         + N')'
 
-                    WHEN r.is_user_defined = 1 AND r.schema_part IS NOT NULL THEN
-                        QUOTENAME(r.schema_part) + N'.' + QUOTENAME(r.type_name)
+                    when r.is_user_defined = 1 and r.schema_part is not null then
+                        quotename(r.schema_part) + N'.' + quotename(r.type_name)
 
-                    ELSE r.type_name
-                END
-        FROM resolved AS r
+                    else r.type_name
+                end
+        from resolved as r
     )
-    SELECT
+    select
         base_type_name     = i.base_clean,
         type_schema        = i.schema_part,
         type_name          = i.type_name,
@@ -2274,24 +2314,24 @@ RETURN
         scale              = i.num_scale,
         fractional_scale   = i.frac_scale,
 
-        is_valid           = CASE
-                                 WHEN i.has_unknown_base_type = 1 THEN 0
-                                 WHEN i.has_bad_arg = 1 THEN 0
-                                 WHEN i.is_table_type = 1 THEN 0
-                                 ELSE 1
-                             END,
+        is_valid           = case
+                                 when i.has_unknown_base_type = 1 then 0
+                                 when i.has_bad_arg = 1 then 0
+                                 when i.is_table_type = 1 then 0
+                                 else 1
+                             end,
         validation_error   =
-            CASE
-                WHEN i.has_unknown_base_type = 1
-                    THEN N'Unknown type name: ' + ISNULL(i.base_clean, N'(null)')
-                WHEN i.is_table_type = 1
-                    THEN N'User-defined table types cannot be used as column types: ' + i.base_clean
-                WHEN i.has_bad_arg = 1
-                    THEN N'Invalid argument(s) for type ' + i.base_clean + N': (' + ISNULL(i.args, N'') + N')'
-                ELSE NULL
-            END,
+            case
+                when i.has_unknown_base_type = 1
+                    then N'Unknown type name: ' + isnull(i.base_clean, N'(null)')
+                when i.is_table_type = 1
+                    then N'User-defined table types cannot be used as column types: ' + i.base_clean
+                when i.has_bad_arg = 1
+                    then N'Invalid argument(s) for type ' + i.base_clean + N': (' + isnull(i.args, N'') + N')'
+                else null
+            end,
         s.is_nullable
-    FROM interpreted i, src s
+    from interpreted i, src s
 );
 go
 
@@ -2305,15 +2345,16 @@ go
 -- parses a string assuming it contains a column name,
 -- and returns its db, schema, table, column parts as a row.
 --
--- Supports temp tables as well.
+-- Notes:
+--	- Supports temp tables as well.
 --
 -- Input formats:
---   'Table.Column'                  -> {DB_NAME()}.dbo.Table.Column
+--   'Table.Column'                  -> {db_name()}.dbo.Table.Column
 --   '#Table.Column'                 -> tempdb.dbo.#Table.Column
 --   '##Table.Column'                -> tempdb.dbo.##Table.Column
---   'Schema.Table.Column'           -> {DB_NAME()}.Schema.Table.Column
+--   'Schema.Table.Column'           -> {db_name()}.Schema.Table.Column
 --   'Db.Schema.Table.Column'        -> Db.Schema.Table.Column
---   '[sales].[My.Table].[My.Column]'-> {DB_NAME()}.sales.[My.Table].[My.Column]
+--   '[sales].[My.Table].[My.Column]'-> {db_name()}.sales.[My.Table].[My.Column]
 --
 -- Returned table:
 -- (
@@ -2445,26 +2486,27 @@ go
 -- or a list of column names enclosed by paranthesis,
 -- and returns its db, schema, table, column parts as a list of rows.
 --
--- Supports temp tables as well.
--- does not check validity of db, schema, table, column.
--- mainly used in primary key/foreign key references
+-- Notes:
+--	- Supports temp tables as well.
+--  - does not check validity of db, schema, table, column.
+--  - mainly used in primary key/foreign key references
 --
 -- Input formats:
 --      single column:
---          'Table.Column'                  -> {DB_NAME()}.dbo.Table.Column
+--          'Table.Column'                  -> {db_name()}.dbo.Table.Column
 --          '#Table.Column'                 -> tempdb.dbo.#Table.Column
 --          '##Table.Column'                -> tempdb.dbo.##Table.Column
---          'Schema.Table.Column'           -> {DB_NAME()}.Schema.Table.Column
+--          'Schema.Table.Column'           -> {db_name()}.Schema.Table.Column
 --          'Db.Schema.Table.Column'        -> Db.Schema.Table.Column
---          '[sales].[My.Table].[My.Column]'-> {DB_NAME()}.sales.[My.Table].[My.Column]
+--          '[sales].[My.Table].[My.Column]'-> {db_name()}.sales.[My.Table].[My.Column]
 --
 --      multiple columns:
---          'Table(Col1, Col2)'                  -> {DB_NAME()}.dbo.Table(Col1, Col2)
+--          'Table(Col1, Col2)'                  -> {db_name()}.dbo.Table(Col1, Col2)
 --          '#Table(Col1, Col2)'                 -> tempdb.dbo.#Table(Col1, Col2)
 --          '##Table(Col1, Col2)'                -> tempdb.dbo.##Table(Col1, Col2)
---          'Schema.Table(Col1, Col2)'           -> {DB_NAME()}.Schema.Table(Col1, Col2)
+--          'Schema.Table(Col1, Col2)'           -> {db_name()}.Schema.Table(Col1, Col2)
 --          'Db.Schema.Table(Col1, Col2)'        -> Db.Schema.Table(Col1, Col2)
---          '[sales].[My.Table].[My(Col1, Col2)]'-> {DB_NAME()}.sales.[My.Table].[My(Col1, Col2)]
+--          '[sales].[My.Table].[My(Col1, Col2)]'-> {db_name()}.sales.[My.Table].[My(Col1, Col2)]
 --
 -- Returned table:
 -- (
@@ -2484,82 +2526,82 @@ go
 --      m.parse_table_name
 --      m.parse_column_name
 -- =============================================
-CREATE OR ALTER FUNCTION m.parse_column_list
+create or alter function m.parse_column_list
 (
     @name nvarchar(2000)
 )
-RETURNS TABLE
-AS
-RETURN
-    WITH
-        parsed AS
+returns table
+as
+return
+    with
+        parsed as
         (
-            SELECT
+            select
                 ends_with_rparen =
-                    CASE
-                        WHEN LEN(@name) >= 1 AND RIGHT(@name, 1) = N')' THEN 1
-                        ELSE 0
-                    END
+                    case
+                        when len(@name) >= 1 and right(@name, 1) = N')' then 1
+                        else 0
+                    end
         ),
-        nums AS
+        nums as
         (
-            SELECT TOP (LEN(@name))
-                n = ROW_NUMBER() OVER (ORDER BY (SELECT NULL))
-            FROM sys.all_objects a CROSS JOIN sys.all_objects b
+            select top (len(@name))
+                n = row_number() over (order by (select null))
+            from sys.all_objects a cross join sys.all_objects b
         ),
-        positions AS
+        positions as
         (
-            SELECT
+            select
                 n = nums.n,
-                ch = SUBSTRING(@name, nums.n, 1)
-            FROM nums
+                ch = substring(@name, nums.n, 1)
+            from nums
         ),
-        depth_calc AS
+        depth_calc as
         (
-            SELECT
+            select
                 n, ch,
                 depth = SUM(
-                    CASE
-                        WHEN ch = N']' THEN 1
-                        WHEN ch = N'[' THEN -1
-                        ELSE 0
-                    END
-                ) OVER (ORDER BY n ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING)
-            FROM positions
+                    case
+                        when ch = N']' then 1
+                        when ch = N'[' then -1
+                        else 0
+                    end
+                ) over (order by n rows between unbounded preceding and 1 preceding)
+            from positions
         ),
-        matching_open AS
+        matching_open as
         (
-            SELECT TOP (1) n AS open_pos
-            FROM depth_calc
-            WHERE ch = N'('
-                AND ISNULL(depth, 0) = 0
-                AND (SELECT ends_with_rparen FROM parsed) = 1
-            ORDER BY n DESC
+            select top (1) n as open_pos
+            from depth_calc
+            where ch = N'('
+                and isnull(depth, 0) = 0
+                and (select ends_with_rparen from parsed) = 1
+            order by n DESC
         ),
-        parts AS
+        parts as
         (
-            SELECT
+            select
                 table_part =
-                    CASE
-                        WHEN (SELECT open_pos FROM matching_open) IS NOT NULL THEN
+                    case
+                        when (select open_pos from matching_open) is not null then
                             m.trim_right(
-                                LEFT(@name, (SELECT open_pos FROM matching_open) - 1),
+                                left(@name, (select open_pos from matching_open) - 1),
                                 N'.', 0)
-                        ELSE @name
-                    END,
+                        else @name
+                    end,
                 column_part =
-                    CASE
-                        WHEN (SELECT open_pos FROM matching_open) IS NOT NULL THEN
-                            SUBSTRING(@name,
-                                (SELECT open_pos FROM matching_open) + 1,
-                                LEN(@name) - (SELECT open_pos FROM matching_open) - 1)
-                        ELSE NULL
-                    END
-            FROM parsed
+                    case
+                        when (select open_pos from matching_open) is not null then
+                            substring(@name,
+                                (select open_pos from matching_open) + 1,
+                                len(@name) - (select open_pos from matching_open) - 1)
+                        else null
+                    end
+            from parsed
         ),
-        tbl AS
+        tbl as
         (
-            SELECT
+            select
                 pt.[object_id],
                 pt.[db],
                 pt.[schema],
@@ -2568,33 +2610,33 @@ RETURN
                 pt.[quoted_table],
                 pt.[quoted_column],
                 pp.column_part
-            FROM parts pp
-            CROSS APPLY m.parse_table_name(pp.table_part) pt
+            from parts pp
+            cross apply m.parse_table_name(pp.table_part) pt
         )
     -- Branch 1: multi-column form.
-    SELECT
+    select
         [object_id]     = t.object_id,
         [db]            = t.[db],
         [schema]        = t.[schema],
         [table]         = t.[table],
-        [column]        = LTRIM(RTRIM(j.[value])),
+        [column]        = ltrim(rtrim(j.[value])),
         [real_table]    = t.[real_table],
         [quoted_table]  = t.[quoted_table],
         [quoted_column] = t.[quoted_column],
         [ord]           = j.[key] + 1
-    FROM tbl t
-    CROSS APPLY OPENJSON(
-        N'[' + ISNULL(
-            N'"' + REPLACE(REPLACE(t.column_part, N'"', N'""'), N',', N'","') + N'"',
+    from tbl t
+    cross apply openjson(
+        N'[' + isnull(
+            N'"' + replace(replace(t.column_part, N'"', N'""'), N',', N'","') + N'"',
             N'null'
         ) + N']'
     ) j
-    WHERE t.column_part IS NOT NULL
+    where t.column_part is not null
 
-    UNION ALL
+    union all
 
     -- Branch 2: single-column form.
-    SELECT
+    select
         [object_id]     = pc.[object_id],
         [db]            = pc.[db],
         [schema]        = pc.[schema],
@@ -2604,12 +2646,11 @@ RETURN
         [quoted_table]  = pc.[quoted_table],
         [quoted_column] = pc.[quoted_column],
         [ord]           = 1
-    FROM m.parse_column_name(@name) pc
-    WHERE NOT EXISTS (SELECT 1 FROM parts WHERE column_part IS NOT NULL)
-        AND pc.[column] IS NOT NULL;
-GO
-
+    from m.parse_column_name(@name) pc
+    where not exists (select 1 from parts where column_part is not null)
+        and pc.[column] is not null;
 go
+
 
 -- ---------------------------------------------
 -- mold/functions/default_exists.sql
@@ -2626,42 +2667,44 @@ go
 --   'db.sales.Products.IsShipped'
 --   '[sales].[My.Table].[IsShipped]'
 --
--- If @expected_value is NULL, only the presence of the default is checked.
+-- If @expected_value is null, only the presence of the default is checked.
 -- If @expected_value is provided, the default definition is normalized
 -- (via _normalize_default) and compared to the normalized expected value.
+--
+-- Notes:
+--   - does not support temp tables.
 --
 -- Depends on:
 --      m.column_default
 --      m._normalize_default
 -- =============================================
-CREATE OR ALTER FUNCTION m.default_exists
+create or alter function m.default_exists
 (
     @name           m.object_name,
-    @expected_value nvarchar(max) = NULL
+    @expected_value nvarchar(max) = null
 )
-RETURNS bit
-AS
-BEGIN
-    DECLARE @existing_default nvarchar(max)
+returns bit
+as
+begin
+    declare @existing_default nvarchar(max)
 
-    SET @existing_default = m.column_default(@name)
+    set @existing_default = m.column_default(@name)
 
-    IF @existing_default IS NULL
-        RETURN 0;
+    if @existing_default is null
+        return 0;
 
     -- Presence-only check.
-    IF @expected_value IS NULL
-        RETURN 1;
+    if @expected_value is null
+        return 1;
 
     -- Value check.
-    DECLARE @actual_norm   nvarchar(max) = m._normalize_default(@existing_default);
-    DECLARE @expected_norm nvarchar(max) = m._normalize_default(@expected_value);
+    declare @actual_norm   nvarchar(max) = m._normalize_default(@existing_default);
+    declare @expected_norm nvarchar(max) = m._normalize_default(@expected_value);
 
-    RETURN CASE WHEN @actual_norm = @expected_norm THEN 1 ELSE 0 END;
-END;
-GO
-
+    return case when @actual_norm = @expected_norm then 1 else 0 end;
+end;
 go
+
 
 -- ---------------------------------------------
 -- mold/functions/foreign_key_exists.sql
@@ -2675,32 +2718,35 @@ go
 -- for composite foreign keys, columns should be enclosed between
 -- paranthesis after table name.
 --
+-- Notes:
+--   - does not support temp tables.
+--
 -- Examples:
 --    single column fk:
---       IF m.foreign_key_exists('OrderDetails.OrderId', 'Orders.Id')
---           PRINT 'fk exists'
+--       if m.foreign_key_exists('OrderDetails.OrderId', 'Orders.Id')
+--           print 'fk exists'
 --
 --    composite (multiple column) fk:
---       IF m.foreign_key_exists('UserRole_History(UserId,RoleId)', 'UserRoles(UserId,RoleId)')
---           PRINT 'fk exists'
+--       if m.foreign_key_exists('UserRole_History(UserId,RoleId)', 'UserRoles(UserId,RoleId)')
+--           print 'fk exists'
 --
 -- Depends on:
 --      m.is_empty
 --      m.parse_column_list
 -- =============================================
-CREATE OR ALTER FUNCTION m.foreign_key_exists
+create or alter function m.foreign_key_exists
 (
     @fk_column nvarchar(2000),
     @pk_column nvarchar(2000)
 )
-RETURNS bit
-AS
-BEGIN
-    IF      m.is_empty(@fk_column) = 1
-        OR  m.is_empty(@pk_column) = 1
-        RETURN 0;
+returns bit
+as
+begin
+    if      m.is_empty(@fk_column) = 1
+        or  m.is_empty(@pk_column) = 1
+        return 0;
 
-    DECLARE @fk TABLE
+    declare @fk table
     (
         [object_id] int,
         [db]        sysname,
@@ -2710,7 +2756,7 @@ BEGIN
         [ord]       int
     );
 
-    DECLARE @pk TABLE
+    declare @pk table
     (
         [object_id] int,
         [db]        sysname,
@@ -2720,62 +2766,332 @@ BEGIN
         [ord]       int
     );
 
-    INSERT INTO @fk ([object_id], [db], [schema], [table], [column], ord)
-    SELECT [object_id], [db], [schema], [table], [column], [ord]
-    FROM m.parse_column_list(@fk_column);
+    insert into @fk ([object_id], [db], [schema], [table], [column], ord)
+    select [object_id], [db], [schema], [table], [column], [ord]
+    from m.parse_column_list(@fk_column);
 
-    INSERT INTO @pk ([object_id], [db], [schema], [table], [column], ord)
-    SELECT [object_id], [db], [schema], [table], [column], [ord]
-    FROM m.parse_column_list(@pk_column);
+    insert into @pk ([object_id], [db], [schema], [table], [column], ord)
+    select [object_id], [db], [schema], [table], [column], [ord]
+    from m.parse_column_list(@pk_column);
 
-    IF NOT EXISTS (SELECT 1 FROM @fk) OR NOT EXISTS (SELECT 1 FROM @pk)
-        RETURN 0;
+    if not exists (select 1 from @fk) or not exists (select 1 from @pk)
+        return 0;
 
-    DECLARE @fk_count int = (SELECT COUNT(*) FROM @fk);
-    DECLARE @pk_count int = (SELECT COUNT(*) FROM @pk);
+    declare @fk_count int = (select count(*) from @fk);
+    declare @pk_count int = (select count(*) from @pk);
 
-    IF @fk_count <> @pk_count
-        RETURN 0;
+    if @fk_count <> @pk_count
+        return 0;
 
-    DECLARE @fk_table_id int, @fk_db sysname, @fk_schema sysname, @fk_table sysname;
-    DECLARE @pk_table_id int, @pk_db sysname, @pk_schema sysname, @pk_table sysname;
+    declare @fk_table_id int, @fk_db sysname, @fk_schema sysname, @fk_table sysname;
+    declare @pk_table_id int, @pk_db sysname, @pk_schema sysname, @pk_table sysname;
 
-    SELECT TOP (1)
+    select top (1)
         @fk_table_id = [object_id], @fk_db = [db], @fk_schema = [schema], @fk_table = [table]
-    FROM @fk;
+    from @fk;
 
-    SELECT TOP (1)
+    select top (1)
         @pk_table_id = [object_id], @pk_db = [db], @pk_schema = [schema], @pk_table = [table]
-    FROM @pk;
+    from @pk;
 
-    DECLARE @current_db sysname = DB_NAME()
+    declare @current_db sysname = db_name()
 
-    IF @fk_db <> @current_db or @pk_db <> @current_db
-        RETURN 0;
+    if @fk_db <> @current_db or @pk_db <> @current_db
+        return 0;
 
-    IF @fk_table_id IS NULL OR @pk_table_id IS NULL
-        RETURN 0;
+    if @fk_table_id is null or @pk_table_id is null
+        return 0;
 
-    RETURN CASE
-        WHEN EXISTS 
+    return case
+        when exists 
         (
-            SELECT 1
-            FROM            sys.foreign_key_columns fkc
-                INNER JOIN  sys.foreign_keys        fk      ON fk.object_id     = fkc.constraint_object_id
-                INNER JOIN  sys.columns             fk_col  ON fk_col.object_id = fkc.parent_object_id      AND fk_col.column_id = fkc.parent_column_id
-                INNER JOIN  sys.columns             pk_col  ON pk_col.object_id = fkc.referenced_object_id  AND pk_col.column_id = fkc.referenced_column_id
-                INNER JOIN  @fk                     f       ON f.ord            = fkc.constraint_column_id  AND f.[column] = fk_col.name
-                INNER JOIN  @pk                     p       ON p.ord            = fkc.constraint_column_id  AND p.[column] = pk_col.name
-            WHERE fkc.parent_object_id = @fk_table_id AND fkc.referenced_object_id = @pk_table_id
-            GROUP BY fk.object_id
-            HAVING COUNT(*) = @fk_count
-        ) THEN 1
-        ELSE 0
-    END;
-END;
-GO
+            select 1
+            from            sys.foreign_key_columns fkc
+                inner join  sys.foreign_keys        fk      on fk.object_id     = fkc.constraint_object_id
+                inner join  sys.columns             fk_col  on fk_col.object_id = fkc.parent_object_id      and fk_col.column_id = fkc.parent_column_id
+                inner join  sys.columns             pk_col  on pk_col.object_id = fkc.referenced_object_id  and pk_col.column_id = fkc.referenced_column_id
+                inner join  @fk                     f       on f.ord            = fkc.constraint_column_id  and f.[column] = fk_col.name
+                inner join  @pk                     p       on p.ord            = fkc.constraint_column_id  and p.[column] = pk_col.name
+            where fkc.parent_object_id = @fk_table_id and fkc.referenced_object_id = @pk_table_id
+            group by fk.object_id
+            having count(*) = @fk_count
+        ) then 1
+        else 0
+    end;
+end;
+go
+
+
+-- ---------------------------------------------
+-- mold/functions/foreign_key_info.sql
+-- ---------------------------------------------
+-- =============================================
+-- m.foreign_key_info
+-- =============================================
+-- Returns foreign key information based on fk constraint name or table/column(s)
+--
+-- @name accepts the same forms as index_info/table_exists:
+--   'Table', 'Schema.Table', 'Db.Schema.Table', '[sales].[My.Table]'.
+--
+-- @name examples:
+--      'FK_OrderDetails_OrderId'
+--      'OrderDetails.OrderId'
+--      'UserRoles(UserId,RoleId)
+--
+-- Returns table:
+-- (
+--      [constraint_name]   sysname null,
+--      [child_table]       sysname null,
+--      [child_column]      sysname null,
+-- 	    [parent_table]	    sysname null,
+-- 	    [parent_column]	    sysname null,
+--      [delete_rule]       nvarchar(120),
+--      [update_rule]       nvarchar(120)
+-- )
+--
+-- Notes:
+--  - does not support temp tables.
+--  - child/parent columns are a comma-separated list if foriegn key is composite.
+--
+-- Depends on:
+--      m.quote_name
+--      m.parse_column_list
+-- =============================================
+drop function if exists m.foreign_key_info
+go
+
+create function m.foreign_key_info
+(
+	@name m.object_name
+)
+returns @result table
+(
+    [constraint_name]   sysname null,
+    [child_table]       sysname null,
+    [child_column]      sysname null,
+	[parent_table]	    sysname null,
+	[parent_column]	    sysname null,
+    [delete_rule]       nvarchar(120),
+    [update_rule]       nvarchar(120)
+)
+as
+begin
+    if exists
+    (
+        select 1
+        from           sys.foreign_key_columns		fkc
+		    inner join sys.objects					obj	on obj.object_id = fkc.constraint_object_id
+        where obj.name = @name
+    )
+        insert into @result
+        (
+            [constraint_name],
+            [child_table],
+            [child_column],
+            [parent_table],
+            [parent_column],
+            [delete_rule],
+            [update_rule]
+        )
+        select
+            obj.name,
+            m.quote_name(null, sch.name, tch.name, null),
+            cfk.name,
+            m.quote_name(null, sp.name, tp.name, null),
+            cpk.name,
+            fk.delete_referential_action_desc,
+            fk.update_referential_action_desc
+        from			sys.foreign_key_columns		fkc
+            inner join  sys.foreign_keys             fk     on fk.object_id = fkc.constraint_object_id
+            inner join  sys.objects					obj		on obj.object_id = fkc.constraint_object_id
+            inner join  sys.tables					tch		on tch.object_id = fkc.parent_object_id
+            inner join  sys.schemas					sch		on tch.schema_id = sch.schema_id
+            inner join  sys.columns					cfk		on cfk.column_id = fkc.parent_column_id and cfk.object_id = tch.object_id
+            inner join  sys.tables					tp		on tp.object_id = fkc.referenced_object_id
+            inner join  sys.schemas					sp		on tp.schema_id = sp.schema_id
+            inner join  sys.columns					cpk		on cpk.column_id = fkc.referenced_column_id and cpk.object_id = tp.object_id
+        where obj.name = @name
+    else
+    begin
+        insert into @result
+        (
+            [constraint_name],
+            [child_table],
+            [child_column],
+            [parent_table],
+            [parent_column],
+            [delete_rule],
+            [update_rule]
+        )
+        select
+            obj.name,
+            pcl.[table],
+            pcl.[column],
+            object_name(fk.referenced_object_id),
+            col_name(fkc.referenced_object_id, fkc.referenced_column_id),
+            fk.delete_referential_action_desc,
+            fk.update_referential_action_desc
+        from            sys.foreign_keys        fk
+            inner join  sys.foreign_key_columns fkc on fk.object_id = fkc.constraint_object_id
+            inner join  sys.objects				obj	on obj.object_id = fkc.constraint_object_id
+            inner join  m.parse_column_list(@name) pcl on pcl.object_id = fk.parent_object_id
+        where col_name(fkc.parent_object_id, fkc.parent_column_id) = pcl.[column]
+    end
+
+	return
+end
 
 go
+
+
+-- ---------------------------------------------
+-- mold/functions/primary_key_exists.sql
+-- ---------------------------------------------
+-- =============================================
+-- m.primary_key_exists
+-- =============================================
+--    Description:
+--        Determines whether the specified table has a primary key whose
+--        complete column list matches the supplied columns in the same order.
+--
+--    Input:
+--        @name - A table-and-column specification accepted by parse_column_list.
+--                Examples:
+--                    N'dbo.Users.Id'
+--                    N'dbo.UserRoles(UserId,RoleId)'
+--
+--    Returns:
+--        bit
+--            1 - The table's primary key contains exactly the supplied columns,
+--                in the supplied order.
+--            0 - The table does not exist, has no primary key, the supplied
+--                columns do not exactly match its primary key, the input is
+--                invalid, or the specification refers to another database.
+--
+--    Notes:
+--        - Uses parse_column_list to parse the input.
+--        - Checks metadata in the current database only. A scalar UDF cannot
+--          use dynamic SQL to inspect an arbitrary database.
+--        - Composite-key column order is significant.
+--        - A partial or superset column list is not considered a match.
+--
+-- Depends on:
+--      m.is_empty
+--      m.parse_column_list
+-- =============================================
+create or alter function m.primary_key_exists
+(
+    @name nvarchar(1000)
+)
+returns bit
+as
+begin
+    if m.is_empty(@name) = 1
+        return 0;
+
+    declare
+        @db             sysname,
+        @schema         sysname,
+        @table          sysname,
+        @object_id      int,
+        @column_count   int;
+
+    declare @columns table
+    (
+        [object_id] int,
+        [db]        sysname,
+        [schema]    sysname,
+        [table]     sysname,
+        [column]    sysname,
+        [ord]       int
+    );
+
+    insert into @columns
+    (
+        [object_id],
+        [db],
+        [schema],
+        [table],
+        [column],
+        [ord]
+    )
+    select
+        [object_id],
+        [db],
+        [schema],
+        [table],
+        [column],
+        [ord]
+    from m.parse_column_list(@name);
+
+    select top (1)
+        @object_id  = [object_id],
+        @db         = [db],
+        @schema     = [schema],
+        @table      = [table]
+    from @columns;
+
+    select @column_count = count(*) from @columns;
+
+    -- A valid specification must identify a database, schema, table,
+    -- and at least one column.
+    if @column_count = 0 or @db is null or @schema is null or @table is null
+        return 0;
+
+    -- Scalar UDFs cannot use dynamic SQL to inspect another database.
+    if @db <> db_name()
+        return 0;
+
+    if @object_id is null
+        return 0;
+
+    /*
+        Match a primary-key constraint only when:
+          1. Its number of key columns equals the requested column count.
+          2. Every requested column matches the key column at the same
+             ordinal position.
+
+        The second condition uses a double not exists so that every
+        requested column must have a corresponding key column.
+    */
+    if exists
+    (
+        select 1
+        from sys.key_constraints kc
+        where kc.parent_object_id = @object_id
+          and kc.type = N'PK'
+          and
+          (
+              select count(*)
+              from sys.index_columns ic
+              where ic.object_id = kc.parent_object_id
+                and ic.index_id = kc.unique_index_id
+                and ic.key_ordinal > 0
+          ) = @column_count
+          and not exists
+          (
+              select 1
+              from @columns requested
+              where not exists
+              (
+                  select 1
+                  from sys.index_columns ic
+                  inner join sys.columns c
+                      on c.object_id = ic.object_id
+                     and c.column_id = ic.column_id
+                  where ic.object_id = kc.parent_object_id
+                    and ic.index_id = kc.unique_index_id
+                    and ic.key_ordinal = requested.[ord]
+                    and c.name = requested.[column]
+              )
+          )
+    )
+        return 1;
+
+    return 0;
+end
+go
+
 
 -- ---------------------------------------------
 -- mold/functions/column_default.sql
@@ -2783,7 +3099,7 @@ go
 -- =============================================
 -- m.column_default
 -- =============================================
--- Returns the default-constraint definition for a column, or NULL if
+-- Returns the default-constraint definition for a column, or null if
 -- the column has no default constraint (or the table/column does not
 -- exist).
 --
@@ -2797,34 +3113,34 @@ go
 --   'db.sales.Products.IsShipped'
 --   '[sales].[My.Table].[IsShipped]'
 --
--- Temp tables are NOT supported.
+-- Notes:
+--   - does not support temp tables.
 --
 -- Dependens on:
 --      m.column_info
 -- =============================================
-CREATE OR ALTER FUNCTION m.column_default
+create or alter function m.column_default
 (
     @column m.object_name
 )
-RETURNS nvarchar(max)
-AS
-BEGIN
-    DECLARE @object_id  int
-    DECLARE @default_value nvarchar(max)
+returns nvarchar(max)
+as
+begin
+    declare @object_id  int
+    declare @default_value nvarchar(max)
 
-    SELECT
+    select
         @object_id = [object_id],
         @default_value = [default_value]
-    FROM m.column_info(@column);
+    from m.column_info(@column);
 
-    IF @object_id IS NULL
-        RETURN NULL;
+    if @object_id is null
+        return null;
 
-    RETURN @default_value;
-END;
-GO
-
+    return @default_value;
+end;
 go
+
 
 -- ---------------------------------------------
 -- mold/functions/column_info.sql
@@ -2863,7 +3179,7 @@ go
 --     is the raw constraint name.
 --   - parent_column contains the comma-separated list of distinct,
 --     fully qualified referenced columns when this column participates
---     in one or more outgoing foreign keys; NULL otherwise.
+--     in one or more outgoing foreign keys; null otherwise.
 --     For composite FKs, each child column maps to its corresponding
 --     referenced column.
 --   - parent_column is populated only for the child (referencing) side
@@ -2871,14 +3187,14 @@ go
 --     column_foreign_keys() or sys.foreign_key_columns.
 --   - is_primary_key is 1 when the column is part of the primary key.
 --   - primary_key_constraint is the name of the primary key constraint
---     when the column participates in the PK, NULL otherwise.
+--     when the column participates in the PK, null otherwise.
 --   - is_primary_key is 1 when the column is part of the primary key.
---   - parent_column is NULL for the parent (referenced) side of an FK;
+--   - parent_column is null for the parent (referenced) side of an FK;
 --     to find "who references me", query sys.foreign_key_columns with
 --     referenced_object_id / referenced_column_id instead.
 --   - primary_key_constraint is the name of the primary key constraint
---     when the column participates in the PK, NULL otherwise.
---   - parent_column and foreign_key_constraint are both NULL for the
+--     when the column participates in the PK, null otherwise.
+--   - parent_column and foreign_key_constraint are both null for the
 --     referenced (parent) side of an FK; the join reports the child side.
 --
 -- Returned table:
@@ -2919,9 +3235,9 @@ go
 --	    [default_name]                    sysname,
 --	    [computed_definition]             nvarchar(max),
 --	    [column_description]              nvarchar(max),
---	    [parent_column]                   nvarchar(max),    -- fully qualified parent column(s) when column participates in an FK, else NULL
+--	    [parent_column]                   nvarchar(max),    -- fully qualified parent column(s) when column participates in an FK, else null
 --	    [is_primary_key]                  bit,  -- 1 when the column participates in the PK, else 0
---	    [primary_key_constraint]          sysname   -- name of the PK constraint, NULL if not in the PK
+--	    [primary_key_constraint]          sysname   -- name of the PK constraint, null if not in the PK
 -- )
 --
 -- Dependens on:
@@ -3076,8 +3392,8 @@ go
 --      [constraint_column_id]    int,
 --      [is_disabled]             bit,
 --      [is_not_trusted]          bit,
---      [delete_rule]             varchar(100),
---      [update_rule]             varchar(100)
+--      [delete_rule]             varchar(120),
+--      [update_rule]             varchar(120)
 -- )
 --
 -- Notes:
@@ -3192,148 +3508,148 @@ go
 -- All take a single argument: a column reference
 --   ('Table.Column', 'Schema.Table.Column', 'Db.Schema.Table.Column', ...).
 --
--- If the column does not exist, they return NULL (for most) or 0 (for
+-- If the column does not exist, they return null (for most) or 0 (for
 -- boolean checks).
 -- =============================================
-GO
+go
 
-CREATE OR ALTER FUNCTION m.is_nullable(@column m.object_name)
-RETURNS bit
-AS
-BEGIN
-    RETURN (select is_nullable FROM m.column_info(@column));
-END;
-GO
+create or alter function m.is_nullable(@column m.object_name)
+returns bit
+as
+begin
+    return (select is_nullable from m.column_info(@column));
+end;
+go
 
-CREATE OR ALTER FUNCTION m.is_identity(@column m.object_name)
-RETURNS bit
-AS
-BEGIN
-    RETURN (select is_identity FROM m.column_info(@column));
-END;
-GO
+create or alter function m.is_identity(@column m.object_name)
+returns bit
+as
+begin
+    return (select is_identity from m.column_info(@column));
+end;
+go
 
-CREATE OR ALTER FUNCTION m.is_sparse(@column m.object_name)
-RETURNS bit
-AS
-BEGIN
-    RETURN (select is_sparse FROM m.column_info(@column));
-END;
-GO
+create or alter function m.is_sparse(@column m.object_name)
+returns bit
+as
+begin
+    return (select is_sparse from m.column_info(@column));
+end;
+go
 
-CREATE OR ALTER FUNCTION m.is_computed(@column m.object_name)
-RETURNS bit
-AS
-BEGIN
-    RETURN (select is_computed FROM m.column_info(@column));
-END;
-GO
+create or alter function m.is_computed(@column m.object_name)
+returns bit
+as
+begin
+    return (select is_computed from m.column_info(@column));
+end;
+go
 
-CREATE OR ALTER FUNCTION m.is_filestream(@column m.object_name)
-RETURNS bit
-AS
-BEGIN
-    RETURN (select is_filestream FROM m.column_info(@column));
-END;
-GO
+create or alter function m.is_filestream(@column m.object_name)
+returns bit
+as
+begin
+    return (select is_filestream from m.column_info(@column));
+end;
+go
 
-CREATE OR ALTER FUNCTION m.is_xml(@column m.object_name)
-RETURNS bit
-AS
-BEGIN
-    RETURN (select is_xml FROM m.column_info(@column));
-END;
-GO
+create or alter function m.is_xml(@column m.object_name)
+returns bit
+as
+begin
+    return (select is_xml from m.column_info(@column));
+end;
+go
 
-CREATE OR ALTER FUNCTION m.is_rowguidcol(@column m.object_name)
-RETURNS bit
-AS
-BEGIN
-    RETURN (select is_rowguidcol FROM m.column_info(@column));
-END;
-GO
+create or alter function m.is_rowguidcol(@column m.object_name)
+returns bit
+as
+begin
+    return (select is_rowguidcol from m.column_info(@column));
+end;
+go
 
 
 -- ---------------------------------------------
 -- String / scalar properties
 -- ---------------------------------------------
 
-CREATE OR ALTER FUNCTION m.column_typename(@column m.object_name)
-RETURNS sysname
-AS
-BEGIN
-    RETURN (select type_name FROM m.column_info(@column));
-END;
-GO
+create or alter function m.column_typename(@column m.object_name)
+returns sysname
+as
+begin
+    return (select type_name from m.column_info(@column));
+end;
+go
 
-CREATE OR ALTER FUNCTION m.column_collation(@column m.object_name)
-RETURNS sysname
-AS
-BEGIN
-    RETURN (select collation_name FROM m.column_info(@column));
-END;
-GO
+create or alter function m.column_collation(@column m.object_name)
+returns sysname
+as
+begin
+    return (select collation_name from m.column_info(@column));
+end;
+go
 
-CREATE OR ALTER FUNCTION m.column_desc(@column m.object_name)
-RETURNS nvarchar(max)
-AS
-BEGIN
-    RETURN (select column_description FROM m.column_info(@column));
-END;
-GO
+create or alter function m.column_desc(@column m.object_name)
+returns nvarchar(max)
+as
+begin
+    return (select column_description from m.column_info(@column));
+end;
+go
 
-CREATE OR ALTER FUNCTION m.column_scale(@column m.object_name)
-RETURNS tinyint
-AS
-BEGIN
-    RETURN (select scale FROM m.column_info(@column));
-END;
-GO
+create or alter function m.column_scale(@column m.object_name)
+returns tinyint
+as
+begin
+    return (select scale from m.column_info(@column));
+end;
+go
 
-CREATE OR ALTER FUNCTION m.column_precision(@column m.object_name)
-RETURNS tinyint
-AS
-BEGIN
-    RETURN (select [precision] FROM m.column_info(@column));
-END;
-GO
+create or alter function m.column_precision(@column m.object_name)
+returns tinyint
+as
+begin
+    return (select [precision] from m.column_info(@column));
+end;
+go
 
-CREATE OR ALTER FUNCTION m.column_formula(@column m.object_name)
-RETURNS nvarchar(max)
-AS
-BEGIN
-    RETURN (select computed_definition FROM m.column_info(@column));
-END;
-GO
+create or alter function m.column_formula(@column m.object_name)
+returns nvarchar(max)
+as
+begin
+    return (select computed_definition from m.column_info(@column));
+end;
+go
 
-CREATE OR ALTER FUNCTION m.is_primary_key(@column m.object_name)
-RETURNS bit
-AS
-BEGIN
-    RETURN (select is_primary_key FROM m.column_info(@column));
-END;
-GO
+create or alter function m.is_primary_key(@column m.object_name)
+returns bit
+as
+begin
+    return (select is_primary_key from m.column_info(@column));
+end;
+go
 
-CREATE OR ALTER FUNCTION m.is_foreign_key(@column m.object_name)
-RETURNS bit
-AS
-BEGIN
-    RETURN CASE WHEN (SELECT parent_column FROM m.column_info(@column)) IS NULL THEN 0 ELSE 1 END;
-END;
-GO
+create or alter function m.is_foreign_key(@column m.object_name)
+returns bit
+as
+begin
+    return case when (select parent_column from m.column_info(@column)) is null then 0 else 1 end;
+end;
+go
 
-CREATE OR ALTER FUNCTION m.column_parent(@column m.object_name)
-RETURNS nvarchar(max)
-AS
-BEGIN
-    RETURN (SELECT parent_column FROM m.column_info(@column));
-END;
-GO
+create or alter function m.column_parent(@column m.object_name)
+returns nvarchar(max)
+as
+begin
+    return (select parent_column from m.column_info(@column));
+end;
+go
 
 -- =============================================
 -- m.column_fk_name
 -- =============================================
--- Returns the name of the foreign key constraint on a column, or NULL
+-- Returns the name of the foreign key constraint on a column, or null
 -- when the column is not the child side of any FK.
 --
 -- If the column participates in more than one FK, the alphabetically
@@ -3346,7 +3662,7 @@ as
 begin
     return
     (
-        select STRING_AGG(constraint_name, ',')
+        select string_agg(constraint_name, ',')
         from m.column_foreign_keys(@column, 'out')
     );
 end;
@@ -3355,7 +3671,7 @@ go
 -- =============================================
 -- m.column_pk_name
 -- =============================================
--- Returns the name of the primary key constraint on a column, or NULL
+-- Returns the name of the primary key constraint on a column, or null
 -- when the column is not part of the primary key.
 -- =============================================
 create or alter function m.column_pk_name(@column m.object_name)
@@ -3371,14 +3687,14 @@ go
 
 -- ---------------------------------------------
 -- column_length: mirrors COL_LENGTH (bytes).
--- Returns NULL if the column does not exist.
-CREATE OR ALTER FUNCTION m.column_max_length(@column m.object_name)
-RETURNS int
-AS
-BEGIN
-    RETURN (select max_length FROM m.column_info(@column));
-END;
-GO
+-- Returns null if the column does not exist.
+create or alter function m.column_max_length(@column m.object_name)
+returns int
+as
+begin
+    return (select max_length from m.column_info(@column));
+end;
+go
 
 -- ---------------------------------------------
 -- column_length: logical length for string columns.
@@ -3386,20 +3702,19 @@ GO
 --   nvarchar -> max_length / 2
 --   text, ntext -> -1
 --   other    -> 0
--- Returns NULL if the column does not exist.
+-- Returns null if the column does not exist.
 -- ---------------------------------------------
-CREATE OR ALTER FUNCTION m.column_length
+create or alter function m.column_length
 (
     @column m.object_name
 )
-RETURNS int
-AS
-BEGIN
-    RETURN (select [length] FROM m.column_info(@column));
-END;
-GO
-
+returns int
+as
+begin
+    return (select [length] from m.column_info(@column));
+end;
 go
+
 
 -- ---------------------------------------------
 -- mold/functions/column_type.sql
@@ -3528,7 +3843,8 @@ go
 -- for exmaple if UserRoles has a fk on UserId and RoleId
 -- m.column_has_foreign_key('UserRoles.UserId') will return 1
 --
--- Temp tables are NOT supported.
+-- Notes:
+--   - does not support temp tables.
 --
 -- Dependens on:
 --      m.column_foreign_keys
@@ -3573,18 +3889,21 @@ go
 --        [has_assembly_type]       bit
 -- )
 --
+-- Notes:
+--   - does not support temp tables.
+--
 -- Depends on:
 --      m.column_info
 -- =============================================
-CREATE OR ALTER FUNCTION m.column_type_info
+create or alter function m.column_type_info
 (
     @column m.object_name
 )
-RETURNS TABLE
-AS
-RETURN
+returns table
+as
+return
 (
-    SELECT
+    select
         [type_name],
         [type_schema_id],
         [type_schema_name],
@@ -3592,11 +3911,55 @@ RETURN
         [system_type_id],
         [has_user_defined_type],
         [has_assembly_type]
-    FROM m.column_info(@column)
+    from m.column_info(@column)
 );
-GO
-
 go
+
+
+-- ---------------------------------------------
+-- mold/functions/column_xml_info.sql
+-- ---------------------------------------------
+-- =============================================
+-- m.column_xml_info
+-- =============================================
+-- Returns a single row with xml information for a column,
+-- or an empty result set if the column does not exist.
+--
+-- Returns table
+-- (
+--	    [is_xml]                          bit,
+--	    [is_xml_document]                 bit,
+--	    [xml_schema_collection_id]        int,
+--	    [xml_schema_collection_name]      sysname,
+--	    [xml_schema_collection_schema_id] int,
+--	    [xml_schema_collection_schema_name] sysname,
+-- )
+--
+-- Notes:
+--   - does not support temp tables.
+--
+-- Depends on:
+--      m.column_info
+-- =============================================
+create or alter function m.column_xml_info
+(
+    @column m.object_name
+)
+returns table
+as
+return
+(
+    select
+        [is_xml]                          ,
+        [is_xml_document]                 ,
+        [xml_schema_collection_id]        ,
+        [xml_schema_collection_name]      ,
+        [xml_schema_collection_schema_id] ,
+        [xml_schema_collection_schema_name]
+    from m.column_info(@column)
+);
+go
+
 
 -- ---------------------------------------------
 -- mold/functions/column_summary.sql
@@ -3689,57 +4052,57 @@ go
 --   'Db.Schema.Table.Column'
 --   '[sales].[My.Table].[My.Column]'
 --
--- Temp tables are NOT supported.
+-- Notes:
+--   - does not support temp tables.
 --
 -- Dependens on:
 --      m.column_info
 -- =============================================
-CREATE OR ALTER FUNCTION m.column_exists
+create or alter function m.column_exists
 (
     @column m.object_name
 )
-RETURNS bit
-AS
-BEGIN
-    DECLARE @object_id              int,
+returns bit
+as
+begin
+    declare @object_id              int,
             @column_id              int,
             @db                     sysname,
             @table                  sysname,
             @column_name            sysname,
             @original_column_name   sysname;
 
-    SELECT TOP(1)
+    select top(1)
         @object_id              = p.[object_id],
         @db                     = p.[db],
         @table                  = p.[table_name],
         @column_id              = p.[column_id],
         @column_name            = p.[column_name],
         @original_column_name   = p.[original_column_name]
-    FROM m.column_info(@column) p;
+    from m.column_info(@column) p;
 
     -- Current database only
-    IF @db <> DB_NAME()
-        RETURN 0;
+    if @db <> db_name()
+        return 0;
 
     -- Object and column must exist
-    IF @object_id IS NULL
-        OR @original_column_name IS NULL
-        OR @column_name IS NULL
-        OR @column_name <> @original_column_name
-        OR datalength(@column_name) <> datalength(@original_column_name)
-        OR @column_id IS NULL
-        RETURN 0;
+    if @object_id is null
+        or @original_column_name is null
+        or @column_name is null
+        or @column_name <> @original_column_name
+        or datalength(@column_name) <> datalength(@original_column_name)
+        or @column_id is null
+        return 0;
 
-    -- For temp tables, parse_column_name returns schema = NULL and
+    -- For temp tables, parse_column_name returns schema = null and
     -- table = '#...'. Reject them (UDFs cannot access temp tables).
-    IF LEFT(@table, 1) = N'#'   -- we can't support temp tables in a UDF, so reject them
-        RETURN 0;
+    if left(@table, 1) = N'#'   -- we can't support temp tables in a UDF, so reject them
+        return 0;
 
-    RETURN 1;
-END;
-GO
-
+    return 1;
+end;
 go
+
 
 -- ---------------------------------------------
 -- mold/functions/column_dependencies.sql
@@ -3764,140 +4127,7055 @@ go
 --
 -- Notes:
 --   - Primary key and unique constraints are reported as 'index' (the
---     underlying index is what blocks ALTER COLUMN).
+--     underlying index is what blocks alter COLUMN).
 --   - A column that participates in an FK is reported once per constraint,
 --     with the constraint name, not the table name.
 --   - `sys.sql_expression_dependencies` is the source for view and module
 --     dependencies; it is authoritative for schema-bound objects and
 --     best-effort for non-schema-bound ones.
 --
--- Temp tables are NOT supported.
+-- Notes:
+--   - does not support temp tables.
 --
 -- Dependens on:
 --      m.column_info
 -- =============================================
-CREATE OR ALTER FUNCTION m.column_dependencies
+create or alter function m.column_dependencies
 (
     @column m.object_name
 )
-RETURNS TABLE
-AS
-RETURN
+returns table
+as
+return
 (
-    WITH
-    parsed AS
+    with
+    parsed as
     (
-        SELECT
+        select
             [object_id],
             [db],
             [schema_name],
             [table_name],
             [column_name],
             [column_id]
-        FROM m.column_info(@column)
-        WHERE [db] = DB_NAME() AND [column_name] IS NOT NULL
+        from m.column_info(@column)
+        where [db] = db_name() and [column_name] is not null
     ),
     -- Indexes and statistics that reference the column. PK/unique constraints
-    -- are reported as 'index' because that is what blocks ALTER COLUMN.
-    idx AS
+    -- are reported as 'index' because that is what blocks alter COLUMN.
+    idx as
     (
-        SELECT
-            dependency = QUOTENAME(OBJECT_SCHEMA_NAME(i.object_id))
-                       + N'.' + QUOTENAME(OBJECT_NAME(i.object_id))
-                       + N'.' + QUOTENAME(i.name),
+        select
+            dependency = quotename(OBJECT_SCHEMA_NAME(i.object_id))
+                       + N'.' + quotename(object_name(i.object_id))
+                       + N'.' + quotename(i.name),
             type       = N'index'
-        FROM            parsed              p
-            INNER JOIN  sys.index_columns   ic   ON ic.object_id = p.object_id AND ic.column_id = p.column_id
-            INNER JOIN  sys.indexes         i    ON i.object_id = ic.object_id AND i.index_id = ic.index_id
-        WHERE i.type <> 0                          -- skip heaps
-          AND i.is_hypothetical = 0
+        from            parsed              p
+            inner join  sys.index_columns   ic   on ic.object_id = p.object_id and ic.column_id = p.column_id
+            inner join  sys.indexes         i    on i.object_id = ic.object_id and i.index_id = ic.index_id
+        where i.type <> 0                          -- skip heaps
+          and i.is_hypothetical = 0
     ),
-    stats AS
+    stats as
     (
-        SELECT
-            dependency = QUOTENAME(OBJECT_SCHEMA_NAME(s.object_id))
-                       + N'.' + QUOTENAME(OBJECT_NAME(s.object_id))
-                       + N'.' + QUOTENAME(s.name),
+        select
+            dependency = quotename(OBJECT_SCHEMA_NAME(s.object_id))
+                       + N'.' + quotename(object_name(s.object_id))
+                       + N'.' + quotename(s.name),
             type       = N'statistics'
-        FROM            parsed              p
-            INNER JOIN  sys.stats_columns   sc   ON sc.object_id = p.object_id AND sc.column_id = p.column_id
-            INNER JOIN  sys.stats           s    ON s.object_id = sc.object_id AND s.stats_id = sc.stats_id
+        from            parsed              p
+            inner join  sys.stats_columns   sc   on sc.object_id = p.object_id and sc.column_id = p.column_id
+            inner join  sys.stats           s    on s.object_id = sc.object_id and s.stats_id = sc.stats_id
         -- user-created stats only; auto-created stats are not a dependency
-        -- the user can act on and should not block ALTER COLUMN
-        WHERE s.auto_created = 0
-          AND s.user_created = 1
+        -- the user can act on and should not block alter COLUMN
+        where s.auto_created = 0
+          and s.user_created = 1
     ),
-    fk AS
+    fk as
     (
-        SELECT
-            dependency = QUOTENAME(OBJECT_SCHEMA_NAME(fk.object_id))
-                       + N'.' + QUOTENAME(OBJECT_NAME(fk.object_id))
-                       + N'.' + QUOTENAME(fk.name),
+        select
+            dependency = quotename(OBJECT_SCHEMA_NAME(fk.object_id))
+                       + N'.' + quotename(object_name(fk.object_id))
+                       + N'.' + quotename(fk.name),
             type       = N'foreign key'
-        FROM            parsed              p
-            INNER JOIN  sys.foreign_key_columns fkc  ON
-                (fkc.parent_object_id = p.object_id AND fkc.parent_column_id = p.column_id)
-                OR
-                (fkc.referenced_object_id = p.object_id AND fkc.referenced_column_id = p.column_id)
-            INNER JOIN  sys.foreign_keys        fk   ON fk.object_id = fkc.constraint_object_id
+        from            parsed              p
+            inner join  sys.foreign_key_columns fkc  on
+                (fkc.parent_object_id = p.object_id and fkc.parent_column_id = p.column_id)
+                or
+                (fkc.referenced_object_id = p.object_id and fkc.referenced_column_id = p.column_id)
+            inner join  sys.foreign_keys        fk   on fk.object_id = fkc.constraint_object_id
     ),
     -- Computed columns in the same table that reference this column
-    computed AS
+    computed as
     (
-        SELECT
-            dependency = QUOTENAME(OBJECT_SCHEMA_NAME(c.object_id))
-                       + N'.' + QUOTENAME(OBJECT_NAME(c.object_id))
-                       + N'.' + QUOTENAME(c.name),
+        select
+            dependency = quotename(OBJECT_SCHEMA_NAME(c.object_id))
+                       + N'.' + quotename(object_name(c.object_id))
+                       + N'.' + quotename(c.name),
             type       = N'computed column'
-        FROM            parsed              p
-            INNER JOIN  sys.sql_expression_dependencies d
-                ON d.referenced_id = p.object_id AND d.referenced_minor_id = p.column_id
-            INNER JOIN  sys.columns                     c
-                ON c.object_id = d.referencing_id AND c.column_id = d.referencing_minor_id
-        WHERE c.is_computed = 1
+        from            parsed              p
+            inner join  sys.sql_expression_dependencies d
+                on d.referenced_id = p.object_id and d.referenced_minor_id = p.column_id
+            inner join  sys.columns                     c
+                on c.object_id = d.referencing_id and c.column_id = d.referencing_minor_id
+        where c.is_computed = 1
     ),
     -- Views and other modules (procs, functions, triggers) that reference
     -- the column. sys.sql_expression_dependencies covers schema-bound
     -- objects and is best-effort for non-schema-bound ones.
-    modules AS
+    modules as
     (
-        SELECT
-            dependency = QUOTENAME(OBJECT_SCHEMA_NAME(d.referencing_id))
-                       + N'.' + QUOTENAME(OBJECT_NAME(d.referencing_id)),
-            type       = CASE o.type
-                             WHEN N'V'  THEN N'view'
-                             WHEN N'P'  THEN N'module'
-                             WHEN N'FN' THEN N'module'
-                             WHEN N'IF' THEN N'module'
-                             WHEN N'TF' THEN N'module'
-                             WHEN N'TR' THEN N'module'
-                             ELSE N'module'
-                         END
-        FROM            parsed              p
-            INNER JOIN  sys.sql_expression_dependencies d
-                ON d.referenced_id = p.object_id AND d.referenced_minor_id = p.column_id
-            INNER JOIN  sys.objects                     o
-                ON o.object_id = d.referencing_id
-        WHERE o.type IN (N'V', N'P', N'FN', N'IF', N'TF', N'TR')
+        select
+            dependency = quotename(OBJECT_SCHEMA_NAME(d.referencing_id))
+                       + N'.' + quotename(object_name(d.referencing_id)),
+            type       = case o.type
+                             when N'V'  then N'view'
+                             when N'P'  then N'module'
+                             when N'FN' then N'module'
+                             when N'if' then N'module'
+                             when N'TF' then N'module'
+                             when N'TR' then N'module'
+                             else N'module'
+                         end
+        from            parsed              p
+            inner join  sys.sql_expression_dependencies d
+                on d.referenced_id = p.object_id and d.referenced_minor_id = p.column_id
+            inner join  sys.objects                     o
+                on o.object_id = d.referencing_id
+        where o.type in (N'V', N'P', N'FN', N'if', N'TF', N'TR')
     ),
-    all_deps AS
+    all_deps as
     (
-        SELECT dependency, type FROM idx
-        UNION ALL
-        SELECT dependency, type FROM stats
-        UNION ALL
-        SELECT dependency, type FROM fk
-        UNION ALL
-        SELECT dependency, type FROM computed
-        UNION ALL
-        SELECT dependency, type FROM modules
+        select dependency, type from idx
+        union all
+        select dependency, type from stats
+        union all
+        select dependency, type from fk
+        union all
+        select dependency, type from computed
+        union all
+        select dependency, type from modules
     )
-    SELECT
+    select
         dependency,
         type
-    FROM all_deps
-    WHERE dependency IS NOT NULL
+    from all_deps
+    where dependency is not null
 );
-GO
+go
+
+
+-- ---------------------------------------------
+-- mold/functions/table_dependencies.sql
+-- ---------------------------------------------
+
+-- =============================================
+-- m.table_dependencies
+-- =============================================
+-- Returns catalog-discoverable objects that depend on a table.
+--
+-- Input formats:
+--   'Table'                 -> dbo.Table
+--   'Schema.Table'          -> Schema.Table
+--   'Db.Schema.Table'       -> Db.Schema.Table
+--   '[sales].[My.Table]'    -> sales.[My.Table]
+--
+-- Parameters:
+--   @table             Table name.
+--   @dependency_type   Optional filter:
+--                        null       -> all dependencies
+--                        structural -> structural dependencies
+--                        logical    -> logical dependencies
+--
+-- Returns:
+--   dependency         nvarchar(1000) -- object name, schema-qualified
+--   type               nvarchar(64)   -- dependency object type
+--   dependency_type    nvarchar(10)   -- structural | logical
+--   direction          nvarchar(16)   -- incoming | outgoing | both |
+--                                     -- attached | references
+--   is_schema_bound    bit            -- schema-bound SQL reference
+--
+-- Dependency types:
+--   foreign key, default, check, primary key, unique,
+--   index, trigger, security policy, view, module
+--
+-- Structural dependencies:
+--   Objects represented by actual schema relationships or objects
+--   attached to the target table, including constraints, indexes,
+--   triggers, and schema-bound SQL references.
+--
+-- Logical dependencies:
+--   Non-schema-bound SQL references to the target table.
+--
+-- Direction:
+--   incoming   - foreign key references the target table.
+--   outgoing   - foreign key belongs to the target table.
+--   both       - self-referencing foreign key.
+--   attached   - object belongs to or is associated with the target table.
+--   references - SQL object references the target table.
+--
+-- Notes:
+--   - Foreign keys are reported once, identified by their child table
+--     and constraint name.
+--   - Primary keys and unique constraints are reported separately
+--     from ordinary indexes.
+--   - DML triggers attached to the table are reported as structural.
+--   - Triggers on other tables referencing the target are reported
+--     as logical dependencies.
+--   - SQL modules include views, procedures, functions, and triggers.
+--   - CLR modules are included where catalog dependency information
+--     is available.
+--   - Indexes, constraints, and triggers are structural associations,
+--     but do not necessarily prevent drop table.
+--   - Dynamic SQL references and application-level dependencies
+--     cannot be discovered reliably.
+--   - Synonyms and cross-database references are not resolved.
+--   - Only dependencies in the current database are reported.
+--   - Invalid @dependency_type values return no rows.
+--
+-- Depends on:
+--      m.parse_table_name
+-- =============================================
+create or alter function m.table_dependencies
+(
+    @table m.object_name,
+    @dependency_type varchar(10)
+)
+returns table
+as
+return
+(
+    with
+    parsed as
+    (
+        select
+            [object_id],
+            [db],
+            [schema],
+            [table]
+        from m.parse_table_name(@table)
+        where [db] = db_name() and [table] is not null
+    ),
+    -- Foreign keys: incoming, outgoing, and self-referencing.
+    foreign_keys as
+    (
+        select
+            dependency = quotename(OBJECT_SCHEMA_NAME(fk.parent_object_id))
+                       + N'.' + quotename(object_name(fk.parent_object_id))
+                       + N'.' + quotename(fk.name),
+            type            = N'foreign key',
+            dependency_type = N'structural',
+            direction       = case
+                                  when fk.parent_object_id = fk.referenced_object_id
+                                      then N'both'
+                                  when fk.referenced_object_id = p.object_id
+                                      then N'incoming'
+                                  else N'outgoing'
+                              end,
+            is_schema_bound = cast(0 as bit)
+        from            parsed              p
+            inner join  sys.foreign_keys    fk
+                on fk.referenced_object_id = p.object_id
+                or fk.parent_object_id = p.object_id
+    ),
+    -- Default constraints.
+    defaults as
+    (
+        select
+            dependency = quotename(OBJECT_SCHEMA_NAME(dc.parent_object_id))
+                       + N'.' + quotename(object_name(dc.parent_object_id))
+                       + N'.' + quotename(dc.name),
+            type            = N'default',
+            dependency_type = N'structural',
+            direction       = N'attached',
+            is_schema_bound = cast(0 as bit)
+        from            parsed                  p
+            inner join  sys.default_constraints dc
+                on dc.parent_object_id = p.object_id
+    ),
+    -- CHECK constraints.
+    checks as
+    (
+        select
+            dependency = quotename(OBJECT_SCHEMA_NAME(cc.parent_object_id))
+                       + N'.' + quotename(object_name(cc.parent_object_id))
+                       + N'.' + quotename(cc.name),
+            type            = N'check',
+            dependency_type = N'structural',
+            direction       = N'attached',
+            is_schema_bound = cast(0 as bit)
+        from            parsed              p
+            inner join  sys.check_constraints cc
+                on cc.parent_object_id = p.object_id
+    ),
+    -- Primary-key and unique constraints.
+    key_constraints as
+    (
+        select
+            dependency = quotename(OBJECT_SCHEMA_NAME(kc.parent_object_id))
+                       + N'.' + quotename(object_name(kc.parent_object_id))
+                       + N'.' + quotename(kc.name),
+            type            = case kc.type
+                                  when N'PK' then N'primary key'
+                                  when N'UQ' then N'unique'
+                              end,
+            dependency_type = N'structural',
+            direction       = N'attached',
+            is_schema_bound = cast(0 as bit)
+        from            parsed                  p
+            inner join  sys.key_constraints    kc
+                on kc.parent_object_id = p.object_id
+    ),
+    -- Ordinary indexes, excluding indexes backing PK/unique constraints.
+    indexes as
+    (
+        select
+            dependency = quotename(OBJECT_SCHEMA_NAME(i.object_id))
+                       + N'.' + quotename(object_name(i.object_id))
+                       + N'.' + quotename(i.name),
+            type            = N'index',
+            dependency_type = N'structural',
+            direction       = N'attached',
+            is_schema_bound = cast(0 as bit)
+        from            parsed          p
+            inner join  sys.indexes     i
+                on i.object_id = p.object_id
+        where i.index_id > 0
+          and i.is_hypothetical = 0
+          and i.is_primary_key = 0
+          and i.is_unique_constraint = 0
+    ),
+    -- DML triggers attached to the target table.
+    triggers as
+    (
+        select
+            dependency = quotename(OBJECT_SCHEMA_NAME(tr.parent_id))
+                       + N'.' + quotename(object_name(tr.parent_id))
+                       + N'.' + quotename(tr.name),
+            type            = N'trigger',
+            dependency_type = N'structural',
+            direction       = N'attached',
+            is_schema_bound = cast(0 as bit)
+        from            parsed          p
+            inner join  sys.triggers    tr
+                on tr.parent_id = p.object_id
+    ),
+    -- Security policies with predicates targeting the table.
+    security_policies as
+    (
+        select distinct
+            dependency = quotename(schema_name(sp.schema_id))
+                       + N'.' + quotename(sp.name),
+            type            = N'security policy',
+            dependency_type = N'structural',
+            direction       = N'attached',
+            is_schema_bound = cast(0 as bit)
+        from            parsed                  p
+            inner join  sys.security_predicates pred
+                on pred.target_object_id = p.object_id
+            inner join  sys.security_policies   sp
+                on sp.object_id = pred.object_id
+    ),
+    -- Views and other SQL modules referencing the target table.
+    modules as
+    (
+        select distinct
+            dependency = quotename(OBJECT_SCHEMA_NAME(d.referencing_id))
+                       + N'.' + quotename(object_name(d.referencing_id)),
+            type            = case o.type
+                                  when N'V' then N'view'
+                                  when N'TR' then N'trigger'
+                                  when N'TA' then N'trigger'
+                                  else N'module'
+                              end,
+            dependency_type = case d.is_schema_bound_reference
+                                  when 1 then N'structural'
+                                  else N'logical'
+                              end,
+            direction       = N'references',
+            is_schema_bound = d.is_schema_bound_reference
+        from            parsed                           p
+            inner join  sys.sql_expression_dependencies d
+                on d.referenced_id = p.object_id
+               and d.referenced_class = 1
+            inner join  sys.objects                      o
+                on o.object_id = d.referencing_id
+        where o.type in
+              (
+                  N'V',   -- SQL view
+                  N'P',   -- SQL stored procedure
+                  N'FN',  -- SQL scalar function
+                  N'if',  -- SQL inline table-valued function
+                  N'TF',  -- SQL table-valued function
+                  N'PC',  -- CLR stored procedure
+                  N'FS',  -- CLR scalar function
+                  N'FT',  -- CLR table-valued function
+                  N'TR',  -- SQL DML trigger
+                  N'TA'   -- CLR DML trigger
+              )
+          -- Avoid reporting triggers attached to the target twice.
+          and not exists
+              (
+                  select 1
+                  from sys.triggers tr
+                  where tr.object_id = d.referencing_id
+                    and tr.parent_id = p.object_id
+              )
+    ),
+    all_deps as
+    (
+        select dependency, type, dependency_type, direction, is_schema_bound
+        from foreign_keys
+
+        union all
+
+        select dependency, type, dependency_type, direction, is_schema_bound
+        from defaults
+
+        union all
+
+        select dependency, type, dependency_type, direction, is_schema_bound
+        from checks
+
+        union all
+
+        select dependency, type, dependency_type, direction, is_schema_bound
+        from key_constraints
+
+        union all
+
+        select dependency, type, dependency_type, direction, is_schema_bound
+        from indexes
+
+        union all
+
+        select dependency, type, dependency_type, direction, is_schema_bound
+        from triggers
+
+        union all
+
+        select dependency, type, dependency_type, direction, is_schema_bound
+        from security_policies
+
+        union all
+
+        select dependency, type, dependency_type, direction, is_schema_bound
+        from modules
+    )
+    select
+        dependency      = cast(dependency as nvarchar(1000)),
+        type            = cast(type as nvarchar(64)),
+        dependency_type = cast(dependency_type as nvarchar(10)),
+        direction       = cast(direction as nvarchar(16)),
+        is_schema_bound
+    from all_deps
+    where dependency is not null
+      and
+      (
+          @dependency_type is null
+          or @dependency_type = ''
+          or dependency_type = @dependency_type
+      )
+);
+go
+
+
+-- ---------------------------------------------
+-- mold/functions/_column_type_change.sql
+-- ---------------------------------------------
+-- =============================================
+-- m._column_type_change
+-- =============================================
+-- Classifies a proposed type change and reports what, if anything, must be
+-- verified before alter COLUMN can run.
+--
+-- Both source and target are described by:
+--   @type_name   -- canonical name from sys.types (e.g. 'int', 'varchar')
+--   @length      -- sys.columns.max_length semantics (-1 for max)
+--   @precision   -- sys.columns.precision (null for non-numeric)
+--   @scale       -- sys.columns.scale (null for non-numeric/non-temporal)
+--
+-- Returns a single row:
+--   class                    'widening' | 'narrowing' | 'lateral' | 'forbidden'
+--   requires_data_check      1 when existing rows must be verified to fit the target
+--   requires_collation_check 1 when the code page / collation changes
+--   reason                   human-readable summary (null for widening)
+--
+-- Classification:
+--   widening   target domain superset of source; no data check needed
+--   narrowing  target domain subset; rows must be verified to fit
+--   lateral    same family but encoding or collation changes (n<->varchar);
+--              always requires a data check, and a collation check when the
+--              target is the non-Unicode side
+--   forbidden  different type family, or a change SQL Server will not accept
+--
+-- Notes:
+--   - @length follows sys.columns.max_length: -1 means max, and nchar/nvarchar
+--     lengths are in BYTES (2 per character). The comparison logic divides by
+--     two where the domain is defined in characters.
+--   - The function only classifies; it does not query data. The caller performs
+--     the data and collation checks named by the returned flags.
+-- =============================================
+create or alter function m._column_type_change
+(
+    @from_type      sysname,
+    @from_length    int,
+    @from_precision int,
+    @from_scale     int,
+    @to_type        sysname,
+    @to_length      int,
+    @to_precision   int,
+    @to_scale       int
+)
+returns table
+as
+return
+(
+    with
+    norm as
+    (
+        select
+            f_type   = @from_type,
+            t_type   = @to_type,
+
+            f_chars  = case
+                           when @from_type in (N'nchar', N'nvarchar')
+                               then case when @from_length = -1 then -1
+                                         else @from_length / 2 end
+                           when @from_type in (N'char', N'varchar', N'binary', N'varbinary')
+                               then @from_length
+                           else null
+                       end,
+            t_chars  = case
+                           when @to_type in (N'nchar', N'nvarchar')
+                               then case when @to_length = -1 then -1
+                                         else @to_length / 2 end
+                           when @to_type in (N'char', N'varchar', N'binary', N'varbinary')
+                               then @to_length
+                           else null
+                       end,
+
+            f_int_digits = case
+                               when @from_type in (N'decimal', N'numeric')
+                                   then @from_precision - @from_scale
+                               else null
+                           end,
+            t_int_digits = case
+                               when @to_type in (N'decimal', N'numeric')
+                                   then @to_precision - @to_scale
+                               else null
+                           end
+    ),
+    classify as
+    (
+        select
+            n.*,
+
+            is_int_family  = case when n.f_type in (N'tinyint', N'smallint', N'int', N'bigint')
+                                   and n.t_type in (N'tinyint', N'smallint', N'int', N'bigint')
+                                  then 1 else 0 end,
+
+            int_rank_f     = case n.f_type when N'tinyint' then 1 when N'smallint' then 2
+                                           when N'int' then 3 when N'bigint' then 4 end,
+            int_rank_t     = case n.t_type when N'tinyint' then 1 when N'smallint' then 2
+                                           when N'int' then 3 when N'bigint' then 4 end,
+
+            is_char_family = case when n.f_type in (N'char', N'varchar', N'nchar', N'nvarchar')
+                                  then 1 else 0 end,
+            is_char_to     = case when n.t_type in (N'char', N'varchar', N'nchar', N'nvarchar')
+                                  then 1 else 0 end,
+            same_char_fam  = case when (n.f_type in (N'char', N'nchar')
+                                        and n.t_type in (N'char', N'nchar'))
+                                   or (n.f_type in (N'varchar', N'nvarchar')
+                                        and n.t_type in (N'varchar', N'nvarchar'))
+                                  then 1 else 0 end,
+            fixed_to_var   = case when (n.f_type = N'char'    and n.t_type = N'varchar')
+                                   or (n.f_type = N'nchar'   and n.t_type = N'nvarchar')
+                                   or (n.f_type = N'binary'  and n.t_type = N'varbinary')
+                                  then 1 else 0 end,
+            var_to_fixed   = case when (n.f_type = N'varchar'    and n.t_type = N'char')
+                                   or (n.f_type = N'nvarchar'   and n.t_type = N'nchar')
+                                   or (n.f_type = N'varbinary'  and n.t_type = N'binary')
+                                  then 1 else 0 end,
+
+            is_bin_family  = case when n.f_type in (N'binary', N'varbinary')
+                                   and n.t_type in (N'binary', N'varbinary')
+                                  then 1 else 0 end,
+
+            is_dec_family  = case when n.f_type in (N'decimal', N'numeric')
+                                   and n.t_type in (N'decimal', N'numeric')
+                                  then 1 else 0 end,
+
+            is_dt2_family  = case when n.f_type = n.t_type
+                                   and n.t_type in (N'datetime2', N'datetimeoffset', N'time')
+                                  then 1 else 0 end,
+            is_dt_family   = case when n.f_type in (N'smalldatetime', N'datetime', N'datetime2')
+                                   and n.t_type in (N'smalldatetime', N'datetime', N'datetime2')
+                                  then 1 else 0 end,
+            dt_rank_f      = case n.f_type when N'smalldatetime' then 1 when N'datetime' then 2
+                                           when N'datetime2' then 3 end,
+            dt_rank_t      = case n.t_type when N'smalldatetime' then 1 when N'datetime' then 2
+                                           when N'datetime2' then 3 end,
+
+            is_float_family = case when n.f_type in (N'real', N'float')
+                                    and n.t_type in (N'real', N'float')
+                                   then 1 else 0 end,
+
+            is_money_family = case when n.f_type = n.t_type
+                                    and n.f_type in (N'money', N'smallmoney')
+                                   then 1 else 0 end,
+            money_rank_f    = case n.f_type when N'smallmoney' then 1 when N'money' then 2 end,
+            money_rank_t    = case n.t_type when N'smallmoney' then 1 when N'money' then 2 end
+        from norm as n
+    ),
+    verdict as
+    (
+        select
+            c.*,
+
+            class = case
+
+                -- ---------- identity ----------
+                when c.f_type = c.t_type and c.f_type in (
+                     N'int', N'bigint', N'smallint', N'tinyint', N'bit',
+                     N'uniqueidentifier', N'date', N'xml',
+                     N'varchar', N'nvarchar', N'char', N'nchar',
+                     N'binary', N'varbinary', N'real', N'float',
+                     N'money', N'smallmoney', N'datetime', N'smalldatetime',
+                     N'datetime2', N'datetimeoffset', N'time',
+                     N'decimal', N'numeric')
+                     and (
+                         (c.f_chars is null and c.t_chars is null)
+                         or (c.f_chars is not null and c.f_chars = c.t_chars)
+                         or (c.f_chars = -1 and c.t_chars = -1)
+                     )
+                     and isnull(c.f_int_digits, -1)  = isnull(c.t_int_digits, -1)
+                     and isnull(@from_scale, -1)     = isnull(@to_scale, -1)
+                    then N'widening'
+
+                -- ---------- integer family ----------
+                when c.is_int_family = 1
+                    then case
+                             when c.int_rank_t >= c.int_rank_f then N'widening'
+                             else N'narrowing'
+                         end
+
+                -- ---------- character family ----------
+                when c.is_char_family = 1 and c.is_char_to = 1
+                    then case
+
+                        when c.f_type = c.t_type then
+                            case
+                                when c.f_chars = -1 and c.t_chars = -1 then N'widening'
+                                when c.f_chars = -1 then N'narrowing'
+                                when c.t_chars = -1 then N'widening'
+                                when c.t_chars >= c.f_chars then N'widening'
+                                else N'narrowing'
+                            end
+
+                        when c.fixed_to_var = 1 then
+                            case
+                                when c.t_chars = -1 then N'widening'
+                                when c.t_chars >= c.f_chars then N'widening'
+                                else N'narrowing'
+                            end
+
+                        when c.var_to_fixed = 1 then N'narrowing'
+
+                        when c.same_char_fam = 1 then
+                            case
+                                when c.f_type in (N'char', N'varchar')
+                                    and c.t_type in (N'nchar', N'nvarchar')
+                                    and (c.t_chars = -1 or (c.f_chars <> -1 and c.t_chars >= c.f_chars))
+                                    then N'widening'
+                                when c.f_type in (N'nchar', N'nvarchar')
+                                    and c.t_type in (N'char', N'varchar')
+                                    then N'lateral'
+
+                                else N'narrowing'
+                            end
+
+                        when c.f_type = N'char' and c.t_type = N'nvarchar' then
+                            case
+                                when c.t_chars = -1 then N'widening'
+                                when c.f_chars <> -1 and c.t_chars >= c.f_chars
+                                    then N'widening'
+                                else N'narrowing'
+                            end
+
+                        else N'forbidden'
+                    end
+
+                -- ---------- binary family ----------
+                when c.is_bin_family = 1
+                    then case
+                        when c.f_type = N'binary'    and c.t_type = N'varbinary'
+                             and (c.t_chars = -1 or c.t_chars >= c.f_chars) then N'widening'
+                        when c.f_type = N'varbinary' and c.t_type = N'binary'
+                             then N'narrowing'
+                        when c.f_type = c.t_type then
+                            case
+                                when c.f_chars = -1 and c.t_chars = -1 then N'widening'
+                                when c.f_chars = -1 then N'narrowing'
+                                when c.t_chars = -1 then N'widening'
+                                when c.t_chars >= c.f_chars then N'widening'
+                                else N'narrowing'
+                            end
+                        else N'forbidden'
+                    end
+
+                -- ---------- decimal family ----------
+                when c.is_dec_family = 1
+                    then case
+                        when c.t_int_digits >= c.f_int_digits
+                             and @to_scale >= @from_scale
+                            then N'widening'
+                        else N'narrowing'
+                    end
+
+                -- ---------- temporal precision family ----------
+                when c.is_dt2_family = 1
+                    then case
+                        when @to_scale >= @from_scale then N'widening'
+                        else N'narrowing'
+                    end
+
+                -- ---------- temporal family ----------
+                when c.is_dt_family = 1
+                    then case
+                        when c.dt_rank_t >= c.dt_rank_f then N'widening'
+                        else N'narrowing'
+                    end
+
+                -- ---------- float family ----------
+                when c.is_float_family = 1
+                    then case
+                        when c.f_type = N'real' and c.t_type = N'float' then N'widening'
+                        when c.f_type = c.t_type then N'widening'
+                        else N'narrowing'
+                    end
+
+                -- ---------- money family ----------
+                when c.is_money_family = 1
+                    then case
+                        when c.money_rank_t >= c.money_rank_f then N'widening'
+                        else N'narrowing'
+                    end
+
+                -- ---------- money <-> decimal ----------
+                when c.f_type = N'money' and c.t_type in (N'decimal', N'numeric')
+                    then case
+                        when c.t_int_digits >= 15 and @to_scale >= 4 then N'widening'
+                        else N'narrowing'
+                    end
+
+                else N'forbidden'
+            end
+        from classify as c
+    )
+    select
+        class = v.class,
+
+        requires_data_check = case
+            when v.class in (N'narrowing', N'lateral') then 1
+            else 0
+        end,
+
+        requires_collation_check = case
+            when v.f_type in (N'nchar', N'nvarchar')
+                 and v.t_type in (N'char', N'varchar')
+                then 1
+            when v.f_type in (N'char', N'varchar')
+                 and v.t_type in (N'nchar', N'nvarchar')
+                then 1
+            else 0
+        end,
+
+        reason = case
+            when v.class = N'forbidden'
+                then N'type change from ' + v.f_type + N' to ' + v.t_type
+                   + N' is not supported; use a manual migration.'
+            when v.class = N'narrowing'
+                then N'target type is narrower than the source; '
+                   + N'existing values must fit the new domain.'
+            when v.class = N'lateral'
+                then N'Unicode to non-Unicode conversion may lose characters; '
+                   + N'an explicit target collation and a data check are required.'
+            else null
+        end
+    from verdict as v
+);
+go
+
+
+-- ---------------------------------------------
+-- mold/functions/table_exists.sql
+-- ---------------------------------------------
+-- =============================================
+-- m.table_exists
+-- =============================================
+-- Returns 1 if the specified table exists, 0 otherwise.
+--
+-- Input formats:
+--   'Products'             -> dbo.Products
+--   'sales.Products'       -> sales.Products
+--   'db.sales.Products'    -> db.sales.Products
+--   '#tmp1'                -> tempdb..#tmp1
+--   '##tmp2'               -> tempdb..##tmp2
+--   '[sales].[My.Table]'   -> sales.[My.Table]
+--
+-- Unqualified names resolve to dbo (via parse_table_name).
+-- Only user tables (type 'U') are recognized.
+--
+-- Depends on:
+--      m.parse_table_name
+-- =============================================
+create or alter function m.table_exists
+(
+    @name m.object_name
+)
+returns bit
+as
+begin
+    if @name is null or ltrim(rtrim(@name)) = ''
+        return 0;
+
+    declare @normalized nvarchar(1000) = ltrim(rtrim(@name));
+
+    -- Temp tables: parse_table_name returns schema = null and table = '#...'.
+    -- Resolve them in tempdb explicitly.
+    if left(@normalized, 1) = N'#'
+    begin
+        return case
+            when object_id(N'tempdb..' + @normalized, N'U') is not null then 1
+            else 0
+        end;
+    end
+
+    -- Regular tables.
+    declare @db sysname, @schema sysname, @table sysname;
+
+    select
+        @db     = isnull(p.[db], db_name()),
+        @schema = p.[schema],
+        @table  = p.[table]
+    from m.parse_table_name(@normalized) p;
+
+    -- parse_table_name returns schema = null only for temp tables
+    -- (handled above). Any other null means an invalid input.
+    if @schema is null or @table is null
+        return 0;
+
+    declare @full_name nvarchar(1000) =
+        quotename(@db) + N'.' + quotename(@schema) + N'.' + quotename(@table);
+
+    return case
+        when object_id(@full_name, N'U') is not null then 1
+        else 0
+    end;
+end;
+go
+
+
+-- ---------------------------------------------
+-- mold/functions/table_api.sql
+-- ---------------------------------------------
+create or alter function m.has_incoming_foreign_key(@name m.object_name)
+returns bit
+as
+begin
+    return case when exists (select 1 from m.column_foreign_keys(@name, 'in')) then 1 else 0 end;
+end;
+go
+
+create or alter function m.has_outgoing_foreign_key(@name m.object_name)
+returns bit
+as
+begin
+    return case when exists (select 1 from m.column_foreign_keys(@name, 'out')) then 1 else 0 end;
+end;
+go
+
+create or alter function m.has_primary_key(@name m.object_name)
+returns bit
+as
+begin
+    return case when exists (select 1 from m.column_info(@name) where is_primary_key = 1) then 1 else 0 end;
+end;
+go
+
+create or alter function m.has_identity(@name m.object_name)
+returns bit
+as
+begin
+    return case when exists (select 1 from m.column_info(@name) where is_identity = 1) then 1 else 0 end;
+end;
+go
+
+create or alter function m.has_filestream(@name m.object_name)
+returns bit
+as
+begin
+    return case when exists (select 1 from m.column_info(@name) where is_filestream = 1) then 1 else 0 end;
+end;
+go
+
+create or alter function m.has_xml(@name m.object_name)
+returns bit
+as
+begin
+    return case when exists (select 1 from m.column_info(@name) where is_xml = 1) then 1 else 0 end;
+end;
+go
+
+create or alter function m.has_computed_columns(@name m.object_name)
+returns bit
+as
+begin
+    return case when exists (select 1 from m.column_info(@name) where is_computed = 1) then 1 else 0 end;
+end;
+go
+
+create or alter function m.has_sparse_columns(@name m.object_name)
+returns bit
+as
+begin
+    return case when exists (select 1 from m.column_info(@name) where is_sparse = 1) then 1 else 0 end;
+end;
+go
+
+create or alter function m.has_persisted_columns(@name m.object_name)
+returns bit
+as
+begin
+    return case when exists (select 1 from m.column_info(@name) where is_persisted = 1) then 1 else 0 end;
+end;
+go
+
+create or alter function m.has_column_of_type(@name m.object_name, @type sysname)
+returns bit
+as
+begin
+    return case when exists (select 1 from m.column_info(@name) where type_name = @type) then 1 else 0 end;
+end;
+go
+
+
+-- ---------------------------------------------
+-- mold/functions/index_info.sql
+-- ---------------------------------------------
+-- =============================================
+-- m.index_info
+-- =============================================
+-- Returns detailed information for the indexes of a table, one row per index.
+--
+-- Input formats for @table:
+--   'Table'                 -> dbo.Table
+--   'Schema.Table'          -> Schema.Table
+--   'Db.Schema.Table'       -> Db.Schema.Table
+--   '[sales].[My.Table]'    -> sales.[My.Table]
+--
+-- @columns (optional) is a JSON array of key columns. Each entry is a plain
+-- name (ascending) or an object {"name": ..., "sort": "asc"|"desc"}, e.g.
+-- N'["Code", {"name":"Price","sort":"desc"}]'. When supplied, only indexes
+-- whose key columns match (in order) are returned.
+--
+-- @index_name (optional) is an index name. When supplied, only that index is
+-- returned.
+--
+-- When both @columns and @index_name are supplied, both filters apply. When
+-- neither is supplied, every index of the table is returned.
+--
+-- Returns (one row per index):
+--   object_id, db, schema_name, table_name,
+--   index_id, index_name, type, type_desc,
+--   is_unique, is_primary_key, is_unique_constraint, is_disabled,
+--   has_filter, filter_definition,
+--   fill_factor, is_padded, ignore_dup_key,
+--   allow_row_locks, allow_page_locks, optimize_for_sequential_key,
+--   no_recompute, data_space_name, data_compression,
+--   key_columns, include_columns
+--
+-- Notes:
+--   - Heaps (index_id = 0) and hypothetical indexes are excluded.
+--   - Constraint-backed indexes (primary key / unique constraint) are also
+--     reported; use is_primary_key / is_unique_constraint to tell them apart.
+--   - key_columns / include_columns are quotename'd, ordered lists.
+--     Key columns carry a trailing ' DESC' marker when descending.
+--   - data_compression is null when the index's partitions disagree, and
+--     is the tinyint from sys.partitions otherwise (0 = NONE, 1 = ROW,
+--     2 = PAGE).
+--   - no_recompute comes from sys.stats (statistics_norecompute).
+--   - Catalog metadata is read from the current database only.
+--
+-- Depends on:
+--      m.parse_table_name
+--      m._index_column_info
+-- =============================================
+create or alter function m.index_info
+(
+    @table      m.object_name,
+    @columns    nvarchar(max) = null,
+    @index_name sysname = null
+)
+returns table
+as
+return
+(
+    with
+    parsed as
+    (
+        select
+            p.[object_id],
+            p.[db],
+            p.[schema],
+            p.[table]
+        from m.parse_table_name(@table) p
+        where p.[db] = db_name()
+          and p.[table] is not null
+    ),
+    spec as
+    (
+        select key_columns = string_agg(
+                   quotename(ci.[name]) + case when ci.sort_order = N'DESC' then N' DESC' else N'' end,
+                   N', ') within group (order by convert(int, k.[key]))
+        from openjson(@columns) k
+        cross apply m._index_column_info(k.[value]) ci
+    )
+    select
+        [object_id]                     = p.[object_id],
+        [db]                            = p.[db],
+        [schema_name]                   = p.[schema],
+        [table_name]                    = p.[table],
+
+        [index_id]                      = i.index_id,
+        [index_name]                    = i.name,
+        [type]                          = i.[type],
+        [type_desc]                     = i.type_desc,
+
+        [is_unique]                     = i.is_unique,
+        [is_primary_key]                = i.is_primary_key,
+        [is_unique_constraint]          = i.is_unique_constraint,
+        [is_disabled]                   = i.is_disabled,
+
+        [has_filter]                    = i.has_filter,
+        [filter_definition]             = i.filter_definition,
+
+        [fill_factor]                   = i.fill_factor,
+        [is_padded]                     = i.is_padded,
+        [ignore_dup_key]                = i.ignore_dup_key,
+        [allow_row_locks]               = i.allow_row_locks,
+        [allow_page_locks]              = i.allow_page_locks,
+        [optimize_for_sequential_key]   = i.optimize_for_sequential_key,
+
+        [no_recompute]                  = st.no_recompute,
+        [data_space_name]               = ds.name,
+        [data_compression]              = cmp.data_compression,
+
+        [key_columns]                   = kc.key_columns,
+        [include_columns]               = inc.include_columns
+    from            parsed          p
+        inner join  sys.indexes     i   on i.object_id = p.[object_id]
+        left join   sys.stats       st  on st.object_id = i.object_id
+                                            and st.stats_id = i.index_id
+        left join   sys.data_spaces ds  on ds.data_space_id = i.data_space_id
+        outer apply
+        (
+            select data_compression = max(pd.data_compression)
+            from sys.partitions pd
+            where pd.object_id = i.object_id
+              and pd.index_id  = i.index_id
+            having count(distinct pd.data_compression) = 1
+        ) cmp
+        outer apply
+        (
+            select key_columns = string_agg(
+                       quotename(c.name)
+                       + case when ic.is_descending_key = 1 then N' DESC' else N'' end,
+                       N', ') within group (order by ic.key_ordinal)
+            from            sys.index_columns ic
+                inner join  sys.columns      c
+                    on c.object_id = ic.object_id
+                   and c.column_id = ic.column_id
+            where ic.object_id = i.object_id
+              and ic.index_id  = i.index_id
+              and ic.is_included_column = 0
+              and ic.key_ordinal > 0
+        ) kc
+        outer apply
+        (
+            select include_columns = string_agg(quotename(c.name), N', ')
+                                         within group (order by ic.index_column_id)
+            from            sys.index_columns ic
+                inner join  sys.columns      c
+                    on c.object_id = ic.object_id
+                   and c.column_id = ic.column_id
+            where ic.object_id = i.object_id
+              and ic.index_id  = i.index_id
+              and ic.is_included_column = 1
+        ) inc
+        cross join spec
+    where i.index_id > 0
+      and i.is_hypothetical = 0
+      and (@index_name is null or i.name = @index_name)
+      and (@columns is null or lower(kc.key_columns) = lower(spec.key_columns))
+);
+go
+
+
+-- ---------------------------------------------
+-- mold/functions/index_exists.sql
+-- ---------------------------------------------
+-- =============================================
+-- m.index_exists
+-- =============================================
+-- Returns 1 if the table has an index matching the given filters, 0
+-- otherwise.
+--
+-- @table accepts the same forms as index_info/table_exists:
+--   'Table', 'Schema.Table', 'Db.Schema.Table', '[sales].[My.Table]'.
+--
+-- @columns (optional) is a JSON array of key columns, e.g. N'["Code"]'.
+-- @index_name (optional) is an index name.
+--
+--   - @columns only   -> 1 if any index has those key columns.
+--   - @index_name only-> 1 if an index with that name exists.
+--   - both            -> 1 if an index matches BOTH filters.
+--   - neither         -> 1 if the table has at least one index.
+--
+-- Constraint-backed indexes (primary key / unique constraint) are also
+-- reported; query index_info directly to distinguish them.
+--
+-- Depends on:
+--      m.is_empty
+--      m.index_info
+-- =============================================
+create or alter function m.index_exists
+(
+    @table      m.object_name,
+    @columns    nvarchar(max) = null,
+    @index_name sysname = null
+)
+returns bit
+as
+begin
+    if m.is_empty(@table) = 1
+        return 0;
+
+    return case
+        when exists (select 1 from m.index_info(@table, @columns, @index_name))
+            then 1
+        else 0
+    end;
+end;
+go
+
+
+-- ---------------------------------------------
+-- mold/functions/type_info.sql
+-- ---------------------------------------------
+set ansi_nulls on
+go
+set quoted_identifier on
+go
+/*
+example:
+
+select dbo.type_info('int')
+--
+-- Depends on:
+--      m.parse_type
+*/
+create or alter function dbo.type_info
+(
+	@type nvarchar(4000)
+)
+returns table
+as
+return
+(
+    select pt.*
+    from m.parse_type(@type) as pt
+);
 
 go
+
+
+-- ---------------------------------------------
+-- mold/functions/record_exists.sql
+-- ---------------------------------------------
+create or alter proc m.record_exists(@table sysname, @json nvarchar(max))
+as
+begin
+    set nocount on;
+
+    if m.table_exists(@table) = 0
+    begin
+        raiserror('record_exists failed: table does not exist', 16, 1);
+        return;
+    end
+
+    declare @cnt int;
+
+    if @json is null or ltrim(rtrim(@json)) = N'' or ltrim(rtrim(@json)) = N'{}'
+    begin
+        declare @sql0 nvarchar(max) = N'select @cnt_out = count(*) from ' + @table;
+        exec sp_executesql @sql0, N'@cnt_out int output', @cnt output;
+    end
+    else
+    begin
+        declare @where nvarchar(max) = N'';
+        declare @key sysname, @val nvarchar(max);
+
+        declare cur cursor local fast_forward for
+            select [key], [value] from openjson(@json);
+
+        open cur;
+        fetch next from cur into @key, @val;
+        while @@fetch_status = 0
+        begin
+            if @where <> N'' set @where += N' and ';
+
+            if @val is null
+                set @where += quotename(@key) + N' is null';
+            else
+                set @where += quotename(@key) + N' = ' + quotename(@val, '''');
+
+            fetch next from cur into @key, @val;
+        end
+        close cur;
+        deallocate cur;
+
+        declare @sql nvarchar(max) =
+            N'select @cnt_out = count(*) from ' + @table + N' where ' + @where;
+        exec sp_executesql @sql, N'@cnt_out int output', @cnt output;
+    end
+
+    if @cnt = 0
+        raiserror('record_exists failed: no matching records found', 16, 1);
+end
+go
+
+
+-- ---------------------------------------------
+-- mold/procedures/create_default.sql
+-- ---------------------------------------------
+-- =============================================
+-- m.create_default
+-- =============================================
+-- Creates or syncs a DEFAULT constraint on a column.
+--
+-- Behavior:
+--   - If the column already has a default with the same (normalized)
+--     value, this is a no-op.
+--   - If the column has a default with a different value, the old
+--     constraint is dropped and a new one is created.
+--   - If the column has no default, a new constraint is created.
+--   - If the table or column does not exist, an error is raised.
+--
+-- Parameters:
+--   @column  Column reference: 'Table.Column', 'Schema.Table.Column',
+--            'Db.Schema.Table.Column', '[sales].[My.Table].[Col]', etc.
+--   @value   SQL expression for the default (e.g. '0', N''hello'',
+--            'getdate()', '' for empty string). It is inserted verbatim
+--            into the alter statement; the caller is responsible for
+--            quoting strings.
+--   @name    Optional constraint name. If null, the default name is
+--            DF_<table>_<column>.
+--
+-- Depends on:
+--      m.parse_column_name
+--      m._normalize_default
+-- =============================================
+create or alter procedure m.create_default
+(
+    @column m.object_name,
+    @value  nvarchar(max),
+    @name   sysname = null
+)
+as
+begin
+    set nocount on;
+
+    -- ---------------------------------------------------------
+    -- 1. Validate inputs.
+    -- ---------------------------------------------------------
+    if @column is null or ltrim(rtrim(@column)) = N''
+    begin
+        raiserror('create_default: @column is required.', 16, 1);
+        return;
+    end
+
+    if @value is null
+    begin
+        raiserror('create_default: @value is required.', 16, 1);
+        return;
+    end
+
+    -- ---------------------------------------------------------
+    -- 2. Parse the column reference.
+    -- ---------------------------------------------------------
+    declare @db sysname, @schema sysname, @table sysname, @col sysname;
+
+    select
+        @db     = isnull(p.[db], db_name()),
+        @schema = p.[schema],
+        @table  = p.[table],
+        @col    = p.[column]
+    from m.parse_column_name(@column) p;
+
+    if @db is null or @schema is null or @table is null or @col is null
+    begin
+        raiserror('create_default: invalid column reference "%s".', 16, 1, @column);
+        return;
+    end
+
+    -- ---------------------------------------------------------
+    -- 3. Verify the table and column exist.
+    -- ---------------------------------------------------------
+    declare @full_name nvarchar(1000) =
+        quotename(@db) + N'.' + quotename(@schema) + N'.' + quotename(@table);
+
+    declare @table_id int = object_id(@full_name, N'U');
+    if @table_id is null
+    begin
+        raiserror('create_default: table "%s" does not exist.', 16, 1, @full_name);
+        return;
+    end
+
+    if not exists (
+        select 1 from sys.columns
+        where object_id = @table_id and name = @col
+    )
+    begin
+        raiserror('create_default: column "%s" does not exist on "%s".', 16, 1, @col, @full_name);
+        return;
+    end
+
+    -- ---------------------------------------------------------
+    -- 4. Look up the existing default (name + definition) in one go.
+    -- ---------------------------------------------------------
+    declare @existing_constraint sysname;
+    declare @existing_definition nvarchar(max);
+
+    select
+        @existing_constraint = dc.name,
+        @existing_definition = dc.definition
+    from sys.default_constraints dc
+    join sys.columns c
+      on c.object_id = dc.parent_object_id
+     and c.column_id = dc.parent_column_id
+    where dc.parent_object_id = @table_id
+      and c.name = @col;
+
+    if @existing_constraint is not null
+    begin
+        declare @actual_norm   nvarchar(max) = m._normalize_default(@existing_definition);
+        declare @expected_norm nvarchar(max) = m._normalize_default(@value);
+
+        -- 4a. Same value: no-op.
+        if @actual_norm = @expected_norm
+        begin
+            print 'create_default: default already exists; nothing to do.';
+            return;
+        end
+
+        -- 4b. Different value: drop the old constraint.
+        declare @drop_sql nvarchar(max) =
+            N'alter table ' + @full_name
+          + N' drop constraint ' + quotename(@existing_constraint) + N';';
+        exec sp_executesql @drop_sql;
+        print 'create_default: dropped existing constraint "' + @existing_constraint + '".';
+    end
+
+    -- ---------------------------------------------------------
+    -- 5. Determine the constraint name.
+    -- ---------------------------------------------------------
+    declare @constraint_name sysname =
+        isnull(@name, N'DF_' + @table + N'_' + @col);
+
+    -- ---------------------------------------------------------
+    -- 6. Create the new default constraint.
+    -- ---------------------------------------------------------
+    declare @add_sql nvarchar(max) =
+        N'alter table ' + @full_name
+      + N' ADD constraint ' + quotename(@constraint_name)
+      + N' DEFAULT ' + @value
+      + N' FOR ' + quotename(@col) + N';';
+    exec sp_executesql @add_sql;
+
+    print 'create_default: created constraint "' + @constraint_name + '" on '
+        + @full_name + N'.' + quotename(@col) + '.';
+end;
+go
+
+
+-- ---------------------------------------------
+-- mold/procedures/drop_default.sql
+-- ---------------------------------------------
+-- =============================================
+-- m.drop_default
+-- =============================================
+-- Drops the DEFAULT constraint on a column from a JSON specification.
+-- Idempotent: a missing column, table, or default is a silent no-op.
+--
+-- Input (@spec nvarchar(max)):
+--   {
+--     "name":    "sales.Products.Price",   -- required, full column reference
+--     "dryRun":  false,                     -- optional, default false
+--     "timeout": 10000                      -- optional, lock timeout ms
+--   }
+--
+--   "name" accepts 'Table.Column', 'Schema.Table.Column',
+--   'Db.Schema.Table.Column', or '[sales].[My.Table].[My.Column]'.
+--
+-- Result: one row (status, detail).
+--   status  'DROPPED' | 'NO CHANGE' | 'DRY RUN'
+--   detail  human summary, or the SQL for a dry run.
+--
+-- Behavior:
+--   - A missing table or column is a silent no-op ('NO CHANGE').
+--   - A column without a default constraint is a silent no-op ('NO CHANGE').
+--   - When a default constraint exists, it is dropped.
+--   - Owns a transaction and an application lock on the table.
+--
+-- Depends on:
+--      m.is_empty
+--      m.parse_colum_name
+-- =============================================
+create or alter procedure m.drop_default
+    @spec nvarchar(max)
+as
+begin
+    set nocount on;
+    set xact_abort off;
+
+    declare
+        @column_ref nvarchar(1035),
+        @dry_run bit = 0,
+        @timeout int = 10000;
+
+    if @spec is null or ISJSON(@spec) <> 1
+        throw 50000, N'drop_default: invalid JSON specification.', 1;
+
+    select
+        @column_ref = j.[name],
+        @dry_run = isnull(TRY_CAST(json_value(@spec, N'$.dryRun') as bit), 0),
+        @timeout = isnull(TRY_CAST(json_value(@spec, N'$.timeout') as int), 10000)
+    from openjson(@spec)
+    with
+    (
+        [name] nvarchar(1035) N'$.name'
+    ) j;
+
+    if @column_ref is null or m.is_empty(@column_ref) = 1
+        throw 50000, N'drop_default: "name" is required.', 1;
+
+    declare
+        @db sysname,
+        @schema sysname,
+        @table sysname,
+        @col sysname,
+        @table_id int;
+
+    select
+        @table_id = p.[object_id],
+        @db = p.[db],
+        @schema = p.[schema],
+        @table = p.[table],
+        @col = p.[column]
+    from m.parse_column_name(@column_ref) p;
+
+    if @col is null or @schema is null or @table is null
+        throw 50000, N'drop_default: invalid column reference.', 1;
+
+    if @db <> db_name()
+        throw 50000, N'drop_default: cross-database column references are not supported.', 1;
+
+    -- Missing table (hence missing column): silent no-op.
+    if @table_id is null
+    begin
+        select status = N'NO CHANGE', detail = N'default does not exist';
+        return;
+    end;
+
+    declare @column_id int;
+
+    select @column_id = [column_id]
+    from sys.columns
+    where [object_id] = @table_id
+        and [name] = @col;
+
+    -- Missing column: silent no-op.
+    if @column_id is null
+    begin
+        select status = N'NO CHANGE', detail = N'default does not exist';
+        return;
+    end;
+
+    declare
+        @full_table nvarchar(1000) = quotename(@schema) + N'.' + quotename(@table),
+        @lock_resource nvarchar(255) =
+            N'drop_default:' + quotename(@db) + N'.' + quotename(@schema) + N'.' + quotename(@table),
+        @lock_rc int,
+        @started_transaction bit = 0,
+        @savepoint_created bit = 0;
+
+    begin try
+        if @@trancount = 0
+        begin
+            begin transaction;
+            set @started_transaction = 1;
+        end
+        else
+        begin
+            if xact_state() <> 1
+                throw 50020, N'drop_default: the caller transaction is not committable.', 1;
+
+            save transaction drop_default_savepoint;
+            set @savepoint_created = 1;
+        end;
+
+        exec @lock_rc = sp_getapplock
+            @Resource    = @lock_resource,
+            @LockMode    = N'Exclusive',
+            @LockOwner   = N'Transaction',
+            @LockTimeout = @timeout;
+
+        if @lock_rc < 0
+            throw 50003, N'drop_default: could not acquire lock within timeout.', 1;
+
+        -- Re-read the default under the lock, in case a concurrent call
+        -- removed it while this one was waiting.
+        declare @default_name sysname;
+
+        select @default_name = dc.[name]
+        from sys.default_constraints dc
+        where dc.parent_object_id = @table_id
+            and dc.parent_column_id = @column_id;
+
+        -- Column has no default: silent no-op.
+        if @default_name is null
+        begin
+            if @started_transaction = 1
+                commit transaction;
+
+            select status = N'NO CHANGE', detail = N'default does not exist';
+            return;
+        end;
+
+        declare @sql nvarchar(max) =
+            N'alter table ' + @full_table
+          + N' drop constraint ' + quotename(@default_name) + N';';
+
+        if @dry_run = 1
+        begin
+            if @started_transaction = 1
+                commit transaction;
+
+            select status = N'DRY RUN', detail = @sql;
+            return;
+        end;
+
+        exec sp_executesql @sql;
+
+        if @started_transaction = 1
+            commit transaction;
+
+        select status = N'DROPPED', detail = N'default dropped';
+    end try
+    begin catch
+        if @started_transaction = 1
+        begin
+            if xact_state() <> 0
+                rollback transaction;
+        end
+        else if @savepoint_created = 1 and xact_state() = 1
+        begin
+            rollback transaction drop_default_savepoint;
+        end;
+
+        throw;
+    end catch;
+end;
+go
+
+
+-- ---------------------------------------------
+-- mold/procedures/create_column.sql
+-- ---------------------------------------------
+set ansi_nulls on;
+go
+
+set quoted_identifier on;
+go
+-- =============================================
+-- m.create_column
+-- =============================================
+-- Creates or converges a column on a table from a JSON spec. Idempotent:
+-- re-running with the same @spec is safe and produces no side effects.
+--
+-- Input:
+--   @spec  JSON document with the following shape:
+--
+--   {
+--     "table":        "sales.Products",          -- required, dotted name
+--     "name":         "DiscountPrice",           -- required
+--     "type":         "int",                     -- required unless "computed"
+--     "nullable":     true,                      -- optional, default false
+--     "sparse":       true,                      -- optional, default false
+--     "identity":     { "seed": 1, "increment": 1 },  -- optional
+--     "default":      "0",                       -- optional, SQL expression
+--     "default_name": "DF_Products_DiscountPrice",-- optional
+--     "computed":     { "expression": "Qty * Price", "persisted": true }, -- optional
+--     "dryRun":       false,                     -- optional, default false
+--     "timeout":      10000                      -- optional, lock timeout ms
+--   }
+--
+--   "type" follows T-SQL declaration syntax and is parsed by parse_type
+--   (e.g. 'varchar(100)', 'decimal(18,2)', 'nvarchar(max)', 'datetime2(7)').
+--   When "computed" is supplied, "type" and the identity/sparse/default fields
+--   are ignored; the computed expression and persisted flag are the contract.
+--
+-- Result:
+--   Returns one row:  status, detail
+--     status  'CREATED' | 'ALTERED' | 'NO CHANGE' | 'DRY RUN'
+--     detail  human-readable summary, or the T-SQL that would be run for
+--             a dry run. On error, no row is returned; the caller gets a
+--             throw instead. The status row is the pipeline's control
+--             signal; informational messages are returned only through
+--             this result row (no duplicate message-stream output).
+--
+-- Behavior:
+--   create  (column absent)
+--     Adds the column with type, nullable, sparse, identity, computed,
+--     and default (if supplied) in one alter table.
+--
+--   alter   (column present)
+--     - type       : widening, narrowing (with data check), or lateral
+--                    nvarchar<->varchar (with data and collation checks),
+--                    as classified by _column_type_change. Family changes
+--                    and unsupported conversions are refused.
+--     - nullable   : toggled; null -> not null scans existing rows first.
+--     - sparse     : toggled.
+--     - default    : added or replaced only when "default" is supplied;
+--                    delegated to create_default inside the same
+--                    transaction and lock.
+--     - identity   : must match the existing column; cannot be added to
+--                    or removed from an existing column.
+--     - computed   : expression and persisted flag must match the
+--                    existing column; the formula cannot be changed.
+--
+--   The default is never touched when "default" is absent from @spec,
+--   even if the column currently has one. To remove a default, use
+--   drop_default explicitly.
+--
+-- Safety:
+--   - sp_getapplock on db.schema.table, exclusive, for the duration of
+--     the transaction. Concurrent create_column calls on the same table
+--     serialize instead of racing.
+--   - Uses a transaction when called standalone, or a savepoint when called
+--     inside a caller-owned transaction. It commits/rolls back only a
+--     transaction it started; caller-owned transactions remain caller-owned.
+--   - Any committable failure rolls back this helper's work. If a caller-owned
+--     transaction becomes uncommittable, the caller must roll it back.
+--   - Column dependencies (index, FK, computed column, view, module) are
+--     detected via column_dependencies and refuse the alter with a
+--     message naming the blocker. Drop or alter the dependent object
+--     first, or apply the change manually.
+--
+-- Reserved error states:
+--   50000  invalid @spec (missing table/name/type)
+--   50001  target table does not exist
+--   50002  invalid type declaration
+--   50003  could not acquire app lock within timeout
+--   50010  column has a blocking dependency
+--   50011  existing column is IDENTITY; cannot convert
+--   50012  existing column is not IDENTITY; cannot convert
+--   50013  existing column is computed; cannot convert
+--   50014  existing column is not computed; cannot convert
+--   50015  computed expression differs from existing column
+--   50016  type change is forbidden (different family or unsupported)
+--   50017  existing rows would not fit the target type or not null
+--   50018  Unicode-to-non-Unicode change requires an explicit collate
+--   50019  specified collation matches the current one (no-op change)
+--   50020  caller transaction is not committable
+--
+-- Examples:
+--   exec m.create_column @spec = N'{
+--     "table": "sales.Products",
+--     "name": "DiscountPrice",
+--     "type": "int",
+--     "nullable": true,
+--     "default": "0"
+--   }';
+--
+--   exec m.create_column @spec = N'{
+--     "table": "sales.Products",
+--     "name": "Total",
+--     "computed": { "expression": "Qty * Price", "persisted": true }
+--   }';
+--
+--   exec m.create_column @spec = N'{
+--     "table": "sales.Products",
+--     "name": "Notes",
+--     "type": "nvarchar(500)",
+--     "nullable": true,
+--     "dryRun": true
+--   }';
+--
+-- Depends on:
+--      m.parse_table_name
+--      m.table_exists
+--      m.parse_type
+--      m.column_exists
+--      m.column_info
+--      m.column_dependencies
+--      m._normalize_default
+--      m._column_type_change
+--      m.default_exists
+--      m.create_default
+-- =============================================
+create or alter procedure m.create_column
+(
+    @spec nvarchar(max)
+)
+as
+begin
+    set nocount on;
+    set xact_abort off;
+
+    ------------------------------------------------------------------
+    -- 1. Parse @spec
+    ------------------------------------------------------------------
+    declare @table        nvarchar(1000),
+            @name         nvarchar(500),
+            @type         nvarchar(4000),
+            @nullable     bit,
+            @sparse       bit = 0,
+            @default      nvarchar(max),
+            @default_name nvarchar(500),
+            @identity     bit = 0,
+            @seed         bigint,
+            @increment    bigint,
+            @computed     bit = 0,
+            @expression   nvarchar(max),
+            @persisted    bit = 0,
+            @dry_run      bit = 0,
+            @timeout      int = 10000;
+
+    begin try
+        select
+            @table        = j.[table],
+            @name         = j.[name],
+            @type         = j.[type],
+            @nullable     = j.[nullable],
+            @sparse       = isnull(j.[sparse], 0),
+            @default      = j.[default],
+            @default_name = j.default_name,
+            @identity     = case when j.[identity] is not null then 1 else 0 end,
+            @seed         = TRY_CAST(json_value(@spec, '$.identity.seed')      as bigint),
+            @increment    = TRY_CAST(json_value(@spec, '$.identity.increment') as bigint),
+            @computed     = case when j.computed is not null then 1 else 0 end,
+            @expression   = json_value(@spec, '$.computed.expression'),
+            @persisted    = isnull(TRY_CAST(json_value(@spec, '$.computed.persisted') as bit), 0),
+            @dry_run      = isnull(TRY_CAST(json_value(@spec, '$.dryRun')  as bit), 0),
+            @timeout      = isnull(TRY_CAST(json_value(@spec, '$.timeout') as int), 10000)
+        from openjson(@spec)
+        with
+        (
+            [table]        nvarchar(1000) '$.table',
+            [name]         nvarchar(500)  '$.name',
+            [type]         nvarchar(4000) '$.type',
+            [nullable]     bit            '$.nullable',
+            [sparse]       bit            '$.sparse',
+            [default]      nvarchar(max)  '$.default',
+            default_name   nvarchar(500)  '$.default_name',
+            [identity]     nvarchar(max)  '$.identity'   as JSON,
+            computed       nvarchar(max)  '$.computed'   as JSON
+        ) as j;
+
+        if @table is null or @name is null
+        begin
+            ;throw 50000, N'create_column: @spec must contain "table" and "name".', 1;
+        end
+
+        if @computed = 0 and @type is null
+        begin
+            ;throw 50000, N'create_column: @spec must contain "type" unless "computed" is provided.', 1;
+        end
+
+        ------------------------------------------------------------------
+        -- 2. Resolve names, validate table
+        ------------------------------------------------------------------
+        declare @db     sysname, @schema sysname, @tbl sysname;
+
+        select @db = [db], @schema = [schema], @tbl = [table]
+        from m.parse_table_name(@table);
+
+        if @db is null set @db = db_name();
+        if @schema is null set @schema = N'dbo';
+
+        if m.table_exists(@table) = 0
+        begin
+            ;throw 50001, N'create_column: target table does not exist.', 1;
+        end
+
+        declare @full_table  nvarchar(1500) = quotename(@schema) + N'.' + quotename(@tbl);
+        declare @full_column nvarchar(1500) = @full_table + N'.' + quotename(@name);
+        declare @msg_type    nvarchar(2048)
+
+        ------------------------------------------------------------------
+        -- 3. Validate type (unless computed)
+        ------------------------------------------------------------------
+        declare @t table (
+            normalized_type  nvarchar(4000),
+            type_name        nvarchar(500),
+            system_type_id   int,
+            user_type_id     int,
+            is_user_defined  bit,
+            is_valid         bit,
+            validation_error nvarchar(max),
+            collation_name   nvarchar(500),
+            char_length      int,
+            byte_length      int,
+            precision        int,
+            scale            int,
+            fractional_scale int,
+            is_nullable      bit
+        );
+
+        if @computed = 0
+        begin
+            insert @t
+            select
+                normalized_type,
+                type_name,
+                system_type_id,
+                user_type_id,
+                is_user_defined,
+                is_valid,
+                validation_error,
+                collation_name,
+                char_length,
+                byte_length,
+                precision,
+                scale,
+                fractional_scale,
+                is_nullable
+            from m.parse_type(@type);
+
+            if (select is_valid from @t) = 0
+            begin
+                set @msg_type =
+                    N'create_column: ' + isnull((select validation_error from @t), N'invalid type.');
+                ;throw 50002, @msg_type, 1;
+            end
+        end
+
+        declare @t_is_nullable bit
+
+        set @t_is_nullable = isnull((select is_nullable from @t), 0)
+
+        if @nullable is null
+            set @nullable = @t_is_nullable
+
+        if @nullable = 0 and @t_is_nullable = 1
+        begin
+            set @msg_type =
+                N'create_column: nullabality conflict. column is set explicitly not nullable, but its "type" says it is nullable.';
+            ;throw 50002, @msg_type, 1;
+        end
+
+        ------------------------------------------------------------------
+        -- 4. Applock + transaction
+        ------------------------------------------------------------------
+        declare @lock_resource nvarchar(255) =
+            N'create_column:' + quotename(@db) + N'.' + quotename(@schema) + N'.' + quotename(@tbl);
+
+        declare @lock_rc int;
+        declare @started_transaction bit = 0;
+        declare @savepoint_created bit = 0;
+
+        begin try
+            -- Respect a transaction owned by the caller. A savepoint lets
+            -- this procedure undo its own work without rolling back the
+            -- caller's transaction.
+            if @@trancount = 0
+            begin
+                begin transaction;
+                set @started_transaction = 1;
+            end
+            else
+            begin
+                if xact_state() <> 1
+                begin
+                    ;throw 50020, N'create_column: the caller transaction is not committable.', 1;
+                end
+
+                save transaction create_column_savepoint;
+                set @savepoint_created = 1;
+            end
+
+            -- Transaction-owned application locks require an active
+            -- transaction, so acquire the lock only after transaction setup.
+            exec @lock_rc = sp_getapplock
+                 @Resource    = @lock_resource,
+                 @LockMode    = N'Exclusive',
+                 @LockOwner   = N'Transaction',
+                 @LockTimeout = @timeout;
+
+            if @lock_rc < 0
+            begin
+                ;throw 50003, N'create_column: could not acquire lock within timeout.', 1;
+            end
+            ------------------------------------------------------------------
+            -- 5. create path
+            ------------------------------------------------------------------
+            if m.column_exists(@full_column) = 0
+            begin
+                declare @ddl nvarchar(max) =
+                    N'alter table ' + @full_table + N' ADD ' + quotename(@name) + N' ';
+
+                if @computed = 1
+                begin
+                    set @ddl += N'as (' + @expression + N')'
+                             + case when @persisted = 1 then N' PERSISTED' else N'' end;
+                end
+                else
+                begin
+                    set @ddl += (select normalized_type from @t)
+                             + case when @identity = 1
+                                        then N' IDENTITY(' + cast(isnull(@seed, 1) as nvarchar(20))
+                                             + N',' + cast(isnull(@increment, 1) as nvarchar(20)) + N')'
+                                        else N'' end
+                             + case when @sparse = 1 then N' SPARSE' else N'' end
+                             + case when @nullable = 1 then N' null' else N' not null' end
+                             + case when @default is not null
+                                        then N' constraint ' + quotename(isnull(@default_name, N'DF_' + @tbl + N'_' + @name))
+                                             + N' DEFAULT ' + @default
+                                        else N'' end;
+                end
+
+                if @dry_run = 1
+                begin
+                    if @started_transaction = 1
+                        commit transaction;
+
+                    select status = N'DRY RUN', detail = @ddl;
+                    return;
+                end
+
+                exec sp_executesql @ddl;
+
+                if @started_transaction = 1
+                    commit transaction;
+
+                declare @msg_new nvarchar(4000) = N'create_column: ' + @full_column + N' -> CREATED';
+
+                select status = N'CREATED', detail = N'column added';
+                return;
+            end
+
+            ------------------------------------------------------------------
+            -- 6. alter path: read current state
+            ------------------------------------------------------------------
+            declare @ci table (
+                type_name            nvarchar(500),
+                system_type_id       int,
+                user_type_id         int,
+                max_length           int,
+                [precision]          int,
+                scale                int,
+                collation_name       nvarchar(500),
+                is_nullable          bit,
+                is_identity          bit,
+                is_computed          bit,
+                is_sparse            bit,
+                default_value   nvarchar(max),
+                computed_definition  nvarchar(max)
+            );
+
+            insert @ci
+            select
+                type_name,
+                system_type_id,
+                user_type_id,
+                max_length,
+                [precision],
+                scale,
+                collation_name,
+                is_nullable,
+                is_identity,
+                is_computed,
+                is_sparse,
+                default_value,
+                computed_definition
+            from m.column_info(@full_column);
+
+            declare @cur table (
+                type_name           nvarchar(500),
+                system_type_id      int,
+                max_length          int,
+                [precision]         int,
+                scale               int,
+                collation_name      nvarchar(500),
+                is_nullable         bit,
+                is_identity         bit,
+                is_computed         bit,
+                is_sparse           bit,
+                default_value       nvarchar(max),
+                computed_definition nvarchar(max)
+            );
+            insert @cur
+            select
+                type_name,
+                system_type_id,
+                max_length,
+                [precision],
+                scale,
+                collation_name,
+                is_nullable,
+                is_identity,
+                is_computed,
+                is_sparse,
+                default_value,
+                computed_definition
+            from @ci;
+
+            ------------------------------------------------------------------
+            -- 7. Dependency gate
+            ------------------------------------------------------------------
+            declare @deps table (dependency nvarchar(1000), type nvarchar(64));
+            insert @deps
+            select dependency, type
+            from m.column_dependencies(@full_column);
+
+            declare @blocker nvarchar(1000), @blocker_type nvarchar(64);
+            select top (1)
+                   @blocker      = dependency,
+                   @blocker_type = type
+            from @deps
+            where type in (N'index', N'foreign key', N'computed column', N'view', N'module')
+            order by
+                case type
+                    when N'index'           then 1
+                    when N'foreign key'     then 2
+                    when N'computed column' then 3
+                    when N'view'            then 4
+                    when N'module'          then 5
+                    else 99
+                end;
+
+            if @blocker is not null
+            begin
+                declare @dep_msg nvarchar(4000) =
+                    N'create_column: cannot alter column because it is referenced by '
+                    + case @blocker_type
+                          when N'index'           then N'index '
+                          when N'foreign key'     then N'foreign key '
+                          when N'computed column' then N'computed column '
+                          when N'view'            then N'view '
+                          when N'module'          then N'module '
+                          else N'dependency '
+                      end
+                    + @blocker
+                    + N'. Drop or alter the dependent object first, or change the column manually.';
+                ;throw 50010, @dep_msg, 1;
+            end
+
+            ------------------------------------------------------------------
+            -- 8. Identity and computed must match, not change
+            ------------------------------------------------------------------
+            if (select is_identity from @cur) = 1 and @identity = 0
+            begin
+                ;throw 50011, N'create_column: existing column is IDENTITY; cannot convert.', 1;
+            end
+            if (select is_identity from @cur) = 0 and @identity = 1
+            begin
+                ;throw 50012, N'create_column: existing column is not IDENTITY; cannot convert.', 1;
+            end
+
+            if (select is_computed from @cur) = 1 and @computed = 0
+            begin
+                ;throw 50013, N'create_column: existing column is computed; cannot convert to a regular column.', 1;
+            end
+            if (select is_computed from @cur) = 0 and @computed = 1
+            begin
+                ;throw 50014, N'create_column: existing column is not computed; cannot convert to computed.', 1;
+            end
+
+            if @computed = 1
+            begin
+                declare @cur_expr nvarchar(max) = (select computed_definition from @cur);
+                if m._normalize_default(@cur_expr) <> m._normalize_default(@expression)
+                begin
+                    ;throw 50015, N'create_column: computed expression differs from existing column.', 1;
+                end
+            end
+
+            ------------------------------------------------------------------
+            -- 9. Build the alter statements needed
+            ------------------------------------------------------------------
+            declare @alter_type       bit = 0,
+                    @alter_nullable   bit = 0,
+                    @alter_sparse     bit = 0,
+                    @alter_default    bit = 0,
+                    @new_type         nvarchar(4000),
+                    @new_collation    sysname;
+
+            -- 9a. Type change
+            if @computed = 0
+            begin
+                declare @from_type      nvarchar(128) = (select type_name       from @cur),
+                        @from_length    int           = (select max_length      from @cur),
+                        @from_precision int           = (select [precision]     from @cur),
+                        @from_scale     int           = (select scale           from @cur),
+                        @cur_collation  sysname       = (select collation_name  from @cur),
+                        @to_type        nvarchar(128) = (select type_name       from @t),
+                        @to_length      int           = (select byte_length     from @t),
+                        @to_precision   int           = (select precision       from @t),
+                        @to_scale       int           = (select scale           from @t),
+                        @spec_collation sysname       = (select collation_name  from @t);
+
+                if @from_type <> @to_type
+                   or @from_length <> @to_length
+                   or isnull(@from_precision, -1) <> isnull(@to_precision, -1)
+                   or isnull(@from_scale, -1)     <> isnull(@to_scale, -1)
+                begin
+                    declare @cls nvarchar(20),
+                            @needs_data_check bit,
+                            @needs_collation_check bit,
+                            @reason nvarchar(4000);
+
+                    select
+                        @cls = [class],
+                        @needs_data_check = requires_data_check,
+                        @needs_collation_check = requires_collation_check,
+                        @reason = reason
+                    from m._column_type_change(
+                        @from_type, @from_length, @from_precision, @from_scale,
+                        @to_type,   @to_length,   @to_precision,   @to_scale
+                    );
+
+                    if @cls = N'forbidden'
+                    begin
+                        declare @msg_forbid nvarchar(2048) = N'create_column: ' + @reason;
+                        ;throw 50016, @msg_forbid, 1;
+                    end
+
+                    if @needs_data_check = 1
+                    begin
+                        declare @bad int;
+
+                        declare @chk nvarchar(max) =
+                            N'select @b = count(*) from ' + @full_table
+                            + N' where ' + quotename(@name) + N' is not null and ('
+                            + N'TRY_CAST(' + quotename(@name) + N' as '
+                            + (select normalized_type from @t) + N') is null';
+
+                        -- Detect silent truncation when narrowing varchar or nvarchar.
+                        -- datalength measures bytes, which matches SQL Server's length
+                        -- semantics for these types.
+                        if @from_type = @to_type
+                        and @from_type in (N'varchar', N'nvarchar')
+                        and @to_length >= 0
+                        begin
+                            set @chk +=
+                                N' or datalength(' + quotename(@name) + N') > @target_bytes';
+                        end
+
+                        set @chk += N');';
+
+                        exec sp_executesql
+                            @chk,
+                            N'@b int output, @target_bytes int',
+                            @b = @bad output,
+                            @target_bytes = @to_length;
+
+                        if @bad > 0
+                        begin
+                            declare @msg_data nvarchar(2048) =
+                                N'create_column: ' + @reason
+                                + N' (' + cast(@bad as nvarchar(20)) + N' row(s) would not fit).';
+
+                            ;throw 50017, @msg_data, 1;
+                        end
+                    end
+
+                    if @needs_collation_check = 1
+                    begin
+                        if @spec_collation is null
+                        begin
+                            ;throw 50018, N'create_column: Unicode-to-non-Unicode change requires an explicit collate clause in @spec.type.', 1;
+                        end
+                        if @spec_collation = @cur_collation
+                        begin
+                            ;throw 50019, N'create_column: specified collation matches the current one; the encoding change has no effect.', 1;
+                        end
+
+                        set @new_collation = @spec_collation;
+                    end
+
+                    set @alter_type = 1;
+                    set @new_type   = (select normalized_type from @t)
+                                    + case when @needs_collation_check = 1
+                                                then N' collate ' + @new_collation
+                                                else N'' end;
+                end
+            end
+
+            -- 9b. Nullable
+            if (select is_nullable from @cur) <> @nullable
+            begin
+                if (select is_nullable from @cur) = 1 and @nullable = 0
+                begin
+                    declare @has_nulls bit = 0;
+                    declare @sql_chk nvarchar(max) =
+                        N'select @h = case when exists (select 1 from ' + @full_table
+                        + N' where ' + quotename(@name) + N' is null) then 1 else 0 end;';
+                    exec sp_executesql @sql_chk, N'@h bit output', @h = @has_nulls output;
+
+                    if @has_nulls = 1
+                    begin
+                        ;throw 50017, N'create_column: cannot set not null; column contains NULLs.', 1;
+                    end
+                end
+                set @alter_nullable = 1;
+            end
+
+            -- 9c. Sparse
+            if (select is_sparse from @cur) <> @sparse
+                set @alter_sparse = 1;
+
+            -- 9d. Default: delegate to create_default, only when @default is supplied
+            if @default is not null
+               and m.default_exists(@full_column, @default) = 0
+                set @alter_default = 1;
+
+            ------------------------------------------------------------------
+            -- 10. No change?
+            ------------------------------------------------------------------
+            if @alter_type = 0 and @alter_nullable = 0 and @alter_sparse = 0 and @alter_default = 0
+            begin
+                if @started_transaction = 1
+                    commit transaction;
+
+                select status = N'NO CHANGE', detail = N'column already matches spec';
+                return;
+            end
+
+            ------------------------------------------------------------------
+            -- 11. Apply column-level DDL
+            ------------------------------------------------------------------
+            declare @ddl2 nvarchar(max) = N'';
+
+            if @alter_type = 1
+                set @ddl2 += N'alter table ' + @full_table
+                          + N' alter COLUMN ' + quotename(@name) + N' ' + @new_type
+                          + case
+                                when @alter_nullable = 1
+                                    then case when @nullable = 1 then N' null' else N' not null' end
+                                else case when (select is_nullable from @cur) = 1 then N' null' else N' not null' end
+                            end
+                          + N'; ';
+
+            if @alter_nullable = 1 and @alter_type = 0
+                set @ddl2 += N'alter table ' + @full_table
+                          + N' alter COLUMN ' + quotename(@name) + N' ' + (select normalized_type from @t)
+                          + case when @nullable = 1 then N' null' else N' not null' end
+                          + N'; ';
+
+            if @alter_sparse = 1
+                set @ddl2 += N'alter table ' + @full_table
+                        + N' alter COLUMN ' + quotename(@name)
+                        + case
+                                when @sparse = 1 then N' ADD SPARSE'
+                                else N' drop SPARSE'
+                            end
+                        + N'; ';
+
+            if @dry_run = 1
+            begin
+
+                if @alter_default = 1
+                begin
+                    declare @dry_default nvarchar(max) =
+                        N'exec ' + quotename(N'm') + N'.create_default @column = '
+                        + quotename(@full_column, '''') + N', @value = '
+                        + quotename(@default, '''')
+                        + case when @default_name is not null
+                                    then N', @name = ' + quotename(@default_name, '''')
+                                    else N'' end + N';';
+                end
+
+                if @started_transaction = 1
+                    commit transaction;
+
+                select status = N'DRY RUN', detail = @ddl2
+                       + case when @alter_default = 1
+                                   then N' -- plus create_default for ' + @full_column
+                                   else N'' end;
+                return;
+            end
+
+            if @ddl2 <> N''
+                exec sp_executesql @ddl2;
+
+            ------------------------------------------------------------------
+            -- 12. Apply default via helper (same transaction, same lock)
+            ------------------------------------------------------------------
+            if @alter_default = 1
+                exec m.create_default
+                     @column = @full_column,
+                     @value  = @default,
+                     @name   = @default_name;
+
+            if @started_transaction = 1
+                commit transaction;
+
+            declare @msg_alt nvarchar(4000) = N'create_column: ' + @full_column + N' -> ALTERED';
+
+            select status = N'ALTERED', detail = @ddl2
+                   + case when @alter_default = 1
+                               then N' -- default synced via create_default'
+                               else N'' end;
+        end try
+        begin catch
+            if @started_transaction = 1
+            begin
+                -- This procedure owns the transaction, so it can roll it
+                -- back completely (including releasing its applock).
+                if xact_state() <> 0
+                    rollback transaction;
+            end
+            else if @savepoint_created = 1 and xact_state() = 1
+            begin
+                -- The caller owns the transaction. Undo only this
+                -- procedure's work; never roll back the caller's transaction.
+                rollback transaction create_column_savepoint;
+            end
+            -- If xact_state() = -1 in a caller-owned transaction, SQL Server
+            -- does not permit rollback to a savepoint. Leave the full rollback
+            -- decision to the caller.
+            ;throw;
+        end catch
+    end try
+    begin catch
+        ;throw;
+    end catch
+end
+go
+
+
+-- ---------------------------------------------
+-- mold/procedures/create_foreign_key.sql
+-- ---------------------------------------------
+-- =============================================
+-- m.create_foreign_key
+-- =============================================
+-- Creates or converges a FOREIGN key constraint from a JSON specification.
+-- Idempotent: re-running the same spec is safe.
+--
+-- Input (@spec nvarchar(max)):
+--   {
+--     "name":       "FK_OrderDetails_Orders",       -- optional constraint name
+--     "child":      "sales.OrderDetails.OrderId",   -- referencing column(s)
+--     "parent":     "sales.Orders.Id",              -- referenced column(s)
+--     "onDelete": "cascade",                      -- optional
+--     "onUpdate": "noaction",                     -- optional
+--     "dryRun":     false,
+--     "timeout":    10000
+--   }
+--
+--   "child" is the referencing (foreign-key) side; "parent" is the referenced
+--   (primary-key / unique) side. Both accept 'schema.table.column' or, for
+--   composite keys, 'schema.table(col1,col2)'.
+--   onDelete/onUpdate: noaction | cascade | setnull | setdefault.
+--
+-- Result: one row (status, detail).
+--   status  'CREATED' | 'ALTERED' | 'NO CHANGE' | 'DRY RUN'
+--   detail  human summary, or the SQL for a dry run.
+--
+-- Behavior:
+--   - Adds the FK when absent.
+--   - If an FK on the same columns already exists with the same rules (and
+--     name, when supplied), this is a no-op.
+--   - If the rules or name differ, the old constraint is dropped and a new
+--     one is created inside the same transaction (atomic: a failed re-add
+--     rolls back to the original constraint).
+--   - Owns a transaction and an application lock on the child table.
+--
+-- Depends on:
+--      m.is_empty
+--      m.parse_column_list
+-- =============================================
+create or alter procedure m.create_foreign_key
+    @spec nvarchar(max)
+as
+begin
+    set nocount on;
+    set xact_abort off;
+
+    declare
+        @name sysname,
+        @child nvarchar(2000),
+        @parent nvarchar(2000),
+        @delete_rule nvarchar(20) = N'noaction',
+        @update_rule nvarchar(20) = N'noaction',
+        @dry_run bit = 0,
+        @timeout int = 10000;
+
+    if @spec is null or isjson(@spec) <> 1
+        throw 50000, N'create_foreign_key: invalid JSON specification.', 1;
+
+    select
+        @name = j.[name],
+        @child = j.[child],
+        @parent = j.[parent],
+        @delete_rule = lower(isnull(j.[onDelete], N'noaction')),
+        @update_rule = lower(isnull(j.[onUpdate], N'noaction')),
+        @dry_run = isnull(try_cast(json_value(@spec, N'$.dryRun') as bit), 0),
+        @timeout = isnull(try_cast(json_value(@spec, N'$.timeout') as int), 10000)
+    from openjson(@spec)
+    with
+    (
+        [name]       sysname        N'$.name',
+        [child]      nvarchar(2000) N'$.child',
+        [parent]     nvarchar(2000) N'$.parent',
+        [onDelete] nvarchar(20)   N'$.onDelete',
+        [onUpdate] nvarchar(20)   N'$.onUpdate'
+    ) j;
+
+    if @child is null or m.is_empty(@child) = 1
+        throw 50000, N'create_foreign_key: "child" is required.', 1;
+
+    if @parent is null or m.is_empty(@parent) = 1
+        throw 50000, N'create_foreign_key: "parent" is required.', 1;
+
+    if @delete_rule not in (N'noaction', N'CASCADE', N'setnull', N'setdefault')
+        throw 50000, N'create_foreign_key: invalid "onDelete".', 1;
+
+    if @update_rule not in (N'noaction', N'CASCADE', N'setnull', N'setdefault')
+        throw 50000, N'create_foreign_key: invalid "onUpdate".', 1;
+
+    declare @child_cols table
+    (
+        [object_id] int,
+        [db]        sysname,
+        [schema]    sysname,
+        [table]     sysname,
+        [column]    sysname,
+        [ord]       int
+    );
+
+    declare @parent_cols table
+    (
+        [object_id] int,
+        [db]        sysname,
+        [schema]    sysname,
+        [table]     sysname,
+        [column]    sysname,
+        [ord]       int
+    );
+
+    insert into @child_cols
+    (
+        [object_id], [db], [schema], [table], [column], [ord]
+    )
+    select [object_id], [db], [schema], [table], [column], [ord]
+    from m.parse_column_list(@child);
+
+    insert into @parent_cols
+    (
+        [object_id], [db], [schema], [table], [column], [ord]
+    )
+    select [object_id], [db], [schema], [table], [column], [ord]
+    from m.parse_column_list(@parent);
+
+    if not exists (select 1 from @child_cols)
+        throw 50000, N'create_foreign_key: invalid "child" column list.', 1;
+
+    if not exists (select 1 from @parent_cols)
+        throw 50000, N'create_foreign_key: invalid "parent" column list.', 1;
+
+    declare
+        @child_table_id int,
+        @child_db sysname,
+        @child_schema sysname,
+        @child_table sysname,
+        @parent_table_id int,
+        @parent_db sysname,
+        @parent_schema sysname,
+        @parent_table sysname,
+        @child_count int,
+        @parent_count int;
+
+    select top (1)
+        @child_table_id = [object_id],
+        @child_db = [db],
+        @child_schema = [schema],
+        @child_table = [table]
+    from @child_cols;
+
+    select top (1)
+        @parent_table_id = [object_id],
+        @parent_db = [db],
+        @parent_schema = [schema],
+        @parent_table = [table]
+    from @parent_cols;
+
+    set @child_count = (select count(*) from @child_cols);
+    set @parent_count = (select count(*) from @parent_cols);
+
+    if @child_count <> @parent_count
+        throw 50000, N'create_foreign_key: child and parent column counts must match.', 1;
+
+    if @child_db <> db_name() or @parent_db <> db_name()
+        throw 50000, N'create_foreign_key: cross-database foreign keys are not supported.', 1;
+
+    if @child_table_id is null
+        throw 50001, N'create_foreign_key: child table does not exist.', 1;
+
+    if @parent_table_id is null
+        throw 50001, N'create_foreign_key: parent table does not exist.', 1;
+
+    if exists
+    (
+        select 1
+        from @child_cols c
+        where not exists
+        (
+            select 1
+            from sys.columns cc
+            where cc.object_id = @child_table_id
+                and cc.name = c.[column]
+        )
+    )
+        throw 50000, N'create_foreign_key: a child column does not exist.', 1;
+
+    if exists
+    (
+        select 1
+        from @parent_cols p
+        where not exists
+        (
+            select 1
+            from sys.columns pc
+            where pc.object_id = @parent_table_id
+                and pc.name = p.[column]
+        )
+    )
+        throw 50000, N'create_foreign_key: a parent column does not exist.', 1;
+
+    -- The referenced columns must form a primary key or UNIQUE constraint.
+    if not exists
+    (
+        select 1
+        from sys.key_constraints kc
+        where kc.parent_object_id = @parent_table_id
+            and kc.type in (N'PK', N'UQ')
+            and
+            (
+                select count(*)
+                from sys.index_columns ic
+                where ic.object_id = kc.parent_object_id
+                    and ic.index_id = kc.unique_index_id
+                    and ic.key_ordinal > 0
+            ) = @parent_count
+            and not exists
+            (
+                select 1
+                from @parent_cols p
+                where not exists
+                (
+                    select 1
+                    from sys.index_columns ic
+                        inner join sys.columns c
+                            on c.object_id = ic.object_id
+                            and c.column_id = ic.column_id
+                    where ic.object_id = kc.parent_object_id
+                        and ic.index_id = kc.unique_index_id
+                        and ic.key_ordinal = p.ord
+                        and c.name = p.[column]
+                )
+            )
+    )
+        throw 50000, N'create_foreign_key: parent columns must form a primary key or unique constraint.', 1;
+
+    declare
+        @delete_desc nvarchar(60) =
+            case @delete_rule
+                when N'CASCADE'    then N'CASCADE'
+                when N'setnull'    then N'SET_NULL'
+                when N'setdefault' then N'SET_DEFAULT'
+                else N'NO_ACTION'
+            end,
+        @update_desc nvarchar(60) =
+            case @update_rule
+                when N'CASCADE'    then N'CASCADE'
+                when N'setnull'    then N'SET_NULL'
+                when N'setdefault' then N'SET_DEFAULT'
+                else N'NO_ACTION'
+            end;
+
+    declare
+        @child_col_list nvarchar(max),
+        @parent_col_list nvarchar(max),
+        @constraint_name sysname,
+        @full_child_table nvarchar(1000),
+        @full_parent_table nvarchar(1000);
+
+    select @child_col_list = string_agg(convert(nvarchar(max), quotename([column])), N', ') within group (order by [ord])
+    from @child_cols;
+
+    select @parent_col_list = string_agg(convert(nvarchar(max), quotename([column])), N', ') within group (order by [ord])
+    from @parent_cols;
+
+    set @constraint_name = isnull(@name, N'FK_' + @child_table + N'_' + @parent_table);
+    set @full_child_table = quotename(@child_schema) + N'.' + quotename(@child_table);
+    set @full_parent_table = quotename(@parent_schema) + N'.' + quotename(@parent_table);
+
+    declare
+        @lock_resource nvarchar(255) =
+            N'create_foreign_key:' + quotename(@child_db) + N'.' + quotename(@child_schema) + N'.' + quotename(@child_table),
+        @lock_rc int,
+        @started_transaction bit = 0,
+        @savepoint_created bit = 0;
+
+    begin try
+        if @@trancount = 0
+        begin
+            begin transaction;
+            set @started_transaction = 1;
+        end
+        else
+        begin
+            if xact_state() <> 1
+                throw 50020, N'create_foreign_key: the caller transaction is not committable.', 1;
+
+            save transaction create_foreign_key_savepoint;
+            set @savepoint_created = 1;
+        end;
+
+        exec @lock_rc = sp_getapplock
+            @Resource    = @lock_resource,
+            @LockMode    = N'Exclusive',
+            @LockOwner   = N'Transaction',
+            @LockTimeout = @timeout;
+
+        if @lock_rc < 0
+            throw 50003, N'create_foreign_key: could not acquire lock within timeout.', 1;
+
+        -- Find an existing FK with the same child + parent columns.
+        declare
+            @existing_name sysname,
+            @existing_delete nvarchar(60),
+            @existing_update nvarchar(60);
+
+        select top (1)
+            @existing_name = fk.name,
+            @existing_delete = fk.delete_referential_action_desc,
+            @existing_update = fk.update_referential_action_desc
+        from sys.foreign_keys fk
+        where fk.parent_object_id = @child_table_id
+            and fk.referenced_object_id = @parent_table_id
+            and
+            (
+                select count(*)
+                from sys.foreign_key_columns ic
+                where ic.constraint_object_id = fk.object_id
+            ) = @child_count
+            and not exists
+            (
+                select 1
+                from @child_cols c
+                where not exists
+                (
+                    select 1
+                    from sys.foreign_key_columns ic
+                        inner join sys.columns cc
+                            on cc.object_id = ic.parent_object_id
+                            and cc.column_id = ic.parent_column_id
+                    where ic.constraint_object_id = fk.object_id
+                        and ic.constraint_column_id = c.ord
+                        and cc.name = c.[column]
+                )
+            )
+            and not exists
+            (
+                select 1
+                from @parent_cols p
+                where not exists
+                (
+                    select 1
+                    from sys.foreign_key_columns ic
+                        inner join sys.columns pc
+                            on pc.object_id = ic.referenced_object_id
+                            and pc.column_id = ic.referenced_column_id
+                    where ic.constraint_object_id = fk.object_id
+                        and ic.constraint_column_id = p.ord
+                        and pc.name = p.[column]
+                )
+            );
+
+        declare
+            @add_sql nvarchar(max),
+            @drop_sql nvarchar(max),
+            @status nvarchar(20),
+            @detail nvarchar(max);
+
+        set @add_sql =
+            N'alter table ' + @full_child_table
+            + N' ADD constraint ' + quotename(@constraint_name)
+            + N' FOREIGN key (' + @child_col_list + N')'
+            + N' REFERENCES ' + @full_parent_table + N' (' + @parent_col_list + N')'
+            + N' on delete ' + replace(@delete_desc, N'_', N' ')
+            + N' on update ' + replace(@update_desc, N'_', N' ');
+
+        if @existing_name is null
+        begin
+            if @dry_run = 1
+            begin
+                set @status = N'DRY RUN';
+                set @detail = @add_sql;
+            end
+            else
+            begin
+                exec sp_executesql @add_sql;
+
+                set @status = N'CREATED';
+                set @detail = N'foreign key created';
+            end;
+        end
+        else
+        begin
+            declare
+                @name_matches bit = case when @name is null or @name = @existing_name then 1 else 0 end,
+                @delete_matches bit = case when @delete_desc = @existing_delete then 1 else 0 end,
+                @update_matches bit = case when @update_desc = @existing_update then 1 else 0 end;
+
+            if @name_matches = 1 and @delete_matches = 1 and @update_matches = 1
+            begin
+                set @status = N'NO CHANGE';
+                set @detail = N'foreign key already matches spec';
+            end
+            else
+            begin
+                set @drop_sql = N'alter table ' + @full_child_table + N' drop constraint ' + quotename(@existing_name) + N';';
+
+                if @dry_run = 1
+                begin
+                    set @status = N'DRY RUN';
+                    set @detail = @drop_sql + char(13) + char(10) + @add_sql;
+                end
+                else
+                begin
+                    exec sp_executesql @drop_sql;
+                    exec sp_executesql @add_sql;
+
+                    set @status = N'ALTERED';
+                    set @detail = N'foreign key updated';
+                end;
+            end;
+        end;
+
+        if @started_transaction = 1
+            commit transaction;
+
+        select status = @status, detail = @detail;
+    end try
+    begin catch
+        if @started_transaction = 1
+        begin
+            if xact_state() <> 0
+                rollback transaction;
+        end
+        else if @savepoint_created = 1 and xact_state() = 1
+        begin
+            rollback transaction create_foreign_key_savepoint;
+        end;
+
+        throw;
+    end catch;
+end;
+go
+
+
+-- ---------------------------------------------
+-- mold/procedures/create_index.sql
+-- ---------------------------------------------
+-- =============================================
+-- m.create_index
+-- =============================================
+-- Creates or converges a b-tree index on a table from a JSON specification.
+-- Idempotent: re-running the same @spec is safe.
+--
+-- Input (@spec nvarchar(max)):
+--   {
+--     "name":      "IX_products_code",   -- optional (see default below)
+--     "table":     "products",           -- required: Tbl | Schema.Tbl | Db.Schema.Tbl
+--     "columns":   [ "code" ],           -- required; each entry is a name or {"name":..., "sort":"asc|desc"}
+--     "include":   [ "price" ],          -- optional; INCLUDE columns (nonclustered only)
+--     "unique":    false,                -- optional, default false
+--     "clustered": false,                -- optional, default false
+--     "filter":    "code is not null",   -- optional; filtered-index where predicate
+--     "filegroup": "primary",            -- optional; omit to inherit the table's filegroup
+--     "rebuild":   false,                -- optional; force a rebuild even when unchanged
+--     "dryRun":    false,                -- optional
+--     "timeout":   10000,                -- optional, lock timeout ms
+--     "options": {
+--       "fillfactor": 0,                 -- 0 = server default
+--       "pad_index": false,
+--       "statistics_norecompute": false,
+--       "sort_in_tempdb": false,
+--       "ignore_dup_key": false,         -- requires "unique": true
+--       "online": false,
+--       "allow_row_locks": true,
+--       "allow_page_locks": true,
+--       "optimize_for_sequential_key": false,
+--       "data_compression": "NONE"       -- NONE (default) | ROW | PAGE; NONE omits the clause
+--     }
+--   }
+--
+--   Default name: IX_<table>_<col1>X<col2>... (truncated to 128 chars with a
+--   hash suffix when too long).
+--
+-- Result: one row (status, detail).
+--   status  'CREATED' | 'ALTERED' | 'NO CHANGE' | 'DRY RUN'
+--   detail  human summary, or the SQL for a dry run.
+--
+-- Behavior:
+--   - Absent index      -> create.
+--   - Present & identical -> NO CHANGE (unless "rebuild": true).
+--   - Present & different  -> rebuild atomically via DROP_EXISTING = on.
+--
+-- Convergence notes:
+--   - The index is keyed by its NAME (explicit, or the derived default).
+--   - Only catalog-visible attributes participate in convergence. The
+--     build-time-only options -- "sort_in_tempdb" and "online" -- are not
+--     stored by SQL Server, so they are applied only when the index is
+--     actually created or rebuilt; they never, by themselves, trigger a
+--     rebuild.
+--   - "data_compression": "NONE" is the default and means "no compression,
+--     do not specify it"; it does not participate in convergence. ROW and
+--     PAGE are compared and applied on create/rebuild.
+--   - "filter" is compared after stripping outer parentheses, brackets and
+--     case (best-effort; write bracket-quoted identifiers in the filter to
+--     match SQL Server's stored form exactly).
+--   - "filegroup" and clustered <-> nonclustered changes cannot be done via
+--     DROP_EXISTING, so a mismatch is refused rather than silently ignored.
+--
+-- Reserved error states:
+--   50000  invalid @spec (missing table/columns, bad option, bad enum, ...)
+--   50001  target table does not exist
+--   50003  could not acquire app lock within timeout
+--   50010  existing index cannot be converged (clustered/filegroup/constraint)
+--   50011  table already has a clustered index
+--   50020  caller transaction is not committable
+--
+-- Depends on:
+--      m.is_empty
+--      m.parse_table_name
+--      m._index_column_info
+--      m.index_info
+--      m._normalize_default
+-- =============================================
+create or alter procedure m.create_index
+    @spec nvarchar(max)
+as
+begin
+    set nocount on;
+    set xact_abort off;
+
+    ------------------------------------------------------------------
+    -- 1. Parse @spec
+    ------------------------------------------------------------------
+    declare
+        @name       sysname,
+        @table      nvarchar(1000),
+        @unique     bit,
+        @clustered  bit,
+        @filter     nvarchar(max),
+        @filegroup  sysname,
+        @rebuild    bit,
+        @dry_run    bit,
+        @timeout    int;
+
+    declare
+        @fillfactor      int,
+        @pad_index       bit,
+        @stats_norecompute bit,
+        @sort_tempdb     bit,
+        @ignore_dup_key  bit,
+        @online          bit,
+        @allow_row_locks bit,
+        @allow_page_locks bit,
+        @opt_seq_key     bit,
+        @data_compression nvarchar(10);
+
+    if @spec is null or ISJSON(@spec) <> 1
+        throw 50000, N'create_index: invalid JSON specification.', 1;
+
+    select
+        @name       = j.[name],
+        @table      = j.[table],
+        @unique     = isnull(j.[unique], 0),
+        @clustered  = isnull(j.[clustered], 0),
+        @filter     = j.[filter],
+        @filegroup  = j.[filegroup],
+        @rebuild    = isnull(TRY_CAST(json_value(@spec, N'$.rebuild') as bit), 0),
+        @dry_run    = isnull(TRY_CAST(json_value(@spec, N'$.dryRun')  as bit), 0),
+        @timeout    = isnull(TRY_CAST(json_value(@spec, N'$.timeout') as int), 10000)
+    from openjson(@spec)
+    with
+    (
+        [name]      sysname        N'$.name',
+        [table]     nvarchar(1000) N'$.table',
+        [unique]    bit            N'$.unique',
+        [clustered] bit            N'$.clustered',
+        [filter]    nvarchar(max)  N'$.filter',
+        [filegroup] sysname        N'$.filegroup'
+    ) j;
+
+    select
+        @fillfactor       = isnull(TRY_CAST(json_value(@spec, N'$.options.fillfactor') as int), 0),
+        @pad_index        = isnull(TRY_CAST(json_value(@spec, N'$.options.pad_index') as bit), 0),
+        @stats_norecompute= isnull(TRY_CAST(json_value(@spec, N'$.options.statistics_norecompute') as bit), 0),
+        @sort_tempdb      = isnull(TRY_CAST(json_value(@spec, N'$.options.sort_in_tempdb') as bit), 0),
+        @ignore_dup_key   = isnull(TRY_CAST(json_value(@spec, N'$.options.ignore_dup_key') as bit), 0),
+        @online           = isnull(TRY_CAST(json_value(@spec, N'$.options.online') as bit), 0),
+        @allow_row_locks  = isnull(TRY_CAST(json_value(@spec, N'$.options.allow_row_locks') as bit), 1),
+        @allow_page_locks = isnull(TRY_CAST(json_value(@spec, N'$.options.allow_page_locks') as bit), 1),
+        @opt_seq_key      = isnull(TRY_CAST(json_value(@spec, N'$.options.optimize_for_sequential_key') as bit), 0),
+        @data_compression = isnull(json_value(@spec, N'$.options.data_compression'), N'NONE');
+
+    if @table is null or m.is_empty(@table) = 1
+        throw 50000, N'create_index: "table" is required.', 1;
+
+    if not exists (select 1 from openjson(@spec, N'$.columns'))
+        throw 50000, N'create_index: "columns" must be a non-empty array.', 1;
+
+    ------------------------------------------------------------------
+    -- 2. Validate option values
+    ------------------------------------------------------------------
+    if upper(@data_compression) not in (N'NONE', N'ROW', N'PAGE')
+        throw 50000, N'create_index: "options.data_compression" must be NONE, ROW, or PAGE.', 1;
+
+    if @fillfactor <> 0 and (@fillfactor < 1 or @fillfactor > 100)
+        throw 50000, N'create_index: "options.fillfactor" must be between 1 and 100, or 0 for the server default.', 1;
+
+    if @ignore_dup_key = 1 and @unique = 0
+        throw 50000, N'create_index: "options.ignore_dup_key" requires "unique": true.', 1;
+
+    ------------------------------------------------------------------
+    -- 3. Resolve table
+    ------------------------------------------------------------------
+    declare @db sysname, @schema sysname, @tbl sysname, @table_id int;
+
+    select
+        @table_id = p.[object_id],
+        @db       = p.[db],
+        @schema   = p.[schema],
+        @tbl      = p.[table]
+    from m.parse_table_name(@table) p;
+
+    if @db is null set @db = db_name();
+    if @schema is null set @schema = N'dbo';
+
+    if @table_id is null
+        throw 50001, N'create_index: target table does not exist.', 1;
+
+    declare @full_table nvarchar(1000) = quotename(@schema) + N'.' + quotename(@tbl);
+
+    ------------------------------------------------------------------
+    -- 4. Parse and validate columns (key + include)
+    ------------------------------------------------------------------
+    declare @key_cols table (ord int, name sysname, is_desc bit);
+    declare @inc_cols table (ord int, name sysname);
+
+    -- Validate sort order before parsing (the helper cannot raise).
+    if exists
+    (
+        select 1
+        from openjson(@spec, N'$.columns') k
+        cross apply m._index_column_info(k.[value]) ci
+        where ci.sort_order_valid = 0
+    )
+        throw 50000, N'create_index: a key column has an invalid sort order (expected "asc" or "desc").', 1;
+
+    insert @key_cols (ord, name, is_desc)
+    select
+        ord     = convert(int, k.[key]) + 1,
+        name    = c.name,
+        is_desc = case when ci.sort_order = N'DESC' then 1 else 0 end
+    from openjson(@spec, N'$.columns') k
+    cross apply m._index_column_info(k.[value]) ci
+    inner join sys.columns c
+        on c.object_id = @table_id
+       and c.name = ci.[name];
+
+    if (select count(*) from @key_cols) <> (select count(*) from openjson(@spec, N'$.columns'))
+        throw 50000, N'create_index: one or more key columns do not exist on the table.', 1;
+
+    if (select count(*) from @key_cols) = 0
+        throw 50000, N'create_index: "columns" must be a non-empty array.', 1;
+
+    if exists (select 1 from @key_cols group by name having count(*) > 1)
+        throw 50000, N'create_index: a key column is listed more than once.', 1;
+
+    if JSON_QUERY(@spec, N'$.include') is not null
+    begin
+        insert @inc_cols (ord, name)
+        select
+            ord  = convert(int, k.[key]) + 1,
+            name = c.name
+        from openjson(@spec, N'$.include') k
+        cross apply (select col = ltrim(rtrim(replace(replace(k.[value], N'[', N''), N']', N'')))) e
+        inner join sys.columns c
+            on c.object_id = @table_id
+           and c.name = e.col;
+
+        if (select count(*) from @inc_cols) <> (select count(*) from openjson(@spec, N'$.include'))
+            throw 50000, N'create_index: one or more include columns do not exist on the table.', 1;
+    end;
+
+    if @clustered = 1 and exists (select 1 from @inc_cols)
+        throw 50000, N'create_index: "include" cannot be used with a clustered index.', 1;
+
+    if exists (select 1 from @inc_cols ic join @key_cols kc on ic.name = kc.name)
+        throw 50000, N'create_index: a column cannot be both a key and an include column.', 1;
+
+    ------------------------------------------------------------------
+    -- 5. Build column lists + default name
+    ------------------------------------------------------------------
+    declare @key_list nvarchar(max), @inc_list nvarchar(max);
+
+    select @key_list = string_agg(
+               quotename(name) + case when is_desc = 1 then N' DESC' else N'' end,
+               N', ') within group (order by ord)
+    from @key_cols;
+
+    select @inc_list = string_agg(quotename(name), N', ') within group (order by ord)
+    from @inc_cols;
+
+    if @name is null
+    begin
+        declare @base nvarchar(500);
+
+        select @base = N'IX_' + @tbl + N'_' + string_agg(name, N'X') within group (order by ord)
+        from @key_cols;
+
+        if len(@base) <= 128
+            set @name = @base;
+        else
+            set @name = left(@base, 119) + N'_'
+                      + right(convert(varchar(64), HASHBYTES('SHA2_256', @base), 2), 8);
+    end;
+
+    ------------------------------------------------------------------
+    -- 6. Build the with clause (only non-default options are emitted)
+    ------------------------------------------------------------------
+    declare @with_base nvarchar(max) = N'';
+
+    if @fillfactor > 0
+        set @with_base += N'FILLFACTOR = ' + convert(nvarchar(10), @fillfactor) + N', ';
+    if @pad_index = 1
+        set @with_base += N'PAD_INDEX = on, ';
+    if @stats_norecompute = 1
+        set @with_base += N'STATISTICS_NORECOMPUTE = on, ';
+    if @sort_tempdb = 1
+        set @with_base += N'SORT_IN_TEMPDB = on, ';
+    if @ignore_dup_key = 1
+        set @with_base += N'IGNORE_DUP_KEY = on, ';
+    if @online = 1
+        set @with_base += N'ONLINE = on, ';
+    if @allow_row_locks = 0
+        set @with_base += N'ALLOW_ROW_LOCKS = off, ';
+    if @allow_page_locks = 0
+        set @with_base += N'ALLOW_PAGE_LOCKS = off, ';
+    if @opt_seq_key = 1
+        set @with_base += N'OPTIMIZE_FOR_SEQUENTIAL_KEY = on, ';
+
+    -- DATA_COMPRESSION is only emitted for ROW / PAGE. NONE is the default
+    -- and means "no compression, do not specify it", so it is omitted.
+    if upper(@data_compression) in (N'ROW', N'PAGE')
+        set @with_base += N'DATA_COMPRESSION = ' + upper(@data_compression) + N', ';
+
+    if @with_base <> N''
+        set @with_base = left(@with_base, len(@with_base) - 2);
+
+    declare @head nvarchar(max) =
+        N'create '
+        + case when @unique = 1 then N'UNIQUE ' else N'' end
+        + case when @clustered = 1 then N'CLUSTERED ' else N'NONCLUSTERED ' end
+        + N'index ' + quotename(@name)
+        + N' on ' + @full_table
+        + N' (' + @key_list + N')'
+        + case when @inc_list is not null then N' INCLUDE (' + @inc_list + N')' else N'' end
+        + case when @filter is not null then N' where ' + @filter else N'' end;
+
+    declare @ddl nvarchar(max) =
+        @head
+        + case when @with_base <> N'' then N' with (' + @with_base + N')' else N'' end
+        + case when @filegroup is not null then N' on ' + quotename(@filegroup) else N'' end + N';';
+
+    declare @ddl_rebuild nvarchar(max) =
+        @head
+        + N' with (' + case when @with_base <> N'' then @with_base + N', ' else N'' end + N'DROP_EXISTING = on)'
+        + case when @filegroup is not null then N' on ' + quotename(@filegroup) else N'' end + N';';
+
+    ------------------------------------------------------------------
+    -- 7. Applock + transaction
+    ------------------------------------------------------------------
+    declare @lock_resource nvarchar(255) =
+        N'create_index:' + quotename(@db) + N'.' + quotename(@schema) + N'.' + quotename(@tbl);
+
+    declare @lock_rc int,
+            @started_transaction bit = 0,
+            @savepoint_created bit = 0;
+
+    begin try
+        if @@trancount = 0
+        begin
+            begin transaction;
+            set @started_transaction = 1;
+        end
+        else
+        begin
+            if xact_state() <> 1
+                throw 50020, N'create_index: the caller transaction is not committable.', 1;
+
+            save transaction create_index_savepoint;
+            set @savepoint_created = 1;
+        end;
+
+        exec @lock_rc = sp_getapplock
+            @Resource    = @lock_resource,
+            @LockMode    = N'Exclusive',
+            @LockOwner   = N'Transaction',
+            @LockTimeout = @timeout;
+
+        if @lock_rc < 0
+            throw 50003, N'create_index: could not acquire lock within timeout.', 1;
+
+        ------------------------------------------------------------------
+        -- 8. Read the existing index (if any) under the lock
+        ------------------------------------------------------------------
+        declare @existing table
+        (
+            [type]                         tinyint,
+            is_unique                      bit,
+            is_primary_key                 bit,
+            is_unique_constraint           bit,
+            is_disabled                    bit,
+            has_filter                     bit,
+            filter_definition              nvarchar(max),
+            fill_factor                    tinyint,
+            is_padded                      bit,
+            ignore_dup_key                 bit,
+            allow_row_locks                bit,
+            allow_page_locks               bit,
+            optimize_for_sequential_key    bit,
+            no_recompute                   bit,
+            data_space_name                sysname,
+            data_compression               tinyint,
+            key_columns                    nvarchar(max),
+            include_columns                nvarchar(max)
+        );
+
+        insert @existing
+        select
+            [type],
+            is_unique,
+            is_primary_key,
+            is_unique_constraint,
+            is_disabled,
+            has_filter,
+            filter_definition,
+            fill_factor,
+            is_padded,
+            ignore_dup_key,
+            allow_row_locks,
+            allow_page_locks,
+            optimize_for_sequential_key,
+            no_recompute,
+            data_space_name,
+            data_compression,
+            key_columns,
+            include_columns
+        from m.index_info(@table, null, @name);
+
+        ------------------------------------------------------------------
+        -- 9. create path
+        ------------------------------------------------------------------
+        if not exists (select 1 from @existing)
+        begin
+            if @clustered = 1
+                and exists (select 1 from sys.indexes
+                            where object_id = @table_id and type = 1 and is_hypothetical = 0)
+                throw 50011, N'create_index: the table already has a clustered index.', 1;
+
+            if @dry_run = 1
+            begin
+                if @started_transaction = 1
+                    commit transaction;
+
+                select status = N'DRY RUN', detail = @ddl;
+                return;
+            end;
+
+            exec sp_executesql @ddl;
+
+            if @started_transaction = 1
+                commit transaction;
+
+            select status = N'CREATED', detail = N'index created';
+            return;
+        end;
+
+        ------------------------------------------------------------------
+        -- 10. Converge path
+        ------------------------------------------------------------------
+        declare
+            @ex_type          tinyint,
+            @ex_is_unique     bit,
+            @ex_is_pk         bit,
+            @ex_is_uq         bit,
+            @ex_is_disabled   bit,
+            @ex_has_filter    bit,
+            @ex_filter        nvarchar(max),
+            @ex_fillfactor    tinyint,
+            @ex_is_padded     bit,
+            @ex_ignore_dup    bit,
+            @ex_allow_row     bit,
+            @ex_allow_page    bit,
+            @ex_opt_seq       bit,
+            @ex_norecompute   bit,
+            @ex_space         sysname,
+            @ex_compression   tinyint,
+            @ex_keys          nvarchar(max),
+            @ex_inc           nvarchar(max);
+
+        select
+            @ex_type          = [type],
+            @ex_is_unique     = is_unique,
+            @ex_is_pk         = is_primary_key,
+            @ex_is_uq         = is_unique_constraint,
+            @ex_is_disabled   = is_disabled,
+            @ex_has_filter    = has_filter,
+            @ex_filter        = filter_definition,
+            @ex_fillfactor    = fill_factor,
+            @ex_is_padded     = is_padded,
+            @ex_ignore_dup    = ignore_dup_key,
+            @ex_allow_row     = allow_row_locks,
+            @ex_allow_page    = allow_page_locks,
+            @ex_opt_seq       = optimize_for_sequential_key,
+            @ex_norecompute   = no_recompute,
+            @ex_space         = data_space_name,
+            @ex_compression   = data_compression,
+            @ex_keys          = key_columns,
+            @ex_inc           = include_columns
+        from @existing;
+
+        if @ex_is_pk = 1 or @ex_is_uq = 1
+            throw 50010, N'create_index: the name collides with a primary key or unique constraint.', 1;
+
+        if @ex_type not in (1, 2)
+            throw 50010, N'create_index: the existing object is not a b-tree index.', 1;
+
+        if (@ex_type = 1 and @clustered = 0) or (@ex_type = 2 and @clustered = 1)
+            throw 50010, N'create_index: cannot change an index between clustered and nonclustered; drop it manually first.', 1;
+
+        if @filegroup is not null and upper(@ex_space) <> upper(@filegroup)
+            throw 50010, N'create_index: the index is on a different filegroup; drop it manually before moving it.', 1;
+
+        declare @spec_compression tinyint =
+            case upper(@data_compression)
+                when N'ROW'  then 1
+                when N'PAGE' then 2
+                else null
+            end;
+
+        declare @diff bit = 0;
+
+        if lower(isnull(@ex_keys, N'')) <> lower(@key_list)
+            or lower(isnull(@ex_inc, N'')) <> lower(isnull(@inc_list, N''))
+            or @ex_is_unique <> @unique
+            or @ex_has_filter <> case when @filter is null then 0 else 1 end
+            or m._normalize_default(lower(replace(replace(isnull(@ex_filter, N''), N'[', N''), N']', N'')))
+               <> m._normalize_default(lower(replace(replace(isnull(@filter,  N''), N'[', N''), N']', N'')))
+            or (@fillfactor > 0 and case when @ex_fillfactor = 0 then 100 else @ex_fillfactor end <> @fillfactor)
+            or @ex_is_padded <> @pad_index
+            or @ex_ignore_dup <> @ignore_dup_key
+            or @ex_allow_row <> @allow_row_locks
+            or @ex_allow_page <> @allow_page_locks
+            or @ex_opt_seq <> @opt_seq_key
+            or @ex_norecompute <> @stats_norecompute
+            or (@spec_compression is not null and (@ex_compression is null or @ex_compression <> @spec_compression))
+            or @ex_is_disabled = 1
+        begin
+            set @diff = 1;
+        end;
+
+        if @rebuild = 0 and @diff = 0
+        begin
+            if @started_transaction = 1
+                commit transaction;
+
+            select status = N'NO CHANGE', detail = N'index already matches spec';
+            return;
+        end;
+
+        if @dry_run = 1
+        begin
+            if @started_transaction = 1
+                commit transaction;
+
+            select status = N'DRY RUN', detail = @ddl_rebuild;
+            return;
+        end;
+
+        exec sp_executesql @ddl_rebuild;
+
+        if @started_transaction = 1
+            commit transaction;
+
+        select
+            status = N'ALTERED',
+            detail = case when @diff = 1 then N'index updated' else N'index rebuilt' end;
+    end try
+    begin catch
+        if @started_transaction = 1
+        begin
+            if xact_state() <> 0
+                rollback transaction;
+        end
+        else if @savepoint_created = 1 and xact_state() = 1
+        begin
+            rollback transaction create_index_savepoint;
+        end;
+
+        throw;
+    end catch;
+end;
+go
+
+
+-- ---------------------------------------------
+-- mold/procedures/drop_index.sql
+-- ---------------------------------------------
+-- =============================================
+-- m.drop_index
+-- =============================================
+-- Drops a b-tree index from a JSON specification. Idempotent: a missing
+-- index (or no match) is a silent no-op.
+--
+-- Input (@spec nvarchar(max)):
+--   {
+--     "name":      "IX_products_code", -- optional (index name)
+--     "table":     "products",         -- optional (required with "columns")
+--     "columns":   [ "code" ],         -- optional (alternative to "name")
+--     "forceDrop": false,              -- optional; allow dropping a PK/unique constraint
+--     "dryRun":    false,              -- optional
+--     "timeout": 10000                 -- optional; accepted for consistency
+--                                      -- (no app-lock is taken)
+--   }
+--
+--   "table" accepts 'Table', 'Schema.Table', or 'Db.Schema.Table'.
+--   "columns" entries are a plain name (ascending) or an object
+--   {"name": ..., "sort": "asc"|"desc"}, and must match in order.
+--
+-- Resolution:
+--   - "columns" (requires "table"): drops the single index on that table whose
+--     key columns match.
+--   - "name" + "table": drops that index if it exists; otherwise a silent
+--     no-op.
+--   - "name" only: searches the whole database for that name. 0 matches ->
+--     no-op; 1 match -> drop; 2+ matches -> error (specify "table").
+--   - "name" and "columns" are mutually exclusive.
+--
+-- Result: one row (status, detail).
+--   status  'DROPPED' | 'NO CHANGE' | 'DRY RUN'
+--   detail  human summary, or the SQL for a dry run.
+--
+-- Behavior:
+--   - A missing table, missing index, or no match is a silent no-op.
+--   - A primary-key or unique-constraint backing index is refused by default.
+--     With "forceDrop": true it is dropped via alter table ... drop constraint.
+--   - Uses a transaction; no application lock (drop index takes a Sch-M lock).
+--
+-- Depends on:
+--      m.is_empty
+--      m.parse_table_name
+--      m._index_column_info
+--      m.index_info
+-- =============================================
+create or alter procedure m.drop_index
+    @spec nvarchar(max)
+as
+begin
+    set nocount on;
+    set xact_abort off;
+
+    declare
+        @name       sysname,
+        @table      nvarchar(1000),
+        @force_drop bit = 0,
+        @dry_run    bit = 0,
+        @timeout    int = 10000;
+
+    if @spec is null or ISJSON(@spec) <> 1
+        throw 50000, N'drop_index: invalid JSON specification.', 1;
+
+    select
+        @name       = j.[name],
+        @table      = j.[table],
+        @force_drop = isnull(TRY_CAST(json_value(@spec, N'$.forceDrop') as bit), 0),
+        @dry_run    = isnull(TRY_CAST(json_value(@spec, N'$.dryRun')  as bit), 0),
+        @timeout    = isnull(TRY_CAST(json_value(@spec, N'$.timeout') as int), 10000)
+    from openjson(@spec)
+    with
+    (
+        [name]  sysname        N'$.name',
+        [table] nvarchar(1000) N'$.table'
+    ) j;
+
+    declare @has_name bit =
+        case when @name is null or m.is_empty(@name) = 1 then 0 else 1 end;
+    declare @has_table bit =
+        case when @table is null or m.is_empty(@table) = 1 then 0 else 1 end;
+    declare @has_columns bit =
+        case when exists (select 1 from openjson(@spec, N'$.columns')) then 1 else 0 end;
+
+    if @has_name = 0 and @has_columns = 0
+        throw 50000, N'drop_index: either "name" or "columns" is required.', 1;
+
+    if @has_name = 1 and @has_columns = 1
+        throw 50000, N'drop_index: "name" and "columns" are mutually exclusive.', 1;
+
+    if @has_columns = 1 and @has_table = 0
+        throw 50000, N'drop_index: "columns" requires "table".', 1;
+
+    -- Resolve the table once when provided.
+    declare @table_id int, @db sysname, @schema sysname, @tbl sysname;
+
+    if @has_table = 1
+    begin
+        select
+            @table_id = p.[object_id],
+            @db       = p.[db],
+            @schema   = p.[schema],
+            @tbl      = p.[table]
+        from m.parse_table_name(@table) p;
+
+        if @db is null set @db = db_name();
+        if @schema is null set @schema = N'dbo';
+    end;
+
+    declare @matched table
+    (
+        schema_name          sysname,
+        table_name           sysname,
+        index_name           sysname,
+        is_primary_key       bit,
+        is_unique_constraint bit
+    );
+
+    if @has_columns = 1
+    begin
+        -- Missing table -> silent no-op.
+        if @table_id is null
+        begin
+            select status = N'NO CHANGE', detail = N'index does not exist';
+            return;
+        end;
+
+        -- Validate sort order (the helper cannot raise).
+        if exists
+        (
+            select 1
+            from openjson(@spec, N'$.columns') k
+            cross apply m._index_column_info(k.[value]) ci
+            where ci.sort_order_valid = 0
+        )
+            throw 50000, N'drop_index: a key column has an invalid sort order (expected "asc" or "desc").', 1;
+
+        -- Delegate key-column matching to index_info.
+        insert @matched (schema_name, table_name, index_name, is_primary_key, is_unique_constraint)
+        select schema_name, table_name, index_name, is_primary_key, is_unique_constraint
+        from m.index_info(@table, JSON_QUERY(@spec, N'$.columns'), null)
+        where [type] in (1, 2);
+    end
+    else if @has_name = 1 and @has_table = 1
+    begin
+        if @table_id is null
+        begin
+            select status = N'NO CHANGE', detail = N'index does not exist';
+            return;
+        end;
+
+        insert @matched (schema_name, table_name, index_name, is_primary_key, is_unique_constraint)
+        select schema_name, table_name, index_name, is_primary_key, is_unique_constraint
+        from m.index_info(@table, null, @name);
+    end
+    else -- name only: search the whole database
+    begin
+        insert @matched (schema_name, table_name, index_name, is_primary_key, is_unique_constraint)
+        select s.name, o.name, i.name, i.is_primary_key, i.is_unique_constraint
+        from sys.indexes i
+        inner join sys.objects o on o.object_id = i.object_id and o.type = N'U'
+        inner join sys.schemas s on s.schema_id = o.schema_id
+        where i.name = @name
+          and i.index_id > 0
+          and i.is_hypothetical = 0;
+    end;
+
+    -- Evaluate matches.
+    if not exists (select 1 from @matched)
+    begin
+        select status = N'NO CHANGE', detail = N'index does not exist';
+        return;
+    end;
+
+    if (select count(*) from @matched) > 1
+    begin
+        if @has_columns = 1
+            throw 50000, N'drop_index: the columns match more than one index; specify "name".', 1;
+        else
+            throw 50000, N'drop_index: the name matches more than one index; specify "table".', 1;
+    end;
+
+    declare
+        @target_schema sysname,
+        @target_table  sysname,
+        @target_index  sysname,
+        @target_is_pk  bit,
+        @target_is_uq  bit;
+
+    select
+        @target_schema = schema_name,
+        @target_table  = table_name,
+        @target_index  = index_name,
+        @target_is_pk  = is_primary_key,
+        @target_is_uq  = is_unique_constraint
+    from @matched;
+
+    declare @ddl nvarchar(max);
+
+    if @target_is_pk = 1 or @target_is_uq = 1
+    begin
+        if @force_drop = 0
+            throw 50000, N'drop_index: the index backs a primary key or unique constraint; set "forceDrop": true to drop it via alter table ... drop constraint.', 1;
+
+        set @ddl = N'alter table ' + quotename(@target_schema) + N'.' + quotename(@target_table)
+                 + N' drop constraint ' + quotename(@target_index) + N';';
+    end
+    else
+    begin
+        set @ddl = N'drop index if exists ' + quotename(@target_index)
+                 + N' on ' + quotename(@target_schema) + N'.' + quotename(@target_table) + N';';
+    end;
+
+    if @dry_run = 1
+    begin
+        select status = N'DRY RUN', detail = @ddl;
+        return;
+    end;
+
+    declare @started_transaction bit = 0;
+
+    begin try
+        if @@trancount = 0
+        begin
+            begin transaction;
+            set @started_transaction = 1;
+        end;
+
+        exec sp_executesql @ddl;
+
+        if @started_transaction = 1
+            commit transaction;
+
+        select status = N'DROPPED', detail = N'index dropped';
+    end try
+    begin catch
+        if @started_transaction = 1
+        begin
+            if xact_state() <> 0
+                rollback transaction;
+        end;
+
+        throw;
+    end catch;
+end;
+go
+
+
+-- ---------------------------------------------
+-- mold/procedures/drop_column.sql
+-- ---------------------------------------------
+-- =============================================
+-- m.drop_column
+-- =============================================
+-- Drops a column (and, as needed, its default and foreign keys) from a JSON
+-- specification. Idempotent: a missing column is a silent no-op.
+--
+-- Input (@spec nvarchar(max)):
+--   {
+--     "name":     "sales.Products.OldPrice",   -- required, full column reference
+--     "dropFk":   true,                         -- optional, default true
+--     "dropData": false,                        -- optional, default false
+--     "dryRun":   false,                        -- optional
+--     "timeout":  10000                         -- optional
+--   }
+--
+--   "name" accepts 'Table.Column', 'Schema.Table.Column',
+--   'Db.Schema.Table.Column', or '[sales].[My.Table].[My.Column]'.
+--
+-- Result: one row (status, detail).
+--   status  'DROPPED' | 'NO CHANGE' | 'DRY RUN'
+--   detail  human summary, or the SQL for a dry run.
+--
+-- Behavior:
+--   - A missing column (or missing table) is a silent no-op ('NO CHANGE').
+--   - The default constraint is dropped first when present.
+--   - Foreign keys (incoming and outgoing) on the column are dropped only when
+--     "dropFk" is true; otherwise the call is refused.
+--   - A column that contains non-null data is dropped only when "dropData" is
+--     true; otherwise the call is refused.
+--   - Owns a transaction and an application lock on the table.
+--
+-- Depends on:
+--      m.is_empty
+--      m.parse_colum_name
+--      m.column_foreign_keys
+-- =============================================
+create or alter procedure m.drop_column
+    @spec nvarchar(max)
+as
+begin
+    set nocount on;
+    set xact_abort off;
+
+    declare
+        @column_ref nvarchar(1035),
+        @drop_fk bit = 1,
+        @drop_data bit = 0,
+        @dry_run bit = 0,
+        @timeout int = 10000;
+
+    if @spec is null or isjson(@spec) <> 1
+        throw 50000, N'drop_column: invalid JSON specification.', 1;
+
+    select
+        @column_ref = j.[name],
+        @drop_fk = isnull(try_cast(json_value(@spec, N'$.dropFk') as bit), 1),
+        @drop_data = isnull(try_cast(json_value(@spec, N'$.dropData') as bit), 0),
+        @dry_run = isnull(try_cast(json_value(@spec, N'$.dryRun') as bit), 0),
+        @timeout = isnull(try_cast(json_value(@spec, N'$.timeout') as int), 10000)
+    from openjson(@spec)
+    with
+    (
+        [name] nvarchar(1035) N'$.name'
+    ) j;
+
+    if @column_ref is null or m.is_empty(@column_ref) = 1
+        throw 50000, N'drop_column: "name" is required.', 1;
+
+    declare
+        @db sysname,
+        @schema sysname,
+        @table sysname,
+        @col sysname,
+        @table_id int;
+
+    select
+        @table_id = p.[object_id],
+        @db = p.[db],
+        @schema = p.[schema],
+        @table = p.[table],
+        @col = p.[column]
+    from m.parse_column_name(@column_ref) p;
+
+    if @col is null or @schema is null or @table is null
+        throw 50000, N'drop_column: invalid column reference.', 1;
+
+    if @db <> db_name()
+        throw 50000, N'drop_column: cross-database column references are not supported.', 1;
+
+    -- Missing table (hence missing column): silent no-op.
+    if @table_id is null
+    begin
+        select status = N'NO CHANGE', detail = N'column does not exist';
+        return;
+    end;
+
+    declare @column_id int;
+
+    select @column_id = [column_id]
+    from sys.columns
+    where [object_id] = @table_id
+        and [name] = @col;
+
+    -- Missing column: silent no-op.
+    if @column_id is null
+    begin
+        select status = N'NO CHANGE', detail = N'column does not exist';
+        return;
+    end;
+
+    declare
+        @full_table nvarchar(1000) = quotename(@schema) + N'.' + quotename(@table),
+        @lock_resource nvarchar(255) =
+            N'drop_column:' + quotename(@db) + N'.' + quotename(@schema) + N'.' + quotename(@table),
+        @lock_rc int,
+        @started_transaction bit = 0,
+        @savepoint_created bit = 0;
+
+    begin try
+        if @@trancount = 0
+        begin
+            begin transaction;
+            set @started_transaction = 1;
+        end
+        else
+        begin
+            if xact_state() <> 1
+                throw 50020, N'drop_column: the caller transaction is not committable.', 1;
+
+            save transaction drop_column_savepoint;
+            set @savepoint_created = 1;
+        end;
+
+        exec @lock_rc = sp_getapplock
+            @Resource    = @lock_resource,
+            @LockMode    = N'Exclusive',
+            @LockOwner   = N'Transaction',
+            @LockTimeout = @timeout;
+
+        if @lock_rc < 0
+            throw 50003, N'drop_column: could not acquire lock within timeout.', 1;
+
+        -- Data guard: refuse to drop a column that holds non-null data.
+        if @drop_data = 0
+        begin
+            declare @has_data bit = 0;
+            declare @check_sql nvarchar(max) =
+                N'select @h = case when exists (select 1 from ' + @full_table
+                + N' where ' + quotename(@col) + N' is not null) then 1 else 0 end;';
+
+            exec sp_executesql @check_sql, N'@h bit output', @h = @has_data output;
+
+            if @has_data = 1
+                throw 50000, N'drop_column: column contains data; pass "dropData": true to drop it.', 1;
+        end;
+
+        -- Collect incoming + outgoing foreign keys on this column.
+        declare @fks table
+        (
+            [constraint_name] sysname,
+            [child_schema]    sysname,
+            [child_table]     sysname
+        );
+
+        insert into @fks
+        (
+            [constraint_name],
+            [child_schema],
+            [child_table]
+        )
+        select
+            [constraint_name],
+            [child_schema],
+            [child_table]
+        from m.column_foreign_keys(@column_ref, null);
+
+        if exists (select 1 from @fks) and @drop_fk = 0
+            throw 50000, N'drop_column: column participates in foreign keys; pass "dropFk": true to drop them.', 1;
+
+        -- Build the DDL: default, then FKs, then the column.
+        declare @sql nvarchar(max) = N'';
+
+        declare @default_name sysname;
+
+        select @default_name = dc.[name]
+        from sys.default_constraints dc
+        where dc.parent_object_id = @table_id
+            and dc.parent_column_id = @column_id;
+
+        if @default_name is not null
+            set @sql += N'alter table ' + @full_table + N' drop constraint ' + quotename(@default_name) + N';' + char(13) + char(10);
+
+        if @drop_fk = 1 and exists (select 1 from @fks)
+        begin
+            select @sql += N'alter table ' + quotename([child_schema]) + N'.' + quotename([child_table])
+                         + N' drop constraint ' + quotename([constraint_name]) + N';' + char(13) + char(10)
+            from @fks;
+        end;
+
+        set @sql += N'alter table ' + @full_table + N' drop COLUMN ' + quotename(@col) + N';';
+
+        if @dry_run = 1
+        begin
+            if @started_transaction = 1
+                commit transaction;
+
+            select status = N'DRY RUN', detail = @sql;
+            return;
+        end;
+
+        exec sp_executesql @sql;
+
+        if @started_transaction = 1
+            commit transaction;
+
+        select status = N'DROPPED', detail = N'column dropped';
+    end try
+    begin catch
+        if @started_transaction = 1
+        begin
+            if xact_state() <> 0
+                rollback transaction;
+        end
+        else if @savepoint_created = 1 and xact_state() = 1
+        begin
+            rollback transaction drop_column_savepoint;
+        end;
+
+        throw;
+    end catch;
+end;
+go
+
+
+-- ---------------------------------------------
+-- mold/procedures/drop_foreign_key.sql
+-- ---------------------------------------------
+-- =============================================
+-- m.drop_foreign_key
+-- =============================================
+-- Drops foreign key constraints from a JSON specification. Idempotent: a
+-- missing foreign key is a silent no-op.
+--
+-- Input (@spec nvarchar(max)):
+--   {
+--     "name":    "FK_OrderDetails_OrderId",    -- optional
+--     "column":  "sales.OrderDetails.OrderId", -- optional
+--     "dryRun":  false,
+--     "timeout": 10000
+--   }
+--
+--   At least one of "name" / "column" is required.
+--   "column" accepts 'schema.table.column' or, for composite keys,
+--   'schema.table(col1,col2)' (parsed by parse_column_list).
+--
+-- Result: one row (status, detail).
+--   status  'DROPPED' | 'NO CHANGE' | 'DRY RUN'
+--   detail  human summary, or the SQL for a dry run.
+--
+-- Behavior:
+--   - "name" only: drops every FK in the database with that name.
+--   - "column" only: drops every FK whose child or parent side matches those
+--     columns. A column list that is only a subset of a composite FK raises.
+--   - "name" + "column": cross-checks that the FKs named "name" are exactly the
+--     FKs on "column"; a mismatch raises. A missing column is a silent no-op.
+--   - A missing FK (or missing column/table) is a silent 'NO CHANGE'.
+--   - Uses a transaction (no app-lock; alter table takes Sch-M locks).
+--
+-- Depends on:
+--      m.is_empty
+--      m.parse_colum_list
+-- =============================================
+create or alter procedure m.drop_foreign_key
+    @spec nvarchar(max)
+as
+begin
+    set nocount on;
+    set xact_abort off;
+
+    declare
+        @name sysname,
+        @column nvarchar(2000),
+        @dry_run bit = 0,
+        @timeout int = 10000;
+
+    if @spec is null or isjson(@spec) <> 1
+        throw 50000, N'drop_foreign_key: invalid JSON specification.', 1;
+
+    select
+        @name = j.[name],
+        @column = j.[column],
+        @dry_run = isnull(try_cast(json_value(@spec, N'$.dryRun') as bit), 0),
+        @timeout = isnull(try_cast(json_value(@spec, N'$.timeout') as int), 10000)
+    from openjson(@spec)
+    with
+    (
+        [name]   sysname        N'$.name',
+        [column] nvarchar(2000) N'$.column'
+    ) j;
+
+    if (@name is null or m.is_empty(@name) = 1)
+        and (@column is null or m.is_empty(@column) = 1)
+        throw 50000, N'drop_foreign_key: either "name" or "column" is required.', 1;
+
+    declare @exact_fks table
+    (
+        [fk_object_id] int      primary key,
+        [fk_name]      sysname  not null,
+        [child_schema] sysname  not null,
+        [child_table]  sysname  not null
+    );
+
+    declare @named_fks table
+    (
+        [fk_object_id] int      primary key,
+        [fk_name]      sysname  not null,
+        [child_schema] sysname  not null,
+        [child_table]  sysname  not null
+    );
+
+    declare @column_supplied bit = case when @column is null or m.is_empty(@column) = 1 then 0 else 1 end;
+    declare @name_supplied bit = case when @name is null or m.is_empty(@name) = 1 then 0 else 1 end;
+
+    -- -------------------------------------------------------------
+    -- Resolve "column" into exactly-matching foreign keys.
+    -- -------------------------------------------------------------
+    if @column_supplied = 1
+    begin
+        declare @cols table
+        (
+            [object_id] int,
+            [db]        sysname,
+            [schema]    sysname,
+            [table]     sysname,
+            [column]    sysname,
+            [ord]       int
+        );
+
+        insert into @cols
+        (
+            [object_id], [db], [schema], [table], [column], [ord]
+        )
+        select [object_id], [db], [schema], [table], [column], [ord]
+        from m.parse_column_list(@column);
+
+        if not exists (select 1 from @cols)
+            throw 50000, N'drop_foreign_key: invalid "column" reference.', 1;
+
+        declare
+            @table_id int,
+            @table_schema sysname,
+            @table_name sysname,
+            @n int;
+
+        select top (1)
+            @table_id = [object_id],
+            @table_schema = [schema],
+            @table_name = [table]
+        from @cols;
+
+        set @n = (select count(*) from @cols);
+
+        if exists (select 1 from @cols where [db] <> db_name())
+            throw 50000, N'drop_foreign_key: cross-database column references are not supported.', 1;
+
+        if @table_id is null
+        begin
+            select status = N'NO CHANGE', detail = N'foreign key does not exist';
+            return;
+        end;
+
+        if exists
+        (
+            select 1
+            from @cols c
+            where not exists
+            (
+                select 1
+                from sys.columns cc
+                where cc.object_id = @table_id
+                    and cc.name = c.[column]
+            )
+        )
+        begin
+            select status = N'NO CHANGE', detail = N'foreign key does not exist';
+            return;
+        end;
+
+        declare @matched_fks table
+        (
+            [fk_object_id] int,
+            [fk_name]      sysname,
+            [child_schema] sysname,
+            [child_table]  sysname,
+            [column_count] int
+        );
+
+        -- Child side: the requested columns are a prefix of the FK's columns.
+        insert into @matched_fks
+        (
+            [fk_object_id], [fk_name], [child_schema], [child_table], [column_count]
+        )
+        select
+            fk.object_id,
+            fk.name,
+            object_schema_name(fk.parent_object_id),
+            object_name(fk.parent_object_id),
+            (
+                select count(*)
+                from sys.foreign_key_columns ic2
+                where ic2.constraint_object_id = fk.object_id
+            )
+        from sys.foreign_keys fk
+        where fk.parent_object_id = @table_id
+            and not exists
+            (
+                select 1
+                from @cols c
+                where not exists
+                (
+                    select 1
+                    from sys.foreign_key_columns ic
+                        inner join sys.columns cc
+                            on cc.object_id = ic.parent_object_id
+                            and cc.column_id = ic.parent_column_id
+                    where ic.constraint_object_id = fk.object_id
+                        and ic.constraint_column_id = c.ord
+                        and cc.name = c.[column]
+                )
+            );
+
+        -- Parent side: the requested columns are a prefix of the referenced columns.
+        insert into @matched_fks
+        (
+            [fk_object_id], [fk_name], [child_schema], [child_table], [column_count]
+        )
+        select
+            fk.object_id,
+            fk.name,
+            object_schema_name(fk.parent_object_id),
+            object_name(fk.parent_object_id),
+            (
+                select count(*)
+                from sys.foreign_key_columns ic2
+                where ic2.constraint_object_id = fk.object_id
+            )
+        from sys.foreign_keys fk
+        where fk.referenced_object_id = @table_id
+            and not exists
+            (
+                select 1
+                from @cols c
+                where not exists
+                (
+                    select 1
+                    from sys.foreign_key_columns ic
+                        inner join sys.columns pc
+                            on pc.object_id = ic.referenced_object_id
+                            and pc.column_id = ic.referenced_column_id
+                    where ic.constraint_object_id = fk.object_id
+                        and ic.constraint_column_id = c.ord
+                        and pc.name = c.[column]
+                )
+            );
+
+        -- A partial match means the user named a subset of a composite FK.
+        if exists (select 1 from @matched_fks where [column_count] > @n)
+            throw 50000, N'drop_foreign_key: cannot drop a composite foreign key by a subset of its columns.', 1;
+
+        insert into @exact_fks
+        (
+            [fk_object_id], [fk_name], [child_schema], [child_table]
+        )
+        select distinct [fk_object_id], [fk_name], [child_schema], [child_table]
+        from @matched_fks
+        where [column_count] = @n;
+    end;
+
+    -- -------------------------------------------------------------
+    -- Resolve "name" into foreign keys (across all schemas).
+    -- -------------------------------------------------------------
+    if @name_supplied = 1
+    begin
+        insert into @named_fks
+        (
+            [fk_object_id], [fk_name], [child_schema], [child_table]
+        )
+        select
+            fk.object_id,
+            fk.name,
+            object_schema_name(fk.parent_object_id),
+            object_name(fk.parent_object_id)
+        from sys.foreign_keys fk
+        where fk.name = @name;
+    end;
+
+    -- -------------------------------------------------------------
+    -- Determine the foreign keys to drop.
+    -- -------------------------------------------------------------
+    declare @drop_fks table
+    (
+        [fk_object_id] int      primary key,
+        [fk_name]      sysname  not null,
+        [child_schema] sysname  not null,
+        [child_table]  sysname  not null
+    );
+
+    if @name_supplied = 1 and @column_supplied = 0
+    begin
+        insert into @drop_fks select * from @named_fks;
+    end
+    else if @name_supplied = 0 and @column_supplied = 1
+    begin
+        insert into @drop_fks select * from @exact_fks;
+    end
+    else
+    begin
+        -- Cross-check: the FKs named "name" must be exactly the FKs on "column".
+        if exists
+        (
+            (select [fk_object_id] from @named_fks except select [fk_object_id] from @exact_fks)
+            union all
+            (select [fk_object_id] from @exact_fks except select [fk_object_id] from @named_fks)
+        )
+            throw 50000, N'drop_foreign_key: the "name" and "column" do not correspond to the same foreign key.', 1;
+
+        insert into @drop_fks select * from @named_fks;
+    end;
+
+    if not exists (select 1 from @drop_fks)
+    begin
+        select status = N'NO CHANGE', detail = N'foreign key does not exist';
+        return;
+    end;
+
+    -- -------------------------------------------------------------
+    -- Build and run the DDL.
+    -- -------------------------------------------------------------
+    declare @sql nvarchar(max) = N'';
+
+    select @sql += N'alter table ' + quotename([child_schema]) + N'.' + quotename([child_table])
+                 + N' drop constraint ' + quotename([fk_name]) + N';' + char(13) + char(10)
+    from @drop_fks;
+
+    declare @started_transaction bit = 0;
+
+    begin try
+        if @@trancount = 0
+        begin
+            begin transaction;
+            set @started_transaction = 1;
+        end;
+
+        if @dry_run = 1
+        begin
+            if @started_transaction = 1
+                commit transaction;
+
+            select status = N'DRY RUN', detail = @sql;
+            return;
+        end;
+
+        exec sp_executesql @sql;
+
+        if @started_transaction = 1
+            commit transaction;
+
+        select status = N'DROPPED', detail = N'foreign key dropped';
+    end try
+    begin catch
+        if @started_transaction = 1
+        begin
+            if xact_state() <> 0
+                rollback transaction;
+        end;
+
+        throw;
+    end catch;
+end;
+go
+
+
+-- ---------------------------------------------
+-- mold/procedures/drop_table.sql
+-- ---------------------------------------------
+-- =============================================
+-- m.drop_table
+-- =============================================
+-- Drops a table (and, as needed, its incoming foreign keys) from a JSON
+-- specification. Idempotent: a missing table is a silent no-op.
+--
+-- Input (@spec nvarchar(max)):
+--   {
+--     "name":                    "sales.Products", -- required, table reference
+--     "dropFk":                  true,             -- optional, default true
+--     "dropData":                false,            -- optional, default false
+--     "allowLogicalDependencies": false,           -- optional, default false
+--     "dryRun":                  false,            -- optional
+--     "timeout":                 10000             -- optional
+--   }
+--
+--   "name" accepts 'Table', 'Schema.Table', or 'Db.Schema.Table'.
+--
+-- Result: one row (status, detail).
+--   status  'DROPPED' | 'NO CHANGE' | 'DRY RUN'
+--   detail  human summary, or the SQL for a dry run.
+--
+-- Behavior:
+--   - A missing table is a silent no-op ('NO CHANGE').
+--   - Cross-database references are not supported.
+--   - Incoming foreign keys are dropped first only when "dropFk" is true;
+--     otherwise the call is refused. Outgoing foreign keys disappear with
+--     the table and are not dropped separately.
+--   - A nonempty table is dropped only when "dropData" is true.
+--   - Schema-bound dependencies and security policies always prevent the drop.
+--   - Logical dependencies (for example, non-schema-bound views and modules)
+--     prevent the drop unless "allowLogicalDependencies" is true.
+--   - Owns a transaction and an application lock on the table.
+--
+-- Depends on:
+--      m.is_empty
+--      m.parse_table_name
+--      m.table_dependencies
+-- =============================================
+create or alter procedure m.drop_table
+    @spec nvarchar(max)
+as
+begin
+    set nocount on;
+    set xact_abort off;
+
+    declare
+        @table_ref nvarchar(1035),
+        @drop_fk bit = 1,
+        @drop_data bit = 0,
+        @allow_logical_dependencies bit = 0,
+        @dry_run bit = 0,
+        @timeout int = 10000;
+
+    if @spec is null or isjson(@spec) <> 1
+        throw 50000, N'drop_table: invalid JSON specification.', 1;
+
+    select
+        @table_ref = j.[name],
+        @drop_fk = isnull(try_cast(json_value(@spec, N'$.dropFk') as bit), 1),
+        @drop_data = isnull(try_cast(json_value(@spec, N'$.dropData') as bit), 0),
+        @allow_logical_dependencies = isnull(try_cast(json_value(@spec, N'$.allowLogicalDependencies') as bit), 0),
+        @dry_run = isnull(try_cast(json_value(@spec, N'$.dryRun') as bit), 0),
+        @timeout = isnull(try_cast(json_value(@spec, N'$.timeout') as int), 10000)
+    from openjson(@spec)
+    with
+    (
+        [name] nvarchar(1035) N'$.name'
+    ) j;
+
+    if @table_ref is null or m.is_empty(@table_ref) = 1
+        throw 50000, N'drop_table: "name" is required.', 1;
+
+    declare
+        @db sysname,
+        @schema sysname,
+        @table sysname,
+        @table_id int;
+
+    select
+        @table_id = p.[object_id],
+        @db = p.[db],
+        @schema = p.[schema],
+        @table = p.[table]
+    from m.parse_table_name(@table_ref) p;
+
+    if @schema is null or @table is null
+        throw 50000, N'drop_table: invalid table reference.', 1;
+
+    if @db <> db_name()
+        throw 50000, N'drop_table: cross-database table references are not supported.', 1;
+
+    if @table_id is null
+    begin
+        select status = N'NO CHANGE', detail = N'table does not exist';
+        return;
+    end;
+
+    declare
+        @full_table nvarchar(1000) = quotename(@schema) + N'.' + quotename(@table),
+        @lock_resource nvarchar(255) =
+            N'drop_table:' + quotename(@db) + N'.' + quotename(@schema) + N'.' + quotename(@table),
+        @lock_rc int,
+        @started_transaction bit = 0,
+        @savepoint_created bit = 0;
+
+    begin try
+        if @@trancount = 0
+        begin
+            begin transaction;
+            set @started_transaction = 1;
+        end
+        else
+        begin
+            if xact_state() <> 1
+                throw 50020, N'drop_table: the caller transaction is not committable.', 1;
+
+            save transaction drop_table_savepoint;
+            set @savepoint_created = 1;
+        end;
+
+        exec @lock_rc = sp_getapplock
+            @Resource    = @lock_resource,
+            @LockMode    = N'Exclusive',
+            @LockOwner   = N'Transaction',
+            @LockTimeout = @timeout;
+
+        if @lock_rc < 0
+            throw 50003, N'drop_table: could not acquire lock within timeout.', 1;
+
+        -- The table may have been dropped while this call was waiting for the lock.
+        if not exists (select 1 from sys.tables where object_id = @table_id)
+        begin
+            if @started_transaction = 1
+                commit transaction;
+
+            select status = N'NO CHANGE', detail = N'table does not exist';
+            return;
+        end;
+
+        -- Inspect catalog-discoverable dependencies.
+        declare @deps table
+        (
+            dependency      nvarchar(1000),
+            type            nvarchar(64),
+            dependency_type nvarchar(10),
+            direction       nvarchar(16),
+            is_schema_bound bit
+        );
+
+        insert into @deps
+        (
+            dependency,
+            type,
+            dependency_type,
+            direction,
+            is_schema_bound
+        )
+        select
+            dependency,
+            type,
+            dependency_type,
+            direction,
+            is_schema_bound
+        from m.table_dependencies(@full_table, null);
+
+        -- Security policies can affect access to the table and may be shared
+        -- or independently managed. Never remove them implicitly.
+        if exists (select 1 from @deps where type = N'security policy')
+            throw 50000, N'drop_table: the table has a security policy; remove or alter the policy explicitly before dropping the table.', 1;
+
+        -- Schema-bound references prevent drop table regardless of the
+        -- allowLogicalDependencies option.
+        if exists
+        (
+            select 1
+            from @deps
+            where is_schema_bound = 1
+                and type in (N'view', N'module')
+        )
+            throw 50000, N'drop_table: the table has schema-bound dependencies; remove them explicitly before dropping the table.', 1;
+
+        -- Non-schema-bound references may become invalid after the drop.
+        if @allow_logical_dependencies = 0
+            and exists (select 1 from @deps where dependency_type = N'logical')
+            throw 50000, N'drop_table: the table has logical dependencies; pass "allowLogicalDependencies": true to proceed.', 1;
+
+        -- Refuse to discard rows unless explicitly allowed.
+        if @drop_data = 0
+        begin
+            declare @has_data bit = 0;
+            declare @check_sql nvarchar(max) =
+                N'select @h = case when exists (select 1 from ' + @full_table
+                + N') then 1 else 0 end;';
+
+            exec sp_executesql @check_sql, N'@h bit output', @h = @has_data output;
+
+            if @has_data = 1
+                throw 50000, N'drop_table: table contains data; pass "dropData": true to drop it.', 1;
+        end;
+
+        -- Only incoming foreign keys must be removed explicitly. Outgoing
+        -- foreign keys are owned by this table and disappear with it.
+        declare @fks table
+        (
+            constraint_name sysname not null,
+            child_schema    sysname not null,
+            child_table     sysname not null
+        );
+
+        insert into @fks
+        (
+            constraint_name,
+            child_schema,
+            child_table
+        )
+        select
+            fk.name,
+            object_schema_name(fk.parent_object_id),
+            object_name(fk.parent_object_id)
+        from sys.foreign_keys fk
+        where fk.referenced_object_id = @table_id
+            and fk.parent_object_id <> @table_id;
+
+        -- Self-referencing FKs are also removed before dropping the table.
+        insert into @fks
+        (
+            constraint_name,
+            child_schema,
+            child_table
+        )
+        select
+            fk.name,
+            object_schema_name(fk.parent_object_id),
+            object_name(fk.parent_object_id)
+        from sys.foreign_keys fk
+        where fk.referenced_object_id = @table_id
+            and fk.parent_object_id = @table_id;
+
+        if exists (select 1 from @fks) and @drop_fk = 0
+            throw 50000, N'drop_table: other tables have foreign keys referencing this table; pass "dropFk": true to drop them.', 1;
+
+        -- Build the DDL: incoming/self-referencing FKs, then the table.
+        declare @sql nvarchar(max) = N'';
+
+        if @drop_fk = 1
+        begin
+            select @sql +=
+                N'alter table ' + quotename(child_schema) + N'.' + quotename(child_table)
+                + N' drop constraint ' + quotename(constraint_name) + N';'
+                + char(13) + char(10)
+            from @fks;
+        end;
+
+        set @sql += N'drop table ' + @full_table + N';';
+
+        if @dry_run = 1
+        begin
+            if @started_transaction = 1
+                commit transaction;
+
+            select status = N'DRY RUN', detail = @sql;
+            return;
+        end;
+
+        exec sp_executesql @sql;
+
+        if @started_transaction = 1
+            commit transaction;
+
+        select status = N'DROPPED', detail = N'table dropped';
+    end try
+    begin catch
+        if @started_transaction = 1
+        begin
+            if xact_state() <> 0
+                rollback transaction;
+        end
+        else if @savepoint_created = 1 and xact_state() = 1
+        begin
+            rollback transaction drop_table_savepoint;
+        end;
+
+        throw;
+    end catch;
+end;
+go
+
+
+-- ---------------------------------------------
+-- mold/procedures/create_table/_create_table_parse_spec.sql
+-- ---------------------------------------------
+
+-- Depends on: nothing
+create or alter procedure m._create_table_parse_spec
+    @spec nvarchar(max)
+as
+begin
+    set nocount on;
+
+    declare
+        @first_char             nchar(1),
+        @position               int = 1,
+        @table_name             nvarchar(max),
+        @columns_json           nvarchar(max),
+        @primary_key_json       nvarchar(max),
+        @primary_key_type       int,
+        @filegroups_json        nvarchar(max),
+        @dry_run_value          nvarchar(max),
+        @timeout_value          nvarchar(max),
+        @dry_run_type           int,
+        @timeout_type           int,
+        @dry_run                bit = 0,
+        @timeout                int = -1,
+        @primary_key_supplied   bit = 0,
+        @filegroups_supplied    bit = 0;
+
+    declare @properties table
+    (
+        [key]   nvarchar(4000) collate Latin1_General_100_BIN2 not null,
+        [value] nvarchar(max) null,
+        [type]  int not null
+    );
+
+    if @spec is null or isjson(@spec) <> 1
+        throw 50000, N'Invalid JSON specification.', 1;
+
+    -- Require a JSON object, not an array or scalar.
+    while @position <= len(@spec)
+    begin
+        set @first_char = substring(@spec, @position, 1);
+
+        if @first_char not in (N' ', nchar(9), nchar(10), nchar(13))
+            break;
+
+        set @position += 1;
+    end;
+
+    if substring(@spec, @position, 1) <> N'{'
+        throw 50000, N'The specification must be a JSON object.', 1;
+
+    insert into @properties
+    (
+        [key],
+        [value],
+        [type]
+    )
+    select
+        [key],
+        [value],
+        [type]
+    from openjson(@spec);
+
+    if exists
+    (
+        select [key]
+        from @properties
+        group by [key]
+        having count(*) > 1
+    )
+        throw 50000, N'Duplicate JSON properties are not allowed.', 1;
+
+    if exists
+    (
+        select 1
+        from @properties
+        where [key] not in
+        (
+            N'name',
+            N'columns',
+            N'primaryKey',
+            N'filegroups',
+            N'dryRun',
+            N'timeout'
+        )
+    )
+        throw 50000, N'Unknown property in table specification.', 1;
+
+    -- name
+    if not exists
+    (
+        select 1
+        from @properties
+        where [key] = N'name'
+          and [type] = 1
+    )
+        throw 50000, N'The table name is required and must be a string.', 1;
+
+    select @table_name = [value]
+    from @properties
+    where [key] = N'name';
+
+    if nullif(ltrim(rtrim(@table_name)), N'') is null
+        throw 50000, N'The table name cannot be empty.', 1;
+
+    -- columns
+    if not exists
+    (
+        select 1
+        from @properties
+        where [key] = N'columns'
+          and [type] = 4
+    )
+        throw 50000, N'The columns property is required and must be an array.', 1;
+
+    select @columns_json = [value]
+    from @properties
+    where [key] = N'columns';
+
+    if not exists (select 1 from openjson(@columns_json))
+        throw 50000, N'The columns array cannot be empty.', 1;
+
+    -- primaryKey
+    if exists
+    (
+        select 1
+        from @properties
+        where [key] = N'primaryKey'
+    )
+    begin
+        set @primary_key_supplied = 1;
+
+        select
+            @primary_key_json = [value],
+            @primary_key_type = [type]
+        from @properties
+        where [key] = N'primaryKey';
+
+        if @primary_key_type not in (1, 4, 5)
+            throw 50000, N'primaryKey must be a string, an array, or an object.', 1;
+    end;
+
+    -- filegroups
+    if exists
+    (
+        select 1
+        from @properties
+        where [key] = N'filegroups'
+    )
+    begin
+        set @filegroups_supplied = 1;
+
+        select @filegroups_json = [value]
+        from @properties
+        where [key] = N'filegroups'
+          and [type] = 5;
+
+        if @filegroups_json is null
+            throw 50000, N'filegroups must be an object.', 1;
+    end;
+
+    -- dryRun
+    if exists
+    (
+        select 1
+        from @properties
+        where [key] = N'dryRun'
+    )
+    begin
+        select
+            @dry_run_value = [value],
+            @dry_run_type = [type]
+        from @properties
+        where [key] = N'dryRun';
+
+        if @dry_run_type <> 3
+            throw 50000, N'dryRun must be a boolean.', 1;
+
+        set @dry_run =
+            case @dry_run_value
+                when N'true'  then 1
+                else 0
+            end;
+    end;
+
+    -- timeout
+    if exists
+    (
+        select 1
+        from @properties
+        where [key] = N'timeout'
+    )
+    begin
+        select
+            @timeout_value = [value],
+            @timeout_type = [type]
+        from @properties
+        where [key] = N'timeout';
+
+        if @timeout_type <> 2
+           or try_convert(int, @timeout_value) is null
+            throw 50000, N'timeout must be an integer.', 1;
+
+        set @timeout = convert(int, @timeout_value);
+
+        if @timeout < -1
+            throw 50000, N'timeout cannot be less than -1.', 1;
+    end;
+
+    if object_id(N'tempdb..#create_table_spec') is null
+        throw 50000, N'Required staging table #create_table_spec does not exist.', 1;
+
+    if exists (select 1 from #create_table_spec)
+        throw 50000, N'Staging table #create_table_spec must be empty.', 1;
+
+    insert into #create_table_spec
+    (
+        [table_name],
+        [columns_json],
+        [primary_key_json],
+        [primary_key_type],
+        [filegroups_json],
+        [dry_run],
+        [timeout],
+        [primary_key_supplied],
+        [filegroups_supplied]
+    )
+    values
+    (
+        @table_name,
+        @columns_json,
+        @primary_key_json,
+        @primary_key_type,
+        @filegroups_json,
+        @dry_run,
+        @timeout,
+        @primary_key_supplied,
+        @filegroups_supplied
+    );
+end;
+go
+
+
+-- ---------------------------------------------
+-- mold/procedures/create_table/_create_table_validate_columns.sql
+-- ---------------------------------------------
+
+--
+-- Depends on:
+--      m.parse_type
+create or alter procedure m._create_table_validate_columns
+as
+begin
+    set nocount on;
+
+    declare
+        @columns_json nvarchar(max),
+        @error_message nvarchar(2048);
+
+    if object_id(N'tempdb..#create_table_spec') is null
+        throw 50000, N'_create_table_validate_columns: #create_table_spec does not exist.', 1;
+
+    if object_id(N'tempdb..#create_table_columns') is null
+        throw 50000, N'_create_table_validate_columns: #create_table_columns does not exist.', 1;
+
+    if (select count(*) from #create_table_spec) <> 1
+        throw 50000, N'_create_table_validate_columns: #create_table_spec must contain exactly one row.', 1;
+
+    if exists (select 1 from #create_table_columns)
+        throw 50000, N'_create_table_validate_columns: #create_table_columns must be empty.', 1;
+
+    select @columns_json = [columns_json]
+    from #create_table_spec;
+
+    if @columns_json is null or isjson(@columns_json) <> 1
+        throw 50000, N'_create_table_validate_columns: invalid columns JSON.', 1;
+
+    create table #create_table_column_items
+    (
+        [ordinal]       int            not null,
+        [spec_json]     nvarchar(max)  not null,
+        [json_type]     int            not null
+    );
+
+    insert into #create_table_column_items
+    (
+        [ordinal],
+        [spec_json],
+        [json_type]
+    )
+    select
+        convert(int, [key]) + 1,
+        [value],
+        [type]
+    from openjson(@columns_json);
+
+    if not exists (select 1 from #create_table_column_items)
+        throw 50000, N'_create_table_validate_columns: columns must not be empty.', 1;
+
+    if exists
+    (
+        select 1
+        from #create_table_column_items
+        where [json_type] <> 5
+    )
+        throw 50000, N'_create_table_validate_columns: every column definition must be a JSON object.', 1;
+
+    create table #create_table_column_properties
+    (
+        [ordinal]       int             not null,
+        [property_name] nvarchar(4000)  not null,
+        [property_value] nvarchar(max) null,
+        [json_type]     int             not null
+    );
+
+    insert into #create_table_column_properties
+    (
+        [ordinal],
+        [property_name],
+        [property_value],
+        [json_type]
+    )
+    select
+        i.[ordinal],
+        p.[key],
+        p.[value],
+        p.[type]
+    from #create_table_column_items i
+        cross apply openjson(i.[spec_json]) p;
+
+    -- Reject duplicate properties.
+    if exists
+    (
+        select 1
+        from #create_table_column_properties
+        group by
+            [ordinal],
+            [property_name] collate Latin1_General_100_BIN2
+        having count(*) > 1
+    )
+        throw 50000, N'_create_table_validate_columns: duplicate column property.', 1;
+
+    -- Reject unknown properties.
+    if exists
+    (
+        select 1
+        from #create_table_column_properties
+        where [property_name] collate Latin1_General_100_BIN2 not in
+        (
+            N'name',
+            N'type',
+            N'nullable',
+            N'sparse',
+            N'identity',
+            N'default',
+            N'default_name',
+            N'computed'
+        )
+    )
+        throw 50000, N'_create_table_validate_columns: unknown column property.', 1;
+
+    create table #create_table_column_work
+    (
+        [ordinal]              int             not null,
+        [spec_json]            nvarchar(max)   not null,
+        [name]                 nvarchar(max)   null,
+        [name_type]            int             null,
+        [type_declaration]     nvarchar(max)   null,
+        [type_type]            int             null,
+        [nullable_value]       nvarchar(max)   null,
+        [nullable_type]        int             null,
+        [sparse_value]         nvarchar(max)   null,
+        [sparse_type]          int             null,
+        [identity_json]        nvarchar(max)   null,
+        [identity_type]        int             null,
+        [default_expression]   nvarchar(max)   null,
+        [default_type]         int             null,
+        [default_name]         nvarchar(max)   null,
+        [default_name_type]    int             null,
+        [computed_json]        nvarchar(max)   null,
+        [computed_type]        int             null
+    );
+
+    insert into #create_table_column_work
+    (
+        [ordinal],
+        [spec_json],
+        [name],
+        [name_type],
+        [type_declaration],
+        [type_type],
+        [nullable_value],
+        [nullable_type],
+        [sparse_value],
+        [sparse_type],
+        [identity_json],
+        [identity_type],
+        [default_expression],
+        [default_type],
+        [default_name],
+        [default_name_type],
+        [computed_json],
+        [computed_type]
+    )
+    select
+        i.[ordinal],
+        i.[spec_json],
+        max(case when p.[property_name] = N'name' then p.[property_value] end),
+        max(case when p.[property_name] = N'name' then p.[json_type] end),
+        max(case when p.[property_name] = N'type' then p.[property_value] end),
+        max(case when p.[property_name] = N'type' then p.[json_type] end),
+        max(case when p.[property_name] = N'nullable' then p.[property_value] end),
+        max(case when p.[property_name] = N'nullable' then p.[json_type] end),
+        max(case when p.[property_name] = N'sparse' then p.[property_value] end),
+        max(case when p.[property_name] = N'sparse' then p.[json_type] end),
+        max(case when p.[property_name] = N'identity' then p.[property_value] end),
+        max(case when p.[property_name] = N'identity' then p.[json_type] end),
+        max(case when p.[property_name] = N'default' then p.[property_value] end),
+        max(case when p.[property_name] = N'default' then p.[json_type] end),
+        max(case when p.[property_name] = N'default_name' then p.[property_value] end),
+        max(case when p.[property_name] = N'default_name' then p.[json_type] end),
+        max(case when p.[property_name] = N'computed' then p.[property_value] end),
+        max(case when p.[property_name] = N'computed' then p.[json_type] end)
+    from #create_table_column_items i
+        left join #create_table_column_properties p
+            on p.[ordinal] = i.[ordinal]
+    group by
+        i.[ordinal],
+        i.[spec_json];
+
+    -- Validate the required column name.
+    if exists
+    (
+        select 1
+        from #create_table_column_work
+        where [name_type] is null
+            or [name_type] <> 1
+            or nullif(ltrim(rtrim([name])), N'') is null
+            or datalength([name]) > 256
+    )
+        throw 50000, N'_create_table_validate_columns: every column requires a valid name of at most 128 characters.', 1;
+
+    -- Reject duplicate column names.
+    if exists
+    (
+        select 1
+        from #create_table_column_work
+        group by [name]
+        having count(*) > 1
+    )
+        throw 50000, N'_create_table_validate_columns: duplicate column names.', 1;
+
+    -- Validate the JSON types of nullable and sparse.
+    if exists
+    (
+        select 1
+        from #create_table_column_work
+        where
+            [computed_type] is null
+            and
+            (
+                ([nullable_type] is not null and
+                    ([nullable_type] <> 3 or [nullable_value] not in (N'true', N'false')))
+                or
+                ([sparse_type] is not null and
+                    ([sparse_type] <> 3 or [sparse_value] not in (N'true', N'false')))
+            )
+    )
+        throw 50000, N'_create_table_validate_columns: nullable and sparse must be JSON booleans.', 1;
+
+    -- Validate the JSON type of identity.
+    if exists
+    (
+        select 1
+        from #create_table_column_work
+        where [identity_type] is not null
+            and [identity_type] <> 5
+    )
+        throw 50000, N'_create_table_validate_columns: identity must be a JSON object.', 1;
+
+    -- Validate default and default_name.
+    if exists
+    (
+        select 1
+        from #create_table_column_work
+        where
+            ([default_type] is not null and [default_type] <> 1)
+            or
+            ([default_name_type] is not null and [default_name_type] <> 1)
+    )
+        throw 50000, N'_create_table_validate_columns: default and default_name must be strings.', 1;
+
+    -- Validate computed object type.
+    if exists
+    (
+        select 1
+        from #create_table_column_work
+        where [computed_type] is not null
+            and [computed_type] <> 5
+    )
+        throw 50000, N'_create_table_validate_columns: computed must be a JSON object.', 1;
+
+    -- Computed-column properties.
+    create table #create_table_computed_properties
+    (
+        [ordinal]          int             not null,
+        [property_name]    nvarchar(4000)  not null,
+        [property_value]   nvarchar(max)   null,
+        [json_type]        int             not null
+    );
+
+    insert into #create_table_computed_properties
+    (
+        [ordinal],
+        [property_name],
+        [property_value],
+        [json_type]
+    )
+    select
+        w.[ordinal],
+        p.[key],
+        p.[value],
+        p.[type]
+    from #create_table_column_work w
+        cross apply openjson(w.[computed_json]) p
+    where w.[computed_type] = 5;
+
+    if exists
+    (
+        select 1
+        from #create_table_computed_properties
+        group by
+            [ordinal],
+            [property_name] collate Latin1_General_100_BIN2
+        having count(*) > 1
+    )
+        throw 50000, N'_create_table_validate_columns: duplicate computed property.', 1;
+
+    if exists
+    (
+        select 1
+        from #create_table_computed_properties
+        where [property_name] collate Latin1_General_100_BIN2 not in
+        (
+            N'expression',
+            N'persisted'
+        )
+    )
+        throw 50000, N'_create_table_validate_columns: unknown computed property.', 1;
+
+    create table #create_table_computed_work
+    (
+        [ordinal]          int             not null,
+        [expression]       nvarchar(max)   null,
+        [expression_type]  int             null,
+        [persisted]        nvarchar(max)   null,
+        [persisted_type]   int             null
+    );
+
+    insert into #create_table_computed_work
+    (
+        [ordinal],
+        [expression],
+        [expression_type],
+        [persisted],
+        [persisted_type]
+    )
+    select
+        w.[ordinal],
+        max(case when p.[property_name] = N'expression' then p.[property_value] end),
+        max(case when p.[property_name] = N'expression' then p.[json_type] end),
+        max(case when p.[property_name] = N'persisted' then p.[property_value] end),
+        max(case when p.[property_name] = N'persisted' then p.[json_type] end)
+    from #create_table_column_work w
+        left join #create_table_computed_properties p
+            on p.[ordinal] = w.[ordinal]
+    where w.[computed_type] = 5
+    group by w.[ordinal];
+
+    if exists
+    (
+        select 1
+        from #create_table_computed_work
+        where [expression_type] is null
+            or [expression_type] <> 1
+            or nullif(ltrim(rtrim([expression])), N'') is null
+    )
+        throw 50000, N'_create_table_validate_columns: computed.expression is required and must be a nonempty string.', 1;
+
+    if exists
+    (
+        select 1
+        from #create_table_computed_work
+        where [persisted_type] is not null
+            and ([persisted_type] <> 3 or [persisted] not in (N'true', N'false'))
+    )
+        throw 50000, N'_create_table_validate_columns: computed.persisted must be a JSON boolean.', 1;
+
+    -- Ordinary columns require a type declaration.
+    if exists
+    (
+        select 1
+        from #create_table_column_work
+        where [computed_type] is null
+            and
+            (
+                [type_type] is null
+                or [type_type] <> 1
+                or nullif(ltrim(rtrim([type_declaration])), N'') is null
+                or datalength([type_declaration]) > 8000
+            )
+    )
+        throw 50000, N'_create_table_validate_columns: type is required and must be a nonempty string of at most 4000 characters.', 1;
+
+    -- Parse ordinary column types.
+    create table #create_table_parsed_types
+    (
+        [ordinal]              int             not null,
+        [type_metadata_json]   nvarchar(max)   not null,
+        [is_nullable]          bit             not null,
+        [is_valid]             bit             not null,
+        [validation_error]     nvarchar(4000)  null
+    );
+
+    insert into #create_table_parsed_types
+    (
+        [ordinal],
+        [type_metadata_json],
+        [is_nullable],
+        [is_valid],
+        [validation_error]
+    )
+    select
+        w.[ordinal],
+        parsed.[metadata],
+        case json_value(parsed.[metadata], N'$.is_nullable')
+            when N'1' then 1
+            else 0
+        end,
+        case json_value(parsed.[metadata], N'$.is_valid')
+            when N'1' then 1
+            else 0
+        end,
+        json_value(parsed.[metadata], N'$.validation_error')
+    from #create_table_column_work w
+        cross apply
+        (
+            select
+            (
+                select pt.*
+                from m.parse_type(w.[type_declaration]) pt
+                for json path, without_array_wrapper
+            ) [metadata]
+        ) parsed
+    where w.[computed_type] is null;
+
+    if exists
+    (
+        select 1
+        from #create_table_parsed_types
+        where [is_valid] = 0
+    )
+    begin
+        select top (1) @error_message = [validation_error]
+        from #create_table_parsed_types
+        where [is_valid] = 0
+        order by [ordinal];
+
+        throw 50002, @error_message, 1;
+    end;
+
+    -- A nullable type suffix conflicts with explicit nullable:false.
+    if exists
+    (
+        select 1
+        from #create_table_column_work w
+            inner join #create_table_parsed_types p
+                on p.[ordinal] = w.[ordinal]
+        where p.[is_nullable] = 1
+            and w.[nullable_type] = 3
+            and w.[nullable_value] = N'false'
+    )
+        throw 50002, N'create_column: nullabality conflict. column is set explicitly not nullable, but its "type" says it is nullable.', 1;
+
+    -- Populate normalized staging table.
+    insert into #create_table_columns
+    (
+        [ordinal],
+        [name],
+        [type_declaration],
+        [type_metadata_json],
+        [is_nullable],
+        [is_sparse],
+        [identity_json],
+        [default_expression],
+        [default_name],
+        [is_computed],
+        [computed_expression],
+        [computed_persisted],
+        [column_spec_json]
+    )
+    select
+        w.[ordinal],
+        convert(sysname, w.[name]),
+        case when w.[computed_type] is null then convert(nvarchar(4000), w.[type_declaration]) end,
+        p.[type_metadata_json],
+        case
+            when w.[computed_type] = 5 then null
+            when p.[is_nullable] = 1 then 1
+            when w.[nullable_type] = 3 and w.[nullable_value] = N'true' then 1
+            else 0
+        end,
+        case when w.[computed_type] = 5 then 0
+            when w.[sparse_type] = 3 and w.[sparse_value] = N'true' then 1
+            else 0
+        end,
+        case when w.[computed_type] = 5 then null else w.[identity_json] end,
+        case when w.[computed_type] = 5 then null else w.[default_expression] end,
+        case when w.[computed_type] = 5 then null else convert(sysname, w.[default_name]) end,
+        case when w.[computed_type] = 5 then 1 else 0 end,
+        cw.[expression],
+        case
+            when w.[computed_type] = 5
+                then case when cw.[persisted] = N'true' then 1 else 0 end
+        end,
+        w.[spec_json]
+    from #create_table_column_work w
+        left join #create_table_parsed_types p
+            on p.[ordinal] = w.[ordinal]
+        left join #create_table_computed_work cw
+            on cw.[ordinal] = w.[ordinal];
+end;
+go
+
+
+-- ---------------------------------------------
+-- mold/procedures/create_table/_create_table_validate_primary_key.sql
+-- ---------------------------------------------
+-- Depends on: nothing
+create or alter procedure m._create_table_validate_primary_key
+as
+begin
+    set nocount on;
+
+    declare
+        @primary_key_json nvarchar(max),
+        @primary_key_type int,
+        @primary_key_supplied bit,
+        @columns_json nvarchar(max),
+        @error_message nvarchar(2048),
+        @is_defined bit = 0,
+        @name sysname,
+        @name_supplied bit = 0,
+        @clustered bit = 1,
+        @clustered_supplied bit = 0,
+        @filegroup sysname,
+        @filegroup_supplied bit = 0,
+        @pad_index bit = 0,
+        @pad_index_supplied bit = 0,
+        @ignore_dup_key bit = 0,
+        @ignore_dup_key_supplied bit = 0,
+        @allow_row_locks bit = 1,
+        @allow_row_locks_supplied bit = 0,
+        @allow_page_locks bit = 1,
+        @allow_page_locks_supplied bit = 0,
+        @optimize_for_sequential_key bit = 0,
+        @optimize_for_sequential_key_supplied bit = 0,
+        @statistics_norecompute bit = 0,
+        @statistics_norecompute_supplied bit = 0;
+
+    if object_id(N'tempdb..#create_table_spec') is null
+        throw 50000, N'_create_table_validate_primary_key: #create_table_spec does not exist.', 1;
+
+    if object_id(N'tempdb..#create_table_columns') is null
+        throw 50000, N'_create_table_validate_primary_key: #create_table_columns does not exist.', 1;
+
+    if object_id(N'tempdb..#create_table_primary_key') is null
+        throw 50000, N'_create_table_validate_primary_key: #create_table_primary_key does not exist.', 1;
+
+    if object_id(N'tempdb..#create_table_primary_key_columns') is null
+        throw 50000, N'_create_table_validate_primary_key: #create_table_primary_key_columns does not exist.', 1;
+
+    if (select count(*) from #create_table_spec) <> 1
+        throw 50000, N'_create_table_validate_primary_key: #create_table_spec must contain exactly one row.', 1;
+
+    if exists (select 1 from #create_table_primary_key)
+        throw 50000, N'_create_table_validate_primary_key: #create_table_primary_key must be empty.', 1;
+
+    if exists (select 1 from #create_table_primary_key_columns)
+        throw 50000, N'_create_table_validate_primary_key: #create_table_primary_key_columns must be empty.', 1;
+
+    select
+        @primary_key_json = [primary_key_json],
+        @primary_key_type = [primary_key_type],
+        @primary_key_supplied = [primary_key_supplied]
+    from #create_table_spec;
+
+    create table #create_table_primary_key_items
+    (
+        [ordinal]       int            not null,
+        [name]          nvarchar(max)  null,
+        [json_type]     int            not null
+    );
+
+    create table #create_table_primary_key_properties
+    (
+        [property_name]     nvarchar(4000)  not null,
+        [property_value]   nvarchar(max)   null,
+        [json_type]        int             not null
+    );
+
+    create table #create_table_primary_key_options
+    (
+        [property_name]     nvarchar(4000)  not null,
+        [property_value]   nvarchar(max)   null,
+        [json_type]        int             not null
+    );
+
+    if @primary_key_supplied = 1
+    begin
+        set @is_defined = 1;
+
+        if @primary_key_json is null or @primary_key_type is null or @primary_key_type not in (1, 4, 5)
+            throw 50000, N'_create_table_validate_primary_key: primaryKey must be a string, an array, or an object.', 1;
+
+        if @primary_key_type = 1
+        begin
+            insert into #create_table_primary_key_items
+            (
+                [ordinal],
+                [name],
+                [json_type]
+            )
+            values
+            (
+                1,
+                @primary_key_json,
+                1
+            );
+        end;
+        else if @primary_key_type = 4
+        begin
+            insert into #create_table_primary_key_items
+            (
+                [ordinal],
+                [name],
+                [json_type]
+            )
+            select
+                convert(int, [key]) + 1,
+                [value],
+                [type]
+            from openjson(@primary_key_json);
+        end;
+        else
+        begin
+            insert into #create_table_primary_key_properties
+            (
+                [property_name],
+                [property_value],
+                [json_type]
+            )
+            select
+                [key],
+                [value],
+                [type]
+            from openjson(@primary_key_json);
+
+            if exists
+            (
+                select 1
+                from #create_table_primary_key_properties
+                group by [property_name] collate Latin1_General_100_BIN2
+                having count(*) > 1
+            )
+                throw 50000, N'_create_table_validate_primary_key: duplicate primaryKey property.', 1;
+
+            if exists
+            (
+                select 1
+                from #create_table_primary_key_properties
+                where [property_name] collate Latin1_General_100_BIN2 not in
+                (
+                    N'columns',
+                    N'clustered',
+                    N'filegroup',
+                    N'name',
+                    N'options'
+                )
+            )
+                throw 50000, N'_create_table_validate_primary_key: unknown primaryKey property.', 1;
+
+            if not exists
+            (
+                select 1
+                from #create_table_primary_key_properties
+                where [property_name] collate Latin1_General_100_BIN2 = N'columns'
+            )
+                throw 50000, N'_create_table_validate_primary_key: primaryKey.columns is required.', 1;
+
+            if exists
+            (
+                select 1
+                from #create_table_primary_key_properties
+                where [property_name] collate Latin1_General_100_BIN2 = N'columns'
+                    and [json_type] <> 4
+            )
+                throw 50000, N'_create_table_validate_primary_key: primaryKey.columns must be an array.', 1;
+
+            declare @key_columns_json nvarchar(max);
+
+            select @key_columns_json = [property_value]
+            from #create_table_primary_key_properties
+            where [property_name] collate Latin1_General_100_BIN2 = N'columns';
+
+            insert into #create_table_primary_key_items
+            (
+                [ordinal],
+                [name],
+                [json_type]
+            )
+            select
+                convert(int, [key]) + 1,
+                [value],
+                [type]
+            from openjson(@key_columns_json);
+
+            if exists
+            (
+                select 1
+                from #create_table_primary_key_properties
+                where [property_name] collate Latin1_General_100_BIN2 = N'clustered'
+            )
+            begin
+                if exists
+                (
+                    select 1
+                    from #create_table_primary_key_properties
+                    where [property_name] collate Latin1_General_100_BIN2 = N'clustered'
+                        and ([json_type] <> 3 or [property_value] not in (N'true', N'false'))
+                )
+                    throw 50000, N'_create_table_validate_primary_key: primaryKey.clustered must be a JSON boolean.', 1;
+
+                select
+                    @clustered = case when [property_value] = N'true' then 1 else 0 end,
+                    @clustered_supplied = 1
+                from #create_table_primary_key_properties
+                where [property_name] collate Latin1_General_100_BIN2 = N'clustered';
+            end;
+
+            if exists
+            (
+                select 1
+                from #create_table_primary_key_properties
+                where [property_name] collate Latin1_General_100_BIN2 = N'filegroup'
+            )
+            begin
+                if exists
+                (
+                    select 1
+                    from #create_table_primary_key_properties
+                    where [property_name] collate Latin1_General_100_BIN2 = N'filegroup'
+                        and
+                        (
+                            [json_type] <> 1
+                            or nullif(ltrim(rtrim([property_value])), N'') is null
+                            or datalength([property_value]) > 256
+                        )
+                )
+                    throw 50000, N'_create_table_validate_primary_key: primaryKey.filegroup must be a nonempty string of at most 128 characters.', 1;
+
+                select
+                    @filegroup = convert(sysname, [property_value]),
+                    @filegroup_supplied = 1
+                from #create_table_primary_key_properties
+                where [property_name] collate Latin1_General_100_BIN2 = N'filegroup';
+            end;
+
+            if exists
+            (
+                select 1
+                from #create_table_primary_key_properties
+                where [property_name] collate Latin1_General_100_BIN2 = N'name'
+            )
+            begin
+                if exists
+                (
+                    select 1
+                    from #create_table_primary_key_properties
+                    where [property_name] collate Latin1_General_100_BIN2 = N'name'
+                        and
+                        (
+                            [json_type] <> 1
+                            or nullif(ltrim(rtrim([property_value])), N'') is null
+                            or datalength([property_value]) > 256
+                        )
+                )
+                    throw 50000, N'_create_table_validate_primary_key: primaryKey.name must be a nonempty string of at most 128 characters.', 1;
+
+                select
+                    @name = convert(sysname, [property_value]),
+                    @name_supplied = 1
+                from #create_table_primary_key_properties
+                where [property_name] collate Latin1_General_100_BIN2 = N'name';
+            end;
+
+            if exists
+            (
+                select 1
+                from #create_table_primary_key_properties
+                where [property_name] collate Latin1_General_100_BIN2 = N'options'
+            )
+            begin
+                if exists
+                (
+                    select 1
+                    from #create_table_primary_key_properties
+                    where [property_name] collate Latin1_General_100_BIN2 = N'options'
+                        and [json_type] <> 5
+                )
+                    throw 50000, N'_create_table_validate_primary_key: primaryKey.options must be an object.', 1;
+
+                declare @options_json nvarchar(max);
+
+                select @options_json = [property_value]
+                from #create_table_primary_key_properties
+                where [property_name] collate Latin1_General_100_BIN2 = N'options';
+
+                insert into #create_table_primary_key_options
+                (
+                    [property_name],
+                    [property_value],
+                    [json_type]
+                )
+                select
+                    [key],
+                    [value],
+                    [type]
+                from openjson(@options_json);
+
+                if exists
+                (
+                    select 1
+                    from #create_table_primary_key_options
+                    group by [property_name] collate Latin1_General_100_BIN2
+                    having count(*) > 1
+                )
+                    throw 50000, N'_create_table_validate_primary_key: duplicate primaryKey option.', 1;
+
+                if exists
+                (
+                    select 1
+                    from #create_table_primary_key_options
+                    where [property_name] collate Latin1_General_100_BIN2 not in
+                    (
+                        N'pad_index',
+                        N'ignore_dup_key',
+                        N'allow_row_locks',
+                        N'allow_page_locks',
+                        N'optimize_for_sequential_key',
+                        N'statistics_norecompute'
+                    )
+                )
+                    throw 50000, N'_create_table_validate_primary_key: unknown primaryKey option.', 1;
+
+                if exists
+                (
+                    select 1
+                    from #create_table_primary_key_options
+                    where [json_type] <> 1
+                        or lower([property_value]) not in (N'on', N'off')
+                )
+                    throw 50000, N'_create_table_validate_primary_key: primaryKey option values must be the strings "on" or "off".', 1;
+
+                select @pad_index = case when lower([property_value]) = N'on' then 1 else 0 end,
+                    @pad_index_supplied = 1
+                from #create_table_primary_key_options
+                where [property_name] collate Latin1_General_100_BIN2 = N'pad_index';
+
+                select @ignore_dup_key = case when lower([property_value]) = N'on' then 1 else 0 end,
+                    @ignore_dup_key_supplied = 1
+                from #create_table_primary_key_options
+                where [property_name] collate Latin1_General_100_BIN2 = N'ignore_dup_key';
+
+                select @allow_row_locks = case when lower([property_value]) = N'on' then 1 else 0 end,
+                    @allow_row_locks_supplied = 1
+                from #create_table_primary_key_options
+                where [property_name] collate Latin1_General_100_BIN2 = N'allow_row_locks';
+
+                select @allow_page_locks = case when lower([property_value]) = N'on' then 1 else 0 end,
+                    @allow_page_locks_supplied = 1
+                from #create_table_primary_key_options
+                where [property_name] collate Latin1_General_100_BIN2 = N'allow_page_locks';
+
+                select @optimize_for_sequential_key = case when lower([property_value]) = N'on' then 1 else 0 end,
+                    @optimize_for_sequential_key_supplied = 1
+                from #create_table_primary_key_options
+                where [property_name] collate Latin1_General_100_BIN2 = N'optimize_for_sequential_key';
+
+                select @statistics_norecompute = case when lower([property_value]) = N'on' then 1 else 0 end,
+                    @statistics_norecompute_supplied = 1
+                from #create_table_primary_key_options
+                where [property_name] collate Latin1_General_100_BIN2 = N'statistics_norecompute';
+            end;
+        end;
+
+        if not exists (select 1 from #create_table_primary_key_items)
+            throw 50000, N'_create_table_validate_primary_key: primaryKey columns must not be empty.', 1;
+
+        if exists
+        (
+            select 1
+            from #create_table_primary_key_items
+            where [json_type] <> 1
+                or nullif(ltrim(rtrim([name])), N'') is null
+                or datalength([name]) > 256
+        )
+            throw 50000, N'_create_table_validate_primary_key: every primaryKey column reference must be a nonempty string of at most 128 characters.', 1;
+
+        if exists
+        (
+            select 1
+            from #create_table_primary_key_items
+            group by [name]
+            having count(*) > 1
+        )
+            throw 50000, N'_create_table_validate_primary_key: duplicate primaryKey column reference.', 1;
+
+        if exists
+        (
+            select 1
+            from #create_table_primary_key_items i
+                left join #create_table_columns c
+                    on c.[name] = i.[name]
+            where c.[ordinal] is null
+        )
+            throw 50000, N'_create_table_validate_primary_key: a primaryKey column does not exist in columns.', 1;
+
+        if exists
+        (
+            select 1
+            from #create_table_primary_key_items i
+                inner join #create_table_columns c
+                    on c.[name] = i.[name]
+            where c.[is_nullable] is null
+                or c.[is_nullable] <> 0
+        )
+            throw 50000, N'_create_table_validate_primary_key: primaryKey columns must be non-nullable.', 1;
+    end;
+
+    insert into #create_table_primary_key
+    (
+        [is_defined],
+        [name],
+        [name_supplied],
+        [clustered],
+        [clustered_supplied],
+        [filegroup],
+        [filegroup_supplied],
+        [pad_index],
+        [pad_index_supplied],
+        [ignore_dup_key],
+        [ignore_dup_key_supplied],
+        [allow_row_locks],
+        [allow_row_locks_supplied],
+        [allow_page_locks],
+        [allow_page_locks_supplied],
+        [optimize_for_sequential_key],
+        [optimize_for_sequential_key_supplied],
+        [statistics_norecompute],
+        [statistics_norecompute_supplied]
+    )
+    values
+    (
+        @is_defined,
+        @name,
+        @name_supplied,
+        @clustered,
+        @clustered_supplied,
+        @filegroup,
+        @filegroup_supplied,
+        @pad_index,
+        @pad_index_supplied,
+        @ignore_dup_key,
+        @ignore_dup_key_supplied,
+        @allow_row_locks,
+        @allow_row_locks_supplied,
+        @allow_page_locks,
+        @allow_page_locks_supplied,
+        @optimize_for_sequential_key,
+        @optimize_for_sequential_key_supplied,
+        @statistics_norecompute,
+        @statistics_norecompute_supplied
+    );
+
+    insert into #create_table_primary_key_columns
+    (
+        [ordinal],
+        [name]
+    )
+    select
+        [ordinal],
+        convert(sysname, [name])
+    from #create_table_primary_key_items
+    order by [ordinal];
+end;
+go
+
+
+-- ---------------------------------------------
+-- mold/procedures/create_table/_create_table_validate_filegroups.sql
+-- ---------------------------------------------
+-- Depends on: nothing
+create or alter procedure m._create_table_validate_filegroups
+as
+begin
+    set nocount on;
+
+    declare
+        @filegroups_json nvarchar(max),
+        @filegroups_supplied bit,
+        @data_filegroup sysname,
+        @data_filegroup_supplied bit = 0,
+        @text_image_filegroup sysname,
+        @text_image_filegroup_supplied bit = 0,
+        @primary_key_defined bit,
+        @primary_key_clustered bit,
+        @primary_key_filegroup sysname,
+        @primary_key_filegroup_supplied bit;
+
+    if object_id(N'tempdb..#create_table_spec') is null
+        throw 50000, N'_create_table_validate_filegroups: #create_table_spec does not exist.', 1;
+
+    if object_id(N'tempdb..#create_table_primary_key') is null
+        throw 50000, N'_create_table_validate_filegroups: #create_table_primary_key does not exist.', 1;
+
+    if object_id(N'tempdb..#create_table_filegroups') is null
+        throw 50000, N'_create_table_validate_filegroups: #create_table_filegroups does not exist.', 1;
+
+    if (select count(*) from #create_table_spec) <> 1
+        throw 50000, N'_create_table_validate_filegroups: #create_table_spec must contain exactly one row.', 1;
+
+    if (select count(*) from #create_table_primary_key) <> 1
+        throw 50000, N'_create_table_validate_filegroups: #create_table_primary_key must contain exactly one row.', 1;
+
+    if exists (select 1 from #create_table_filegroups)
+        throw 50000, N'_create_table_validate_filegroups: #create_table_filegroups must be empty.', 1;
+
+    select
+        @filegroups_json = [filegroups_json],
+        @filegroups_supplied = [filegroups_supplied]
+    from #create_table_spec;
+
+    select
+        @primary_key_defined = [is_defined],
+        @primary_key_clustered = [clustered],
+        @primary_key_filegroup = [filegroup],
+        @primary_key_filegroup_supplied = [filegroup_supplied]
+    from #create_table_primary_key;
+
+    create table #create_table_filegroup_properties
+    (
+        [property_name]     nvarchar(4000)  not null,
+        [property_value]    nvarchar(max)   null,
+        [json_type]         int             not null
+    );
+
+    if @filegroups_supplied = 1
+    begin
+        if @filegroups_json is null
+            throw 50000, N'_create_table_validate_filegroups: filegroups must be a JSON object.', 1;
+
+        if isjson(@filegroups_json) <> 1 or substring(ltrim(replace(replace(replace(@filegroups_json, nchar(9), N' '), nchar(10), N' '), nchar(13), N' ')), 1, 1) <> N'{'
+            throw 50000, N'_create_table_validate_filegroups: filegroups must be a JSON object.', 1;
+
+        insert into #create_table_filegroup_properties
+        (
+            [property_name],
+            [property_value],
+            [json_type]
+        )
+        select
+            [key],
+            [value],
+            [type]
+        from openjson(@filegroups_json);
+
+        if exists
+        (
+            select 1
+            from #create_table_filegroup_properties
+            group by [property_name] collate Latin1_General_100_BIN2
+            having count(*) > 1
+        )
+            throw 50000, N'_create_table_validate_filegroups: duplicate filegroups property.', 1;
+
+        if exists
+        (
+            select 1
+            from #create_table_filegroup_properties
+            where [property_name] collate Latin1_General_100_BIN2 not in
+            (
+                N'data',
+                N'textImage'
+            )
+        )
+            throw 50000, N'_create_table_validate_filegroups: unknown filegroups property.', 1;
+
+        if exists
+        (
+            select 1
+            from #create_table_filegroup_properties
+            where [json_type] <> 1
+                or nullif(ltrim(rtrim([property_value])), N'') is null
+                or datalength([property_value]) > 256
+        )
+            throw 50000, N'_create_table_validate_filegroups: filegroups.data and filegroups.textImage must be nonempty strings of at most 128 characters.', 1;
+
+        select
+            @data_filegroup = convert(sysname, [property_value]),
+            @data_filegroup_supplied = 1
+        from #create_table_filegroup_properties
+        where [property_name] collate Latin1_General_100_BIN2 = N'data';
+
+        select
+            @text_image_filegroup = convert(sysname, [property_value]),
+            @text_image_filegroup_supplied = 1
+        from #create_table_filegroup_properties
+        where [property_name] collate Latin1_General_100_BIN2 = N'textImage';
+    end;
+    else if @filegroups_json is not null
+        throw 50000, N'_create_table_validate_filegroups: filegroups JSON is present but filegroups was not supplied.', 1;
+
+    if @data_filegroup_supplied = 1
+        and not exists
+        (
+            select 1
+            from sys.filegroups
+            where [name] = @data_filegroup
+        )
+        throw 50000, N'_create_table_validate_filegroups: unknown data filegroup.', 1;
+
+    if @text_image_filegroup_supplied = 1
+        and not exists
+        (
+            select 1
+            from sys.filegroups
+            where [name] = @text_image_filegroup
+        )
+        throw 50000, N'_create_table_validate_filegroups: unknown textImage filegroup.', 1;
+
+    if @primary_key_defined = 1 and @primary_key_filegroup_supplied = 1
+    begin
+        if @primary_key_filegroup is null
+            throw 50000, N'_create_table_validate_filegroups: primary-key filegroup is marked as supplied but is null.', 1;
+
+        if not exists
+        (
+            select 1
+            from sys.filegroups
+            where [name] = @primary_key_filegroup
+        )
+            throw 50000, N'_create_table_validate_filegroups: unknown primary-key filegroup.', 1;
+    end;
+
+    if @primary_key_defined = 1
+        and @primary_key_clustered = 1
+        and @primary_key_filegroup_supplied = 1
+        and @data_filegroup_supplied = 1
+        and @primary_key_filegroup <> @data_filegroup
+        throw 50000, N'_create_table_validate_filegroups: clustered primary-key filegroup must match the data filegroup when both are explicitly supplied.', 1;
+
+    insert into #create_table_filegroups
+    (
+        [data_filegroup],
+        [data_filegroup_supplied],
+        [text_image_filegroup],
+        [text_image_filegroup_supplied]
+    )
+    values
+    (
+        @data_filegroup,
+        @data_filegroup_supplied,
+        @text_image_filegroup,
+        @text_image_filegroup_supplied
+    );
+end;
+go
+
+
+-- ---------------------------------------------
+-- mold/procedures/create_table/_create_table_inspect.sql
+-- ---------------------------------------------
+--
+-- Depends on: nothing
+create or alter procedure m._create_table_inspect
+as
+begin
+    set nocount on;
+
+    declare
+        @table_name nvarchar(776),
+        @schema_name sysname,
+        @resolved_table_name sysname,
+        @schema_id int,
+        @object_id int,
+        @is_partitioned bit = 0,
+        @data_space_id int,
+        @lob_data_space_id int,
+        @primary_key_index_id int;
+
+    if object_id(N'tempdb..#create_table_spec') is null
+        throw 50000, N'_create_table_inspect: #create_table_spec does not exist.', 1;
+
+    if object_id(N'tempdb..#create_table_target') is null
+        throw 50000, N'_create_table_inspect: #create_table_target does not exist.', 1;
+
+    if object_id(N'tempdb..#create_table_existing_primary_key') is null
+        throw 50000, N'_create_table_inspect: #create_table_existing_primary_key does not exist.', 1;
+
+    if object_id(N'tempdb..#create_table_existing_primary_key_columns') is null
+        throw 50000, N'_create_table_inspect: #create_table_existing_primary_key_columns does not exist.', 1;
+
+    if object_id(N'tempdb..#create_table_existing_filegroups') is null
+        throw 50000, N'_create_table_inspect: #create_table_existing_filegroups does not exist.', 1;
+
+    if (select count(*) from #create_table_spec) <> 1
+        throw 50000, N'_create_table_inspect: #create_table_spec must contain exactly one row.', 1;
+
+    if exists (select 1 from #create_table_target)
+        throw 50000, N'_create_table_inspect: #create_table_target must be empty.', 1;
+
+    if exists (select 1 from #create_table_existing_primary_key)
+        throw 50000, N'_create_table_inspect: #create_table_existing_primary_key must be empty.', 1;
+
+    if exists (select 1 from #create_table_existing_primary_key_columns)
+        throw 50000, N'_create_table_inspect: #create_table_existing_primary_key_columns must be empty.', 1;
+
+    if exists (select 1 from #create_table_existing_filegroups)
+        throw 50000, N'_create_table_inspect: #create_table_existing_filegroups must be empty.', 1;
+
+    select @table_name = [table_name]
+    from #create_table_spec;
+
+    set @schema_name = parsename(@table_name, 2);
+    set @resolved_table_name = parsename(@table_name, 1);
+
+    if @table_name is null
+        or @schema_name is null
+        or @resolved_table_name is null
+        or parsename(@table_name, 3) is not null
+        or parsename(@table_name, 4) is not null
+        throw 50000, N'_create_table_inspect: table name must be a valid two-part schema.table identifier.', 1;
+
+    select @schema_id = [schema_id]
+    from sys.schemas
+    where [name] = @schema_name;
+
+    if @schema_id is null
+        throw 50000, N'_create_table_inspect: target schema does not exist.', 1;
+
+    select @object_id = [object_id]
+    from sys.tables
+    where [schema_id] = @schema_id
+        and [name] = @resolved_table_name;
+
+    insert into #create_table_target
+    (
+        [exists],
+        [object_id],
+        [schema_name],
+        [table_name],
+        [is_partitioned]
+    )
+    values
+    (
+        case when @object_id is null then 0 else 1 end,
+        @object_id,
+        @schema_name,
+        @resolved_table_name,
+        0
+    );
+
+    if @object_id is null
+        return;
+
+    select
+        @data_space_id = i.[data_space_id],
+        @lob_data_space_id = t.[lob_data_space_id]
+    from sys.tables t
+        left join sys.indexes i
+            on i.[object_id] = t.[object_id]
+            and i.[index_id] in (0, 1)
+    where t.[object_id] = @object_id;
+
+    if exists
+    (
+        select 1
+        from sys.indexes i
+            inner join sys.data_spaces ds
+                on ds.[data_space_id] = i.[data_space_id]
+        where i.[object_id] = @object_id
+            and ds.[type] = N'PS'
+    )
+        or exists
+        (
+            select 1
+            from sys.data_spaces ds
+            where ds.[data_space_id] = @lob_data_space_id
+                and ds.[type] = N'PS'
+        )
+        set @is_partitioned = 1;
+
+    update #create_table_target
+    set [is_partitioned] = @is_partitioned;
+
+    insert into #create_table_existing_filegroups
+    (
+        [data_filegroup],
+        [text_image_filegroup]
+    )
+    select
+        data_ds.[name],
+        lob_ds.[name]
+    from sys.tables t
+        left join sys.data_spaces data_ds
+            on data_ds.[data_space_id] = @data_space_id
+            and data_ds.[type] = N'FG'
+        left join sys.data_spaces lob_ds
+            on lob_ds.[data_space_id] = t.[lob_data_space_id]
+            and lob_ds.[type] = N'FG'
+    where t.[object_id] = @object_id;
+
+    select @primary_key_index_id = kc.[unique_index_id]
+    from sys.key_constraints kc
+    where kc.[parent_object_id] = @object_id
+        and kc.[type] = N'PK';
+
+    if @primary_key_index_id is null
+    begin
+        insert into #create_table_existing_primary_key
+        (
+            [is_defined],
+            [name],
+            [clustered],
+            [pad_index],
+            [ignore_dup_key],
+            [allow_row_locks],
+            [allow_page_locks],
+            [optimize_for_sequential_key],
+            [statistics_norecompute],
+            [filegroup]
+        )
+        values (0, null, 1, 0, 0, 1, 1, 0, 0, null);
+
+        return;
+    end;
+
+    insert into #create_table_existing_primary_key
+    (
+        [is_defined],
+        [name],
+        [clustered],
+        [pad_index],
+        [ignore_dup_key],
+        [allow_row_locks],
+        [allow_page_locks],
+        [optimize_for_sequential_key],
+        [statistics_norecompute],
+        [filegroup]
+    )
+    select
+        1,
+        kc.[name],
+        case when i.[type] = 1 then 1 else 0 end,
+        i.[is_padded],
+        i.[ignore_dup_key],
+        i.[allow_row_locks],
+        i.[allow_page_locks],
+        i.[optimize_for_sequential_key],
+        coalesce(s.[no_recompute], 0),
+        case when ds.[type] = N'FG' then ds.[name] end
+    from sys.key_constraints kc
+        inner join sys.indexes i
+            on i.[object_id] = kc.[parent_object_id]
+            and i.[index_id] = kc.[unique_index_id]
+        left join sys.stats s
+            on s.[object_id] = i.[object_id]
+            and s.[stats_id] = i.[index_id]
+        left join sys.data_spaces ds
+            on ds.[data_space_id] = i.[data_space_id]
+    where kc.[parent_object_id] = @object_id
+        and kc.[type] = N'PK';
+
+    insert into #create_table_existing_primary_key_columns
+    (
+        [ordinal],
+        [name]
+    )
+    select
+        ic.[key_ordinal],
+        c.[name]
+    from sys.index_columns ic
+        inner join sys.columns c
+            on c.[object_id] = ic.[object_id]
+            and c.[column_id] = ic.[column_id]
+    where ic.[object_id] = @object_id
+        and ic.[index_id] = @primary_key_index_id
+        and ic.[key_ordinal] > 0;
+end;
+go
+
+
+-- ---------------------------------------------
+-- mold/procedures/create_table/_create_table_validate_existing.sql
+-- ---------------------------------------------
+-- Depends on: nothing
+create or alter procedure m._create_table_validate_existing
+as
+begin
+    set nocount on;
+
+    declare
+        @target_exists bit,
+        @is_partitioned bit,
+        @requested_primary_key_defined bit,
+        @requested_primary_key_name sysname,
+        @requested_primary_key_name_supplied bit,
+        @requested_primary_key_clustered bit,
+        @requested_primary_key_clustered_supplied bit,
+        @requested_primary_key_filegroup sysname,
+        @requested_primary_key_filegroup_supplied bit,
+        @requested_pad_index bit,
+        @requested_pad_index_supplied bit,
+        @requested_ignore_dup_key bit,
+        @requested_ignore_dup_key_supplied bit,
+        @requested_allow_row_locks bit,
+        @requested_allow_row_locks_supplied bit,
+        @requested_allow_page_locks bit,
+        @requested_allow_page_locks_supplied bit,
+        @requested_optimize_for_sequential_key bit,
+        @requested_optimize_for_sequential_key_supplied bit,
+        @requested_statistics_norecompute bit,
+        @requested_statistics_norecompute_supplied bit,
+        @existing_primary_key_defined bit,
+        @existing_primary_key_name sysname,
+        @existing_primary_key_clustered bit,
+        @existing_primary_key_filegroup sysname,
+        @existing_pad_index bit,
+        @existing_ignore_dup_key bit,
+        @existing_allow_row_locks bit,
+        @existing_allow_page_locks bit,
+        @existing_optimize_for_sequential_key bit,
+        @existing_statistics_norecompute bit,
+        @requested_data_filegroup sysname,
+        @requested_data_filegroup_supplied bit,
+        @requested_text_image_filegroup sysname,
+        @requested_text_image_filegroup_supplied bit,
+        @existing_data_filegroup sysname,
+        @existing_text_image_filegroup sysname;
+
+    if object_id(N'tempdb..#create_table_spec') is null
+        throw 50000, N'_create_table_validate_existing: #create_table_spec does not exist.', 1;
+
+    if object_id(N'tempdb..#create_table_target') is null
+        throw 50000, N'_create_table_validate_existing: #create_table_target does not exist.', 1;
+
+    if object_id(N'tempdb..#create_table_primary_key') is null
+        throw 50000, N'_create_table_validate_existing: #create_table_primary_key does not exist.', 1;
+
+    if object_id(N'tempdb..#create_table_primary_key_columns') is null
+        throw 50000, N'_create_table_validate_existing: #create_table_primary_key_columns does not exist.', 1;
+
+    if object_id(N'tempdb..#create_table_filegroups') is null
+        throw 50000, N'_create_table_validate_existing: #create_table_filegroups does not exist.', 1;
+
+    if object_id(N'tempdb..#create_table_existing_primary_key') is null
+        throw 50000, N'_create_table_validate_existing: #create_table_existing_primary_key does not exist.', 1;
+
+    if object_id(N'tempdb..#create_table_existing_primary_key_columns') is null
+        throw 50000, N'_create_table_validate_existing: #create_table_existing_primary_key_columns does not exist.', 1;
+
+    if object_id(N'tempdb..#create_table_existing_filegroups') is null
+        throw 50000, N'_create_table_validate_existing: #create_table_existing_filegroups does not exist.', 1;
+
+    if (select count(*) from #create_table_spec) <> 1
+        throw 50000, N'_create_table_validate_existing: #create_table_spec must contain exactly one row.', 1;
+
+    if (select count(*) from #create_table_target) <> 1
+        throw 50000, N'_create_table_validate_existing: #create_table_target must contain exactly one row.', 1;
+
+    if (select count(*) from #create_table_primary_key) <> 1
+        throw 50000, N'_create_table_validate_existing: #create_table_primary_key must contain exactly one row.', 1;
+
+    if (select count(*) from #create_table_filegroups) <> 1
+        throw 50000, N'_create_table_validate_existing: #create_table_filegroups must contain exactly one row.', 1;
+
+    if (select count(*) from #create_table_existing_primary_key) <> 1
+        throw 50000, N'_create_table_validate_existing: #create_table_existing_primary_key must contain exactly one row.', 1;
+
+    if (select count(*) from #create_table_existing_filegroups) <> 1
+        throw 50000, N'_create_table_validate_existing: #create_table_existing_filegroups must contain exactly one row.', 1;
+
+    select
+        @target_exists = [exists],
+        @is_partitioned = [is_partitioned]
+    from #create_table_target;
+
+    if @target_exists <> 1
+        throw 50000, N'_create_table_validate_existing: target table does not exist.', 1;
+
+    if @is_partitioned = 1
+        throw 50000, N'_create_table_validate_existing: partitioned tables are not supported.', 1;
+
+    select
+        @requested_primary_key_defined = [is_defined],
+        @requested_primary_key_name = [name],
+        @requested_primary_key_name_supplied = [name_supplied],
+        @requested_primary_key_clustered = [clustered],
+        @requested_primary_key_clustered_supplied = [clustered_supplied],
+        @requested_primary_key_filegroup = [filegroup],
+        @requested_primary_key_filegroup_supplied = [filegroup_supplied],
+        @requested_pad_index = [pad_index],
+        @requested_pad_index_supplied = [pad_index_supplied],
+        @requested_ignore_dup_key = [ignore_dup_key],
+        @requested_ignore_dup_key_supplied = [ignore_dup_key_supplied],
+        @requested_allow_row_locks = [allow_row_locks],
+        @requested_allow_row_locks_supplied = [allow_row_locks_supplied],
+        @requested_allow_page_locks = [allow_page_locks],
+        @requested_allow_page_locks_supplied = [allow_page_locks_supplied],
+        @requested_optimize_for_sequential_key = [optimize_for_sequential_key],
+        @requested_optimize_for_sequential_key_supplied = [optimize_for_sequential_key_supplied],
+        @requested_statistics_norecompute = [statistics_norecompute],
+        @requested_statistics_norecompute_supplied = [statistics_norecompute_supplied]
+    from #create_table_primary_key;
+
+    select
+        @existing_primary_key_defined = [is_defined],
+        @existing_primary_key_name = [name],
+        @existing_primary_key_clustered = [clustered],
+        @existing_primary_key_filegroup = [filegroup],
+        @existing_pad_index = [pad_index],
+        @existing_ignore_dup_key = [ignore_dup_key],
+        @existing_allow_row_locks = [allow_row_locks],
+        @existing_allow_page_locks = [allow_page_locks],
+        @existing_optimize_for_sequential_key = [optimize_for_sequential_key],
+        @existing_statistics_norecompute = [statistics_norecompute]
+    from #create_table_existing_primary_key;
+
+    select
+        @requested_data_filegroup = [data_filegroup],
+        @requested_data_filegroup_supplied = [data_filegroup_supplied],
+        @requested_text_image_filegroup = [text_image_filegroup],
+        @requested_text_image_filegroup_supplied = [text_image_filegroup_supplied]
+    from #create_table_filegroups;
+
+    select
+        @existing_data_filegroup = [data_filegroup],
+        @existing_text_image_filegroup = [text_image_filegroup]
+    from #create_table_existing_filegroups;
+
+    if @requested_primary_key_defined = 1
+    begin
+        if @existing_primary_key_defined = 0
+            throw 50000, N'_create_table_validate_existing: primary key was requested but the existing table has no primary key.', 1;
+
+        if (select count(*) from #create_table_primary_key_columns)
+            <> (select count(*) from #create_table_existing_primary_key_columns)
+            or exists
+            (
+                select 1
+                from #create_table_primary_key_columns requested
+                    full outer join #create_table_existing_primary_key_columns existing
+                        on existing.[ordinal] = requested.[ordinal]
+                where requested.[ordinal] is null
+                    or existing.[ordinal] is null
+                    or requested.[name] <> existing.[name]
+            )
+            throw 50000, N'_create_table_validate_existing: primary-key columns do not match the existing primary key.', 1;
+
+        if @requested_primary_key_name_supplied = 1
+            and (@requested_primary_key_name is null or @existing_primary_key_name is null or @requested_primary_key_name <> @existing_primary_key_name)
+            throw 50000, N'_create_table_validate_existing: primary-key name does not match the existing primary key.', 1;
+
+        if @requested_primary_key_clustered_supplied = 1
+            and @requested_primary_key_clustered <> @existing_primary_key_clustered
+            throw 50000, N'_create_table_validate_existing: primary-key clustered setting does not match the existing primary key.', 1;
+
+        if @requested_pad_index_supplied = 1
+            and @requested_pad_index <> @existing_pad_index
+            throw 50000, N'_create_table_validate_existing: primary-key pad_index option does not match the existing primary key.', 1;
+
+        if @requested_ignore_dup_key_supplied = 1
+            and @requested_ignore_dup_key <> @existing_ignore_dup_key
+            throw 50000, N'_create_table_validate_existing: primary-key ignore_dup_key option does not match the existing primary key.', 1;
+
+        if @requested_allow_row_locks_supplied = 1
+            and @requested_allow_row_locks <> @existing_allow_row_locks
+            throw 50000, N'_create_table_validate_existing: primary-key allow_row_locks option does not match the existing primary key.', 1;
+
+        if @requested_allow_page_locks_supplied = 1
+            and @requested_allow_page_locks <> @existing_allow_page_locks
+            throw 50000, N'_create_table_validate_existing: primary-key allow_page_locks option does not match the existing primary key.', 1;
+
+        if @requested_optimize_for_sequential_key_supplied = 1
+            and @requested_optimize_for_sequential_key <> @existing_optimize_for_sequential_key
+            throw 50000, N'_create_table_validate_existing: primary-key optimize_for_sequential_key option does not match the existing primary key.', 1;
+
+        if @requested_statistics_norecompute_supplied = 1
+            and @requested_statistics_norecompute <> @existing_statistics_norecompute
+            throw 50000, N'_create_table_validate_existing: primary-key statistics_norecompute option does not match the existing primary key.', 1;
+
+        if @requested_primary_key_filegroup_supplied = 1
+            and
+            (
+                @requested_primary_key_filegroup is null
+                or @existing_primary_key_filegroup is null
+                or @requested_primary_key_filegroup <> @existing_primary_key_filegroup
+            )
+            throw 50000, N'_create_table_validate_existing: primary-key filegroup does not match the existing primary key.', 1;
+    end;
+
+    if @requested_data_filegroup_supplied = 1
+        and
+        (
+            @requested_data_filegroup is null
+            or @existing_data_filegroup is null
+            or @requested_data_filegroup <> @existing_data_filegroup
+        )
+        throw 50000, N'_create_table_validate_existing: data filegroup does not match the existing table.', 1;
+
+    if @requested_text_image_filegroup_supplied = 1
+        and
+        (
+            @requested_text_image_filegroup is null
+            or @existing_text_image_filegroup is null
+            or @requested_text_image_filegroup <> @existing_text_image_filegroup
+        )
+        throw 50000, N'_create_table_validate_existing: textImage filegroup does not match the existing table.', 1;
+end;
+go
+
+
+-- ---------------------------------------------
+-- mold/procedures/create_table/_create_table_build_sql.sql
+-- ---------------------------------------------
+-- =============================================
+-- m._create_table_build_sql
+-- =============================================
+-- SQL-generation helper for create_table (new / absent-table path).
+--
+-- Reads the normalized staging tables #create_table_spec,
+-- #create_table_target, #create_table_columns, #create_table_primary_key,
+-- #create_table_primary_key_columns, and #create_table_filegroups, then writes
+-- exactly one complete create table statement (columns, primary key, and
+-- applicable on / TEXTIMAGE_ON clauses) into #create_table_sql ([sql]).
+--
+-- It does not execute the generated statement, start or commit a transaction,
+-- or acquire locks; those belong to the public create_table orchestrator.
+--
+-- Placement: data and text/image filegroups default to primary. TEXTIMAGE_ON
+-- is emitted only when a column requires LOB storage (byte_length = -1,
+-- system_type_id 34/35/99/241, or is_assembly_type = 1). A clustered primary
+-- key shares the data filegroup; a nonclustered primary key is placed on its
+-- explicit filegroup, or primary when omitted.
+--
+-- Depends on: nothing
+-- =============================================
+create or alter procedure m._create_table_build_sql
+as
+begin
+    set nocount on;
+
+    declare
+        @schema_name sysname,
+        @table_name sysname,
+        @target_exists bit,
+        @pk_defined bit,
+        @pk_name sysname,
+        @pk_name_supplied bit,
+        @pk_clustered bit,
+        @pk_filegroup sysname,
+        @pk_pad_index bit,
+        @pk_ignore_dup_key bit,
+        @pk_allow_row_locks bit,
+        @pk_allow_page_locks bit,
+        @pk_optimize_for_sequential_key bit,
+        @pk_statistics_norecompute bit,
+        @data_filegroup sysname,
+        @text_image_filegroup sysname,
+        @effective_data_filegroup sysname,
+        @effective_text_image_filegroup sysname,
+        @has_lob bit,
+        @columns_list nvarchar(max),
+        @pk_columns_list nvarchar(max),
+        @pk_clause nvarchar(max),
+        @textimage_clause nvarchar(max),
+        @sql nvarchar(max);
+
+    if object_id(N'tempdb..#create_table_spec') is null
+        throw 50000, N'_create_table_build_sql: #create_table_spec does not exist.', 1;
+
+    if object_id(N'tempdb..#create_table_target') is null
+        throw 50000, N'_create_table_build_sql: #create_table_target does not exist.', 1;
+
+    if object_id(N'tempdb..#create_table_columns') is null
+        throw 50000, N'_create_table_build_sql: #create_table_columns does not exist.', 1;
+
+    if object_id(N'tempdb..#create_table_primary_key') is null
+        throw 50000, N'_create_table_build_sql: #create_table_primary_key does not exist.', 1;
+
+    if object_id(N'tempdb..#create_table_primary_key_columns') is null
+        throw 50000, N'_create_table_build_sql: #create_table_primary_key_columns does not exist.', 1;
+
+    if object_id(N'tempdb..#create_table_filegroups') is null
+        throw 50000, N'_create_table_build_sql: #create_table_filegroups does not exist.', 1;
+
+    if object_id(N'tempdb..#create_table_sql') is null
+        throw 50000, N'_create_table_build_sql: #create_table_sql does not exist.', 1;
+
+    if (select count(*) from #create_table_spec) <> 1
+        throw 50000, N'_create_table_build_sql: #create_table_spec must contain exactly one row.', 1;
+
+    if (select count(*) from #create_table_target) <> 1
+        throw 50000, N'_create_table_build_sql: #create_table_target must contain exactly one row.', 1;
+
+    if (select count(*) from #create_table_primary_key) <> 1
+        throw 50000, N'_create_table_build_sql: #create_table_primary_key must contain exactly one row.', 1;
+
+    if (select count(*) from #create_table_filegroups) <> 1
+        throw 50000, N'_create_table_build_sql: #create_table_filegroups must contain exactly one row.', 1;
+
+    if not exists (select 1 from #create_table_columns)
+        throw 50000, N'_create_table_build_sql: #create_table_columns must not be empty.', 1;
+
+    if exists (select 1 from #create_table_sql)
+        throw 50000, N'_create_table_build_sql: #create_table_sql must be empty.', 1;
+
+    select
+        @schema_name = [schema_name],
+        @table_name = [table_name],
+        @target_exists = [exists]
+    from #create_table_target;
+
+    if @target_exists = 1
+        throw 50000, N'_create_table_build_sql: the target table already exists.', 1;
+
+    select
+        @pk_defined = [is_defined],
+        @pk_name = [name],
+        @pk_name_supplied = [name_supplied],
+        @pk_clustered = [clustered],
+        @pk_filegroup = [filegroup],
+        @pk_pad_index = [pad_index],
+        @pk_ignore_dup_key = [ignore_dup_key],
+        @pk_allow_row_locks = [allow_row_locks],
+        @pk_allow_page_locks = [allow_page_locks],
+        @pk_optimize_for_sequential_key = [optimize_for_sequential_key],
+        @pk_statistics_norecompute = [statistics_norecompute]
+    from #create_table_primary_key;
+
+    select
+        @data_filegroup = [data_filegroup],
+        @text_image_filegroup = [text_image_filegroup]
+    from #create_table_filegroups;
+
+    set @effective_data_filegroup = isnull(@data_filegroup, N'primary');
+    set @effective_text_image_filegroup = isnull(@text_image_filegroup, N'primary');
+
+    select @has_lob = case when exists
+    (
+        select 1
+        from #create_table_columns
+        where json_value([type_metadata_json], N'$.byte_length') = N'-1'
+            or json_value([type_metadata_json], N'$.system_type_id') in (N'34', N'35', N'99', N'241')
+            or json_value([type_metadata_json], N'$.is_assembly_type') = N'1'
+    ) then 1 else 0 end;
+
+    select
+        @columns_list = string_agg([column_definition], N',' + char(13) + char(10) + N'    ') within group (order by [ordinal])
+    from
+    (
+        select
+            [ordinal],
+            [column_definition] =
+                convert(nvarchar(max),
+                    quotename([name])
+                    + case
+                    when [is_computed] = 1 then
+                        N' as (' + [computed_expression] + N')'
+                        + case when [computed_persisted] = 1 then N' PERSISTED' else N'' end
+                    else
+                        N' ' + json_value([type_metadata_json], N'$.normalized_type')
+                        + case
+                            when [identity_json] is not null then
+                                N' IDENTITY('
+                                + convert(nvarchar(20), isnull(try_cast(json_value([identity_json], N'$.seed') as bigint), 1))
+                                + N','
+                                + convert(nvarchar(20), isnull(try_cast(json_value([identity_json], N'$.increment') as bigint), 1))
+                                + N')'
+                            else N''
+                          end
+                        + case when [is_sparse] = 1 then N' SPARSE' else N'' end
+                        + case when [is_nullable] = 1 then N' null' else N' not null' end
+                        + case
+                            when [default_expression] is not null then
+                                case
+                                    when [default_name] is not null
+                                        then N' constraint ' + quotename([default_name]) + N' DEFAULT ' + [default_expression]
+                                    else N' DEFAULT ' + [default_expression]
+                                end
+                            else N''
+                          end
+                  end
+                )
+        from #create_table_columns
+    ) d;
+
+    set @pk_clause = N'';
+
+    if @pk_defined = 1
+    begin
+        if not exists (select 1 from #create_table_primary_key_columns)
+            throw 50000, N'_create_table_build_sql: primary key is defined but no key columns are present.', 1;
+
+        select
+            @pk_columns_list = string_agg(convert(nvarchar(max), quotename([name])), N', ') within group (order by [ordinal])
+        from #create_table_primary_key_columns;
+
+        set @pk_clause =
+            N',' + char(13) + char(10) + N'    '
+            + case when @pk_name_supplied = 1 then N'constraint ' + quotename(@pk_name) + N' ' else N'' end
+            + N'primary key '
+            + case when @pk_clustered = 1 then N'CLUSTERED' else N'NONCLUSTERED' end
+            + N' (' + @pk_columns_list + N')'
+            + N' with ('
+            + N'PAD_INDEX = ' + case when @pk_pad_index = 1 then N'on' else N'off' end
+            + N', IGNORE_DUP_KEY = ' + case when @pk_ignore_dup_key = 1 then N'on' else N'off' end
+            + N', ALLOW_ROW_LOCKS = ' + case when @pk_allow_row_locks = 1 then N'on' else N'off' end
+            + N', ALLOW_PAGE_LOCKS = ' + case when @pk_allow_page_locks = 1 then N'on' else N'off' end
+            + N', OPTIMIZE_FOR_SEQUENTIAL_KEY = ' + case when @pk_optimize_for_sequential_key = 1 then N'on' else N'off' end
+            + N', STATISTICS_NORECOMPUTE = ' + case when @pk_statistics_norecompute = 1 then N'on' else N'off' end
+            + N')'
+            + case when @pk_clustered = 0 then N' on ' + quotename(isnull(@pk_filegroup, N'primary')) else N'' end;
+    end;
+
+    set @textimage_clause =
+        case
+            when @has_lob = 1
+                then char(13) + char(10) + N'TEXTIMAGE_ON ' + quotename(@effective_text_image_filegroup)
+            else N''
+        end;
+
+    set @sql =
+        N'create table ' + quotename(@schema_name) + N'.' + quotename(@table_name)
+        + char(13) + char(10) + N'('
+        + char(13) + char(10) + N'    ' + @columns_list
+        + @pk_clause
+        + char(13) + char(10) + N')'
+        + char(13) + char(10) + N'on ' + quotename(@effective_data_filegroup)
+        + @textimage_clause
+        + N';';
+
+    insert into #create_table_sql ([sql])
+    values (@sql);
+end;
+go
+
+
+-- ---------------------------------------------
+-- mold/procedures/create_table/_create_table_apply_columns.sql
+-- ---------------------------------------------
+-- =============================================
+-- m._create_table_apply_columns
+-- =============================================
+-- Column-convergence helper for create_table (existing-table path).
+--
+-- Reads #create_table_spec (dry_run, timeout), #create_table_target
+-- (schema/table/exists), and #create_table_columns (ordinal,
+-- column_spec_json). For each column in ordinal order it injects
+-- table/dryRun/timeout into the column spec and delegates to create_column,
+-- capturing each result (status, detail) into #create_table_apply_results.
+--
+-- create_column is treated as a black box: it decides CREATED/ALTERED/
+-- NO CHANGE/DRY RUN and is transaction-aware. This helper does not begin or
+-- commit a transaction or acquire locks; the public create_table orchestrator
+-- owns those. Errors propagate via throw (50000).
+--
+-- Depends on:
+--      m.create_column
+-- =============================================
+create or alter procedure m._create_table_apply_columns
+as
+begin
+    set nocount on;
+
+    declare
+        @schema_name sysname,
+        @table_name sysname,
+        @target_exists bit,
+        @dry_run bit,
+        @timeout int,
+        @full_table nvarchar(258),
+        @last_ordinal int = 0,
+        @next_ordinal int,
+        @column_spec_json nvarchar(max),
+        @create_column_spec nvarchar(max);
+
+    if object_id(N'tempdb..#create_table_spec') is null
+        throw 50000, N'_create_table_apply_columns: #create_table_spec does not exist.', 1;
+
+    if object_id(N'tempdb..#create_table_target') is null
+        throw 50000, N'_create_table_apply_columns: #create_table_target does not exist.', 1;
+
+    if object_id(N'tempdb..#create_table_columns') is null
+        throw 50000, N'_create_table_apply_columns: #create_table_columns does not exist.', 1;
+
+    if object_id(N'tempdb..#create_table_apply_results') is null
+        throw 50000, N'_create_table_apply_columns: #create_table_apply_results does not exist.', 1;
+
+    if (select count(*) from #create_table_spec) <> 1
+        throw 50000, N'_create_table_apply_columns: #create_table_spec must contain exactly one row.', 1;
+
+    if (select count(*) from #create_table_target) <> 1
+        throw 50000, N'_create_table_apply_columns: #create_table_target must contain exactly one row.', 1;
+
+    if not exists (select 1 from #create_table_columns)
+        throw 50000, N'_create_table_apply_columns: #create_table_columns must not be empty.', 1;
+
+    if exists (select 1 from #create_table_apply_results)
+        throw 50000, N'_create_table_apply_columns: #create_table_apply_results must be empty.', 1;
+
+    select
+        @schema_name = [schema_name],
+        @table_name = [table_name],
+        @target_exists = [exists]
+    from #create_table_target;
+
+    if @target_exists <> 1
+        throw 50000, N'_create_table_apply_columns: target table does not exist.', 1;
+
+    select
+        @dry_run = [dry_run],
+        @timeout = [timeout]
+    from #create_table_spec;
+
+    set @full_table = quotename(@schema_name) + N'.' + quotename(@table_name);
+
+    create table #create_table_apply_capture
+    (
+        [status]    nvarchar(20)   not null,
+        [detail]    nvarchar(max)  null
+    );
+
+    while 1 = 1
+    begin
+        set @next_ordinal = null;
+        set @column_spec_json = null;
+
+        select top (1)
+            @next_ordinal = [ordinal],
+            @column_spec_json = [column_spec_json]
+        from #create_table_columns
+        where [ordinal] > @last_ordinal
+        order by [ordinal];
+
+        if @next_ordinal is null
+            break;
+
+        set @create_column_spec =
+            json_modify(
+                json_modify(
+                    json_modify(@column_spec_json, N'$.table', @full_table),
+                    N'$.dryRun', @dry_run),
+                N'$.timeout', @timeout);
+
+        insert into #create_table_apply_capture ([status], [detail])
+        exec m.create_column @spec = @create_column_spec;
+
+        insert into #create_table_apply_results ([ordinal], [status], [detail])
+        select @next_ordinal, [status], [detail]
+        from #create_table_apply_capture;
+
+        delete from #create_table_apply_capture;
+
+        set @last_ordinal = @next_ordinal;
+    end;
+end;
+go
+
+
+-- ---------------------------------------------
+-- mold/procedures/create_table.sql
+-- ---------------------------------------------
+-- =============================================
+-- m.create_table
+-- =============================================
+-- Creates a new table or converges an existing table additively from a JSON
+-- specification. Idempotent: re-running the same spec is safe.
+--
+-- Input (@spec nvarchar(max)):
+--   { "name": "schema.table", "columns": [ { "name", "type", ... } ],
+--     "primaryKey": ..., "filegroups": { "data", "textImage" },
+--     "dryRun": bool, "timeout": int }
+--
+-- Result: one row (status, detail).
+--   status  'CREATED' | 'ALTERED' | 'NO CHANGE' | 'DRY RUN'
+--   detail  human-readable summary, or the generated SQL for a dry run.
+--
+-- Behavior:
+--   - New table: emits and executes one create table (columns + primary key)
+--     via _create_table_build_sql.
+--   - Existing table: validates compatibility via
+--     _create_table_validate_existing, then converges columns via
+--     _create_table_apply_columns (delegating to create_column).
+--   - Foreign keys and ordinary indexes are out of scope; unspecified columns
+--     are never dropped or altered. The operation is additive/convergent, not
+--     a destructive schema synchronizer.
+--   - Owns a transaction and an application lock on
+--     create_table:db.schema.table; inside a caller-owned transaction it uses
+--     a savepoint.
+--
+-- Depends on:
+--      m.parse_table_name
+--      m._create_table_parse_spec @spec;
+--      m._create_table_validate_existing;
+--      m._create_table_apply_columns;
+--      m._create_table_validate_columns;
+--      m._create_table_validate_primary_key;
+--      m._create_table_validate_filegroups;
+--      m._create_table_inspect;
+--      m._create_table_build_sql;
+
+-- =============================================
+create or alter procedure m.create_table
+    @spec nvarchar(max)
+as
+begin
+    set nocount on;
+    set xact_abort off;
+
+    create table #create_table_spec
+    (
+        [table_name]             nvarchar(776)  null,
+        [columns_json]           nvarchar(max)  null,
+        [primary_key_json]       nvarchar(max)  null,
+        [primary_key_type]       int            null,
+        [filegroups_json]        nvarchar(max)  null,
+        [dry_run]                bit            not null,
+        [timeout]                int            not null,
+        [primary_key_supplied]   bit            not null,
+        [filegroups_supplied]    bit            not null
+    );
+
+    create table #create_table_columns
+    (
+        [ordinal]                 int            not null,
+        [name]                    sysname        not null,
+        [type_declaration]        nvarchar(4000) null,
+        [type_metadata_json]      nvarchar(max)  null,
+        [is_nullable]             bit            null,
+        [is_sparse]               bit            not null,
+        [identity_json]           nvarchar(max)  null,
+        [default_expression]      nvarchar(max)  null,
+        [default_name]            sysname        null,
+        [is_computed]             bit            not null,
+        [computed_expression]     nvarchar(max)  null,
+        [computed_persisted]      bit            null,
+        [column_spec_json]        nvarchar(max)  not null
+    );
+
+    create table #create_table_primary_key
+    (
+        [is_defined]                    bit            not null,
+        [name]                          sysname        null,
+        [name_supplied]                 bit            not null,
+        [clustered]                     bit            not null,
+        [clustered_supplied]            bit            not null,
+        [filegroup]                     sysname        null,
+        [filegroup_supplied]            bit            not null,
+        [pad_index]                     bit            not null,
+        [pad_index_supplied]            bit            not null,
+        [ignore_dup_key]                bit            not null,
+        [ignore_dup_key_supplied]       bit            not null,
+        [allow_row_locks]               bit            not null,
+        [allow_row_locks_supplied]      bit            not null,
+        [allow_page_locks]              bit            not null,
+        [allow_page_locks_supplied]     bit            not null,
+        [optimize_for_sequential_key]   bit            not null,
+        [optimize_for_sequential_key_supplied] bit     not null,
+        [statistics_norecompute]        bit            not null,
+        [statistics_norecompute_supplied] bit         not null
+    );
+
+    create table #create_table_primary_key_columns
+    (
+        [ordinal]   int       not null,
+        [name]      sysname   not null
+    );
+
+    create table #create_table_filegroups
+    (
+        [data_filegroup]                sysname  null,
+        [data_filegroup_supplied]       bit      not null,
+        [text_image_filegroup]          sysname  null,
+        [text_image_filegroup_supplied] bit      not null
+    );
+
+    create table #create_table_target
+    (
+        [exists]             bit             not null,
+        [object_id]          int             null,
+        [schema_name]        sysname         not null,
+        [table_name]         sysname         not null,
+        [is_partitioned]     bit             not null
+    );
+
+    create table #create_table_existing_primary_key
+    (
+        [is_defined]                    bit       not null,
+        [name]                          sysname   null,
+        [clustered]                     bit       not null,
+        [pad_index]                     bit       not null,
+        [ignore_dup_key]                bit       not null,
+        [allow_row_locks]               bit       not null,
+        [allow_page_locks]              bit       not null,
+        [optimize_for_sequential_key]   bit       not null,
+        [statistics_norecompute]        bit       not null,
+        [filegroup]                     sysname   null
+    );
+
+    create table #create_table_existing_primary_key_columns
+    (
+        [ordinal]   int       not null,
+        [name]      sysname   not null
+    );
+
+    create table #create_table_existing_filegroups
+    (
+        [data_filegroup]         sysname   null,
+        [text_image_filegroup]   sysname   null
+    );
+
+    create table #create_table_sql
+    (
+        [sql]   nvarchar(max)   not null
+    );
+
+    create table #create_table_apply_results
+    (
+        [ordinal]   int            not null,
+        [status]    nvarchar(20)   not null,
+        [detail]    nvarchar(max)  null
+    );
+
+    exec m._create_table_parse_spec @spec;
+
+    declare
+        @table_name nvarchar(776),
+        @db sysname,
+        @schema sysname,
+        @tbl sysname,
+        @dry_run bit,
+        @timeout int,
+        @lock_resource nvarchar(255),
+        @lock_rc int,
+        @started_transaction bit = 0,
+        @savepoint_created bit = 0;
+
+    select
+        @table_name = [table_name],
+        @dry_run = [dry_run],
+        @timeout = [timeout]
+    from #create_table_spec;
+
+    select
+        @db = [db],
+        @schema = [schema],
+        @tbl = [table]
+    from m.parse_table_name(@table_name);
+
+    if @db is null
+        set @db = db_name();
+
+    if @schema is null
+        set @schema = N'dbo';
+
+    set @lock_resource = N'create_table:' + quotename(@db) + N'.' + quotename(@schema) + N'.' + quotename(@tbl);
+
+    begin try
+        if @@trancount = 0
+        begin
+            begin transaction;
+            set @started_transaction = 1;
+        end
+        else
+        begin
+            if xact_state() <> 1
+                throw 50020, N'create_table: the caller transaction is not committable.', 1;
+
+            save transaction create_table_savepoint;
+            set @savepoint_created = 1;
+        end;
+
+        exec @lock_rc = sp_getapplock
+            @Resource    = @lock_resource,
+            @LockMode    = N'Exclusive',
+            @LockOwner   = N'Transaction',
+            @LockTimeout = @timeout;
+
+        if @lock_rc < 0
+            throw 50003, N'create_table: could not acquire lock within timeout.', 1;
+
+        exec m._create_table_validate_columns;
+        exec m._create_table_validate_primary_key;
+        exec m._create_table_validate_filegroups;
+        exec m._create_table_inspect;
+
+        declare
+            @target_exists bit,
+            @status nvarchar(20),
+            @detail nvarchar(max);
+
+        select @target_exists = [exists]
+        from #create_table_target;
+
+        if @target_exists = 0
+        begin
+            exec m._create_table_build_sql;
+
+            declare @create_sql nvarchar(max);
+
+            select @create_sql = [sql]
+            from #create_table_sql;
+
+            if @dry_run = 1
+            begin
+                set @status = N'DRY RUN';
+                set @detail = @create_sql;
+            end
+            else
+            begin
+                exec sp_executesql @create_sql;
+
+                set @status = N'CREATED';
+                set @detail = N'table created';
+            end;
+        end
+        else
+        begin
+            exec m._create_table_validate_existing;
+            exec m._create_table_apply_columns;
+
+            declare
+                @created_count int = 0,
+                @altered_count int = 0,
+                @no_change_count int = 0;
+
+            select @created_count = count(*) from #create_table_apply_results where [status] = N'CREATED';
+            select @altered_count = count(*) from #create_table_apply_results where [status] = N'ALTERED';
+            select @no_change_count = count(*) from #create_table_apply_results where [status] = N'NO CHANGE';
+
+            if @dry_run = 1
+            begin
+                set @status = N'DRY RUN';
+
+                select @detail = string_agg(convert(nvarchar(max), [detail]), N';' + char(13) + char(10))
+                from #create_table_apply_results
+                where [status] = N'DRY RUN'
+                    and [detail] is not null;
+
+                if @detail is null
+                    set @detail = N'no changes required';
+            end
+            else if @created_count + @altered_count > 0
+            begin
+                set @status = N'ALTERED';
+                set @detail = N'created ' + convert(nvarchar(10), @created_count)
+                            + N', altered ' + convert(nvarchar(10), @altered_count)
+                            + N', unchanged ' + convert(nvarchar(10), @no_change_count);
+            end
+            else
+            begin
+                set @status = N'NO CHANGE';
+                set @detail = N'table already matches spec';
+            end;
+        end;
+
+        if @started_transaction = 1
+            commit transaction;
+
+        select status = @status, detail = @detail;
+    end try
+    begin catch
+        if @started_transaction = 1
+        begin
+            if xact_state() <> 0
+                rollback transaction;
+        end
+        else if @savepoint_created = 1 and xact_state() = 1
+        begin
+            rollback transaction create_table_savepoint;
+        end;
+
+        throw;
+    end catch;
+end;
+go
+
+
+-- ---------------------------------------------
+-- mold/procedures/set_column_desc.sql
+-- ---------------------------------------------
+set ansi_nulls on
+go
+set quoted_identifier on
+go
+-- =============================================
+-- m.set_column_desc
+-- =============================================
+-- sets description for a column
+--
+-- Notes:
+--	- temp tables are not supported.
+--
+-- Depends on:
+--      m.is_empty
+--      m.parse_column_name
+-- =============================================
+create or alter PROC m.set_column_desc
+(
+	@name			m.object_name,
+	@description	nvarchar(4000)
+) as
+begin
+	set nocount on
+
+	declare
+		@schema		sysname,
+		@table		sysname,
+		@column		sysname
+
+	select
+		@schema		= [schema],
+		@table		= [table],
+		@column		= [column]
+	from m.parse_column_name(@name)
+
+	if @schema is null or @table is null or @column is null
+		throw 50000, N'set_column_desc: column not found.', 1;
+
+	if not exists
+	(
+		select 
+			1
+		from			sys.extended_properties	ep
+			inner join	sys.columns				c on ep.major_id = c.object_id and ep.minor_id = c.column_id
+			inner join	sys.tables				t on c.object_id = t.object_id
+			inner join	sys.schemas				s on t.schema_id = s.schema_id
+		where 1 = 1
+			and ep.name = 'MS_Description'
+			and s.name = @schema
+			and t.name = @table
+			and c.name = @column
+	)
+	begin
+		exec sp_addextendedproperty 
+			@name = N'MS_Description', 
+			@value = @description, 
+			@level0type = N'schema', @level0name = @schema,
+			@level1type = N'table',  @level1name = @table,
+			@level2type = N'COLUMN', @level2name = @column;
+		
+		print @schema + '.' + @table + '.' + @column + ' : desciption added'
+	end
+	else
+	begin
+		exec sp_updateextendedproperty 
+			@name = N'MS_Description', 
+			@value = @description, 
+			@level0type = N'schema', @level0name = 'dbo',
+			@level1type = N'table',  @level1name = @table,
+			@level2type = N'COLUMN', @level2name = @column;
+
+		print @schema + '.' + @table + '.' + @column + ' : desciption updated'
+	end
+end
+go
+

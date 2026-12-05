@@ -6,7 +6,9 @@ go
 example:
 
 select dbo.type_info('int')
-
+--
+-- Depends on:
+--      $(SchemaName).parse_type
 */
 create or alter function dbo.type_info
 (
@@ -17,7 +19,7 @@ as
 return
 (
     select pt.*
-    from $(SchemaName).parse_type(@name) as pt
+    from $(SchemaName).parse_type(@type) as pt
 );
 
 go

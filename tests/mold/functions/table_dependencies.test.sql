@@ -12,7 +12,7 @@ begin
 
     create table dbo.__sstr_tdep_tbl
     (
-        Id      int           not null constraint PK_tdep_tbl PRIMARY KEY,
+        Id      int           not null constraint PK_tdep_tbl primary key,
         Name    nvarchar(50)  not null constraint DF_tdep_tbl_name DEFAULT (N''),
         Code    int           not null,
         constraint UQ_tdep_tbl_code UNIQUE (Code),
@@ -24,9 +24,9 @@ begin
 
     create table dbo.__sstr_tdep_ref
     (
-        Id       int not null constraint PK_tdep_ref PRIMARY KEY,
+        Id       int not null constraint PK_tdep_ref primary key,
         ParentId int not null,
-        constraint FK_tdep_ref_tbl FOREIGN KEY (ParentId)
+        constraint FK_tdep_ref_tbl FOREIGN key (ParentId)
             REFERENCES dbo.__sstr_tdep_tbl(Id)
     );
 
@@ -264,9 +264,9 @@ begin
 
     create table dbo.__sstr_tdep_self
     (
-        Id       int not null constraint PK_tdep_self PRIMARY KEY,
+        Id       int not null constraint PK_tdep_self primary key,
         ParentId int null,
-        constraint FK_tdep_self FOREIGN KEY (ParentId)
+        constraint FK_tdep_self FOREIGN key (ParentId)
             REFERENCES dbo.__sstr_tdep_self(Id)
     );
 

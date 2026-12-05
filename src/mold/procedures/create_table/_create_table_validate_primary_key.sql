@@ -1,3 +1,4 @@
+-- Depends on: nothing
 create or alter procedure $(SchemaName)._create_table_validate_primary_key
 as
 begin

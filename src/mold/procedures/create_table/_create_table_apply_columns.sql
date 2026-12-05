@@ -13,6 +13,9 @@
 -- NO CHANGE/DRY RUN and is transaction-aware. This helper does not begin or
 -- commit a transaction or acquire locks; the public create_table orchestrator
 -- owns those. Errors propagate via throw (50000).
+--
+-- Depends on:
+--      $(SchemaName).create_column
 -- =============================================
 create or alter procedure $(SchemaName)._create_table_apply_columns
 as

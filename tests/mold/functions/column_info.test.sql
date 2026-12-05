@@ -17,7 +17,7 @@ begin
 
     create table dbo.__sstr_gci_tbl
     (
-        Id int not null IDENTITY(1,1) constraint PK_gci_tbl PRIMARY KEY,
+        Id int not null IDENTITY(1,1) constraint PK_gci_tbl primary key,
         Name nvarchar(100) not null DEFAULT (N'unknown'),
         Price decimal(18,2) null,
         ComputedCol as (Price * 2),
@@ -32,11 +32,11 @@ begin
     -- child table with two single-column FKs and one composite FK
     create table dbo.__sstr_gci_child
     (
-        ChildId  int not null constraint PK_gci_child PRIMARY KEY,
+        ChildId  int not null constraint PK_gci_child primary key,
         ParentId int null constraint FK_gci_child_tbl_id
-                       FOREIGN KEY REFERENCES dbo.__sstr_gci_tbl(Id),
+                       FOREIGN key REFERENCES dbo.__sstr_gci_tbl(Id),
         Code     char(4) null constraint FK_gci_child_tbl_code
-                       FOREIGN KEY REFERENCES dbo.__sstr_gci_tbl(Code),
+                       FOREIGN key REFERENCES dbo.__sstr_gci_tbl(Code),
         Price    decimal(18,2) null
     );
 
@@ -56,19 +56,19 @@ begin
 
     create table dbo.__sstr_gci_parent_a
     (
-        Id int not null constraint PK_gci_parent_a PRIMARY KEY
+        Id int not null constraint PK_gci_parent_a primary key
     );
 
     create table dbo.__sstr_gci_parent_b
     (
-        Id int not null constraint PK_gci_parent_b PRIMARY KEY
+        Id int not null constraint PK_gci_parent_b primary key
     );
 
     create table dbo.__sstr_gci_multi_fk
     (
         RefId int null
-            constraint FK_gci_multi_fk_a FOREIGN KEY REFERENCES dbo.__sstr_gci_parent_a(Id),
-            constraint FK_gci_multi_fk_b FOREIGN KEY (RefId) REFERENCES dbo.__sstr_gci_parent_b(Id)
+            constraint FK_gci_multi_fk_a FOREIGN key REFERENCES dbo.__sstr_gci_parent_a(Id),
+            constraint FK_gci_multi_fk_b FOREIGN key (RefId) REFERENCES dbo.__sstr_gci_parent_b(Id)
     );
 end
 go

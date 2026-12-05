@@ -311,7 +311,7 @@ begin
               + N'(' + @nl
               + N'    [Id] int not null' + @nl
               + N')' + @nl
-              + N'on [PRIMARY];'
+              + N'on [primary];'
 
             when N'ordinary_attributes' then
                 N'create table [dbo].[Things]' + @nl
@@ -322,14 +322,14 @@ begin
               + N'    [Qty] int SPARSE null,' + @nl
               + N'    [Total] as ([Price] * [Qty]) PERSISTED' + @nl
               + N')' + @nl
-              + N'on [PRIMARY];'
+              + N'on [primary];'
 
             when N'primary_key_clustered' then
                 N'create table [sales].[Products]' + @nl
               + N'(' + @nl
               + N'    [Id] int not null,' + @nl
               + N'    [Notes] nvarchar(max) null,' + @nl
-              + N'    constraint [PK_Products] PRIMARY KEY CLUSTERED ([Id]) with (PAD_INDEX = off, IGNORE_DUP_KEY = off, ALLOW_ROW_LOCKS = on, ALLOW_PAGE_LOCKS = on, OPTIMIZE_FOR_SEQUENTIAL_KEY = off, STATISTICS_NORECOMPUTE = off)' + @nl
+              + N'    constraint [PK_Products] primary key CLUSTERED ([Id]) with (PAD_INDEX = off, IGNORE_DUP_KEY = off, ALLOW_ROW_LOCKS = on, ALLOW_PAGE_LOCKS = on, OPTIMIZE_FOR_SEQUENTIAL_KEY = off, STATISTICS_NORECOMPUTE = off)' + @nl
               + N')' + @nl
               + N'on [FG_DATA]' + @nl
               + N'TEXTIMAGE_ON [FG_LOB];'
@@ -339,9 +339,9 @@ begin
               + N'(' + @nl
               + N'    [UserId] int not null,' + @nl
               + N'    [RoleId] int not null,' + @nl
-              + N'    PRIMARY KEY NONCLUSTERED ([UserId], [RoleId]) with (PAD_INDEX = off, IGNORE_DUP_KEY = off, ALLOW_ROW_LOCKS = on, ALLOW_PAGE_LOCKS = on, OPTIMIZE_FOR_SEQUENTIAL_KEY = off, STATISTICS_NORECOMPUTE = off) on [PRIMARY]' + @nl
+              + N'    primary key NONCLUSTERED ([UserId], [RoleId]) with (PAD_INDEX = off, IGNORE_DUP_KEY = off, ALLOW_ROW_LOCKS = on, ALLOW_PAGE_LOCKS = on, OPTIMIZE_FOR_SEQUENTIAL_KEY = off, STATISTICS_NORECOMPUTE = off) on [primary]' + @nl
               + N')' + @nl
-              + N'on [PRIMARY];'
+              + N'on [primary];'
 
             when N'xml_lob' then
                 N'create table [dbo].[Docs]' + @nl
@@ -349,8 +349,8 @@ begin
               + N'    [Id] int not null,' + @nl
               + N'    [Content] xml null' + @nl
               + N')' + @nl
-              + N'on [PRIMARY]' + @nl
-              + N'TEXTIMAGE_ON [PRIMARY];'
+              + N'on [primary]' + @nl
+              + N'TEXTIMAGE_ON [primary];'
         end;
 
     set @equal = $(SchemaName).string_equals(@actual, @expected, 0, 0);

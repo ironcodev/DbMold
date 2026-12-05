@@ -40,8 +40,8 @@ On error, no row is returned; the procedure `throw`s instead.
   ],
   "primaryKey": "ProductId",
   "filegroups": {
-    "data": "PRIMARY",
-    "textImage": "PRIMARY"
+    "data": "primary",
+    "textImage": "primary"
   },
   "dryRun": false,
   "timeout": 10000
@@ -105,7 +105,7 @@ Three forms are supported.
 "primaryKey": {
   "columns": ["ProductId"],
   "clustered": true,
-  "filegroup": "PRIMARY",
+  "filegroup": "primary",
   "name": "PK_Products_Id",
   "options": {
     "pad_index": "off",
@@ -136,8 +136,8 @@ are preserved.
   supplied they must agree, and if the PK omits its filegroup it inherits the
   effective data filegroup.
 - A **nonclustered** primary key may be placed separately; when omitted it
-  defaults to `PRIMARY`.
-- For a new table, data and text/image placement default to `PRIMARY`; for an
+  defaults to `primary`.
+- For a new table, data and text/image placement default to `primary`; for an
   existing table, omitted settings preserve current placement.
 - Filegroups are validated against `sys.filegroups`. Partition schemes are not
   supported in v1.

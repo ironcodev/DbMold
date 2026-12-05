@@ -10,7 +10,7 @@ begin
 
     create table dbo.__sstr_ixinfo_tbl
     (
-        Id    int          not null constraint PK___sstr_ixinfo_tbl PRIMARY KEY,
+        Id    int          not null constraint PK___sstr_ixinfo_tbl primary key,
         Code  nvarchar(50) null,
         Price int          null
     );

@@ -12,7 +12,7 @@ begin
 
     create table dbo.__sstr_pk_single
     (
-        Id int not null PRIMARY KEY,
+        Id int not null primary key,
         Name nvarchar(50) null
     );
 
@@ -22,7 +22,7 @@ begin
         RoleId int not null,
         TenantId int not null,
         constraint PK___sstr_pk_composite
-            PRIMARY KEY (UserId, RoleId)
+            primary key (UserId, RoleId)
     );
 
     create table dbo.__sstr_pk_no_pk

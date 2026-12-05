@@ -2,10 +2,21 @@ set ansi_nulls on
 go
 set quoted_identifier on
 go
-
+-- =============================================
+-- $(SchemaName).set_column_desc
+-- =============================================
+-- sets description for a column
+--
+-- Notes:
+--	- temp tables are not supported.
+--
+-- Depends on:
+--      $(SchemaName).is_empty
+--      $(SchemaName).parse_column_name
+-- =============================================
 create or alter PROC $(SchemaName).set_column_desc
 (
-	@column			$(SchemaName).object_name,
+	@name			$(SchemaName).object_name,
 	@description	nvarchar(4000)
 ) as
 begin
@@ -17,10 +28,10 @@ begin
 		@column		sysname
 
 	select
-		@schema		= [schema]
+		@schema		= [schema],
 		@table		= [table],
 		@column		= [column]
-	from $(SchemaName).parse_column_name(@column)
+	from $(SchemaName).parse_column_name(@name)
 
 	if @schema is null or @table is null or @column is null
 		throw 50000, N'set_column_desc: column not found.', 1;

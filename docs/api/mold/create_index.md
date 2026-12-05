@@ -40,7 +40,7 @@ On error, no row is returned; the procedure `throw`s instead.
   "unique":    false,
   "clustered": false,
   "filter":    "code is not null",
-  "filegroup": "PRIMARY",
+  "filegroup": "primary",
   "rebuild":   false,
   "dryRun":    false,
   "timeout":   10000,

@@ -62,6 +62,9 @@
 --   - Synonyms and cross-database references are not resolved.
 --   - Only dependencies in the current database are reported.
 --   - Invalid @dependency_type values return no rows.
+--
+-- Depends on:
+--      $(SchemaName).parse_table_name
 -- =============================================
 create or alter function $(SchemaName).table_dependencies
 (

@@ -25,6 +25,18 @@
 --   - Owns a transaction and an application lock on
 --     create_table:db.schema.table; inside a caller-owned transaction it uses
 --     a savepoint.
+--
+-- Depends on:
+--      $(SchemaName).parse_table_name
+--      $(SchemaName)._create_table_parse_spec @spec;
+--      $(SchemaName)._create_table_validate_existing;
+--      $(SchemaName)._create_table_apply_columns;
+--      $(SchemaName)._create_table_validate_columns;
+--      $(SchemaName)._create_table_validate_primary_key;
+--      $(SchemaName)._create_table_validate_filegroups;
+--      $(SchemaName)._create_table_inspect;
+--      $(SchemaName)._create_table_build_sql;
+
 -- =============================================
 create or alter procedure $(SchemaName).create_table
     @spec nvarchar(max)

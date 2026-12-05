@@ -12,11 +12,13 @@
 -- It does not execute the generated statement, start or commit a transaction,
 -- or acquire locks; those belong to the public create_table orchestrator.
 --
--- Placement: data and text/image filegroups default to PRIMARY. TEXTIMAGE_ON
+-- Placement: data and text/image filegroups default to primary. TEXTIMAGE_ON
 -- is emitted only when a column requires LOB storage (byte_length = -1,
 -- system_type_id 34/35/99/241, or is_assembly_type = 1). A clustered primary
 -- key shares the data filegroup; a nonclustered primary key is placed on its
--- explicit filegroup, or PRIMARY when omitted.
+-- explicit filegroup, or primary when omitted.
+--
+-- Depends on: nothing
 -- =============================================
 create or alter procedure $(SchemaName)._create_table_build_sql
 as
@@ -116,8 +118,8 @@ begin
         @text_image_filegroup = [text_image_filegroup]
     from #create_table_filegroups;
 
-    set @effective_data_filegroup = isnull(@data_filegroup, N'PRIMARY');
-    set @effective_text_image_filegroup = isnull(@text_image_filegroup, N'PRIMARY');
+    set @effective_data_filegroup = isnull(@data_filegroup, N'primary');
+    set @effective_text_image_filegroup = isnull(@text_image_filegroup, N'primary');
 
     select @has_lob = case when exists
     (
@@ -182,7 +184,7 @@ begin
         set @pk_clause =
             N',' + char(13) + char(10) + N'    '
             + case when @pk_name_supplied = 1 then N'constraint ' + quotename(@pk_name) + N' ' else N'' end
-            + N'PRIMARY KEY '
+            + N'primary key '
             + case when @pk_clustered = 1 then N'CLUSTERED' else N'NONCLUSTERED' end
             + N' (' + @pk_columns_list + N')'
             + N' with ('
@@ -193,7 +195,7 @@ begin
             + N', OPTIMIZE_FOR_SEQUENTIAL_KEY = ' + case when @pk_optimize_for_sequential_key = 1 then N'on' else N'off' end
             + N', STATISTICS_NORECOMPUTE = ' + case when @pk_statistics_norecompute = 1 then N'on' else N'off' end
             + N')'
-            + case when @pk_clustered = 0 then N' on ' + quotename(isnull(@pk_filegroup, N'PRIMARY')) else N'' end;
+            + case when @pk_clustered = 0 then N' on ' + quotename(isnull(@pk_filegroup, N'primary')) else N'' end;
     end;
 
     set @textimage_clause =

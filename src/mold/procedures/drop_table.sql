@@ -31,6 +31,11 @@
 --   - Logical dependencies (for example, non-schema-bound views and modules)
 --     prevent the drop unless "allowLogicalDependencies" is true.
 --   - Owns a transaction and an application lock on the table.
+--
+-- Depends on:
+--      $(SchemaName).is_empty
+--      $(SchemaName).parse_table_name
+--      $(SchemaName).table_dependencies
 -- =============================================
 create or alter procedure $(SchemaName).drop_table
     @spec nvarchar(max)

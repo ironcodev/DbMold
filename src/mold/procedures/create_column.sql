@@ -117,6 +117,18 @@ go
 --     "nullable": true,
 --     "dryRun": true
 --   }';
+--
+-- Depends on:
+--      $(SchemaName).parse_table_name
+--      $(SchemaName).table_exists
+--      $(SchemaName).parse_type
+--      $(SchemaName).column_exists
+--      $(SchemaName).column_info
+--      $(SchemaName).column_dependencies
+--      $(SchemaName)._normalize_default
+--      $(SchemaName)._column_type_change
+--      $(SchemaName).default_exists
+--      $(SchemaName).create_default
 -- =============================================
 create or alter procedure $(SchemaName).create_column
 (

@@ -49,7 +49,7 @@ begin
     (
         [filegroups_json], [dry_run], [timeout], [primary_key_supplied], [filegroups_supplied]
     )
-    values (N'{"data":"PRIMARY","textImage":"PRIMARY"}', 0, -1, 0, 1);
+    values (N'{"data":"primary","textImage":"primary"}', 0, -1, 0, 1);
 
     insert into #create_table_primary_key
     (
@@ -76,16 +76,16 @@ begin
         @text_image_filegroup_supplied = [text_image_filegroup_supplied]
     from #create_table_filegroups;
 
-    exec Assert.Equals @data_filegroup, N'PRIMARY', 'data filegroup';
+    exec Assert.Equals @data_filegroup, N'primary', 'data filegroup';
     exec Assert.Equals @data_filegroup_supplied, 1, 'data filegroup supplied';
-    exec Assert.Equals @text_image_filegroup, N'PRIMARY', 'textImage filegroup';
+    exec Assert.Equals @text_image_filegroup, N'primary', 'textImage filegroup';
     exec Assert.Equals @text_image_filegroup_supplied, 1, 'textImage filegroup supplied';
 
     delete from #create_table_filegroups;
     update #create_table_primary_key
     set [is_defined] = 1,
         [clustered] = 0,
-        [filegroup] = N'PRIMARY',
+        [filegroup] = N'primary',
         [filegroup_supplied] = 1;
 
     update #create_table_spec
@@ -229,7 +229,7 @@ go
 create or alter proc dbo.create_table_validate_filegroups_unknown_property_internal
 as
 begin
-    exec dbo.create_table_validate_filegroups_test_case N'{"data":"PRIMARY","unknown":"PRIMARY"}';
+    exec dbo.create_table_validate_filegroups_test_case N'{"data":"primary","unknown":"primary"}';
 end
 go
 
@@ -243,7 +243,7 @@ go
 create or alter proc dbo.create_table_validate_filegroups_duplicate_property_internal
 as
 begin
-    exec dbo.create_table_validate_filegroups_test_case N'{"data":"PRIMARY","data":"PRIMARY"}';
+    exec dbo.create_table_validate_filegroups_test_case N'{"data":"primary","data":"primary"}';
 end
 go
 
@@ -332,11 +332,11 @@ begin
 
     select top (1) @other_filegroup = [name]
     from sys.filegroups
-    where [name] <> N'PRIMARY'
+    where [name] <> N'primary'
     order by [name];
 
     exec dbo.create_table_validate_filegroups_test_case
-        N'{"data":"PRIMARY"}', 1, 1, 1, @other_filegroup, 1;
+        N'{"data":"primary"}', 1, 1, 1, @other_filegroup, 1;
 end
 go
 
@@ -347,7 +347,7 @@ begin
     (
         select 1
         from sys.filegroups
-        where [name] <> N'PRIMARY'
+        where [name] <> N'primary'
     )
         exec Assert.Raises 'dbo.create_table_validate_filegroups_clustered_conflict_internal', 50000;
 end

@@ -1,7 +1,7 @@
 -- =============================================
 -- $(SchemaName).create_foreign_key
 -- =============================================
--- Creates or converges a FOREIGN KEY constraint from a JSON specification.
+-- Creates or converges a FOREIGN key constraint from a JSON specification.
 -- Idempotent: re-running the same spec is safe.
 --
 -- Input (@spec nvarchar(max)):
@@ -32,6 +32,10 @@
 --     one is created inside the same transaction (atomic: a failed re-add
 --     rolls back to the original constraint).
 --   - Owns a transaction and an application lock on the child table.
+--
+-- Depends on:
+--      $(SchemaName).is_empty
+--      $(SchemaName).parse_column_list
 -- =============================================
 create or alter procedure $(SchemaName).create_foreign_key
     @spec nvarchar(max)
@@ -191,7 +195,7 @@ begin
     )
         throw 50000, N'create_foreign_key: a parent column does not exist.', 1;
 
-    -- The referenced columns must form a PRIMARY KEY or UNIQUE constraint.
+    -- The referenced columns must form a primary key or UNIQUE constraint.
     if not exists
     (
         select 1
@@ -351,7 +355,7 @@ begin
         set @add_sql =
             N'alter table ' + @full_child_table
             + N' ADD constraint ' + quotename(@constraint_name)
-            + N' FOREIGN KEY (' + @child_col_list + N')'
+            + N' FOREIGN key (' + @child_col_list + N')'
             + N' REFERENCES ' + @full_parent_table + N' (' + @parent_col_list + N')'
             + N' on delete ' + replace(@delete_desc, N'_', N' ')
             + N' on update ' + replace(@update_desc, N'_', N' ');

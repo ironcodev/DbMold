@@ -13,7 +13,7 @@ begin
 
     create table dbo.__sstr_dep_tbl
     (
-        Id      int           not null constraint PK_dep_tbl PRIMARY KEY,
+        Id      int           not null constraint PK_dep_tbl primary key,
         Price   decimal(18,2) not null constraint UQ_dep_tbl_price UNIQUE,
         Qty     int           not null,
         Total   as (Price * Qty) PERSISTED
@@ -21,9 +21,9 @@ begin
 
     create table dbo.__sstr_dep_ref
     (
-        Id      int           not null constraint PK_dep_ref PRIMARY KEY,
+        Id      int           not null constraint PK_dep_ref primary key,
         Price   decimal(18,2) not null,
-        constraint FK_dep_ref_tbl FOREIGN KEY (Price)
+        constraint FK_dep_ref_tbl FOREIGN key (Price)
             REFERENCES dbo.__sstr_dep_tbl(Price)
     );
 

@@ -1,4 +1,5 @@
 
+-- Depends on: nothing
 create or alter procedure $(SchemaName)._create_table_parse_spec
     @spec nvarchar(max)
 as

@@ -1,3 +1,5 @@
+--
+-- Depends on: nothing
 create or alter procedure $(SchemaName)._create_table_inspect
 as
 begin

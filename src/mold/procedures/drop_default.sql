@@ -23,6 +23,10 @@
 --   - A column without a default constraint is a silent no-op ('NO CHANGE').
 --   - When a default constraint exists, it is dropped.
 --   - Owns a transaction and an application lock on the table.
+--
+-- Depends on:
+--      $(SchemaName).is_empty
+--      $(SchemaName).parse_colum_name
 -- =============================================
 create or alter procedure $(SchemaName).drop_default
     @spec nvarchar(max)

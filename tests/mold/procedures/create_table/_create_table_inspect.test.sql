@@ -115,7 +115,7 @@ begin
     exec Assert.Equals @pk_clustered, 1, 'primary key clustered';
     exec Assert.Equals @pk_column_count, 1, 'primary key column count';
     exec Assert.Equals @pk_column, N'Id', 'primary key column';
-    exec Assert.Equals @data_filegroup, N'PRIMARY', 'data filegroup';
+    exec Assert.Equals @data_filegroup, N'primary', 'data filegroup';
     exec Assert.Equals @text_image_filegroup, null, 'text image filegroup';
 
     drop table $(SchemaName).create_table_inspect_existing_pk;
@@ -148,7 +148,7 @@ begin
     select @data_filegroup = [data_filegroup]
     from #create_table_existing_filegroups;
 
-    exec Assert.Equals @data_filegroup, N'PRIMARY', 'heap data filegroup';
+    exec Assert.Equals @data_filegroup, N'primary', 'heap data filegroup';
 
     drop table $(SchemaName).create_table_inspect_existing_heap;
 end

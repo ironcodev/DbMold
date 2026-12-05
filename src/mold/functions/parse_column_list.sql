@@ -5,9 +5,10 @@
 -- or a list of column names enclosed by paranthesis,
 -- and returns its db, schema, table, column parts as a list of rows.
 --
--- Supports temp tables as well.
--- does not check validity of db, schema, table, column.
--- mainly used in primary key/foreign key references
+-- Notes:
+--	- Supports temp tables as well.
+--  - does not check validity of db, schema, table, column.
+--  - mainly used in primary key/foreign key references
 --
 -- Input formats:
 --      single column:

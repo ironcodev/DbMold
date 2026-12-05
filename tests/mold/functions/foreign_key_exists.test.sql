@@ -13,16 +13,16 @@ begin
 
     create table dbo.__sstr_fk_parent
     (
-        Id int not null PRIMARY KEY,
+        Id int not null primary key,
         Code nvarchar(50) not null
     );
 
     create table dbo.__sstr_fk_child
     (
-        Id int not null PRIMARY KEY,
+        Id int not null primary key,
         ParentId int null,
         constraint FK___sstr_fk_child_parent
-            FOREIGN KEY (ParentId) REFERENCES dbo.__sstr_fk_parent (Id)
+            FOREIGN key (ParentId) REFERENCES dbo.__sstr_fk_parent (Id)
     );
 
     -- Composite parent.
@@ -30,16 +30,16 @@ begin
     (
         Col1 int not null,
         Col2 int not null,
-        constraint PK___sstr_fk_parent2 PRIMARY KEY (Col1, Col2)
+        constraint PK___sstr_fk_parent2 primary key (Col1, Col2)
     );
 
     create table dbo.__sstr_fk_child2
     (
-        Id int not null PRIMARY KEY,
+        Id int not null primary key,
         Col1 int null,
         Col2 int null,
         constraint FK___sstr_fk_child2_parent2
-            FOREIGN KEY (Col1, Col2) REFERENCES dbo.__sstr_fk_parent2 (Col1, Col2)
+            FOREIGN key (Col1, Col2) REFERENCES dbo.__sstr_fk_parent2 (Col1, Col2)
     );
 end
 go

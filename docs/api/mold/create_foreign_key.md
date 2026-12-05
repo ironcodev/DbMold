@@ -1,6 +1,6 @@
 # `create_foreign_key`
 
-Creates or converges a FOREIGN KEY constraint from a JSON specification.
+Creates or converges a FOREIGN key constraint from a JSON specification.
 Idempotent: re-running the same spec is safe.
 
 > Use `m` for the schema if you installed `dist/install-m.sql`.
@@ -65,7 +65,7 @@ composite keys, `schema.table(col1,col2)`.
 - **Present** — if the rules (and name, when supplied) already match, this is a
   `NO CHANGE`; otherwise the old constraint is dropped and re-created in one
   transaction (`ALTERED`), so a failed re-add rolls back to the original.
-- The referenced (`parent`) columns must form a PRIMARY KEY or UNIQUE
+- The referenced (`parent`) columns must form a primary key or UNIQUE
   constraint; otherwise the call is refused.
 - Owns a transaction and an application lock on the child table.
 

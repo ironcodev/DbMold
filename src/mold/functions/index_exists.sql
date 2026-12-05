@@ -17,6 +17,10 @@
 --
 -- Constraint-backed indexes (primary key / unique constraint) are also
 -- reported; query index_info directly to distinguish them.
+--
+-- Depends on:
+--      $(SchemaName).is_empty
+--      $(SchemaName).index_info
 -- =============================================
 create or alter function $(SchemaName).index_exists
 (

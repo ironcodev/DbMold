@@ -13,6 +13,9 @@
 --
 -- Unqualified names resolve to dbo (via parse_table_name).
 -- Only user tables (type 'U') are recognized.
+--
+-- Depends on:
+--      $(SchemaName).parse_table_name
 -- =============================================
 create or alter function $(SchemaName).table_exists
 (

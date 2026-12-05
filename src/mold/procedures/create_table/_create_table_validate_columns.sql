@@ -1,4 +1,7 @@
 
+--
+-- Depends on:
+--      $(SchemaName).parse_type
 create or alter procedure $(SchemaName)._create_table_validate_columns
 as
 begin
