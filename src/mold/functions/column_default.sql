@@ -5,16 +5,18 @@
 -- the column has no default constraint (or the table/column does not
 -- exist).
 --
--- The returned value is the raw definition from sys.default_constraints
--- (e.g. '((0))', '(getdate())', 'N''hello'''). Use default_exists if you
--- want to compare against an expected value; that function normalizes
--- both sides via _normalize_default.
+-- The returned value is the normalized default value, i.e., is not
+-- enclosed in paranthesis, compared to the definition from sys.default_constraints
+-- that is enclosed in paranthesis (e.g. '((0))', '(getdate())', 'N''hello''').
 --
 -- Input formats:
---   'Products.IsShipped'                -> dbo.Products.IsShipped
---   'sales.Products.IsShipped'          -> sales.Products.IsShipped
---   'db.sales.Products.IsShipped'       -> db.sales.Products.IsShipped
---   '[sales].[My.Table].[IsShipped]'    -> sales.[My.Table].[IsShipped]
+--   'Products.IsShipped'
+--   'sales.Products.IsShipped'
+--   'db.sales.Products.IsShipped'
+--   '[sales].[My.Table].[IsShipped]'
+--
+-- Dependens on:
+--      $(SchemaName).column_info
 -- =============================================
 CREATE OR ALTER FUNCTION $(SchemaName).column_default
 (

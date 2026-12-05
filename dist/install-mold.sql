@@ -2612,6 +2612,53 @@ GO
 go
 
 -- ---------------------------------------------
+-- mold/functions/column_default.sql
+-- ---------------------------------------------
+-- =============================================
+-- mold.column_default
+-- =============================================
+-- Returns the default-constraint definition for a column, or NULL if
+-- the column has no default constraint (or the table/column does not
+-- exist).
+--
+-- The returned value is the normalized default value, i.e., is not
+-- enclosed in paranthesis, compared to the definition from sys.default_constraints
+-- that is enclosed in paranthesis (e.g. '((0))', '(getdate())', 'N''hello''').
+--
+-- Input formats:
+--   'Products.IsShipped'
+--   'sales.Products.IsShipped'
+--   'db.sales.Products.IsShipped'
+--   '[sales].[My.Table].[IsShipped]'
+--
+-- Dependens on:
+--      mold.column_info
+-- =============================================
+CREATE OR ALTER FUNCTION mold.column_default
+(
+    @column mold.object_name
+)
+RETURNS nvarchar(max)
+AS
+BEGIN
+    DECLARE @object_id  int
+    DECLARE @default_value nvarchar(max)
+
+    SELECT
+        @object_id = [object_id],
+        @default_value = [default_value]
+    FROM mold.column_info(@column);
+
+    IF @object_id IS NULL
+        RETURN NULL;
+
+    RETURN @default_value;
+END;
+GO
+
+go
+
+-- ---------------------------------------------
 -- mold/functions/column_info.sql
 -- ---------------------------------------------
 set ansi_nulls on
@@ -2837,7 +2884,41 @@ go
 -- ---------------------------------------------
 -- mold/functions/column_foreign_keys.sql
 -- ---------------------------------------------
-
+-- =============================================
+-- mold.column_foreign_keys
+-- =============================================
+-- Returns incoming and/or outgoing foreign keys of a given column.
+--
+-- Input formats:
+--   'Table.Column'
+--   'Schema.Table.Column'
+--   'Db.Schema.Table.Column'
+--   '[sales].[My.Table].[My.Column]'
+--
+-- Returns table
+-- (
+--      [direction]               varchar(8) -- 'incoming', 'outgoing',
+--      [constraint_name]         sysname,
+--      [child_schema]            sysname,
+--      [child_table]             sysname,
+--      [child_column]            sysname,
+--      [parent_schema]           sysname,
+--      [parent_table]            sysname,
+--      [parent_column]           sysname,
+--      [constraint_column_id]    int,
+--      [is_disabled]             bit,
+--      [is_not_trusted]          bit,
+--      [delete_rule]             varchar(100),
+--      [update_rule]             varchar(100)
+-- )
+--
+-- Notes:
+--   - does not support temp tables.
+--
+-- Dependens on:
+--      mold.parse_column_name
+--      mold.parse_table_name
+-- =============================================
 create or alter function mold.column_foreign_keys
 (
     @column mold.object_name,
@@ -2946,11 +3027,7 @@ go
 -- If the column does not exist, they return NULL (for most) or 0 (for
 -- boolean checks).
 -- =============================================
-
-
--- ---------------------------------------------
--- Boolean checks (return bit)
--- ---------------------------------------------
+GO
 
 CREATE OR ALTER FUNCTION mold.is_nullable(@column mold.object_name)
 RETURNS bit
@@ -3280,8 +3357,19 @@ go
 -- Returns a single row with type information for a column,
 -- or an empty result set if the column does not exist.
 --
--- Columns returned:
---   type_name, user_type_id, system_type_id
+-- Returns table
+-- (
+--        [type_name]               sysname,
+--        [type_schema_id]          int,
+--        [type_schema_name]        sysname,
+--        [user_type_id]            int,
+--        [system_type_id]          int,
+--        [has_user_defined_type]   bit,
+--        [has_assembly_type]       bit
+-- )
+--
+-- Depends on:
+--      mold.column_info
 -- =============================================
 CREATE OR ALTER FUNCTION mold.column_type_info
 (
@@ -3381,3 +3469,162 @@ return
 );
 go
 
+
+-- ---------------------------------------------
+-- mold/functions/column_dependencies.sql
+-- ---------------------------------------------
+-- =============================================
+-- mold.column_dependencies
+-- =============================================
+-- Returns every dependency on a column: indexes, statistics, foreign keys
+-- (on either side), computed columns, views, and other referencing modules.
+--
+-- Input formats:
+--   'Table.Column'                  -> dbo.Table.Column
+--   'Schema.Table.Column'           -> Schema.Table.Column
+--   'Db.Schema.Table.Column'        -> Db.Schema.Table.Column
+--   '[sales].[My.Table].[My.Column]'-> sales.[My.Table].[My.Column]
+--
+-- Returns table:
+-- (
+--   dependency  nvarchar(1000), -- object name (may be schema-qualified)
+--   type        nvarchar(64)    -- 'index' | 'statistics' | 'foreign key' |
+-- )                                'computed column' | 'view' | 'module'
+--
+-- Notes:
+--   - Primary key and unique constraints are reported as 'index' (the
+--     underlying index is what blocks ALTER COLUMN).
+--   - A column that participates in an FK is reported once per constraint,
+--     with the constraint name, not the table name.
+--   - `sys.sql_expression_dependencies` is the source for view and module
+--     dependencies; it is authoritative for schema-bound objects and
+--     best-effort for non-schema-bound ones.
+--
+-- Dependens on:
+--      mold.column_info
+-- =============================================
+CREATE OR ALTER FUNCTION mold.column_dependencies
+(
+    @column mold.object_name
+)
+RETURNS TABLE
+AS
+RETURN
+(
+    WITH
+    parsed AS
+    (
+        SELECT
+            [object_id],
+            [db],
+            [schema_name],
+            [table_name],
+            [column_name],
+            [column_id]
+        FROM mold.column_info(@column)
+        WHERE [db] = DB_NAME() AND [column_name] IS NOT NULL
+    ),
+    -- Indexes and statistics that reference the column. PK/unique constraints
+    -- are reported as 'index' because that is what blocks ALTER COLUMN.
+    idx AS
+    (
+        SELECT
+            dependency = QUOTENAME(OBJECT_SCHEMA_NAME(i.object_id))
+                       + N'.' + QUOTENAME(OBJECT_NAME(i.object_id))
+                       + N'.' + QUOTENAME(i.name),
+            type       = N'index'
+        FROM            parsed              p
+            INNER JOIN  sys.index_columns   ic   ON ic.object_id = p.object_id AND ic.column_id = p.column_id
+            INNER JOIN  sys.indexes         i    ON i.object_id = ic.object_id AND i.index_id = ic.index_id
+        WHERE i.type <> 0                          -- skip heaps
+          AND i.is_hypothetical = 0
+    ),
+    stats AS
+    (
+        SELECT
+            dependency = QUOTENAME(OBJECT_SCHEMA_NAME(s.object_id))
+                       + N'.' + QUOTENAME(OBJECT_NAME(s.object_id))
+                       + N'.' + QUOTENAME(s.name),
+            type       = N'statistics'
+        FROM            parsed              p
+            INNER JOIN  sys.stats_columns   sc   ON sc.object_id = p.object_id AND sc.column_id = p.column_id
+            INNER JOIN  sys.stats           s    ON s.object_id = sc.object_id AND s.stats_id = sc.stats_id
+        -- user-created stats only; auto-created stats are not a dependency
+        -- the user can act on and should not block ALTER COLUMN
+        WHERE s.auto_created = 0
+          AND s.user_created = 1
+    ),
+    fk AS
+    (
+        SELECT
+            dependency = QUOTENAME(OBJECT_SCHEMA_NAME(fk.object_id))
+                       + N'.' + QUOTENAME(OBJECT_NAME(fk.object_id))
+                       + N'.' + QUOTENAME(fk.name),
+            type       = N'foreign key'
+        FROM            parsed              p
+            INNER JOIN  sys.foreign_key_columns fkc  ON
+                (fkc.parent_object_id = p.object_id AND fkc.parent_column_id = p.column_id)
+                OR
+                (fkc.referenced_object_id = p.object_id AND fkc.referenced_column_id = p.column_id)
+            INNER JOIN  sys.foreign_keys        fk   ON fk.object_id = fkc.constraint_object_id
+    ),
+    -- Computed columns in the same table that reference this column
+    computed AS
+    (
+        SELECT
+            dependency = QUOTENAME(OBJECT_SCHEMA_NAME(c.object_id))
+                       + N'.' + QUOTENAME(OBJECT_NAME(c.object_id))
+                       + N'.' + QUOTENAME(c.name),
+            type       = N'computed column'
+        FROM            parsed              p
+            INNER JOIN  sys.sql_expression_dependencies d
+                ON d.referenced_id = p.object_id AND d.referenced_minor_id = p.column_id
+            INNER JOIN  sys.columns                     c
+                ON c.object_id = d.referencing_id AND c.column_id = d.referencing_minor_id
+        WHERE c.is_computed = 1
+    ),
+    -- Views and other modules (procs, functions, triggers) that reference
+    -- the column. sys.sql_expression_dependencies covers schema-bound
+    -- objects and is best-effort for non-schema-bound ones.
+    modules AS
+    (
+        SELECT
+            dependency = QUOTENAME(OBJECT_SCHEMA_NAME(d.referencing_id))
+                       + N'.' + QUOTENAME(OBJECT_NAME(d.referencing_id)),
+            type       = CASE o.type
+                             WHEN N'V'  THEN N'view'
+                             WHEN N'P'  THEN N'module'
+                             WHEN N'FN' THEN N'module'
+                             WHEN N'IF' THEN N'module'
+                             WHEN N'TF' THEN N'module'
+                             WHEN N'TR' THEN N'module'
+                             ELSE N'module'
+                         END
+        FROM            parsed              p
+            INNER JOIN  sys.sql_expression_dependencies d
+                ON d.referenced_id = p.object_id AND d.referenced_minor_id = p.column_id
+            INNER JOIN  sys.objects                     o
+                ON o.object_id = d.referencing_id
+        WHERE o.type IN (N'V', N'P', N'FN', N'IF', N'TF', N'TR')
+    ),
+    all_deps AS
+    (
+        SELECT dependency, type FROM idx
+        UNION ALL
+        SELECT dependency, type FROM stats
+        UNION ALL
+        SELECT dependency, type FROM fk
+        UNION ALL
+        SELECT dependency, type FROM computed
+        UNION ALL
+        SELECT dependency, type FROM modules
+    )
+    SELECT
+        dependency,
+        type
+    FROM all_deps
+    WHERE dependency IS NOT NULL
+);
+GO
+
+go

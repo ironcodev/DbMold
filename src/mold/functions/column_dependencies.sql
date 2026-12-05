@@ -10,10 +10,11 @@
 --   'Db.Schema.Table.Column'        -> Db.Schema.Table.Column
 --   '[sales].[My.Table].[My.Column]'-> sales.[My.Table].[My.Column]
 --
--- Returns:
---   dependency  nvarchar(1000)  -- object name (may be schema-qualified)
+-- Returns table:
+-- (
+--   dependency  nvarchar(1000), -- object name (may be schema-qualified)
 --   type        nvarchar(64)    -- 'index' | 'statistics' | 'foreign key' |
---                                 'computed column' | 'view' | 'module'
+-- )                                'computed column' | 'view' | 'module'
 --
 -- Notes:
 --   - Primary key and unique constraints are reported as 'index' (the
@@ -23,6 +24,9 @@
 --   - `sys.sql_expression_dependencies` is the source for view and module
 --     dependencies; it is authoritative for schema-bound objects and
 --     best-effort for non-schema-bound ones.
+--
+-- Dependens on:
+--      $(SchemaName).column_info
 -- =============================================
 CREATE OR ALTER FUNCTION $(SchemaName).column_dependencies
 (

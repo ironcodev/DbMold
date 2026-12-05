@@ -2,7 +2,7 @@
   "postScript": "{test-file}.postscript.sql",
   "files": {
     "column_api": {
-      "skip": false
+      "skip": true
     },
     "column_default": {
       "skip": true
@@ -54,7 +54,7 @@
       "skip": true
     },
     "column_dependencies": {
-      "skip": true
+      "skip": false
     },
     "table_dependencies": {
       "skip": true

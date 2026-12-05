@@ -10,11 +10,7 @@
 -- If the column does not exist, they return NULL (for most) or 0 (for
 -- boolean checks).
 -- =============================================
-
-
--- ---------------------------------------------
--- Boolean checks (return bit)
--- ---------------------------------------------
+GO
 
 CREATE OR ALTER FUNCTION $(SchemaName).is_nullable(@column $(SchemaName).object_name)
 RETURNS bit
