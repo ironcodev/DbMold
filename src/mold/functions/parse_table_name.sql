@@ -1,4 +1,38 @@
--- Supports temp tables
+-- =============================================
+-- $(SchemaName).parse_table_name
+-- =============================================
+-- parses a string assuming it contains a table name,
+-- and returns its db, schema, table parts as a row.
+--
+-- Supports temp tables as well.
+--
+-- Input formats:
+--   'Table'                  -> {DB_NAME()}.dbo.Table
+--   '#Table'                 -> tempdb.dbo.#Table
+--   '##Table'                -> tempdb.dbo.##Table
+--   'Schema.Table'           -> {DB_NAME()}.Schema.Table
+--   'Db.Schema.Table'        -> {DB_NAME()}.Db.Schema.Table
+--   '[sales].[My.Table]'	  -> {DB_NAME()}.sales.[My.Table]
+--
+-- Returned table:
+-- (
+--		[object_id]		int null,
+--		[db] 			sysname null,
+--		[schema] 		sysname null,
+--		[table] 		sysname null,
+--		[column] 		sysname null,
+--		[real_table]	sysname null,
+--		[quoted_table]	$(SchemaName).object_name null,
+--		[quoted_column]	$(SchemaName).object_name null
+-- )
+--
+-- Dependens on:
+--      $(SchemaName).is_null_or_empty
+--      $(SchemaName).object_id
+--      $(SchemaName).quote_name
+--      $(SchemaName)._resolve_db
+--      $(SchemaName)._resolve_schema
+-- =============================================
 create or alter function $(SchemaName).parse_table_name
 (
 	@name $(SchemaName).object_name

@@ -69,8 +69,21 @@ any sql server developer, anywhere for any usage or requirement.
 - SQL Server 2017 or later;
   `OPTIMIZE_FOR_SEQUENTIAL_KEY` requires 2019+.
 
-> `DbMold` schema management helpers generally work only
+*Note*: `DbMold` schema management helpers generally work only
 on current database. No `cross-database` schema operation is supported.
+Only parsing helpers such as `parse_table_name`, `parse_column_name` support temp tables.
+
+The main reason is, supporting temp tables requires quering `sys` tables
+in `tempdb`, e.g. `tempdb.sys.tables` instead of `sys.tables`.
+
+This in turn results in duplication/redundancy of queries and writing them
+twice, once for current database's `sys` objects and another time for `tempdb`
+and also use a condition based on a helper's input to determine which one
+should be used.
+
+Since it is rare that schema-management helpers could be useful
+for temp tables, supporting temp tables are moved out of the table
+in favor of writing queries only once in all helpers.
 
 ## Installation
 

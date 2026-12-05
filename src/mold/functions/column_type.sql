@@ -1,3 +1,31 @@
+-- =============================================
+-- $(SchemaName).column_type
+-- =============================================
+-- Returns complete type name of a column together with its length,
+--  precision, scale, or other supplimentary info.
+--
+-- Input formats:
+--   'Table.Column'                  -> dbo.Table.Column
+--   'Schema.Table.Column'           -> Schema.Table.Column
+--   'Db.Schema.Table.Column'        -> Db.Schema.Table.Column
+--   '[sales].[My.Table].[My.Column]'-> sales.[My.Table].[My.Column]
+--
+-- Notes:
+--   - does not support temp tables.
+--
+-- Example:
+--      select $(SchemaName).column_type('MyTable.MyColumn')
+--   results:
+--      'varchar(100)'
+--      'decimal(10, 2)'
+--      'nvarchar(max)'
+--      'time(4)'
+--      'datetime2(5)'
+--
+-- Dependens on:
+--      $(SchemaName).column_info
+--      $(SchemaName).string_max_length
+-- =============================================
 create or alter function $(SchemaName).column_type
 (
     @column $(SchemaName).object_name

@@ -1637,6 +1637,29 @@ go
 -- ---------------------------------------------
 -- mold/functions/_resolve_db.sql
 -- ---------------------------------------------
+-- =============================================
+-- m._resolve_db
+-- =============================================
+-- validates @db based on @table and returns an always not null value.
+--
+-- Notes:
+-- 	- ignores @db and returns 'tempdb' if @table starts with # (temp table).
+--	- returns DB_NAME() if @db is null or empty (zero-length string).
+--	- otherwise returns @db.
+--	- does not check whether the @db database really exists or not.
+--
+-- Examples:
+--   m._resolve_db(null, null)				-> DB_NAME()
+--   m._resolve_db('', null)				-> DB_NAME()
+--   m._resolve_db('', '')					-> DB_NAME()
+--   m._resolve_db('mydb', 'Table')			-> mydb
+--   m._resolve_db(null, 'Table')			-> DB_NAME()
+--   m._resolve_db(null, '#Table')			-> tempdb
+--   m._resolve_db('mydb', '#Table')		-> tempdb
+--
+-- Dependens on:
+--		m.is_null_or_empty
+-- =============================================
 create or alter function m._resolve_db(@db sysname, @table sysname)
 returns sysname
 as
@@ -1655,6 +1678,29 @@ go
 -- ---------------------------------------------
 -- mold/functions/_resolve_schema.sql
 -- ---------------------------------------------
+-- =============================================
+-- m._resolve_schema
+-- =============================================
+-- validates @schema based on @db and @table and returns an always not null value.
+--
+-- Notes:
+-- 	- ignores @db, @schema and returns 'dbo' if @table starts with # (temp table).
+--	- returns SCHEMA_NAME() if @db and @schema are null or empty (zero-length string).
+--	- otherwise returns @schema if it is not null or 'dbo' as a last fallback.
+--	- does not check whether the @db database or @schema are really exist or not.
+--
+-- Examples:
+--   m._resolve_schema(null, null)				-> DB_NAME()
+--   m._resolve_schema('', null)				-> DB_NAME()
+--   m._resolve_schema('', '')					-> DB_NAME()
+--   m._resolve_schema('mydb', 'Table')			-> mydb
+--   m._resolve_schema(null, 'Table')			-> DB_NAME()
+--   m._resolve_schema(null, '#Table')			-> tempdb
+--   m._resolve_schema('mydb', '#Table')		-> tempdb
+--
+-- Dependens on:
+--		m._resolve_db
+-- =============================================
 create or alter function m._resolve_schema(@db sysname, @schema sysname, @table sysname)
 returns sysname
 as
@@ -1664,7 +1710,7 @@ begin
 		case m._resolve_db(@db, @table)
 			when N'tempdb' then N'dbo'
 			when DB_NAME() then ISNULL(@schema, ISNULL(SCHEMA_NAME(), N'dbo'))
-			else N'dbo'
+			else ISNULL(@schema, N'dbo')
 		end
 	);
 end
@@ -1674,6 +1720,32 @@ go
 -- ---------------------------------------------
 -- mold/functions/quote_name.sql
 -- ---------------------------------------------
+-- =============================================
+-- m.quote_name
+-- =============================================
+-- returns quoted name of an object denoted by db, schema, table, column.
+--
+-- Notes:
+-- 	- Supports temp tables as well.
+--	- db will be 'tempdb' if @name starts with #.
+--	- schema will be 'dbo' if @name starts with #.
+--
+-- Examples:
+--   m.quote_name(null, null, 'Table', null)			-> [{DB_NAME()}].[dbo].[Table]
+--   m.quote_name('mydb', null, 'Table', null)			-> [mydb].[dbo].[Table]
+--   m.quote_name(null, 'dbo', 'Table', null)			-> [{DB_NAME()}].[dbo].[Table]
+--   m.quote_name(null, 'sales', 'Table', null)			-> [{DB_NAME()}].[sales].[Table]
+--   m.quote_name('mydb', 'sales', 'Table', null)		-> [mydb].[sales].[Table]
+--   m.quote_name(null, null, 'Table', 'Column')		-> [{DB_NAME()}].[dbo].[Table].[Column]
+--   m.quote_name(null, null, '#Table', null)			-> [tempdb].[dbo].[Table]
+--   m.quote_name('mydb', null, '#Table', null)			-> [tempdb].[dbo].[Table]
+--   m.quote_name('mydb', 'sales', '#Table', null)		-> [tempdb].[dbo].[Table]
+--   m.quote_name('mydb', 'sales', '#Table', 'Column')	-> [tempdb].[dbo].[Table].[Column]
+--
+-- Dependens on:
+--		m._resolve_db
+--		m._resolve_schema
+-- =============================================
 create or alter function m.quote_name
 (
 	@db			sysname,
@@ -1698,6 +1770,31 @@ go
 -- ---------------------------------------------
 -- mold/functions/object_id.sql
 -- ---------------------------------------------
+-- =============================================
+-- m.object_id
+-- =============================================
+-- returns object_id of an object denoted by db, schema, name and type
+--
+-- Notes:
+-- 	- Supports temp tables as well.
+-- 	- @type defaults to 'U' (table)
+--	- db will be 'tempdb' if @name starts with #.
+--	- schema will be 'dbo' if @name starts with #.
+--
+-- Examples:
+--   m.object_id(null, null, 'Table', null)
+--   m.object_id('mydb', null, 'Table', null)
+--   m.object_id(null, 'dbo', 'Table', null)
+--   m.object_id(null, 'sales', 'Table', null)
+--   m.object_id(null, null, 'Table', 'U')
+--   m.object_id(null, null, '#Table', null)
+--   m.object_id('mydb', null, '#Table', null)
+--   m.object_id('mydb', 'sales', '#Table', null)
+--   m.object_id('mydb', 'sales', '#Table', 'U')
+--
+-- Dependens on:
+--      m.quote_name
+-- =============================================
 create or alter function m.object_id
 (
 	@db		sysname,
@@ -1716,7 +1813,41 @@ go
 -- ---------------------------------------------
 -- mold/functions/parse_table_name.sql
 -- ---------------------------------------------
--- Supports temp tables
+-- =============================================
+-- m.parse_table_name
+-- =============================================
+-- parses a string assuming it contains a table name,
+-- and returns its db, schema, table parts as a row.
+--
+-- Supports temp tables as well.
+--
+-- Input formats:
+--   'Table'                  -> {DB_NAME()}.dbo.Table
+--   '#Table'                 -> tempdb.dbo.#Table
+--   '##Table'                -> tempdb.dbo.##Table
+--   'Schema.Table'           -> {DB_NAME()}.Schema.Table
+--   'Db.Schema.Table'        -> {DB_NAME()}.Db.Schema.Table
+--   '[sales].[My.Table]'	  -> {DB_NAME()}.sales.[My.Table]
+--
+-- Returned table:
+-- (
+--		[object_id]		int null,
+--		[db] 			sysname null,
+--		[schema] 		sysname null,
+--		[table] 		sysname null,
+--		[column] 		sysname null,
+--		[real_table]	sysname null,
+--		[quoted_table]	m.object_name null,
+--		[quoted_column]	m.object_name null
+-- )
+--
+-- Dependens on:
+--      m.is_null_or_empty
+--      m.object_id
+--      m.quote_name
+--      m._resolve_db
+--      m._resolve_schema
+-- =============================================
 create or alter function m.parse_table_name
 (
 	@name m.object_name
@@ -2168,7 +2299,41 @@ go
 -- ---------------------------------------------
 -- mold/functions/parse_column_name.sql
 -- ---------------------------------------------
--- Supports temp tables
+-- =============================================
+-- m.parse_column_name
+-- =============================================
+-- parses a string assuming it contains a column name,
+-- and returns its db, schema, table, column parts as a row.
+--
+-- Supports temp tables as well.
+--
+-- Input formats:
+--   'Table.Column'                  -> {DB_NAME()}.dbo.Table.Column
+--   '#Table.Column'                 -> tempdb.dbo.#Table.Column
+--   '##Table.Column'                -> tempdb.dbo.##Table.Column
+--   'Schema.Table.Column'           -> {DB_NAME()}.Schema.Table.Column
+--   'Db.Schema.Table.Column'        -> Db.Schema.Table.Column
+--   '[sales].[My.Table].[My.Column]'-> {DB_NAME()}.sales.[My.Table].[My.Column]
+--
+-- Returned table:
+-- (
+--		[object_id]		int null,
+--		[db] 			sysname null,
+--		[schema] 		sysname null,
+--		[table] 		sysname null,
+--		[column] 		sysname null,
+--		[real_table]	sysname null,
+--		[quoted_table]	m.object_name null,
+--		[quoted_column]	m.object_name null
+-- )
+--
+-- Dependens on:
+--      m.is_null_or_empty
+--      m.object_id
+--      m.quote_name
+--      m._resolve_db
+--      m._resolve_schema
+-- =============================================
 create or alter function m.parse_column_name
 (
 	@name m.object_name
@@ -2276,6 +2441,49 @@ go
 -- =============================================
 -- m.parse_column_list
 -- =============================================
+-- parses a string assuming it contains a single column name,
+-- or a list of column names enclosed by paranthesis,
+-- and returns its db, schema, table, column parts as a list of rows.
+--
+-- Supports temp tables as well.
+-- does not check validity of db, schema, table, column.
+-- mainly used in primary key/foreign key references
+--
+-- Input formats:
+--      single column:
+--          'Table.Column'                  -> {DB_NAME()}.dbo.Table.Column
+--          '#Table.Column'                 -> tempdb.dbo.#Table.Column
+--          '##Table.Column'                -> tempdb.dbo.##Table.Column
+--          'Schema.Table.Column'           -> {DB_NAME()}.Schema.Table.Column
+--          'Db.Schema.Table.Column'        -> Db.Schema.Table.Column
+--          '[sales].[My.Table].[My.Column]'-> {DB_NAME()}.sales.[My.Table].[My.Column]
+--
+--      multiple columns:
+--          'Table(Col1, Col2)'                  -> {DB_NAME()}.dbo.Table(Col1, Col2)
+--          '#Table(Col1, Col2)'                 -> tempdb.dbo.#Table(Col1, Col2)
+--          '##Table(Col1, Col2)'                -> tempdb.dbo.##Table(Col1, Col2)
+--          'Schema.Table(Col1, Col2)'           -> {DB_NAME()}.Schema.Table(Col1, Col2)
+--          'Db.Schema.Table(Col1, Col2)'        -> Db.Schema.Table(Col1, Col2)
+--          '[sales].[My.Table].[My(Col1, Col2)]'-> {DB_NAME()}.sales.[My.Table].[My(Col1, Col2)]
+--
+-- Returned table:
+-- (
+--		[object_id]		int null,
+--		[db] 			sysname null,
+--		[schema] 		sysname null,
+--		[table] 		sysname null,
+--		[column] 		sysname null,
+--		[real_table]	sysname null,
+--		[quoted_table]	m.object_name null,
+--		[quoted_column]	m.object_name null,
+--      [ord]           int
+-- )
+--
+-- Dependens on:
+--      m.trim_right
+--      m.parse_table_name
+--      m.parse_column_name
+-- =============================================
 CREATE OR ALTER FUNCTION m.parse_column_list
 (
     @name nvarchar(2000)
@@ -2356,18 +2564,24 @@ RETURN
                 pt.[db],
                 pt.[schema],
                 pt.[table],
+                pt.[real_table],
+                pt.[quoted_table],
+                pt.[quoted_column],
                 pp.column_part
             FROM parts pp
             CROSS APPLY m.parse_table_name(pp.table_part) pt
         )
     -- Branch 1: multi-column form.
     SELECT
-        [object_id] = t.object_id,
-        [db]        = t.[db],
-        [schema]    = t.[schema],
-        [table]     = t.[table],
-        [column]    = LTRIM(RTRIM(j.[value])),
-        [ord]       = j.[key] + 1
+        [object_id]     = t.object_id,
+        [db]            = t.[db],
+        [schema]        = t.[schema],
+        [table]         = t.[table],
+        [column]        = LTRIM(RTRIM(j.[value])),
+        [real_table]    = t.[real_table],
+        [quoted_table]  = t.[quoted_table],
+        [quoted_column] = t.[quoted_column],
+        [ord]           = j.[key] + 1
     FROM tbl t
     CROSS APPLY OPENJSON(
         N'[' + ISNULL(
@@ -2381,15 +2595,433 @@ RETURN
 
     -- Branch 2: single-column form.
     SELECT
-        [object_id] = pc.[object_id],
-        [db]        = pc.[db],
-        [schema]    = pc.[schema],
-        [table]     = pc.[table],
-        [column]    = pc.[column],
-        [ord]       = 1
+        [object_id]     = pc.[object_id],
+        [db]            = pc.[db],
+        [schema]        = pc.[schema],
+        [table]         = pc.[table],
+        [column]        = pc.[column],
+        [real_table]    = pc.[real_table],
+        [quoted_table]  = pc.[quoted_table],
+        [quoted_column] = pc.[quoted_column],
+        [ord]           = 1
     FROM m.parse_column_name(@name) pc
     WHERE NOT EXISTS (SELECT 1 FROM parts WHERE column_part IS NOT NULL)
         AND pc.[column] IS NOT NULL;
 GO
 
 go
+
+-- ---------------------------------------------
+-- mold/functions/column_info.sql
+-- ---------------------------------------------
+set ansi_nulls on
+go
+
+set quoted_identifier on
+go
+
+drop function if exists m.column_info;
+go
+-- =============================================
+-- m.column_info
+-- =============================================
+-- Returns one row per column with detailed information,
+-- or an empty result set if the specified column or table does not exist.
+--
+-- Input formats:
+--   'Table.Column'                  -> dbo.Table.Column
+--   'Schema.Table.Column'           -> Schema.Table.Column
+--   'Db.Schema.Table.Column'        -> Db.Schema.Table.Column
+--   '[sales].[My.Table].[My.Column]'-> sales.[My.Table].[My.Column]
+--
+-- Notes:
+--   - does not support temp tables.
+--   - max_length is the raw sys.columns value, in bytes; -1 means (max).
+--   - length is the character count for nchar/nvarchar, the byte count
+--     for char/varchar/binary/varbinary, and -1 for (max). It is
+--     determined from system_type_id so UDTs based on those types are
+--     handled correctly.
+--   - is_xml is 1 for the xml system type; is_xml_document is the
+--     separate flag from sys.columns that constrains the xml to document
+--     form.
+--   - default_value is normalized via _normalize_default; default_name
+--     is the raw constraint name.
+--   - parent_column contains the comma-separated list of distinct,
+--     fully qualified referenced columns when this column participates
+--     in one or more outgoing foreign keys; NULL otherwise.
+--     For composite FKs, each child column maps to its corresponding
+--     referenced column.
+--   - parent_column is populated only for the child (referencing) side
+--     of an FK. To find columns referencing this column, query
+--     column_foreign_keys() or sys.foreign_key_columns.
+--   - is_primary_key is 1 when the column is part of the primary key.
+--   - primary_key_constraint is the name of the primary key constraint
+--     when the column participates in the PK, NULL otherwise.
+--   - is_primary_key is 1 when the column is part of the primary key.
+--   - parent_column is NULL for the parent (referenced) side of an FK;
+--     to find "who references me", query sys.foreign_key_columns with
+--     referenced_object_id / referenced_column_id instead.
+--   - primary_key_constraint is the name of the primary key constraint
+--     when the column participates in the PK, NULL otherwise.
+--   - parent_column and foreign_key_constraint are both NULL for the
+--     referenced (parent) side of an FK; the join reports the child side.
+--
+-- Returned table:
+-- (
+--	    [object_id]                       int,
+--	    [db]                              sysname,
+--	    [schema_name]                     sysname,
+--	    [table_name]                      sysname,
+--	    [original_column_name]            sysname,
+--	    [column_name]                     sysname,
+--	    [column_id]                       int,
+--	    [type_name]                       sysname,
+--	    [type_schema_id]                  int,
+--	    [type_schema_name]                sysname,
+--	    [user_type_id]                    int,
+--	    [system_type_id]                  int,
+--	    [has_user_defined_type]           bit,
+--	    [has_assembly_type]               bit,
+--	    [max_length]                      int,
+--	    [length]                          int,
+--	    [precision]                       int,
+--	    [scale]                           int,
+--	    [collation_name]                  sysname,
+--	    [is_nullable]                     bit,
+--	    [is_identity]                     bit,
+--	    [is_computed]                     bit,
+--	    [is_persisted]                    bit,
+--	    [is_sparse]                       bit,
+--	    [is_filestream]                   bit,
+--	    [is_xml]                          bit,
+--	    [is_xml_document]                 bit,
+--	    [xml_schema_collection_id]        int,
+--	    [xml_schema_collection_name]      sysname,
+--	    [xml_schema_collection_schema_id] int,
+--	    [xml_schema_collection_schema_name] sysname,
+--	    [is_rowguidcol]                   bit,
+--	    [default_value]                   nvarchar(max),
+--	    [default_name]                    sysname,
+--	    [computed_definition]             nvarchar(max),
+--	    [column_description]              nvarchar(max),
+--	    [parent_column]                   nvarchar(max),    -- fully qualified parent column(s) when column participates in an FK, else NULL
+--	    [is_primary_key]                  bit,  -- 1 when the column participates in the PK, else 0
+--	    [primary_key_constraint]          sysname   -- name of the PK constraint, NULL if not in the PK
+-- )
+--
+-- Dependens on:
+--      m.parse_column_name
+--      m.parse_table_name
+--      m._normalize_default
+--      m._string_length
+-- =============================================
+create or alter function m.column_info
+(
+    @column m.object_name
+)
+returns table
+as
+return
+(
+    with parsed as
+    (
+        select
+            [object_id], [db], [schema], [table], [column]
+        from m.parse_column_name(@column)
+        where [column] is not null
+
+        union all
+
+        select
+            [object_id], [db], [schema], [table], [column]
+        from m.parse_table_name(@column)
+        where [column] is null
+    )
+    select
+        [object_id]                       = p.[object_id],
+        [db]                              = p.[db],
+        [schema_name]                     = p.[schema],
+        [table_name]                      = p.[table],
+        [original_column_name]            = p.[column],
+        [column_name]                     = c.name,
+        [column_id]                       = c.column_id,
+        [type_name]                       = t.name,
+        [type_schema_id]                  = t.schema_id,
+        [type_schema_name]                = schema_name(t.schema_id),
+        [user_type_id]                    = c.user_type_id,
+        [system_type_id]                  = c.system_type_id,
+        [has_user_defined_type]           = t.is_user_defined,
+        [has_assembly_type]               = t.is_assembly_type,
+        [max_length]                      = c.max_length,
+        [length]                          = m._string_length(c.system_type_id, c.max_length),
+        [precision]                       = c.[precision],
+        [scale]                           = c.scale,
+        [collation_name]                  = c.collation_name,
+        [is_nullable]                     = c.is_nullable,
+        [is_identity]                     = c.is_identity,
+        [is_computed]                     = c.is_computed,
+        [is_persisted]                    = isnull(cc.is_persisted, 0),
+        [is_sparse]                       = c.is_sparse,
+        [is_filestream]                   = c.is_filestream,
+        [is_xml]                          = cast(case when c.system_type_id = 241 then 1 else 0 end as bit),
+        [is_xml_document]                 = c.is_xml_document,
+        [xml_schema_collection_id]        = nullif(c.xml_collection_id, 0),
+        [xml_schema_collection_name]      = xsc.name,
+        [xml_schema_collection_schema_id] = xsc.schema_id,
+        [xml_schema_collection_schema_name] = schema_name(xsc.schema_id),
+        [is_rowguidcol]                   = c.is_rowguidcol,
+        [default_value]                   = m._normalize_default(dc.definition),
+        [default_name]                    = dc.name,
+        [computed_definition]             = cc.definition,
+        [column_description]              = cast(ep.value as nvarchar(max)),
+        [parent_column]                   = fk.parent_column,
+        [is_primary_key]                  = cast(case when pk.column_id is not null then 1 else 0 end as bit),
+        [primary_key_constraint]          = pk.pk_name
+    from            parsed                      p
+        inner join  sys.columns                 c    on  c.object_id = p.object_id
+                                                            and (c.name = p.[column] or p.[column] is null)
+        inner join  sys.types                   t    on  t.user_type_id = c.user_type_id
+        left  join  sys.xml_schema_collections  xsc  on  xsc.xml_collection_id = c.xml_collection_id
+        left  join  sys.default_constraints     dc   on  dc.parent_object_id = c.object_id
+                                                            and dc.parent_column_id = c.column_id
+        left  join  sys.computed_columns        cc   on  cc.object_id = c.object_id
+                                                            and cc.column_id = c.column_id
+        left  join  sys.extended_properties     ep   on  ep.major_id = c.object_id
+                                                            and ep.minor_id = c.column_id
+                                                            and ep.name = N'MS_Description'
+                                                            and ep.class = 1
+        left  join
+        (
+            select
+                ic.object_id, ic.column_id, i.name pk_name
+            from            sys.index_columns ic
+                inner join  sys.indexes       i on i.object_id = ic.object_id and i.index_id = ic.index_id
+            where i.is_primary_key = 1
+        ) pk on  pk.object_id = c.object_id and pk.column_id = c.column_id
+        outer apply
+        (
+            select
+                parent_column = stuff
+                (
+                    (
+                        select
+                            N', ' + pc.parent_column
+                        from
+                        (
+                            select distinct
+                                parent_column =
+                                    quotename(object_schema_name(fkc.referenced_object_id))
+                                    + N'.' + quotename(object_name(fkc.referenced_object_id))
+                                    + N'.' + quotename(rc.name)
+                            from            sys.foreign_key_columns fkc
+                                inner join  sys.columns             rc
+                                    on  rc.object_id = fkc.referenced_object_id
+                                            and rc.column_id = fkc.referenced_column_id
+                            where fkc.parent_object_id = c.object_id
+                                and fkc.parent_column_id = c.column_id
+                        ) pc
+                        order by pc.parent_column
+                        for xml path(''), type
+                    ).value('.', 'nvarchar(max)'),
+                    1,
+                    2,
+                    N''
+                )
+        ) fk
+    where p.object_id is not null
+        and p.[db] = db_name()
+);
+go
+
+
+-- ---------------------------------------------
+-- mold/functions/column_type.sql
+-- ---------------------------------------------
+-- =============================================
+-- m.column_type
+-- =============================================
+-- Returns complete type name of a column together with its length,
+--  precision, scale, or other supplimentary info.
+--
+-- Input formats:
+--   'Table.Column'                  -> dbo.Table.Column
+--   'Schema.Table.Column'           -> Schema.Table.Column
+--   'Db.Schema.Table.Column'        -> Db.Schema.Table.Column
+--   '[sales].[My.Table].[My.Column]'-> sales.[My.Table].[My.Column]
+--
+-- Notes:
+--   - does not support temp tables.
+--
+-- Example:
+--      select m.column_type('MyTable.MyColumn')
+--   results:
+--      'varchar(100)'
+--      'decimal(10, 2)'
+--      'nvarchar(max)'
+--      'time(4)'
+--      'datetime2(5)'
+--
+-- Dependens on:
+--      m.column_info
+--      m.string_max_length
+-- =============================================
+create or alter function m.column_type
+(
+    @column m.object_name
+)
+returns nvarchar(517)
+as
+begin
+    declare @type_name sysname;
+    declare @length int;
+    declare @max_length int;
+    declare @precision tinyint;
+    declare @scale tinyint;
+    declare @has_user_defined_type bit;
+    declare @type_length nvarchar(35);
+    declare @type_schema_name sysname;
+    declare @xml_schema_collection_id int;
+    declare @xml_schema_collection_name sysname;
+    declare @xml_schema_collection_schema_name sysname;
+    declare @is_xml_document bit;
+
+    select
+        @type_name = type_name,
+        @length = length,
+        @precision = precision,
+        @scale = scale,
+        @has_user_defined_type = has_user_defined_type,
+        @type_schema_name = type_schema_name,
+        @xml_schema_collection_id = xml_schema_collection_id,
+        @xml_schema_collection_name = xml_schema_collection_name,
+        @xml_schema_collection_schema_name = xml_schema_collection_schema_name,
+        @is_xml_document = is_xml_document
+    from m.column_info(@column);
+
+    if @type_name is null
+        return null;
+
+    if @has_user_defined_type = 1
+        return quotename(@type_schema_name) + N'.' + quotename(@type_name);
+
+    if @type_name = N'xml'
+    begin
+        if @xml_schema_collection_id is null
+            return N'xml';
+
+        return
+            N'xml('
+            + case when @is_xml_document = 1 then N'DOCUMENT ' else N'CONTENT ' end
+            + quotename(@xml_schema_collection_schema_name)
+            + N'.'
+            + quotename(@xml_schema_collection_name)
+            + N')';
+    end;
+
+    if @type_name in (N'char', N'varchar', N'nchar', N'nvarchar', N'binary', N'varbinary')
+    begin
+        set @max_length = m.string_max_length(@type_name, @length);
+
+        if @max_length = -1
+            set @type_length = N'(max)';
+        else
+            set @type_length = N'(' + convert(nvarchar(10), @max_length) + N')';
+
+        return @type_name + @type_length;
+    end;
+
+    if @type_name in (N'decimal', N'numeric')
+        return @type_name
+            + N'(' + convert(nvarchar(3), @precision)
+            + N',' + convert(nvarchar(3), @scale) + N')';
+
+    if @type_name in (N'time', N'datetime2', N'datetimeoffset', N'float')
+        return @type_name
+            + N'(' + convert(nvarchar(3),
+                case
+                    when @type_name = N'float' then @precision
+                    else @scale
+                end
+            ) + N')';
+
+    return @type_name;
+end;
+go
+
+
+-- ---------------------------------------------
+-- mold/functions/column_summary.sql
+-- ---------------------------------------------
+-- =============================================
+-- m.column_summary
+-- =============================================
+-- Returns summarized information for the given column
+--
+-- Input formats:
+--   'Table.Column'                  -> dbo.Table.Column
+--   'Schema.Table.Column'           -> Schema.Table.Column
+--   'Db.Schema.Table.Column'        -> Db.Schema.Table.Column
+--   '[sales].[My.Table].[My.Column]'-> sales.[My.Table].[My.Column]
+--
+-- Notes:
+--   - does not support temp tables.
+--
+-- Returned table:
+-- (
+--      [column_id]     int,
+--      [pk]            bit,
+--      [fk]            bit,
+--      [name]          sysname,
+--      [type]          nvarchar(517),  -- e.g. 'varchar(100)', 'decimal(10,2)', etc.
+--      [max_length]    int,
+--      [length]        int,
+--      [nullable]      bit,
+--      [identity]      bit,
+--      [computed]      bit,
+--      [persisted]     bit,
+--      [sparse]        bit,
+--      [filestream]    bit,
+--      [default]       bit,
+--      [formula]       nvarchar(max),
+--      [description]   nvarchar(max),
+--      [parent]        nvarchar(max)
+-- )
+--
+-- Dependens on:
+--      m.column_info
+-- =============================================
+create or alter function m.column_summary
+(
+    @column m.object_name
+)
+returns table
+as
+return
+(
+    select
+        [column_id]     = c.column_id,
+        [pk]            = c.is_primary_key,
+        [fk]            = cast(case when c.[parent_column] is null then 0 else 1 end as bit),
+        [name]          = c.column_name,
+        [type]          = m.column_type
+        (
+                     quotename(c.schema_name)
+            + N'.' + quotename(c.table_name)
+            + N'.' + quotename(c.column_name)
+        ),
+        [max_length]    = c.[max_length],
+        [length]        = c.[length],
+        [nullable]      = c.is_nullable,
+        [identity]      = c.is_identity,
+        [computed]      = c.is_computed,
+        [persisted]     = c.is_persisted,
+        [sparse]        = c.is_sparse,
+        [filestream]    = c.is_filestream,
+        [default]       = c.default_value,
+        [formula]       = c.computed_definition,
+        [description]   = c.column_description,
+        [parent]        = c.parent_column
+    from m.column_info(@column) c
+);
+go
+

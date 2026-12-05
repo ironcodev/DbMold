@@ -19,6 +19,7 @@ go
 --   '[sales].[My.Table].[My.Column]'-> sales.[My.Table].[My.Column]
 --
 -- Notes:
+--   - does not support temp tables.
 --   - max_length is the raw sys.columns value, in bytes; -1 means (max).
 --   - length is the character count for nchar/nvarchar, the byte count
 --     for char/varchar/binary/varbinary, and -1 for (max). It is
@@ -48,42 +49,55 @@ go
 --     when the column participates in the PK, NULL otherwise.
 --   - parent_column and foreign_key_constraint are both NULL for the
 --     referenced (parent) side of an FK; the join reports the child side.
---   - Returned table
--- @result table
+--
+-- Returned table:
 -- (
---     [object_id]               int,
---     [db]                      sysname,
---     [schema_name]             sysname,
---     [table_name]              sysname,
---     [column_name]             sysname,
---     [column_id]               int,
---     [type_name]               sysname,
---     [type_schema_id]          int,
---     [type_schema_name]        sysname,
---     [user_type_id]            int,
---     [system_type_id]          int,
---     [max_length]              int,
---     [length]                  int,
---     [precision]               int,
---     [scale]                   int,
---     [collation_name]          sysname,
---     [is_nullable]             bit,
---     [is_identity]             bit,
---     [is_computed]             bit,
---     [is_persisted]            bit,
---     [is_sparse]               bit,
---     [is_filestream]           bit,
---     [is_xml]                  bit,
---     [is_xml_document]         bit,
---     [is_rowguidcol]           bit,
---     [default_value]           nvarchar(max),
---     [default_name]            sysname,
---     [computed_definition]     nvarchar(max),
---     [column_description]      nvarchar(max),
---     [parent_column]           nvarchar(max),   -- fully qualified parent column(s) when column participates in an FK, else NULL
---     [is_primary_key]          bit,              -- 1 when the column participates in the PK, else 0
---     [primary_key_constraint]  sysname,   -- name of the PK constraint, NULL if not in the PK
+--	    [object_id]                       int,
+--	    [db]                              sysname,
+--	    [schema_name]                     sysname,
+--	    [table_name]                      sysname,
+--	    [original_column_name]            sysname,
+--	    [column_name]                     sysname,
+--	    [column_id]                       int,
+--	    [type_name]                       sysname,
+--	    [type_schema_id]                  int,
+--	    [type_schema_name]                sysname,
+--	    [user_type_id]                    int,
+--	    [system_type_id]                  int,
+--	    [has_user_defined_type]           bit,
+--	    [has_assembly_type]               bit,
+--	    [max_length]                      int,
+--	    [length]                          int,
+--	    [precision]                       int,
+--	    [scale]                           int,
+--	    [collation_name]                  sysname,
+--	    [is_nullable]                     bit,
+--	    [is_identity]                     bit,
+--	    [is_computed]                     bit,
+--	    [is_persisted]                    bit,
+--	    [is_sparse]                       bit,
+--	    [is_filestream]                   bit,
+--	    [is_xml]                          bit,
+--	    [is_xml_document]                 bit,
+--	    [xml_schema_collection_id]        int,
+--	    [xml_schema_collection_name]      sysname,
+--	    [xml_schema_collection_schema_id] int,
+--	    [xml_schema_collection_schema_name] sysname,
+--	    [is_rowguidcol]                   bit,
+--	    [default_value]                   nvarchar(max),
+--	    [default_name]                    sysname,
+--	    [computed_definition]             nvarchar(max),
+--	    [column_description]              nvarchar(max),
+--	    [parent_column]                   nvarchar(max),    -- fully qualified parent column(s) when column participates in an FK, else NULL
+--	    [is_primary_key]                  bit,  -- 1 when the column participates in the PK, else 0
+--	    [primary_key_constraint]          sysname   -- name of the PK constraint, NULL if not in the PK
 -- )
+--
+-- Dependens on:
+--      $(SchemaName).parse_column_name
+--      $(SchemaName).parse_table_name
+--      $(SchemaName)._normalize_default
+--      $(SchemaName)._string_length
 -- =============================================
 create or alter function $(SchemaName).column_info
 (
@@ -133,7 +147,7 @@ return
         [is_persisted]                    = isnull(cc.is_persisted, 0),
         [is_sparse]                       = c.is_sparse,
         [is_filestream]                   = c.is_filestream,
-        [is_xml]                          = case when c.system_type_id = 241 then 1 else 0 end,
+        [is_xml]                          = cast(case when c.system_type_id = 241 then 1 else 0 end as bit),
         [is_xml_document]                 = c.is_xml_document,
         [xml_schema_collection_id]        = nullif(c.xml_collection_id, 0),
         [xml_schema_collection_name]      = xsc.name,
@@ -145,22 +159,22 @@ return
         [computed_definition]             = cc.definition,
         [column_description]              = cast(ep.value as nvarchar(max)),
         [parent_column]                   = fk.parent_column,
-        [is_primary_key]                  = case when pk.column_id is not null then 1 else 0 end,
+        [is_primary_key]                  = cast(case when pk.column_id is not null then 1 else 0 end as bit),
         [primary_key_constraint]          = pk.pk_name
     from            parsed                      p
         inner join  sys.columns                 c    on  c.object_id = p.object_id
                                                             and (c.name = p.[column] or p.[column] is null)
         inner join  sys.types                   t    on  t.user_type_id = c.user_type_id
-        left join   sys.xml_schema_collections  xsc  on  xsc.xml_collection_id = c.xml_collection_id
-        left join   sys.default_constraints     dc   on  dc.parent_object_id = c.object_id
+        left  join  sys.xml_schema_collections  xsc  on  xsc.xml_collection_id = c.xml_collection_id
+        left  join  sys.default_constraints     dc   on  dc.parent_object_id = c.object_id
                                                             and dc.parent_column_id = c.column_id
-        left join   sys.computed_columns        cc   on  cc.object_id = c.object_id
+        left  join  sys.computed_columns        cc   on  cc.object_id = c.object_id
                                                             and cc.column_id = c.column_id
-        left join   sys.extended_properties     ep   on  ep.major_id = c.object_id
+        left  join  sys.extended_properties     ep   on  ep.major_id = c.object_id
                                                             and ep.minor_id = c.column_id
                                                             and ep.name = N'MS_Description'
                                                             and ep.class = 1
-        left join
+        left  join
         (
             select
                 ic.object_id, ic.column_id, i.name pk_name

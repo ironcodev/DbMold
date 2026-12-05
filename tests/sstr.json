@@ -11,7 +11,7 @@
       "skip": true
     },
     "column_info": {
-      "skip": true
+      "skip": false
     },
     "column_foreign_keys": {
       "skip": true
@@ -30,28 +30,28 @@
       "skip": true
     },
     "parse_column_name": {
-      "skip": true
+      "skip": false
     },
     "parse_type": {
       "logExecution": true,
       "skip": true
     },
     "parse_table_name": {
-      "skip": true
+      "skip": false
     },
     "table_exists": {
       "logExecution": true,
       "skip": true
     },
     "_normalize_default": {
-      "skip": true
+      "skip": false
     },
     "_index_column_info": {
-      "skip": false
+      "skip": true
     },
     "parse_column_list": {
       "logExecution": true,
-      "skip": true
+      "skip": false
     },
     "column_dependencies": {
       "skip": true
@@ -70,13 +70,13 @@
       "skip": true
     },
     "create_index": {
-      "skip": false
+      "skip": true
     },
     "index_exists": {
-      "skip": false
+      "skip": true
     },
     "index_info": {
-      "skip": false
+      "skip": true
     },
     "is_decimal": {
       "skip": true
@@ -124,9 +124,15 @@
       "skip": true
     },
     "drop_index": {
-      "skip": false
+      "skip": true
     },
     "drop_table": {
+      "skip": true
+    },
+    "column_type_change": {
+      "skip": true
+    },
+    "table_info": {
       "skip": true
     }
   }
