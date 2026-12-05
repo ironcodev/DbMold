@@ -19,6 +19,7 @@ helpers/functions/trim_whitespace.sql
 helpers/functions/is_empty.sql
 helpers/functions/is_null_or_empty.sql
 helpers/functions/is_null_or_whitespace.sql
+helpers/functions/is_sql_server.sql
 helpers/functions/is_whitespace.sql
 helpers/functions/json_array_equals.sql
 helpers/functions/json_object_equals.sql
@@ -27,6 +28,7 @@ helpers/functions/list_equals.sql
 helpers/functions/pad_left.sql
 helpers/functions/pad_right.sql
 helpers/functions/quote.sql
+helpers/functions/server_version.sql
 helpers/functions/shift_left.sql
 helpers/functions/shift_right.sql
 helpers/functions/string_compare.sql
