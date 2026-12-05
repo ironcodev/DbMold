@@ -50,8 +50,8 @@ mold/functions/parse_type.sql
 mold/functions/parse_column_name.sql
 mold/functions/parse_column_list.sql
 mold/functions/default_exists.sql
-#mold/functions/foreign_key_exists.sql
-#mold/functions/foreign_info.sql
+mold/functions/foreign_key_exists.sql
+mold/functions/foreign_key_info.sql
 #mold/functions/primary_key_exists.sql
 mold/functions/column_default.sql
 mold/functions/column_info.sql

@@ -14,7 +14,7 @@
 --   detail  human-readable summary, or the generated SQL for a dry run.
 --
 -- Behavior:
---   - New table: emits and executes one CREATE TABLE (columns + primary key)
+--   - New table: emits and executes one create table (columns + primary key)
 --     via _create_table_build_sql.
 --   - Existing table: validates compatibility via
 --     _create_table_validate_existing, then converges columns via

@@ -1,93 +1,93 @@
-SET ANSI_NULLS ON;
-SET QUOTED_IDENTIFIER ON;
-GO
+set ansi_nulls on;
+set quoted_identifier on;
+go
 -- =============================================
 -- Tests for $(SchemaName).table_dependencies
 -- =============================================
 
-CREATE OR ALTER PROCEDURE dbo.table_dependencies_setup
-AS
-BEGIN
+create or alter procedure dbo.table_dependencies_setup
+as
+begin
     exec dbo.table_dependencies_teardown;
 
-    CREATE TABLE dbo.__sstr_tdep_tbl
+    create table dbo.__sstr_tdep_tbl
     (
-        Id      int           NOT NULL CONSTRAINT PK_tdep_tbl PRIMARY KEY,
-        Name    nvarchar(50)  NOT NULL CONSTRAINT DF_tdep_tbl_name DEFAULT (N''),
-        Code    int           NOT NULL,
-        CONSTRAINT UQ_tdep_tbl_code UNIQUE (Code),
-        CONSTRAINT CK_tdep_tbl_name CHECK (len(Name) >= 0)
+        Id      int           not null constraint PK_tdep_tbl PRIMARY KEY,
+        Name    nvarchar(50)  not null constraint DF_tdep_tbl_name DEFAULT (N''),
+        Code    int           not null,
+        constraint UQ_tdep_tbl_code UNIQUE (Code),
+        constraint CK_tdep_tbl_name CHECK (len(Name) >= 0)
     );
 
-    CREATE INDEX IX_tdep_tbl_name
-        ON dbo.__sstr_tdep_tbl (Name);
+    create index IX_tdep_tbl_name
+        on dbo.__sstr_tdep_tbl (Name);
 
-    CREATE TABLE dbo.__sstr_tdep_ref
+    create table dbo.__sstr_tdep_ref
     (
-        Id       int NOT NULL CONSTRAINT PK_tdep_ref PRIMARY KEY,
-        ParentId int NOT NULL,
-        CONSTRAINT FK_tdep_ref_tbl FOREIGN KEY (ParentId)
+        Id       int not null constraint PK_tdep_ref PRIMARY KEY,
+        ParentId int not null,
+        constraint FK_tdep_ref_tbl FOREIGN KEY (ParentId)
             REFERENCES dbo.__sstr_tdep_tbl(Id)
     );
 
-    EXEC(N'CREATE VIEW dbo.__sstr_tdep_vw WITH SCHEMABINDING
-           AS SELECT Id, Name FROM dbo.__sstr_tdep_tbl;');
+    exec(N'create view dbo.__sstr_tdep_vw with SCHEMABINDING
+           as select Id, Name from dbo.__sstr_tdep_tbl;');
 
-    EXEC(N'CREATE PROCEDURE dbo.__sstr_tdep_proc
-           AS SELECT Id, Name FROM dbo.__sstr_tdep_tbl;');
+    exec(N'create procedure dbo.__sstr_tdep_proc
+           as select Id, Name from dbo.__sstr_tdep_tbl;');
 
-    EXEC(N'CREATE TRIGGER dbo.__sstr_tdep_tr
-           ON dbo.__sstr_tdep_tbl
-           AFTER INSERT
-           AS
-           BEGIN
-               SET NOCOUNT ON;
-           END;');
-END
-GO
+    exec(N'create TRIGGER dbo.__sstr_tdep_tr
+           on dbo.__sstr_tdep_tbl
+           AFTER insert
+           as
+           begin
+               set nocount on;
+           end;');
+end
+go
 
-CREATE OR ALTER PROCEDURE dbo.table_dependencies_teardown
-AS
-BEGIN
-    IF EXISTS
+create or alter procedure dbo.table_dependencies_teardown
+as
+begin
+    if exists
     (
-        SELECT 1
-        FROM sys.security_policies
-        WHERE name = N'__sstr_tdep_policy'
-          AND schema_id = SCHEMA_ID(N'dbo')
+        select 1
+        from sys.security_policies
+        where name = N'__sstr_tdep_policy'
+          and schema_id = SCHEMA_ID(N'dbo')
     )
-        DROP SECURITY POLICY dbo.__sstr_tdep_policy;
+        drop SECURITY POLICY dbo.__sstr_tdep_policy;
 
-    IF OBJECT_ID(N'dbo.__sstr_tdep_predicate', N'IF') IS NOT NULL
-        DROP FUNCTION dbo.__sstr_tdep_predicate;
+    if object_id(N'dbo.__sstr_tdep_predicate', N'if') is not null
+        drop function dbo.__sstr_tdep_predicate;
 
-    IF OBJECT_ID(N'dbo.__sstr_tdep_tr', N'TR') IS NOT NULL
-        DROP TRIGGER dbo.__sstr_tdep_tr;
+    if object_id(N'dbo.__sstr_tdep_tr', N'TR') is not null
+        drop TRIGGER dbo.__sstr_tdep_tr;
 
-    IF OBJECT_ID(N'dbo.__sstr_tdep_proc', N'P') IS NOT NULL
-        DROP PROCEDURE dbo.__sstr_tdep_proc;
+    if object_id(N'dbo.__sstr_tdep_proc', N'P') is not null
+        drop procedure dbo.__sstr_tdep_proc;
 
-    IF OBJECT_ID(N'dbo.__sstr_tdep_vw', N'V') IS NOT NULL
-        DROP VIEW dbo.__sstr_tdep_vw;
+    if object_id(N'dbo.__sstr_tdep_vw', N'V') is not null
+        drop view dbo.__sstr_tdep_vw;
 
-    IF OBJECT_ID(N'dbo.__sstr_tdep_ref', N'U') IS NOT NULL
-        DROP TABLE dbo.__sstr_tdep_ref;
+    if object_id(N'dbo.__sstr_tdep_ref', N'U') is not null
+        drop table dbo.__sstr_tdep_ref;
 
-    IF OBJECT_ID(N'dbo.__sstr_tdep_tbl', N'U') IS NOT NULL
-        DROP TABLE dbo.__sstr_tdep_tbl;
-END
-GO
+    if object_id(N'dbo.__sstr_tdep_tbl', N'U') is not null
+        drop table dbo.__sstr_tdep_tbl;
+end
+go
 
 -- =============================================
 -- All dependency kinds
 -- =============================================
 
-CREATE OR ALTER PROCEDURE sstr.table_dependencies_finds_all_kinds
-AS
-BEGIN
-    EXEC dbo.table_dependencies_setup;
+create or alter procedure sstr.table_dependencies_finds_all_kinds
+as
+begin
+    exec dbo.table_dependencies_setup;
 
-    DECLARE @deps TABLE
+    declare @deps table
     (
         dependency      nvarchar(1000),
         type            nvarchar(64),
@@ -96,398 +96,398 @@ BEGIN
         is_schema_bound bit
     );
 
-    INSERT @deps
-    SELECT
+    insert @deps
+    select
         dependency,
         type,
         dependency_type,
         direction,
         is_schema_bound
-    FROM $(SchemaName).table_dependencies(N'dbo.__sstr_tdep_tbl', NULL);
+    from $(SchemaName).table_dependencies(N'dbo.__sstr_tdep_tbl', null);
 
-    DECLARE @has_fk       bit = CASE WHEN EXISTS (SELECT 1 FROM @deps WHERE type = N'foreign key') THEN 1 ELSE 0 END;
-    DECLARE @has_default  bit = CASE WHEN EXISTS (SELECT 1 FROM @deps WHERE type = N'default') THEN 1 ELSE 0 END;
-    DECLARE @has_check    bit = CASE WHEN EXISTS (SELECT 1 FROM @deps WHERE type = N'check') THEN 1 ELSE 0 END;
-    DECLARE @has_pk       bit = CASE WHEN EXISTS (SELECT 1 FROM @deps WHERE type = N'primary key') THEN 1 ELSE 0 END;
-    DECLARE @has_unique   bit = CASE WHEN EXISTS (SELECT 1 FROM @deps WHERE type = N'unique') THEN 1 ELSE 0 END;
-    DECLARE @has_index    bit = CASE WHEN EXISTS (SELECT 1 FROM @deps WHERE type = N'index') THEN 1 ELSE 0 END;
-    DECLARE @has_trigger  bit = CASE WHEN EXISTS (SELECT 1 FROM @deps WHERE type = N'trigger') THEN 1 ELSE 0 END;
-    DECLARE @has_view     bit = CASE WHEN EXISTS (SELECT 1 FROM @deps WHERE type = N'view') THEN 1 ELSE 0 END;
-    DECLARE @has_module   bit = CASE WHEN EXISTS (SELECT 1 FROM @deps WHERE type = N'module') THEN 1 ELSE 0 END;
+    declare @has_fk       bit = case when exists (select 1 from @deps where type = N'foreign key') then 1 else 0 end;
+    declare @has_default  bit = case when exists (select 1 from @deps where type = N'default') then 1 else 0 end;
+    declare @has_check    bit = case when exists (select 1 from @deps where type = N'check') then 1 else 0 end;
+    declare @has_pk       bit = case when exists (select 1 from @deps where type = N'primary key') then 1 else 0 end;
+    declare @has_unique   bit = case when exists (select 1 from @deps where type = N'unique') then 1 else 0 end;
+    declare @has_index    bit = case when exists (select 1 from @deps where type = N'index') then 1 else 0 end;
+    declare @has_trigger  bit = case when exists (select 1 from @deps where type = N'trigger') then 1 else 0 end;
+    declare @has_view     bit = case when exists (select 1 from @deps where type = N'view') then 1 else 0 end;
+    declare @has_module   bit = case when exists (select 1 from @deps where type = N'module') then 1 else 0 end;
 
-    EXEC Assert.Equals @has_fk, 1;
-    EXEC Assert.Equals @has_default, 1;
-    EXEC Assert.Equals @has_check, 1;
-    EXEC Assert.Equals @has_pk, 1;
-    EXEC Assert.Equals @has_unique, 1;
-    EXEC Assert.Equals @has_index, 1;
-    EXEC Assert.Equals @has_trigger, 1;
-    EXEC Assert.Equals @has_view, 1;
-    EXEC Assert.Equals @has_module, 1;
-END
-GO
+    exec Assert.Equals @has_fk, 1;
+    exec Assert.Equals @has_default, 1;
+    exec Assert.Equals @has_check, 1;
+    exec Assert.Equals @has_pk, 1;
+    exec Assert.Equals @has_unique, 1;
+    exec Assert.Equals @has_index, 1;
+    exec Assert.Equals @has_trigger, 1;
+    exec Assert.Equals @has_view, 1;
+    exec Assert.Equals @has_module, 1;
+end
+go
 
 -- =============================================
 -- Dependency classification and filtering
 -- =============================================
 
-CREATE OR ALTER PROCEDURE sstr.table_dependencies_filters_structural
-AS
-BEGIN
-    EXEC dbo.table_dependencies_setup;
+create or alter procedure sstr.table_dependencies_filters_structural
+as
+begin
+    exec dbo.table_dependencies_setup;
 
-    DECLARE @deps TABLE
+    declare @deps table
     (
         type            nvarchar(64),
         dependency_type nvarchar(10)
     );
 
-    INSERT @deps
-    SELECT type, dependency_type
-    FROM $(SchemaName).table_dependencies(N'dbo.__sstr_tdep_tbl', 'structural');
+    insert @deps
+    select type, dependency_type
+    from $(SchemaName).table_dependencies(N'dbo.__sstr_tdep_tbl', 'structural');
 
-    DECLARE @wrong_type_count int;
-    DECLARE @view_count int;
-    DECLARE @module_count int;
+    declare @wrong_type_count int;
+    declare @view_count int;
+    declare @module_count int;
 
-    SELECT @wrong_type_count = COUNT(*)
-    FROM @deps
-    WHERE dependency_type <> N'structural';
+    select @wrong_type_count = count(*)
+    from @deps
+    where dependency_type <> N'structural';
 
-    SELECT @view_count = COUNT(*)
-    FROM @deps
-    WHERE type = N'view';
+    select @view_count = count(*)
+    from @deps
+    where type = N'view';
 
-    SELECT @module_count = COUNT(*)
-    FROM @deps
-    WHERE type = N'module';
+    select @module_count = count(*)
+    from @deps
+    where type = N'module';
 
-    EXEC Assert.Equals @wrong_type_count, 0;
-    EXEC Assert.Equals @view_count, 1;
-    EXEC Assert.Equals @module_count, 0;
-END
-GO
+    exec Assert.Equals @wrong_type_count, 0;
+    exec Assert.Equals @view_count, 1;
+    exec Assert.Equals @module_count, 0;
+end
+go
 
-CREATE OR ALTER PROCEDURE sstr.table_dependencies_filters_logical
-AS
-BEGIN
-    EXEC dbo.table_dependencies_setup;
+create or alter procedure sstr.table_dependencies_filters_logical
+as
+begin
+    exec dbo.table_dependencies_setup;
 
-    DECLARE @deps TABLE
+    declare @deps table
     (
         type            nvarchar(64),
         dependency_type nvarchar(10)
     );
 
-    INSERT @deps
-    SELECT type, dependency_type
-    FROM $(SchemaName).table_dependencies(N'dbo.__sstr_tdep_tbl', 'logical');
+    insert @deps
+    select type, dependency_type
+    from $(SchemaName).table_dependencies(N'dbo.__sstr_tdep_tbl', 'logical');
 
-    DECLARE @wrong_type_count int;
-    DECLARE @module_count int;
-    DECLARE @view_count int;
+    declare @wrong_type_count int;
+    declare @module_count int;
+    declare @view_count int;
 
-    SELECT @wrong_type_count = COUNT(*)
-    FROM @deps
-    WHERE dependency_type <> N'logical';
+    select @wrong_type_count = count(*)
+    from @deps
+    where dependency_type <> N'logical';
 
-    SELECT @module_count = COUNT(*)
-    FROM @deps
-    WHERE type = N'module';
+    select @module_count = count(*)
+    from @deps
+    where type = N'module';
 
-    SELECT @view_count = COUNT(*)
-    FROM @deps
-    WHERE type = N'view';
+    select @view_count = count(*)
+    from @deps
+    where type = N'view';
 
-    EXEC Assert.Equals @wrong_type_count, 0;
-    EXEC Assert.Equals @module_count, 1;
-    EXEC Assert.Equals @view_count, 0;
-END
-GO
+    exec Assert.Equals @wrong_type_count, 0;
+    exec Assert.Equals @module_count, 1;
+    exec Assert.Equals @view_count, 0;
+end
+go
 
-CREATE OR ALTER PROCEDURE sstr.table_dependencies_invalid_filter_empty
-AS
-BEGIN
-    EXEC dbo.table_dependencies_setup;
+create or alter procedure sstr.table_dependencies_invalid_filter_empty
+as
+begin
+    exec dbo.table_dependencies_setup;
 
-    DECLARE @cnt int;
+    declare @cnt int;
 
-    SELECT @cnt = COUNT(*)
-    FROM $(SchemaName).table_dependencies(N'dbo.__sstr_tdep_tbl', 'invalid');
+    select @cnt = count(*)
+    from $(SchemaName).table_dependencies(N'dbo.__sstr_tdep_tbl', 'invalid');
 
-    EXEC Assert.Equals @cnt, 0;
-END
-GO
+    exec Assert.Equals @cnt, 0;
+end
+go
 
 -- =============================================
 -- Foreign-key directions
 -- =============================================
 
-CREATE OR ALTER PROCEDURE sstr.table_dependencies_finds_incoming_fk
-AS
-BEGIN
-    EXEC dbo.table_dependencies_setup;
+create or alter procedure sstr.table_dependencies_finds_incoming_fk
+as
+begin
+    exec dbo.table_dependencies_setup;
 
-    DECLARE @direction nvarchar(16);
+    declare @direction nvarchar(16);
 
-    SELECT @direction = direction
-    FROM $(SchemaName).table_dependencies(N'dbo.__sstr_tdep_tbl', NULL)
-    WHERE type = N'foreign key';
+    select @direction = direction
+    from $(SchemaName).table_dependencies(N'dbo.__sstr_tdep_tbl', null)
+    where type = N'foreign key';
 
-    EXEC Assert.Equals @direction, N'incoming';
-END
-GO
+    exec Assert.Equals @direction, N'incoming';
+end
+go
 
-CREATE OR ALTER PROCEDURE sstr.table_dependencies_finds_outgoing_fk
-AS
-BEGIN
-    EXEC dbo.table_dependencies_setup;
+create or alter procedure sstr.table_dependencies_finds_outgoing_fk
+as
+begin
+    exec dbo.table_dependencies_setup;
 
-    DECLARE @direction nvarchar(16);
-    DECLARE @dependency nvarchar(1000);
+    declare @direction nvarchar(16);
+    declare @dependency nvarchar(1000);
 
-    SELECT
+    select
         @direction = direction,
         @dependency = dependency
-    FROM $(SchemaName).table_dependencies(N'dbo.__sstr_tdep_ref', NULL)
-    WHERE type = N'foreign key';
+    from $(SchemaName).table_dependencies(N'dbo.__sstr_tdep_ref', null)
+    where type = N'foreign key';
 
-    EXEC Assert.Equals @direction, N'outgoing';
-    EXEC Assert.Equals @dependency, N'[dbo].[__sstr_tdep_ref].[FK_tdep_ref_tbl]';
-END
-GO
+    exec Assert.Equals @direction, N'outgoing';
+    exec Assert.Equals @dependency, N'[dbo].[__sstr_tdep_ref].[FK_tdep_ref_tbl]';
+end
+go
 
-CREATE OR ALTER PROCEDURE sstr.table_dependencies_finds_self_referencing_fk
-AS
-BEGIN
-    EXEC dbo.table_dependencies_setup;
+create or alter procedure sstr.table_dependencies_finds_self_referencing_fk
+as
+begin
+    exec dbo.table_dependencies_setup;
 
-    CREATE TABLE dbo.__sstr_tdep_self
+    create table dbo.__sstr_tdep_self
     (
-        Id       int NOT NULL CONSTRAINT PK_tdep_self PRIMARY KEY,
-        ParentId int NULL,
-        CONSTRAINT FK_tdep_self FOREIGN KEY (ParentId)
+        Id       int not null constraint PK_tdep_self PRIMARY KEY,
+        ParentId int null,
+        constraint FK_tdep_self FOREIGN KEY (ParentId)
             REFERENCES dbo.__sstr_tdep_self(Id)
     );
 
-    DECLARE @direction nvarchar(16);
+    declare @direction nvarchar(16);
 
-    SELECT @direction = direction
-    FROM $(SchemaName).table_dependencies(N'dbo.__sstr_tdep_self', NULL)
-    WHERE type = N'foreign key';
+    select @direction = direction
+    from $(SchemaName).table_dependencies(N'dbo.__sstr_tdep_self', null)
+    where type = N'foreign key';
 
-    EXEC Assert.Equals @direction, N'both';
+    exec Assert.Equals @direction, N'both';
 
-    DROP TABLE dbo.__sstr_tdep_self;
-END
-GO
+    drop table dbo.__sstr_tdep_self;
+end
+go
 
 -- =============================================
 -- Schema binding
 -- =============================================
 
-CREATE OR ALTER PROCEDURE sstr.table_dependencies_schema_bound_view
-AS
-BEGIN
-    EXEC dbo.table_dependencies_setup;
+create or alter procedure sstr.table_dependencies_schema_bound_view
+as
+begin
+    exec dbo.table_dependencies_setup;
 
-    DECLARE @is_schema_bound bit;
-    DECLARE @dependency_type nvarchar(10);
+    declare @is_schema_bound bit;
+    declare @dependency_type nvarchar(10);
 
-    SELECT
+    select
         @is_schema_bound = is_schema_bound,
         @dependency_type = dependency_type
-    FROM $(SchemaName).table_dependencies(N'dbo.__sstr_tdep_tbl', NULL)
-    WHERE dependency = N'[dbo].[__sstr_tdep_vw]';
+    from $(SchemaName).table_dependencies(N'dbo.__sstr_tdep_tbl', null)
+    where dependency = N'[dbo].[__sstr_tdep_vw]';
 
-    EXEC Assert.Equals @is_schema_bound, 1;
-    EXEC Assert.Equals @dependency_type, N'structural';
-END
-GO
+    exec Assert.Equals @is_schema_bound, 1;
+    exec Assert.Equals @dependency_type, N'structural';
+end
+go
 
-CREATE OR ALTER PROCEDURE sstr.table_dependencies_non_schema_bound_module
-AS
-BEGIN
-    EXEC dbo.table_dependencies_setup;
+create or alter procedure sstr.table_dependencies_non_schema_bound_module
+as
+begin
+    exec dbo.table_dependencies_setup;
 
-    DECLARE @is_schema_bound bit;
-    DECLARE @dependency_type nvarchar(10);
+    declare @is_schema_bound bit;
+    declare @dependency_type nvarchar(10);
 
-    SELECT
+    select
         @is_schema_bound = is_schema_bound,
         @dependency_type = dependency_type
-    FROM $(SchemaName).table_dependencies(N'dbo.__sstr_tdep_tbl', NULL)
-    WHERE dependency = N'[dbo].[__sstr_tdep_proc]';
+    from $(SchemaName).table_dependencies(N'dbo.__sstr_tdep_tbl', null)
+    where dependency = N'[dbo].[__sstr_tdep_proc]';
 
-    EXEC Assert.Equals @is_schema_bound, 0;
-    EXEC Assert.Equals @dependency_type, N'logical';
-END
-GO
+    exec Assert.Equals @is_schema_bound, 0;
+    exec Assert.Equals @dependency_type, N'logical';
+end
+go
 
 -- =============================================
 -- Exact names and result metadata
 -- =============================================
 
-CREATE OR ALTER PROCEDURE sstr.table_dependencies_reports_attached_object_names
-AS
-BEGIN
-    EXEC dbo.table_dependencies_setup;
+create or alter procedure sstr.table_dependencies_reports_attached_object_names
+as
+begin
+    exec dbo.table_dependencies_setup;
 
-    DECLARE @has_default bit = 0;
-    DECLARE @has_check bit = 0;
-    DECLARE @has_pk bit = 0;
-    DECLARE @has_unique bit = 0;
-    DECLARE @has_index bit = 0;
-    DECLARE @has_trigger bit = 0;
+    declare @has_default bit = 0;
+    declare @has_check bit = 0;
+    declare @has_pk bit = 0;
+    declare @has_unique bit = 0;
+    declare @has_index bit = 0;
+    declare @has_trigger bit = 0;
 
-    IF EXISTS
+    if exists
     (
-        SELECT 1
-        FROM $(SchemaName).table_dependencies(N'dbo.__sstr_tdep_tbl', NULL)
-        WHERE dependency = N'[dbo].[__sstr_tdep_tbl].[DF_tdep_tbl_name]'
-          AND type = N'default'
+        select 1
+        from $(SchemaName).table_dependencies(N'dbo.__sstr_tdep_tbl', null)
+        where dependency = N'[dbo].[__sstr_tdep_tbl].[DF_tdep_tbl_name]'
+          and type = N'default'
     )
-        SET @has_default = 1;
+        set @has_default = 1;
 
-    IF EXISTS
+    if exists
     (
-        SELECT 1
-        FROM $(SchemaName).table_dependencies(N'dbo.__sstr_tdep_tbl', NULL)
-        WHERE dependency = N'[dbo].[__sstr_tdep_tbl].[CK_tdep_tbl_name]'
-          AND type = N'check'
+        select 1
+        from $(SchemaName).table_dependencies(N'dbo.__sstr_tdep_tbl', null)
+        where dependency = N'[dbo].[__sstr_tdep_tbl].[CK_tdep_tbl_name]'
+          and type = N'check'
     )
-        SET @has_check = 1;
+        set @has_check = 1;
 
-    IF EXISTS
+    if exists
     (
-        SELECT 1
-        FROM $(SchemaName).table_dependencies(N'dbo.__sstr_tdep_tbl', NULL)
-        WHERE dependency = N'[dbo].[__sstr_tdep_tbl].[PK_tdep_tbl]'
-          AND type = N'primary key'
+        select 1
+        from $(SchemaName).table_dependencies(N'dbo.__sstr_tdep_tbl', null)
+        where dependency = N'[dbo].[__sstr_tdep_tbl].[PK_tdep_tbl]'
+          and type = N'primary key'
     )
-        SET @has_pk = 1;
+        set @has_pk = 1;
 
-    IF EXISTS
+    if exists
     (
-        SELECT 1
-        FROM $(SchemaName).table_dependencies(N'dbo.__sstr_tdep_tbl', NULL)
-        WHERE dependency = N'[dbo].[__sstr_tdep_tbl].[UQ_tdep_tbl_code]'
-          AND type = N'unique'
+        select 1
+        from $(SchemaName).table_dependencies(N'dbo.__sstr_tdep_tbl', null)
+        where dependency = N'[dbo].[__sstr_tdep_tbl].[UQ_tdep_tbl_code]'
+          and type = N'unique'
     )
-        SET @has_unique = 1;
+        set @has_unique = 1;
 
-    IF EXISTS
+    if exists
     (
-        SELECT 1
-        FROM $(SchemaName).table_dependencies(N'dbo.__sstr_tdep_tbl', NULL)
-        WHERE dependency = N'[dbo].[__sstr_tdep_tbl].[IX_tdep_tbl_name]'
-          AND type = N'index'
+        select 1
+        from $(SchemaName).table_dependencies(N'dbo.__sstr_tdep_tbl', null)
+        where dependency = N'[dbo].[__sstr_tdep_tbl].[IX_tdep_tbl_name]'
+          and type = N'index'
     )
-        SET @has_index = 1;
+        set @has_index = 1;
 
-    IF EXISTS
+    if exists
     (
-        SELECT 1
-        FROM $(SchemaName).table_dependencies(N'dbo.__sstr_tdep_tbl', NULL)
-        WHERE dependency = N'[dbo].[__sstr_tdep_tbl].[__sstr_tdep_tr]'
-          AND type = N'trigger'
+        select 1
+        from $(SchemaName).table_dependencies(N'dbo.__sstr_tdep_tbl', null)
+        where dependency = N'[dbo].[__sstr_tdep_tbl].[__sstr_tdep_tr]'
+          and type = N'trigger'
     )
-        SET @has_trigger = 1;
+        set @has_trigger = 1;
 
-    EXEC Assert.Equals @has_default, 1;
-    EXEC Assert.Equals @has_check, 1;
-    EXEC Assert.Equals @has_pk, 1;
-    EXEC Assert.Equals @has_unique, 1;
-    EXEC Assert.Equals @has_index, 1;
-    EXEC Assert.Equals @has_trigger, 1;
-END
-GO
+    exec Assert.Equals @has_default, 1;
+    exec Assert.Equals @has_check, 1;
+    exec Assert.Equals @has_pk, 1;
+    exec Assert.Equals @has_unique, 1;
+    exec Assert.Equals @has_index, 1;
+    exec Assert.Equals @has_trigger, 1;
+end
+go
 
 -- =============================================
 -- Empty and invalid targets
 -- =============================================
 
-CREATE OR ALTER PROCEDURE sstr.table_dependencies_missing_table_empty
-AS
-BEGIN
-    DECLARE @cnt int;
+create or alter procedure sstr.table_dependencies_missing_table_empty
+as
+begin
+    declare @cnt int;
 
-    SELECT @cnt = COUNT(*)
-    FROM $(SchemaName).table_dependencies(N'dbo.__sstr_no_such_tdep', NULL);
+    select @cnt = count(*)
+    from $(SchemaName).table_dependencies(N'dbo.__sstr_no_such_tdep', null);
 
-    EXEC Assert.Equals @cnt, 0;
-END
-GO
+    exec Assert.Equals @cnt, 0;
+end
+go
 
-CREATE OR ALTER PROCEDURE sstr.table_dependencies_table_without_dependencies_empty
-AS
-BEGIN
-    EXEC dbo.table_dependencies_teardown;
+create or alter procedure sstr.table_dependencies_table_without_dependencies_empty
+as
+begin
+    exec dbo.table_dependencies_teardown;
 
-    CREATE TABLE dbo.__sstr_tdep_empty
+    create table dbo.__sstr_tdep_empty
     (
-        Id int NOT NULL
+        Id int not null
     );
 
-    DECLARE @cnt int;
+    declare @cnt int;
 
-    SELECT @cnt = COUNT(*)
-    FROM $(SchemaName).table_dependencies(N'dbo.__sstr_tdep_empty', NULL);
+    select @cnt = count(*)
+    from $(SchemaName).table_dependencies(N'dbo.__sstr_tdep_empty', null);
 
-    EXEC Assert.Equals @cnt, 0;
+    exec Assert.Equals @cnt, 0;
 
-    DROP TABLE dbo.__sstr_tdep_empty;
-END
-GO
+    drop table dbo.__sstr_tdep_empty;
+end
+go
 
 
 -- =============================================
 -- Security-policy dependencies
 -- =============================================
 
-CREATE OR ALTER PROCEDURE sstr.table_dependencies_finds_security_policy
-AS
-BEGIN
-    EXEC dbo.table_dependencies_setup;
+create or alter procedure sstr.table_dependencies_finds_security_policy
+as
+begin
+    exec dbo.table_dependencies_setup;
 
-    EXEC(N'CREATE FUNCTION dbo.__sstr_tdep_predicate(@Id int)
-           RETURNS TABLE
-           WITH SCHEMABINDING
-           AS
-           RETURN SELECT 1 AS result WHERE @Id = 1;');
+    exec(N'create function dbo.__sstr_tdep_predicate(@Id int)
+           returns table
+           with SCHEMABINDING
+           as
+           return select 1 as result where @Id = 1;');
 
-    EXEC(N'CREATE SECURITY POLICY dbo.__sstr_tdep_policy
+    exec(N'create SECURITY POLICY dbo.__sstr_tdep_policy
            ADD FILTER PREDICATE dbo.__sstr_tdep_predicate(Id)
-               ON dbo.__sstr_tdep_tbl
-           WITH (STATE = OFF);');
+               on dbo.__sstr_tdep_tbl
+           with (STATE = off);');
 
-    DECLARE @has_policy bit = 0;
+    declare @has_policy bit = 0;
 
-    IF EXISTS
+    if exists
     (
-        SELECT 1
-        FROM $(SchemaName).table_dependencies(N'dbo.__sstr_tdep_tbl', NULL)
-        WHERE type = N'security policy'
-          AND dependency = N'[dbo].[__sstr_tdep_policy]'
+        select 1
+        from $(SchemaName).table_dependencies(N'dbo.__sstr_tdep_tbl', null)
+        where type = N'security policy'
+          and dependency = N'[dbo].[__sstr_tdep_policy]'
     )
-        SET @has_policy = 1;
+        set @has_policy = 1;
 
-    EXEC Assert.Equals @has_policy, 1;
-END
-GO
+    exec Assert.Equals @has_policy, 1;
+end
+go
 
 -- =============================================
 -- Cross-database input
 -- =============================================
 
-CREATE OR ALTER PROCEDURE sstr.table_dependencies_cross_database_table_empty
-AS
-BEGIN
-    DECLARE @cnt int;
+create or alter procedure sstr.table_dependencies_cross_database_table_empty
+as
+begin
+    declare @cnt int;
 
-    SELECT @cnt = COUNT(*)
-    FROM $(SchemaName).table_dependencies(N'OtherDb.dbo.__sstr_tdep_tbl', NULL);
+    select @cnt = count(*)
+    from $(SchemaName).table_dependencies(N'OtherDb.dbo.__sstr_tdep_tbl', null);
 
-    EXEC Assert.Equals @cnt, 0;
-END
-GO
+    exec Assert.Equals @cnt, 0;
+end
+go

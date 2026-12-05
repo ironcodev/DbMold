@@ -1,6 +1,6 @@
-SET ANSI_NULLS ON;
-SET QUOTED_IDENTIFIER ON;
-GO
+set ansi_nulls on;
+set quoted_identifier on;
+go
 
 create or alter proc dbo.drop_foreign_key_setup
 as
@@ -22,7 +22,7 @@ begin
         constraint [FK_drop_fk_test] foreign key ([ParentId]) references sstr.drop_fk_parent_test([Id])
     );
 end
-GO
+go
 
 create or alter proc dbo.drop_foreign_key_teardown
 as
@@ -32,7 +32,7 @@ begin
     if object_id(N'sstr.drop_fk_parent_test', N'U') is not null
         drop table sstr.drop_fk_parent_test;
 end
-GO
+go
 
 create or alter proc sstr.drop_foreign_key_by_name
 as
@@ -49,7 +49,7 @@ begin
 
     exec dbo.drop_foreign_key_teardown;
 end
-GO
+go
 
 create or alter proc sstr.drop_foreign_key_by_column_child
 as
@@ -66,7 +66,7 @@ begin
 
     exec dbo.drop_foreign_key_teardown;
 end
-GO
+go
 
 create or alter proc sstr.drop_foreign_key_by_column_parent
 as
@@ -83,7 +83,7 @@ begin
 
     exec dbo.drop_foreign_key_teardown;
 end
-GO
+go
 
 create or alter proc sstr.drop_foreign_key_missing
 as
@@ -98,7 +98,7 @@ begin
     select @count = count(*) from sys.foreign_keys where name = N'FK_no_such_fk_xyz';
     exec Assert.Equals @count, 0, 'silent no-op';
 end
-GO
+go
 
 create or alter proc sstr.drop_foreign_key_missing_column
 as
@@ -111,7 +111,7 @@ begin
 
     exec Assert.Equals 1, 1, 'silent no-op';
 end
-GO
+go
 
 create or alter proc sstr.drop_foreign_key_composite_subset
 as
@@ -153,7 +153,7 @@ begin
     drop table sstr.drop_fk_comp_child_test;
     drop table sstr.drop_fk_comp_parent_test;
 end
-GO
+go
 
 create or alter proc sstr.drop_foreign_key_composite_full
 as
@@ -191,7 +191,7 @@ begin
     drop table sstr.drop_fk_comp2_child_test;
     drop table sstr.drop_fk_comp2_parent_test;
 end
-GO
+go
 
 create or alter proc sstr.drop_foreign_key_name_column_match
 as
@@ -209,7 +209,7 @@ begin
 
     exec dbo.drop_foreign_key_teardown;
 end
-GO
+go
 
 create or alter proc sstr.drop_foreign_key_name_column_mismatch
 as
@@ -231,7 +231,7 @@ begin
 
     exec dbo.drop_foreign_key_teardown;
 end
-GO
+go
 
 create or alter proc sstr.drop_foreign_key_dry_run
 as
@@ -249,7 +249,7 @@ begin
 
     exec dbo.drop_foreign_key_teardown;
 end
-GO
+go
 
 create or alter proc sstr.drop_foreign_key_missing_both
 as
@@ -266,4 +266,4 @@ begin
 
     exec Assert.Equals @error, 50000, 'name or column required';
 end
-GO
+go

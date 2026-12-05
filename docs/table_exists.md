@@ -10,11 +10,11 @@ for temporary tables).
 ## Signature
 
 ```sql
-CREATE OR ALTER FUNCTION mold.table_exists
+create or alter function mold.table_exists
 (
     @name nvarchar(776)
 )
-RETURNS bit
+returns bit
 ```
 
 | Parameter | Type             | Description                              |
@@ -57,7 +57,7 @@ Leading and trailing whitespace is trimmed before resolution.
 
 ### Quoted names
 
-Identifiers wrapped in `[...]` are handled natively by `OBJECT_ID`, so
+Identifiers wrapped in `[...]` are handled natively by `object_id`, so
 names that contain dots (e.g. `[sales].[My.Table]`) work as expected.
 
 ---
@@ -83,45 +83,45 @@ are therefore recognized.
 ### Check a table in the default schema
 
 ```sql
-IF mold.table_exists('Products') = 1
-    PRINT 'Table exists.';
+if mold.table_exists('Products') = 1
+    print 'Table exists.';
 ```
 
 ### Check a table in a custom schema
 
 ```sql
-IF mold.table_exists('sales.Products') = 1
-    PRINT 'Table exists.';
+if mold.table_exists('sales.Products') = 1
+    print 'Table exists.';
 ```
 
 ### Check a local temp table
 
 ```sql
-IF mold.table_exists('#tmp1') = 1
-    PRINT 'Temp table exists.';
+if mold.table_exists('#tmp1') = 1
+    print 'Temp table exists.';
 ```
 
 ### Check a global temp table
 
 ```sql
-IF mold.table_exists('##tmp2') = 1
-    PRINT 'Global temp table exists.';
+if mold.table_exists('##tmp2') = 1
+    print 'Global temp table exists.';
 ```
 
 ### Use it as a guard before dropping
 
 ```sql
-IF mold.table_exists('sales.Products') = 1
-    DROP TABLE sales.Products;
+if mold.table_exists('sales.Products') = 1
+    drop table sales.Products;
 ```
 
 ### Use it in a migration script
 
 ```sql
-IF mold.table_exists('sales.Products') = 1
-BEGIN
-    EXEC USP_Sales_init_products;
-END
+if mold.table_exists('sales.Products') = 1
+begin
+    exec USP_Sales_init_products;
+end
 ```
 
 ---
@@ -130,7 +130,7 @@ END
 
 | Situation                            | Result |
 |--------------------------------------|--------|
-| `@name` is `NULL`                    | `0`    |
+| `@name` is `null`                    | `0`    |
 | `@name` is empty or whitespace-only  | `0`    |
 | Name has leading/trailing spaces     | trimmed, then resolved |
 | Name has no dot                      | resolved as `dbo.<name>` |
@@ -156,9 +156,9 @@ input.
   types return `0`. (A future `mold.object_exists` may cover the general
   case.)
 - Cross-database checks work only if the caller has permission to see
-  the target database. If not, `OBJECT_ID` returns `NULL` and the
+  the target database. If not, `object_id` returns `null` and the
   function returns `0`.
-- The function uses `OBJECT_ID` internally, which performs a metadata
+- The function uses `object_id` internally, which performs a metadata
   lookup. This is cheap, but it is still a lookup — avoid calling it in
   tight loops over thousands of names.
 

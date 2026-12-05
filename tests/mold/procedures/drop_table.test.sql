@@ -1,6 +1,6 @@
-SET ANSI_NULLS ON;
-SET QUOTED_IDENTIFIER ON;
-GO
+set ansi_nulls on;
+set quoted_identifier on;
+go
 -- =============================================
 -- Tests for $(SchemaName).drop_table
 -- =============================================
@@ -20,7 +20,7 @@ begin
     declare @exists bit = $(SchemaName).table_exists(N'sstr.drop_tbl_basic_test');
     exec Assert.Equals @exists, 0, 'table dropped';
 end
-GO
+go
 
 create or alter proc sstr.drop_table_missing
 as
@@ -31,7 +31,7 @@ begin
 
     exec Assert.Equals 1, 1, 'silent no-op';
 end
-GO
+go
 
 create or alter proc sstr.drop_table_missing_name
 as
@@ -48,7 +48,7 @@ begin
 
     exec Assert.Equals @error, 50000, 'missing name';
 end
-GO
+go
 
 create or alter proc sstr.drop_table_protects_data
 as
@@ -78,7 +78,7 @@ begin
 
     drop table sstr.drop_tbl_data_test;
 end
-GO
+go
 
 create or alter proc sstr.drop_table_drops_data
 as
@@ -101,7 +101,7 @@ begin
     declare @exists bit = $(SchemaName).table_exists(N'sstr.drop_tbl_data2_test');
     exec Assert.Equals @exists, 0, 'table with data dropped';
 end
-GO
+go
 
 create or alter proc sstr.drop_table_protects_incoming_fk
 as
@@ -144,7 +144,7 @@ begin
     drop table sstr.drop_tbl_fk_child_test;
     drop table sstr.drop_tbl_fk_parent_test;
 end
-GO
+go
 
 create or alter proc sstr.drop_table_drops_incoming_fk
 as
@@ -178,7 +178,7 @@ begin
 
     drop table sstr.drop_tbl_fk2_child_test;
 end
-GO
+go
 
 create or alter proc sstr.drop_table_self_referencing_fk
 as
@@ -200,7 +200,7 @@ begin
     declare @exists bit = $(SchemaName).table_exists(N'sstr.drop_tbl_self_test');
     exec Assert.Equals @exists, 0, 'self-referencing table dropped';
 end
-GO
+go
 
 create or alter proc sstr.drop_table_schema_bound_view
 as
@@ -214,8 +214,8 @@ begin
 
     create table sstr.drop_tbl_sb_test ([Id] int not null);
 
-    exec (N'CREATE VIEW sstr.drop_tbl_sb_vw WITH SCHEMABINDING
-            AS SELECT Id FROM sstr.drop_tbl_sb_test;');
+    exec (N'create view sstr.drop_tbl_sb_vw with SCHEMABINDING
+            as select Id from sstr.drop_tbl_sb_test;');
 
     declare @error int = 0;
     begin try
@@ -233,7 +233,7 @@ begin
     drop view sstr.drop_tbl_sb_vw;
     drop table sstr.drop_tbl_sb_test;
 end
-GO
+go
 
 create or alter proc sstr.drop_table_logical_dependency
 as
@@ -247,8 +247,8 @@ begin
 
     create table sstr.drop_tbl_log_test ([Id] int not null);
 
-    exec (N'CREATE VIEW sstr.drop_tbl_log_vw
-            AS SELECT Id FROM sstr.drop_tbl_log_test;');
+    exec (N'create view sstr.drop_tbl_log_vw
+            as select Id from sstr.drop_tbl_log_test;');
 
     declare @error int = 0;
     begin try
@@ -266,7 +266,7 @@ begin
     drop view sstr.drop_tbl_log_vw;
     drop table sstr.drop_tbl_log_test;
 end
-GO
+go
 
 create or alter proc sstr.drop_table_allow_logical
 as
@@ -280,8 +280,8 @@ begin
 
     create table sstr.drop_tbl_log2_test ([Id] int not null);
 
-    exec (N'CREATE VIEW sstr.drop_tbl_log2_vw
-            AS SELECT Id FROM sstr.drop_tbl_log2_test;');
+    exec (N'create view sstr.drop_tbl_log2_vw
+            as select Id from sstr.drop_tbl_log2_test;');
 
     exec $(SchemaName).drop_table @spec = N'{
         "name": "sstr.drop_tbl_log2_test",
@@ -294,7 +294,7 @@ begin
     -- The plain view is now invalid (referenced a dropped table); drop it.
     drop view sstr.drop_tbl_log2_vw;
 end
-GO
+go
 
 create or alter proc sstr.drop_table_dry_run
 as
@@ -316,4 +316,4 @@ begin
 
     drop table sstr.drop_tbl_dry_test;
 end
-GO
+go

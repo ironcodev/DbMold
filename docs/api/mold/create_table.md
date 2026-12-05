@@ -10,7 +10,7 @@ specification. Idempotent: re-running the same spec is safe.
 ## Signature
 
 ```sql
-CREATE OR ALTER PROCEDURE create_table
+create or alter procedure create_table
     @spec nvarchar(max)
 ```
 
@@ -25,7 +25,7 @@ CREATE OR ALTER PROCEDURE create_table
 | `status` | `nvarchar(20)`  | `CREATED` · `ALTERED` · `NO CHANGE` · `DRY RUN`          |
 | `detail` | `nvarchar(max)` | Human summary, or the generated SQL for a dry run.       |
 
-On error, no row is returned; the procedure `THROW`s instead.
+On error, no row is returned; the procedure `throw`s instead.
 
 ---
 
@@ -146,7 +146,7 @@ are preserved.
 
 ## Behavior
 
-- **New table** — builds one `CREATE TABLE` containing every column and the
+- **New table** — builds one `create table` containing every column and the
   primary key, then executes it (or returns it under `dryRun`).
 - **Existing table** — validates compatibility (primary-key definition,
   filegroups, and any explicitly-supplied settings), then converges columns by
@@ -167,7 +167,7 @@ are preserved.
 ### Create a table with a primary key
 
 ```sql
-EXEC m.create_table @spec = N'{
+exec m.create_table @spec = N'{
   "name": "sales.Products",
   "columns": [
     { "name": "Id", "type": "int", "identity": { "seed": 1, "increment": 1 } },
@@ -180,7 +180,7 @@ EXEC m.create_table @spec = N'{
 ### Composite nonclustered primary key
 
 ```sql
-EXEC m.create_table @spec = N'{
+exec m.create_table @spec = N'{
   "name": "dbo.UserRoles",
   "columns": [
     { "name": "UserId", "type": "int" },
@@ -197,7 +197,7 @@ EXEC m.create_table @spec = N'{
 ### Add a column to an existing table (convergent)
 
 ```sql
-EXEC m.create_table @spec = N'{
+exec m.create_table @spec = N'{
   "name": "sales.Products",
   "columns": [
     { "name": "Id", "type": "int" },
@@ -212,12 +212,12 @@ added only if it is missing.
 ### Dry run
 
 ```sql
-EXEC m.create_table @spec = N'{
+exec m.create_table @spec = N'{
   "name": "sales.Products",
   "columns": [ { "name": "Id", "type": "int" } ],
   "dryRun": true
 }';
--- status = DRY RUN, detail = the CREATE TABLE statement
+-- status = DRY RUN, detail = the create table statement
 ```
 
 ---

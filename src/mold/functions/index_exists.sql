@@ -18,22 +18,22 @@
 -- Constraint-backed indexes (primary key / unique constraint) are also
 -- reported; query index_info directly to distinguish them.
 -- =============================================
-CREATE OR ALTER FUNCTION $(SchemaName).index_exists
+create or alter function $(SchemaName).index_exists
 (
     @table      $(SchemaName).object_name,
-    @columns    nvarchar(max) = NULL,
-    @index_name sysname = NULL
+    @columns    nvarchar(max) = null,
+    @index_name sysname = null
 )
-RETURNS bit
-AS
-BEGIN
-    IF $(SchemaName).is_empty(@table) = 1
-        RETURN 0;
+returns bit
+as
+begin
+    if $(SchemaName).is_empty(@table) = 1
+        return 0;
 
-    RETURN CASE
-        WHEN EXISTS (SELECT 1 FROM $(SchemaName).index_info(@table, @columns, @index_name))
-            THEN 1
-        ELSE 0
-    END;
-END;
-GO
+    return case
+        when exists (select 1 from $(SchemaName).index_info(@table, @columns, @index_name))
+            then 1
+        else 0
+    end;
+end;
+go

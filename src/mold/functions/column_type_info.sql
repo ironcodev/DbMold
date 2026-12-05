@@ -15,18 +15,21 @@
 --        [has_assembly_type]       bit
 -- )
 --
+-- Notes:
+--   - does not support temp tables.
+--
 -- Depends on:
 --      $(SchemaName).column_info
 -- =============================================
-CREATE OR ALTER FUNCTION $(SchemaName).column_type_info
+create or alter function $(SchemaName).column_type_info
 (
     @column $(SchemaName).object_name
 )
-RETURNS TABLE
-AS
-RETURN
+returns table
+as
+return
 (
-    SELECT
+    select
         [type_name],
         [type_schema_id],
         [type_schema_name],
@@ -34,6 +37,6 @@ RETURN
         [system_type_id],
         [has_user_defined_type],
         [has_assembly_type]
-    FROM $(SchemaName).column_info(@column)
+    from $(SchemaName).column_info(@column)
 );
-GO
+go

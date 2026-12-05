@@ -7,12 +7,12 @@
 -- Supports temp tables as well.
 --
 -- Input formats:
---   'Table.Column'                  -> {DB_NAME()}.dbo.Table.Column
+--   'Table.Column'                  -> {db_name()}.dbo.Table.Column
 --   '#Table.Column'                 -> tempdb.dbo.#Table.Column
 --   '##Table.Column'                -> tempdb.dbo.##Table.Column
---   'Schema.Table.Column'           -> {DB_NAME()}.Schema.Table.Column
+--   'Schema.Table.Column'           -> {db_name()}.Schema.Table.Column
 --   'Db.Schema.Table.Column'        -> Db.Schema.Table.Column
---   '[sales].[My.Table].[My.Column]'-> {DB_NAME()}.sales.[My.Table].[My.Column]
+--   '[sales].[My.Table].[My.Column]'-> {db_name()}.sales.[My.Table].[My.Column]
 --
 -- Returned table:
 -- (

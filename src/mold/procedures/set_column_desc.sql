@@ -1,9 +1,9 @@
-SET ANSI_NULLS ON
-GO
-SET QUOTED_IDENTIFIER ON
-GO
+set ansi_nulls on
+go
+set quoted_identifier on
+go
 
-CREATE or ALTER PROC $(SchemaName).set_column_desc
+create or alter PROC $(SchemaName).set_column_desc
 (
 	@column			$(SchemaName).object_name,
 	@description	nvarchar(4000)
@@ -27,38 +27,38 @@ begin
 
 	if not exists
 	(
-		SELECT 
+		select 
 			1
-		FROM			sys.extended_properties	ep
-			INNER JOIN	sys.columns				c ON ep.major_id = c.object_id AND ep.minor_id = c.column_id
-			INNER JOIN	sys.tables				t ON c.object_id = t.object_id
-			INNER JOIN	sys.schemas				s ON t.schema_id = s.schema_id
-		WHERE 1 = 1
-			AND ep.name = 'MS_Description'
-			AND s.name = @schema
-			AND t.name = @table
-			AND c.name = @column
+		from			sys.extended_properties	ep
+			inner join	sys.columns				c on ep.major_id = c.object_id and ep.minor_id = c.column_id
+			inner join	sys.tables				t on c.object_id = t.object_id
+			inner join	sys.schemas				s on t.schema_id = s.schema_id
+		where 1 = 1
+			and ep.name = 'MS_Description'
+			and s.name = @schema
+			and t.name = @table
+			and c.name = @column
 	)
 	begin
-		EXEC sp_addextendedproperty 
+		exec sp_addextendedproperty 
 			@name = N'MS_Description', 
 			@value = @description, 
-			@level0type = N'SCHEMA', @level0name = @schema,
-			@level1type = N'TABLE',  @level1name = @table,
+			@level0type = N'schema', @level0name = @schema,
+			@level1type = N'table',  @level1name = @table,
 			@level2type = N'COLUMN', @level2name = @column;
 		
 		print @schema + '.' + @table + '.' + @column + ' : desciption added'
 	end
 	else
 	begin
-		EXEC sp_updateextendedproperty 
+		exec sp_updateextendedproperty 
 			@name = N'MS_Description', 
 			@value = @description, 
-			@level0type = N'SCHEMA', @level0name = 'dbo',
-			@level1type = N'TABLE',  @level1name = @table,
+			@level0type = N'schema', @level0name = 'dbo',
+			@level1type = N'table',  @level1name = @table,
 			@level2type = N'COLUMN', @level2name = @column;
 
 		print @schema + '.' + @table + '.' + @column + ' : desciption updated'
 	end
 end
-GO
+go

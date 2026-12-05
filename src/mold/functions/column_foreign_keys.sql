@@ -22,8 +22,8 @@
 --      [constraint_column_id]    int,
 --      [is_disabled]             bit,
 --      [is_not_trusted]          bit,
---      [delete_rule]             varchar(100),
---      [update_rule]             varchar(100)
+--      [delete_rule]             varchar(120),
+--      [update_rule]             varchar(120)
 -- )
 --
 -- Notes:

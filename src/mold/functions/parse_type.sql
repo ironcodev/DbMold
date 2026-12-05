@@ -29,90 +29,90 @@
 --   - byte_length matches what sys.columns.max_length would store
 --     (-1 for max); use it when comparing against column_info.max_length.
 --   - is_valid = 0 when the base type is unknown, arguments are malformed,
---     or the type is a user-defined table type. Callers should THROW
+--     or the type is a user-defined table type. Callers should throw
 --     using validation_error verbatim.
 -- =============================================
-CREATE OR ALTER FUNCTION $(SchemaName).parse_type
+create or alter function $(SchemaName).parse_type
 (
     @type nvarchar(4000)
 )
-RETURNS TABLE
-AS
-RETURN
+returns table
+as
+return
 (
-    WITH
-    trimmed AS
+    with
+    trimmed as
     (
         select value = trim(@type)
     ),
-    src AS
+    src as
     (
-        SELECT
+        select
             cleaned = case
                         when right(t.value, 1) = '?' then
                             left(t.value, len(t.value) - 1)
                         else t.value
                     end,
             is_nullable = case when right(t.value, 1) = '?' then 1 else 0 end
-        FROM trimmed as t
+        from trimmed as t
     ),
-    split AS
+    split as
     (
-        SELECT
-            base_name = LTRIM(RTRIM(
-                            CASE WHEN CHARINDEX(N'(', s.cleaned) > 0
-                                 THEN LEFT(s.cleaned, CHARINDEX(N'(', s.cleaned) - 1)
-                                 ELSE s.cleaned END)),
-            args      = CASE
-                            WHEN CHARINDEX(N'(', s.cleaned) > 0
-                                 AND RIGHT(s.cleaned, 1) = N')'
-                                THEN SUBSTRING(s.cleaned,
-                                               CHARINDEX(N'(', s.cleaned) + 1,
-                                               LEN(s.cleaned) - CHARINDEX(N'(', s.cleaned) - 1)
-                            ELSE NULL
-                        END
-        FROM src AS s
+        select
+            base_name = ltrim(rtrim(
+                            case when charindex(N'(', s.cleaned) > 0
+                                 then left(s.cleaned, charindex(N'(', s.cleaned) - 1)
+                                 else s.cleaned end)),
+            args      = case
+                            when charindex(N'(', s.cleaned) > 0
+                                 and right(s.cleaned, 1) = N')'
+                                then substring(s.cleaned,
+                                               charindex(N'(', s.cleaned) + 1,
+                                               len(s.cleaned) - charindex(N'(', s.cleaned) - 1)
+                            else null
+                        end
+        from src as s
     ),
-    norm AS
+    norm as
     (
-        SELECT
-            base_clean  = LTRIM(RTRIM(
-                              CASE
-                                  WHEN PARSENAME(REPLACE(REPLACE(split.base_name, N'[', N''), N']', N''), 2) IS NOT NULL
-                                      THEN PARSENAME(REPLACE(REPLACE(split.base_name, N'[', N''), N']', N''), 1)
-                                  ELSE REPLACE(REPLACE(split.base_name, N'[', N''), N']', N'')
-                              END)),
-            schema_part = CASE
-                              WHEN PARSENAME(REPLACE(REPLACE(split.base_name, N'[', N''), N']', N''), 2) IS NOT NULL
-                                  THEN PARSENAME(REPLACE(REPLACE(split.base_name, N'[', N''), N']', N''), 2)
-                              ELSE NULL
-                          END,
+        select
+            base_clean  = ltrim(rtrim(
+                              case
+                                  when PARSENAME(replace(replace(split.base_name, N'[', N''), N']', N''), 2) is not null
+                                      then PARSENAME(replace(replace(split.base_name, N'[', N''), N']', N''), 1)
+                                  else replace(replace(split.base_name, N'[', N''), N']', N'')
+                              end)),
+            schema_part = case
+                              when PARSENAME(replace(replace(split.base_name, N'[', N''), N']', N''), 2) is not null
+                                  then PARSENAME(replace(replace(split.base_name, N'[', N''), N']', N''), 2)
+                              else null
+                          end,
             args = split.args
-        FROM split
+        from split
     ),
-    argsplit AS
+    argsplit as
     (
-        SELECT
+        select
             n.base_clean,
             n.schema_part,
             n.args,
-            p1 = CASE
-                     WHEN n.args IS NULL THEN NULL
-                     WHEN CHARINDEX(N',', n.args) > 0
-                         THEN LTRIM(RTRIM(LEFT(n.args, CHARINDEX(N',', n.args) - 1)))
-                     ELSE LTRIM(RTRIM(n.args))
-                 END,
-            p2 = CASE
-                     WHEN n.args IS NULL THEN NULL
-                     WHEN CHARINDEX(N',', n.args) > 0
-                         THEN LTRIM(RTRIM(SUBSTRING(n.args, CHARINDEX(N',', n.args) + 1, 4000)))
-                     ELSE NULL
-                 END
-        FROM norm AS n
+            p1 = case
+                     when n.args is null then null
+                     when charindex(N',', n.args) > 0
+                         then ltrim(rtrim(left(n.args, charindex(N',', n.args) - 1)))
+                     else ltrim(rtrim(n.args))
+                 end,
+            p2 = case
+                     when n.args is null then null
+                     when charindex(N',', n.args) > 0
+                         then ltrim(rtrim(substring(n.args, charindex(N',', n.args) + 1, 4000)))
+                     else null
+                 end
+        from norm as n
     ),
-    resolved AS
+    resolved as
     (
-        SELECT
+        select
             a.base_clean,
             a.schema_part,
             a.args,
@@ -120,8 +120,8 @@ RETURN
             a.p2,
             t.system_type_id,
             t.user_type_id,
-            t.name        AS type_name,
-            t.schema_id   AS type_schema_id,
+            t.name        as type_name,
+            t.schema_id   as type_schema_id,
             t.is_user_defined,
             t.is_table_type,
             t.is_assembly_type,
@@ -129,22 +129,22 @@ RETURN
             t.precision,
             t.scale,
             t.collation_name
-        FROM argsplit AS a
-        OUTER APPLY
+        from argsplit as a
+        outer apply
         (
-            SELECT TOP (1) *
-            FROM sys.types AS t
-            WHERE t.name = a.base_clean
-              AND (a.schema_part IS NULL OR t.schema_id = SCHEMA_ID(a.schema_part))
-            ORDER BY
+            select top (1) *
+            from sys.types as t
+            where t.name = a.base_clean
+              and (a.schema_part is null or t.schema_id = SCHEMA_ID(a.schema_part))
+            order by
                 t.is_user_defined ASC,
-                CASE WHEN a.schema_part IS NOT NULL AND t.schema_id = SCHEMA_ID(a.schema_part) THEN 0 ELSE 1 END,
-                CASE WHEN t.schema_id = SCHEMA_ID(N'dbo') THEN 0 ELSE 1 END
-        ) AS t
+                case when a.schema_part is not null and t.schema_id = SCHEMA_ID(a.schema_part) then 0 else 1 end,
+                case when t.schema_id = SCHEMA_ID(N'dbo') then 0 else 1 end
+        ) as t
     ),
-    interpreted AS
+    interpreted as
     (
-        SELECT
+        select
             r.base_clean,
             r.schema_part,
             r.args,
@@ -159,147 +159,147 @@ RETURN
             r.is_assembly_type,
             r.collation_name,
 
-            is_max = CASE WHEN LOWER(ISNULL(r.p1, N'')) = N'max' THEN 1 ELSE 0 END,
+            is_max = case when lower(isnull(r.p1, N'')) = N'max' then 1 else 0 end,
 
                         char_length =
-                CASE
-                    WHEN r.type_name IN (N'char', N'varchar', N'binary', N'varbinary') THEN
-                        CASE
-                            WHEN LOWER(ISNULL(r.p1, N'')) = N'max' THEN -1
-                            WHEN r.p1 IS NOT NULL THEN TRY_CAST(r.p1 AS int)
-                            ELSE 1                                  -- default length is 1
-                        END
-                    WHEN r.type_name IN (N'nchar', N'nvarchar') THEN
-                        CASE
-                            WHEN LOWER(ISNULL(r.p1, N'')) = N'max' THEN -1
-                            WHEN r.p1 IS NOT NULL THEN TRY_CAST(r.p1 AS int)
-                            ELSE 1                                  -- default length is 1 char
-                        END
-                    ELSE NULL
-                END,
+                case
+                    when r.type_name in (N'char', N'varchar', N'binary', N'varbinary') then
+                        case
+                            when lower(isnull(r.p1, N'')) = N'max' then -1
+                            when r.p1 is not null then TRY_CAST(r.p1 as int)
+                            else 1                                  -- default length is 1
+                        end
+                    when r.type_name in (N'nchar', N'nvarchar') then
+                        case
+                            when lower(isnull(r.p1, N'')) = N'max' then -1
+                            when r.p1 is not null then TRY_CAST(r.p1 as int)
+                            else 1                                  -- default length is 1 char
+                        end
+                    else null
+                end,
 
             num_precision =
-                CASE
-                    WHEN r.type_name IN (N'decimal', N'numeric') THEN
-                        CASE WHEN r.p1 IS NOT NULL THEN TRY_CAST(r.p1 AS int)
-                             ELSE r.precision END
-                    WHEN r.type_name IN (N'tinyint', N'smallint', N'int', N'bigint',
+                case
+                    when r.type_name in (N'decimal', N'numeric') then
+                        case when r.p1 is not null then TRY_CAST(r.p1 as int)
+                             else r.precision end
+                    when r.type_name in (N'tinyint', N'smallint', N'int', N'bigint',
                                          N'money', N'smallmoney', N'float', N'real',
                                          N'datetime', N'datetime2', N'datetimeoffset',
                                          N'time', N'bit')
-                        THEN r.precision
-                    ELSE NULL
-                END,
+                        then r.precision
+                    else null
+                end,
 
             num_scale =
-                CASE
-                    WHEN r.type_name IN (N'decimal', N'numeric') THEN
-                        CASE WHEN r.p2 IS NOT NULL THEN TRY_CAST(r.p2 AS int)
-                             WHEN r.p1 IS NOT NULL THEN 0
-                             ELSE r.scale END
-                    WHEN r.type_name IN (N'datetime2', N'datetimeoffset', N'time') THEN
-                        CASE WHEN r.p1 IS NOT NULL THEN TRY_CAST(r.p1 AS int)
-                             ELSE r.scale END
-                    WHEN r.type_name IN (N'money', N'smallmoney') THEN r.scale
-                    ELSE NULL
-                END,
+                case
+                    when r.type_name in (N'decimal', N'numeric') then
+                        case when r.p2 is not null then TRY_CAST(r.p2 as int)
+                             when r.p1 is not null then 0
+                             else r.scale end
+                    when r.type_name in (N'datetime2', N'datetimeoffset', N'time') then
+                        case when r.p1 is not null then TRY_CAST(r.p1 as int)
+                             else r.scale end
+                    when r.type_name in (N'money', N'smallmoney') then r.scale
+                    else null
+                end,
 
             frac_scale =
-                CASE
-                    WHEN r.type_name IN (N'datetime2', N'datetimeoffset', N'time') THEN
-                        CASE WHEN r.p1 IS NOT NULL THEN TRY_CAST(r.p1 AS int)
-                             ELSE r.scale END
-                    ELSE NULL
-                END,
+                case
+                    when r.type_name in (N'datetime2', N'datetimeoffset', N'time') then
+                        case when r.p1 is not null then TRY_CAST(r.p1 as int)
+                             else r.scale end
+                    else null
+                end,
 
             byte_length =
-                CASE
-                    WHEN r.type_name IN (N'nchar', N'nvarchar') THEN
-                        CASE
-                            WHEN LOWER(ISNULL(r.p1, N'')) = N'max' THEN -1
-                            WHEN r.p1 IS NOT NULL THEN TRY_CAST(r.p1 AS int) * 2
-                            ELSE 2                                  -- 1 char = 2 bytes
-                        END
-                    WHEN r.type_name IN (N'char', N'varchar', N'binary', N'varbinary') THEN
-                        CASE
-                            WHEN LOWER(ISNULL(r.p1, N'')) = N'max' THEN -1
-                            WHEN r.p1 IS NOT NULL THEN TRY_CAST(r.p1 AS int)
-                            ELSE 1                                  -- default length is 1 byte
-                        END
-                    ELSE r.max_length
-                END,
+                case
+                    when r.type_name in (N'nchar', N'nvarchar') then
+                        case
+                            when lower(isnull(r.p1, N'')) = N'max' then -1
+                            when r.p1 is not null then TRY_CAST(r.p1 as int) * 2
+                            else 2                                  -- 1 char = 2 bytes
+                        end
+                    when r.type_name in (N'char', N'varchar', N'binary', N'varbinary') then
+                        case
+                            when lower(isnull(r.p1, N'')) = N'max' then -1
+                            when r.p1 is not null then TRY_CAST(r.p1 as int)
+                            else 1                                  -- default length is 1 byte
+                        end
+                    else r.max_length
+                end,
 
             has_unknown_base_type =
-                CASE WHEN r.type_name IS NULL THEN 1 ELSE 0 END,
+                case when r.type_name is null then 1 else 0 end,
 
             has_bad_arg =
-                CASE
-                    WHEN r.args IS NULL THEN 0
-                    WHEN r.type_name IN (N'char', N'varchar', N'nchar', N'nvarchar',
+                case
+                    when r.args is null then 0
+                    when r.type_name in (N'char', N'varchar', N'nchar', N'nvarchar',
                                          N'binary', N'varbinary')
-                         AND NOT (LOWER(r.p1) = N'max'
-                                  OR (TRY_CAST(r.p1 AS int) IS NOT NULL AND TRY_CAST(r.p1 AS int) > 0))
-                        THEN 1
-                    WHEN r.type_name IN (N'decimal', N'numeric')
-                         AND (TRY_CAST(r.p1 AS int) IS NULL
-                              OR TRY_CAST(r.p1 AS int) NOT BETWEEN 1 AND 38
-                              OR (r.p2 IS NOT NULL AND (TRY_CAST(r.p2 AS int) IS NULL OR TRY_CAST(r.p2 AS int) < 0))
-                              OR (r.p2 IS NOT NULL AND TRY_CAST(r.p2 AS int) > TRY_CAST(r.p1 AS int)))
-                        THEN 1
-                    WHEN r.type_name IN (N'datetime2', N'datetimeoffset', N'time')
-                         AND (TRY_CAST(r.p1 AS int) IS NULL OR TRY_CAST(r.p1 AS int) NOT BETWEEN 0 AND 7)
-                        THEN 1
-                    WHEN r.type_name NOT IN (N'char', N'varchar', N'nchar', N'nvarchar',
+                         and not (lower(r.p1) = N'max'
+                                  or (TRY_CAST(r.p1 as int) is not null and TRY_CAST(r.p1 as int) > 0))
+                        then 1
+                    when r.type_name in (N'decimal', N'numeric')
+                         and (TRY_CAST(r.p1 as int) is null
+                              or TRY_CAST(r.p1 as int) not between 1 and 38
+                              or (r.p2 is not null and (TRY_CAST(r.p2 as int) is null or TRY_CAST(r.p2 as int) < 0))
+                              or (r.p2 is not null and TRY_CAST(r.p2 as int) > TRY_CAST(r.p1 as int)))
+                        then 1
+                    when r.type_name in (N'datetime2', N'datetimeoffset', N'time')
+                         and (TRY_CAST(r.p1 as int) is null or TRY_CAST(r.p1 as int) not between 0 and 7)
+                        then 1
+                    when r.type_name not in (N'char', N'varchar', N'nchar', N'nvarchar',
                                              N'binary', N'varbinary',
                                              N'decimal', N'numeric',
                                              N'datetime2', N'datetimeoffset', N'time')
-                         AND r.p1 IS NOT NULL
-                        THEN 1
-                    ELSE 0
-                END,
+                         and r.p1 is not null
+                        then 1
+                    else 0
+                end,
 
             normalized_type =
-                CASE
-                    WHEN r.type_name IS NULL THEN NULL
+                case
+                    when r.type_name is null then null
 
-                        WHEN r.type_name IN (N'char', N'varchar', N'binary', N'varbinary') THEN
+                        when r.type_name in (N'char', N'varchar', N'binary', N'varbinary') then
                             r.type_name + N'('
-                            + (CASE
-                                WHEN LOWER(ISNULL(r.p1, N'')) = N'max' THEN N'max'
-                                WHEN r.p1 IS NOT NULL THEN r.p1
-                                ELSE N'1'
-                            END)
+                            + (case
+                                when lower(isnull(r.p1, N'')) = N'max' then N'max'
+                                when r.p1 is not null then r.p1
+                                else N'1'
+                            end)
                             + N')'
 
-                    WHEN r.type_name IN (N'nchar', N'nvarchar') THEN
+                    when r.type_name in (N'nchar', N'nvarchar') then
                         r.type_name + N'('
-                        + (CASE
-                               WHEN LOWER(ISNULL(r.p1, N'')) = N'max' THEN N'max'
-                               WHEN r.p1 IS NOT NULL THEN r.p1
-                               ELSE N'1'
-                           END)
+                        + (case
+                               when lower(isnull(r.p1, N'')) = N'max' then N'max'
+                               when r.p1 is not null then r.p1
+                               else N'1'
+                           end)
                         + N')'
 
-                    WHEN r.type_name IN (N'decimal', N'numeric') THEN
+                    when r.type_name in (N'decimal', N'numeric') then
                         r.type_name + N'('
-                        + CAST(ISNULL(TRY_CAST(r.p1 AS int), r.precision) AS nvarchar(20))
+                        + cast(isnull(TRY_CAST(r.p1 as int), r.precision) as nvarchar(20))
                         + N','
-                        + CAST(ISNULL(TRY_CAST(r.p2 AS int), 0) AS nvarchar(20))
+                        + cast(isnull(TRY_CAST(r.p2 as int), 0) as nvarchar(20))
                         + N')'
 
-                    WHEN r.type_name IN (N'datetime2', N'datetimeoffset', N'time') THEN
+                    when r.type_name in (N'datetime2', N'datetimeoffset', N'time') then
                         r.type_name + N'('
-                        + CAST(ISNULL(TRY_CAST(r.p1 AS int), r.scale) AS nvarchar(20))
+                        + cast(isnull(TRY_CAST(r.p1 as int), r.scale) as nvarchar(20))
                         + N')'
 
-                    WHEN r.is_user_defined = 1 AND r.schema_part IS NOT NULL THEN
-                        QUOTENAME(r.schema_part) + N'.' + QUOTENAME(r.type_name)
+                    when r.is_user_defined = 1 and r.schema_part is not null then
+                        quotename(r.schema_part) + N'.' + quotename(r.type_name)
 
-                    ELSE r.type_name
-                END
-        FROM resolved AS r
+                    else r.type_name
+                end
+        from resolved as r
     )
-    SELECT
+    select
         base_type_name     = i.base_clean,
         type_schema        = i.schema_part,
         type_name          = i.type_name,
@@ -323,23 +323,23 @@ RETURN
         scale              = i.num_scale,
         fractional_scale   = i.frac_scale,
 
-        is_valid           = CASE
-                                 WHEN i.has_unknown_base_type = 1 THEN 0
-                                 WHEN i.has_bad_arg = 1 THEN 0
-                                 WHEN i.is_table_type = 1 THEN 0
-                                 ELSE 1
-                             END,
+        is_valid           = case
+                                 when i.has_unknown_base_type = 1 then 0
+                                 when i.has_bad_arg = 1 then 0
+                                 when i.is_table_type = 1 then 0
+                                 else 1
+                             end,
         validation_error   =
-            CASE
-                WHEN i.has_unknown_base_type = 1
-                    THEN N'Unknown type name: ' + ISNULL(i.base_clean, N'(null)')
-                WHEN i.is_table_type = 1
-                    THEN N'User-defined table types cannot be used as column types: ' + i.base_clean
-                WHEN i.has_bad_arg = 1
-                    THEN N'Invalid argument(s) for type ' + i.base_clean + N': (' + ISNULL(i.args, N'') + N')'
-                ELSE NULL
-            END,
+            case
+                when i.has_unknown_base_type = 1
+                    then N'Unknown type name: ' + isnull(i.base_clean, N'(null)')
+                when i.is_table_type = 1
+                    then N'User-defined table types cannot be used as column types: ' + i.base_clean
+                when i.has_bad_arg = 1
+                    then N'Invalid argument(s) for type ' + i.base_clean + N': (' + isnull(i.args, N'') + N')'
+                else null
+            end,
         s.is_nullable
-    FROM interpreted i, src s
+    from interpreted i, src s
 );
 go

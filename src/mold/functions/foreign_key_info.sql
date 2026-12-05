@@ -5,22 +5,47 @@
 --
 -- @name accepts the same forms as index_info/table_exists:
 --   'Table', 'Schema.Table', 'Db.Schema.Table', '[sales].[My.Table]'.
+--
 -- @name examples:
 --      'FK_OrderDetails_OrderId'
 --      'OrderDetails.OrderId'
 --      'UserRoles(UserId,RoleId)
+--
+-- Returns table:
+-- (
+--      [constraint_name]   sysname null,
+--      [child_table]       sysname null,
+--      [child_column]      sysname null,
+-- 	    [parent_table]	    sysname null,
+-- 	    [parent_column]	    sysname null,
+--      [delete_rule]       nvarchar(120),
+--      [update_rule]       nvarchar(120)
+-- )
+--
+-- Notes:
+--  - does not support temp tables.
+--  - child/parent columns are a comma-separated list if foriegn key is composite.
+--
+-- Depends on:
+--      $(SchemaName).quote_name
+--      $(SchemaName).parse_column_list
 -- =============================================
-create or alter function $(SchemaName).foreign_key_info
+drop function if exists $(SchemaName).foreign_key_info
+go
+
+create function $(SchemaName).foreign_key_info
 (
 	@name $(SchemaName).object_name
 )
 returns @result table
 (
-    [name]          sysname null,
-    [child_table]   sysname null,
-    [child_column]  sysname null,
-	[parent_table]	sysname null,
-	[parent_column]	sysname null
+    [constraint_name]   sysname null,
+    [child_table]       sysname null,
+    [child_column]      sysname null,
+	[parent_table]	    sysname null,
+	[parent_column]	    sysname null,
+    [delete_rule]       nvarchar(120),
+    [update_rule]       nvarchar(120)
 )
 as
 begin
@@ -28,62 +53,65 @@ begin
     (
         select 1
         from           sys.foreign_key_columns		fkc
-		    inner join sys.objects					obj		on obj.object_id = fkc.constraint_object_id
+		    inner join sys.objects					obj	on obj.object_id = fkc.constraint_object_id
         where obj.name = @name
     )
         insert into @result
         (
-            @name,
+            [constraint_name],
             [child_table],
             [child_column],
             [parent_table],
-            [parent_column]
+            [parent_column],
+            [delete_rule],
+            [update_rule]
         )
         select
+            obj.name,
             $(SchemaName).quote_name(null, sch.name, tch.name, null),
-            STRING_AGG(cfk.name, ','),
+            cfk.name,
             $(SchemaName).quote_name(null, sp.name, tp.name, null),
-            STRING_AGG(cpk.name, ',') as [parent_column]
+            cpk.name,
+            fk.delete_referential_action_desc,
+            fk.update_referential_action_desc
         from			sys.foreign_key_columns		fkc
+            inner join  sys.foreign_keys             fk     on fk.object_id = fkc.constraint_object_id
             inner join  sys.objects					obj		on obj.object_id = fkc.constraint_object_id
             inner join  sys.tables					tch		on tch.object_id = fkc.parent_object_id
             inner join  sys.schemas					sch		on tch.schema_id = sch.schema_id
-            inner join  sys.columns					cfk		on cfk.column_id = fkc.parent_column_id AND cfk.object_id = tch.object_id
+            inner join  sys.columns					cfk		on cfk.column_id = fkc.parent_column_id and cfk.object_id = tch.object_id
             inner join  sys.tables					tp		on tp.object_id = fkc.referenced_object_id
             inner join  sys.schemas					sp		on tp.schema_id = sp.schema_id
-            inner join  sys.columns					cpk		on cpk.column_id = fkc.referenced_column_id AND cpk.object_id = tp.object_id
+            inner join  sys.columns					cpk		on cpk.column_id = fkc.referenced_column_id and cpk.object_id = tp.object_id
         where obj.name = @name
-        group by
-            obj.name,
-            sch.name,
-            tch.name,
-            tp.name,
-            sp.name
     else
     begin
         insert into @result
         (
-            [name],
+            [constraint_name],
             [child_table],
             [child_column],
             [parent_table],
-            [parent_column]
+            [parent_column],
+            [delete_rule],
+            [update_rule]
         )
-        SELECT
+        select
             obj.name,
-            pcl.table,
-            STRING_AGG(pcl.column, ','),
-            OBJECT_NAME(fk.referenced_object_id),
-            COL_NAME(fkc.referenced_object_id, fkc.referenced_column_id)
-        FROM            sys.foreign_keys        fk
-            INNER JOIN  sys.foreign_key_columns fkc ON fk.object_id = fkc.constraint_object_id
-            INNER JOIN  sys.objects				obj	ON obj.object_id = fkc.constraint_object_id
-            INNER JOIN  $(SchemaName).parse_column_list(@name) pcl ON pcl.object_id = fk.parent_object_id
-        WHERE COL_NAME(fkc.parent_object_id, fkc.parent_column_id) = @child_column
-        GROUP BY obj.name, pcl.table, fk.referenced_object_id, fkc.referenced_object_id, fkc.referenced_column_id
+            pcl.[table],
+            pcl.[column],
+            object_name(fk.referenced_object_id),
+            col_name(fkc.referenced_object_id, fkc.referenced_column_id),
+            fk.delete_referential_action_desc,
+            fk.update_referential_action_desc
+        from            sys.foreign_keys        fk
+            inner join  sys.foreign_key_columns fkc on fk.object_id = fkc.constraint_object_id
+            inner join  sys.objects				obj	on obj.object_id = fkc.constraint_object_id
+            inner join  $(SchemaName).parse_column_list(@name) pcl on pcl.object_id = fk.parent_object_id
+        where col_name(fkc.parent_object_id, fkc.parent_column_id) = pcl.[column]
     end
 
 	return
 end
 
-GO
+go

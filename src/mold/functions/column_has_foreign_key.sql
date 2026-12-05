@@ -7,7 +7,8 @@
 -- for exmaple if UserRoles has a fk on UserId and RoleId
 -- $(SchemaName).column_has_foreign_key('UserRoles.UserId') will return 1
 --
--- Temp tables are NOT supported.
+-- Notes:
+--   - does not support temp tables.
 --
 -- Dependens on:
 --      $(SchemaName).column_foreign_keys

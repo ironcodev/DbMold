@@ -16,7 +16,7 @@ go
 --   varbinary_to_hex(0xAB)     -> N'AB'
 --   varbinary_to_hex(0xABCD)   -> N'ABCD'
 --   varbinary_to_hex(0x)       -> N''
---   varbinary_to_hex(NULL)     -> NULL
+--   varbinary_to_hex(null)     -> null
 -- =============================================
 create or alter function $(SchemaName).varbinary_to_hex
 (

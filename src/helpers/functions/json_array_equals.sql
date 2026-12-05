@@ -1,123 +1,123 @@
 create or alter function $(SchemaName).json_array_equals
 (
-    @JsonArray1 NVARCHAR(MAX),
-    @JsonArray2 NVARCHAR(MAX)
+    @JsonArray1 nvarchar(max),
+    @JsonArray2 nvarchar(max)
 )
-RETURNS BIT
-AS
-BEGIN
-    DECLARE @Result BIT = 0
+returns bit
+as
+begin
+    declare @Result bit = 0
     
-    -- Handle NULL cases
-    IF (@JsonArray1 IS NULL AND @JsonArray2 IS NULL)
-        RETURN 1
+    -- Handle null cases
+    if (@JsonArray1 is null and @JsonArray2 is null)
+        return 1
     
-    IF (@JsonArray1 IS NULL OR @JsonArray2 IS NULL)
-        RETURN 0
+    if (@JsonArray1 is null or @JsonArray2 is null)
+        return 0
     
     -- Handle empty strings
-    DECLARE @Trimmed1 NVARCHAR(MAX) = LTRIM(RTRIM(@JsonArray1))
-    DECLARE @Trimmed2 NVARCHAR(MAX) = LTRIM(RTRIM(@JsonArray2))
+    declare @Trimmed1 nvarchar(max) = ltrim(rtrim(@JsonArray1))
+    declare @Trimmed2 nvarchar(max) = ltrim(rtrim(@JsonArray2))
     
-    IF (@Trimmed1 = '[]' AND @Trimmed2 = '[]')
-        RETURN 1
+    if (@Trimmed1 = '[]' and @Trimmed2 = '[]')
+        return 1
         
-    IF (@Trimmed1 = '[]' OR @Trimmed2 = '[]')
-        RETURN 0
+    if (@Trimmed1 = '[]' or @Trimmed2 = '[]')
+        return 0
     
     -- Validate JSON format
-    IF (ISJSON(@JsonArray1) = 0 OR ISJSON(@JsonArray2) = 0)
-        RETURN 0
+    if (ISJSON(@JsonArray1) = 0 or ISJSON(@JsonArray2) = 0)
+        return 0
     
     -- Create table variables for array items
-    DECLARE @Array1 TABLE
+    declare @Array1 table
 	(
-        [position] INT,
-        [type] INT,
-        [value] NVARCHAR(MAX)
+        [position] int,
+        [type] int,
+        [value] nvarchar(max)
     )
     
-    DECLARE @Array2 TABLE
+    declare @Array2 table
 	(
-        [position] INT,
-        [type] INT,
-        [value] NVARCHAR(MAX)
+        [position] int,
+        [type] int,
+        [value] nvarchar(max)
     )
     
     -- Parse arrays
-    INSERT INTO @Array1 ([position], [value], [type])
-    SELECT 
+    insert into @Array1 ([position], [value], [type])
+    select 
         [key],
         [value],
         [type]
-    FROM OPENJSON(@JsonArray1)
+    from openjson(@JsonArray1)
     
-    INSERT INTO @Array2 ([position], [value], [type])
-    SELECT 
+    insert into @Array2 ([position], [value], [type])
+    select 
         [key],
         [value],
         [type]
-    FROM OPENJSON(@JsonArray2)
+    from openjson(@JsonArray2)
     
     -- Check counts
-    DECLARE @Count1 INT, @Count2 INT
+    declare @Count1 int, @Count2 int
 
-    SELECT @Count1 = COUNT(*) FROM @Array1
-    SELECT @Count2 = COUNT(*) FROM @Array2
+    select @Count1 = count(*) from @Array1
+    select @Count2 = count(*) from @Array2
     
-    IF (@Count1 != @Count2)
-        RETURN 0;
+    if (@Count1 != @Count2)
+        return 0;
     
 	-- Check count of items based on their type
-    WITH
-		Counts1 AS
+    with
+		Counts1 as
 		(
-			SELECT [type], COUNT(*) AS [count] FROM @Array1 GROUP BY [type]
+			select [type], count(*) as [count] from @Array1 group by [type]
 		),
-		Counts2 AS
+		Counts2 as
 		(
-			SELECT [type], COUNT(*) AS [count] FROM @Array2 GROUP BY [type]
+			select [type], count(*) as [count] from @Array2 group by [type]
 		),
-		AllItems AS
+		AllItems as
 		(
-			SELECT * FROM Counts1
-			UNION
-			SELECT * FROM Counts2
+			select * from Counts1
+			union
+			select * from Counts2
 		),
-		Comparison AS
+		Comparison as
 		(
-			SELECT 
+			select 
 				AI.[type],
-				ISNULL(C1.[count], 0) AS Count1,
-				ISNULL(C2.[count], 0) AS Count2
-			FROM AllItems AI
-				LEFT JOIN Counts1 C1 ON AI.[type] = C1.[type]
-				LEFT JOIN Counts2 C2 ON AI.[type] = C2.[type]
+				isnull(C1.[count], 0) as Count1,
+				isnull(C2.[count], 0) as Count2
+			from AllItems AI
+				left join Counts1 C1 on AI.[type] = C1.[type]
+				left join Counts2 C2 on AI.[type] = C2.[type]
 		)
-    SELECT @Result = CASE 
-        WHEN EXISTS (SELECT 1 FROM Comparison WHERE Count1 != Count2) THEN 0 
-        ELSE 1 
-    END;
+    select @Result = case 
+        when exists (select 1 from Comparison where Count1 != Count2) then 0 
+        else 1 
+    end;
 
-	IF @Result = 1
-	WITH
-		Sorted1 AS (SELECT * FROM @Array1),
-		Sorted2 AS (SELECT * FROM @Array2)
-	SELECT @Result = CASE 
-		WHEN EXISTS
+	if @Result = 1
+	with
+		Sorted1 as (select * from @Array1),
+		Sorted2 as (select * from @Array2)
+	select @Result = case 
+		when exists
 		(
-			SELECT 1
-			FROM Sorted1 s1
-				INNER JOIN Sorted2 s2 ON s1.[position] = s2.[position]
-			WHERE s1.[type] != s2.[type]
-				OR (s1.[type] in (0,1,2,3) and s1.[value] != s2.[value])	-- null, number, boolean, string
-				OR (s1.[type] = 4 and $(SchemaName).json_array_equals(s1.[value], s2.[value]) = 0)	-- array
-				OR (s1.[type] = 5 and $(SchemaName).json_object_equals(s1.[value], s2.[value]) = 0)	-- object
-		) THEN 0 
-		ELSE 1 
-	END
+			select 1
+			from Sorted1 s1
+				inner join Sorted2 s2 on s1.[position] = s2.[position]
+			where s1.[type] != s2.[type]
+				or (s1.[type] in (0,1,2,3) and s1.[value] != s2.[value])	-- null, number, boolean, string
+				or (s1.[type] = 4 and $(SchemaName).json_array_equals(s1.[value], s2.[value]) = 0)	-- array
+				or (s1.[type] = 5 and $(SchemaName).json_object_equals(s1.[value], s2.[value]) = 0)	-- object
+		) then 0 
+		else 1 
+	end
     
     
-    RETURN @Result
-END
-GO
+    return @Result
+end
+go

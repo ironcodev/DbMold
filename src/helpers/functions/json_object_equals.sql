@@ -1,75 +1,75 @@
 create or alter function $(SchemaName).json_object_equals
 (
-    @Json1 NVARCHAR(MAX),
-    @Json2 NVARCHAR(MAX)
+    @Json1 nvarchar(max),
+    @Json2 nvarchar(max)
 )
-RETURNS BIT
-AS
-BEGIN
-    DECLARE @Result BIT = 0
+returns bit
+as
+begin
+    declare @Result bit = 0
     
     -- Use table variables instead of temp tables
-    DECLARE @Object1 TABLE
+    declare @Object1 table
 	(
-		[position] INT,
-        [name] NVARCHAR(400),
-        [type] INT,
-        [value] NVARCHAR(MAX)
+		[position] int,
+        [name] nvarchar(400),
+        [type] int,
+        [value] nvarchar(max)
     )
     
-    DECLARE @Object2 TABLE
+    declare @Object2 table
 	(
-		[position] INT,
-        [name] NVARCHAR(400),
-        [type] INT,
-        [value] NVARCHAR(MAX)
+		[position] int,
+        [name] nvarchar(400),
+        [type] int,
+        [value] nvarchar(max)
     )
     
     -- Parse JSON objects
-    INSERT INTO @Object1 ([position], [name], [type], [value])
-    SELECT
-		ROW_NUMBER() OVER (ORDER BY [key]),
+    insert into @Object1 ([position], [name], [type], [value])
+    select
+		row_number() over (order by [key]),
 		[key],
 		[type],
 		[value]
-    FROM OPENJSON(@Json1)
-    ORDER BY [key]
+    from openjson(@Json1)
+    order by [key]
     
-    INSERT INTO @Object2 ([position], [name], [type], [value])
-    SELECT
-		ROW_NUMBER() OVER (ORDER BY [key]),
+    insert into @Object2 ([position], [name], [type], [value])
+    select
+		row_number() over (order by [key]),
 		[key],
 		[type],
 		[value]
-    FROM OPENJSON(@Json2)
-    ORDER BY [key]
+    from openjson(@Json2)
+    order by [key]
     
     -- Check property count
-    DECLARE @Count1 INT, @Count2 INT
+    declare @Count1 int, @Count2 int
 
-    SELECT @Count1 = COUNT(*) FROM @Object1
-    SELECT @Count2 = COUNT(*) FROM @Object2
+    select @Count1 = count(*) from @Object1
+    select @Count2 = count(*) from @Object2
     
-    IF (@Count1 != @Count2)
-        RETURN 0;
+    if (@Count1 != @Count2)
+        return 0;
     
-    WITH
-		Sorted1 AS (SELECT * FROM @Object1),
-		Sorted2 AS (SELECT * FROM @Object2)
-    SELECT @Result = CASE 
-        WHEN EXISTS (
-            SELECT 1
-            FROM Sorted1 s1
-            INNER JOIN Sorted2 s2 ON s1.[position] = s2.[position]
-            WHERE s1.[name] != s2.[name] 
-                OR s1.[type] != s2.[type]
-                OR (s1.[type] in (0,1,2,3) and s1.[value] != s2.[value])	-- null, number, boolean, string
-				OR (s1.[type] = 4 and $(SchemaName).json_array_equals(s1.[value], s2.[value]) = 0)	-- array
-				OR (s1.[type] = 5 and $(SchemaName).json_object_equals(s1.[value], s2.[value]) = 0)	-- object
-        ) THEN 0 
-        ELSE 1 
-    END
+    with
+		Sorted1 as (select * from @Object1),
+		Sorted2 as (select * from @Object2)
+    select @Result = case 
+        when exists (
+            select 1
+            from Sorted1 s1
+            inner join Sorted2 s2 on s1.[position] = s2.[position]
+            where s1.[name] != s2.[name] 
+                or s1.[type] != s2.[type]
+                or (s1.[type] in (0,1,2,3) and s1.[value] != s2.[value])	-- null, number, boolean, string
+				or (s1.[type] = 4 and $(SchemaName).json_array_equals(s1.[value], s2.[value]) = 0)	-- array
+				or (s1.[type] = 5 and $(SchemaName).json_object_equals(s1.[value], s2.[value]) = 0)	-- object
+        ) then 0 
+        else 1 
+    end
     
-    RETURN @Result
-END
-GO
+    return @Result
+end
+go

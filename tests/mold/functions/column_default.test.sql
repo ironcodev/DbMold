@@ -2,143 +2,143 @@
 -- Tests for $(SchemaName).column_default
 -- =============================================
 
-CREATE OR ALTER PROCEDURE dbo.column_default_setup
-AS
-BEGIN
-    IF OBJECT_ID('dbo.__sstr_gd_tbl', 'U') IS NOT NULL
-        DROP TABLE dbo.__sstr_gd_tbl;
-    CREATE TABLE dbo.__sstr_gd_tbl
+create or alter procedure dbo.column_default_setup
+as
+begin
+    if object_id('dbo.__sstr_gd_tbl', 'U') is not null
+        drop table dbo.__sstr_gd_tbl;
+    create table dbo.__sstr_gd_tbl
     (
-        Id int NOT NULL,
-        WithDefault int NOT NULL DEFAULT (0),
-        WithStringDefault nvarchar(50) NOT NULL DEFAULT (N'hello'),
-        NoDefault int NULL
+        Id int not null,
+        WithDefault int not null DEFAULT (0),
+        WithStringDefault nvarchar(50) not null DEFAULT (N'hello'),
+        NoDefault int null
     );
-END
-GO
+end
+go
 
-CREATE OR ALTER PROCEDURE dbo.column_default_teardown
-AS
-BEGIN
-    IF OBJECT_ID('dbo.__sstr_gd_tbl', 'U') IS NOT NULL
-        DROP TABLE dbo.__sstr_gd_tbl;
-END
-GO
+create or alter procedure dbo.column_default_teardown
+as
+begin
+    if object_id('dbo.__sstr_gd_tbl', 'U') is not null
+        drop table dbo.__sstr_gd_tbl;
+end
+go
 
 -- 1. Numeric default.
-CREATE OR ALTER PROCEDURE sstr.column_default_should_return_numeric_default
-AS
-BEGIN
-    EXEC dbo.column_default_setup;
+create or alter procedure sstr.column_default_should_return_numeric_default
+as
+begin
+    exec dbo.column_default_setup;
 
-    DECLARE @result nvarchar(4000) =
-        CAST($(SchemaName).column_default(N'dbo.__sstr_gd_tbl.WithDefault') AS nvarchar(4000));
-    EXEC Assert.IsNotNull @result;
+    declare @result nvarchar(4000) =
+        cast($(SchemaName).column_default(N'dbo.__sstr_gd_tbl.WithDefault') as nvarchar(4000));
+    exec Assert.IsNotNull @result;
 
-    DECLARE @normalized nvarchar(4000) =
+    declare @normalized nvarchar(4000) =
         $(SchemaName)._normalize_default(@result);
-    EXEC Assert.Equals @normalized, '0';
+    exec Assert.Equals @normalized, '0';
 
-    EXEC dbo.column_default_teardown;
-END
-GO
+    exec dbo.column_default_teardown;
+end
+go
 
 -- 2. String default.
-CREATE OR ALTER PROCEDURE sstr.column_default_should_return_string_default
-AS
-BEGIN
-    EXEC dbo.column_default_setup;
+create or alter procedure sstr.column_default_should_return_string_default
+as
+begin
+    exec dbo.column_default_setup;
 
-    DECLARE @result nvarchar(4000) =
-        CAST($(SchemaName).column_default(N'dbo.__sstr_gd_tbl.WithStringDefault') AS nvarchar(4000));
-    EXEC Assert.IsNotNull @result;
+    declare @result nvarchar(4000) =
+        cast($(SchemaName).column_default(N'dbo.__sstr_gd_tbl.WithStringDefault') as nvarchar(4000));
+    exec Assert.IsNotNull @result;
 
-    DECLARE @normalized nvarchar(4000) =
+    declare @normalized nvarchar(4000) =
         $(SchemaName)._normalize_default(@result);
-    EXEC Assert.Equals @normalized, 'N''hello''';
+    exec Assert.Equals @normalized, 'N''hello''';
 
-    EXEC dbo.column_default_teardown;
-END
-GO
+    exec dbo.column_default_teardown;
+end
+go
 
 -- 3. No default.
-CREATE OR ALTER PROCEDURE sstr.column_default_should_return_null_for_no_default
-AS
-BEGIN
-    EXEC dbo.column_default_setup;
+create or alter procedure sstr.column_default_should_return_null_for_no_default
+as
+begin
+    exec dbo.column_default_setup;
 
-    DECLARE @result nvarchar(4000) =
-        CAST($(SchemaName).column_default(N'dbo.__sstr_gd_tbl.NoDefault') AS nvarchar(4000));
-    EXEC Assert.IsNull @result;
+    declare @result nvarchar(4000) =
+        cast($(SchemaName).column_default(N'dbo.__sstr_gd_tbl.NoDefault') as nvarchar(4000));
+    exec Assert.IsNull @result;
 
-    EXEC dbo.column_default_teardown;
-END
-GO
+    exec dbo.column_default_teardown;
+end
+go
 
 -- 4. Missing table.
-CREATE OR ALTER PROCEDURE sstr.column_default_should_return_null_for_missing_table
-AS
-BEGIN
-    DECLARE @result nvarchar(4000) =
-        CAST($(SchemaName).column_default(N'dbo.__sstr_no_such_table.Col') AS nvarchar(4000));
-    EXEC Assert.IsNull @result;
-END
-GO
+create or alter procedure sstr.column_default_should_return_null_for_missing_table
+as
+begin
+    declare @result nvarchar(4000) =
+        cast($(SchemaName).column_default(N'dbo.__sstr_no_such_table.Col') as nvarchar(4000));
+    exec Assert.IsNull @result;
+end
+go
 
 -- 5. Missing column.
-CREATE OR ALTER PROCEDURE sstr.column_default_should_return_null_for_missing_column
-AS
-BEGIN
-    EXEC dbo.column_default_setup;
+create or alter procedure sstr.column_default_should_return_null_for_missing_column
+as
+begin
+    exec dbo.column_default_setup;
 
-    DECLARE @result nvarchar(4000) =
-        CAST($(SchemaName).column_default(N'dbo.__sstr_gd_tbl.NoSuchColumn') AS nvarchar(4000));
-    EXEC Assert.IsNull @result;
+    declare @result nvarchar(4000) =
+        cast($(SchemaName).column_default(N'dbo.__sstr_gd_tbl.NoSuchColumn') as nvarchar(4000));
+    exec Assert.IsNull @result;
 
-    EXEC dbo.column_default_teardown;
-END
-GO
+    exec dbo.column_default_teardown;
+end
+go
 
--- 6. NULL input.
-CREATE OR ALTER PROCEDURE sstr.column_default_should_return_null_for_null_input
-AS
-BEGIN
-    DECLARE @result nvarchar(4000) =
-        CAST($(SchemaName).column_default(NULL) AS nvarchar(4000));
-    EXEC Assert.IsNull @result;
-END
-GO
+-- 6. null input.
+create or alter procedure sstr.column_default_should_return_null_for_null_input
+as
+begin
+    declare @result nvarchar(4000) =
+        cast($(SchemaName).column_default(null) as nvarchar(4000));
+    exec Assert.IsNull @result;
+end
+go
 
 -- 7. Empty input.
-CREATE OR ALTER PROCEDURE sstr.column_default_should_return_null_for_empty_input
-AS
-BEGIN
-    DECLARE @result nvarchar(4000) =
-        CAST($(SchemaName).column_default(N'') AS nvarchar(4000));
-    EXEC Assert.IsNull @result;
-END
-GO
+create or alter procedure sstr.column_default_should_return_null_for_empty_input
+as
+begin
+    declare @result nvarchar(4000) =
+        cast($(SchemaName).column_default(N'') as nvarchar(4000));
+    exec Assert.IsNull @result;
+end
+go
 
 -- 8. Unqualified table name.
-CREATE OR ALTER PROCEDURE sstr.column_default_should_resolve_unqualified_table
-AS
-BEGIN
-    EXEC dbo.column_default_setup;
+create or alter procedure sstr.column_default_should_resolve_unqualified_table
+as
+begin
+    exec dbo.column_default_setup;
 
-    DECLARE @result nvarchar(4000) =
-        CAST($(SchemaName).column_default(N'__sstr_gd_tbl.WithDefault') AS nvarchar(4000));
-    EXEC Assert.IsNotNull @result;
+    declare @result nvarchar(4000) =
+        cast($(SchemaName).column_default(N'__sstr_gd_tbl.WithDefault') as nvarchar(4000));
+    exec Assert.IsNotNull @result;
 
-    EXEC dbo.column_default_teardown;
-END
-GO
+    exec dbo.column_default_teardown;
+end
+go
 
 -- 9. Name without dot.
-CREATE OR ALTER PROCEDURE sstr.column_default_should_return_null_for_name_without_dot
-AS
-BEGIN
-    DECLARE @result nvarchar(4000) =
-        CAST($(SchemaName).column_default(N'__sstr_gd_tbl') AS nvarchar(4000));
-    EXEC Assert.IsNull @result;
-END
-GO
+create or alter procedure sstr.column_default_should_return_null_for_name_without_dot
+as
+begin
+    declare @result nvarchar(4000) =
+        cast($(SchemaName).column_default(N'__sstr_gd_tbl') as nvarchar(4000));
+    exec Assert.IsNull @result;
+end
+go

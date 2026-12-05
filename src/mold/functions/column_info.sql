@@ -32,7 +32,7 @@ go
 --     is the raw constraint name.
 --   - parent_column contains the comma-separated list of distinct,
 --     fully qualified referenced columns when this column participates
---     in one or more outgoing foreign keys; NULL otherwise.
+--     in one or more outgoing foreign keys; null otherwise.
 --     For composite FKs, each child column maps to its corresponding
 --     referenced column.
 --   - parent_column is populated only for the child (referencing) side
@@ -40,14 +40,14 @@ go
 --     column_foreign_keys() or sys.foreign_key_columns.
 --   - is_primary_key is 1 when the column is part of the primary key.
 --   - primary_key_constraint is the name of the primary key constraint
---     when the column participates in the PK, NULL otherwise.
+--     when the column participates in the PK, null otherwise.
 --   - is_primary_key is 1 when the column is part of the primary key.
---   - parent_column is NULL for the parent (referenced) side of an FK;
+--   - parent_column is null for the parent (referenced) side of an FK;
 --     to find "who references me", query sys.foreign_key_columns with
 --     referenced_object_id / referenced_column_id instead.
 --   - primary_key_constraint is the name of the primary key constraint
---     when the column participates in the PK, NULL otherwise.
---   - parent_column and foreign_key_constraint are both NULL for the
+--     when the column participates in the PK, null otherwise.
+--   - parent_column and foreign_key_constraint are both null for the
 --     referenced (parent) side of an FK; the join reports the child side.
 --
 -- Returned table:
@@ -88,9 +88,9 @@ go
 --	    [default_name]                    sysname,
 --	    [computed_definition]             nvarchar(max),
 --	    [column_description]              nvarchar(max),
---	    [parent_column]                   nvarchar(max),    -- fully qualified parent column(s) when column participates in an FK, else NULL
+--	    [parent_column]                   nvarchar(max),    -- fully qualified parent column(s) when column participates in an FK, else null
 --	    [is_primary_key]                  bit,  -- 1 when the column participates in the PK, else 0
---	    [primary_key_constraint]          sysname   -- name of the PK constraint, NULL if not in the PK
+--	    [primary_key_constraint]          sysname   -- name of the PK constraint, null if not in the PK
 -- )
 --
 -- Dependens on:

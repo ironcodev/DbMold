@@ -17,7 +17,7 @@ go
 --   hex_to_varbinary(N'ABCD')    -> 0xABCD
 --   hex_to_varbinary(N'abcd')    -> 0xABCD
 --   hex_to_varbinary(N'')        -> 0x
---   hex_to_varbinary(NULL)       -> NULL
+--   hex_to_varbinary(null)       -> null
 --   hex_to_varbinary(N'ABC')     -> error: xs:hexBinary requires an even number of digits
 -- =============================================
 create or alter function $(SchemaName).hex_to_varbinary

@@ -289,7 +289,7 @@ begin
     end
     else if @scenario = N'sql_not_empty'
     begin
-        insert into #create_table_sql ([sql]) values (N'SELECT 1;');
+        insert into #create_table_sql ([sql]) values (N'select 1;');
     end;
 
     exec $(SchemaName)._create_table_build_sql;
@@ -307,49 +307,49 @@ begin
     set @expected =
         case @scenario
             when N'single_column' then
-                N'CREATE TABLE [dbo].[Widgets]' + @nl
+                N'create table [dbo].[Widgets]' + @nl
               + N'(' + @nl
-              + N'    [Id] int NOT NULL' + @nl
+              + N'    [Id] int not null' + @nl
               + N')' + @nl
-              + N'ON [PRIMARY];'
+              + N'on [PRIMARY];'
 
             when N'ordinary_attributes' then
-                N'CREATE TABLE [dbo].[Things]' + @nl
+                N'create table [dbo].[Things]' + @nl
               + N'(' + @nl
-              + N'    [Id] int IDENTITY(1,1) NOT NULL,' + @nl
-              + N'    [Price] decimal(18,2) NULL CONSTRAINT [DF_Things_Price] DEFAULT (0),' + @nl
-              + N'    [Active] bit NOT NULL DEFAULT (1),' + @nl
-              + N'    [Qty] int SPARSE NULL,' + @nl
-              + N'    [Total] AS ([Price] * [Qty]) PERSISTED' + @nl
+              + N'    [Id] int IDENTITY(1,1) not null,' + @nl
+              + N'    [Price] decimal(18,2) null constraint [DF_Things_Price] DEFAULT (0),' + @nl
+              + N'    [Active] bit not null DEFAULT (1),' + @nl
+              + N'    [Qty] int SPARSE null,' + @nl
+              + N'    [Total] as ([Price] * [Qty]) PERSISTED' + @nl
               + N')' + @nl
-              + N'ON [PRIMARY];'
+              + N'on [PRIMARY];'
 
             when N'primary_key_clustered' then
-                N'CREATE TABLE [sales].[Products]' + @nl
+                N'create table [sales].[Products]' + @nl
               + N'(' + @nl
-              + N'    [Id] int NOT NULL,' + @nl
-              + N'    [Notes] nvarchar(max) NULL,' + @nl
-              + N'    CONSTRAINT [PK_Products] PRIMARY KEY CLUSTERED ([Id]) WITH (PAD_INDEX = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF, STATISTICS_NORECOMPUTE = OFF)' + @nl
+              + N'    [Id] int not null,' + @nl
+              + N'    [Notes] nvarchar(max) null,' + @nl
+              + N'    constraint [PK_Products] PRIMARY KEY CLUSTERED ([Id]) with (PAD_INDEX = off, IGNORE_DUP_KEY = off, ALLOW_ROW_LOCKS = on, ALLOW_PAGE_LOCKS = on, OPTIMIZE_FOR_SEQUENTIAL_KEY = off, STATISTICS_NORECOMPUTE = off)' + @nl
               + N')' + @nl
-              + N'ON [FG_DATA]' + @nl
+              + N'on [FG_DATA]' + @nl
               + N'TEXTIMAGE_ON [FG_LOB];'
 
             when N'primary_key_nonclustered' then
-                N'CREATE TABLE [dbo].[Users]' + @nl
+                N'create table [dbo].[Users]' + @nl
               + N'(' + @nl
-              + N'    [UserId] int NOT NULL,' + @nl
-              + N'    [RoleId] int NOT NULL,' + @nl
-              + N'    PRIMARY KEY NONCLUSTERED ([UserId], [RoleId]) WITH (PAD_INDEX = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF, STATISTICS_NORECOMPUTE = OFF) ON [PRIMARY]' + @nl
+              + N'    [UserId] int not null,' + @nl
+              + N'    [RoleId] int not null,' + @nl
+              + N'    PRIMARY KEY NONCLUSTERED ([UserId], [RoleId]) with (PAD_INDEX = off, IGNORE_DUP_KEY = off, ALLOW_ROW_LOCKS = on, ALLOW_PAGE_LOCKS = on, OPTIMIZE_FOR_SEQUENTIAL_KEY = off, STATISTICS_NORECOMPUTE = off) on [PRIMARY]' + @nl
               + N')' + @nl
-              + N'ON [PRIMARY];'
+              + N'on [PRIMARY];'
 
             when N'xml_lob' then
-                N'CREATE TABLE [dbo].[Docs]' + @nl
+                N'create table [dbo].[Docs]' + @nl
               + N'(' + @nl
-              + N'    [Id] int NOT NULL,' + @nl
-              + N'    [Content] xml NULL' + @nl
+              + N'    [Id] int not null,' + @nl
+              + N'    [Content] xml null' + @nl
               + N')' + @nl
-              + N'ON [PRIMARY]' + @nl
+              + N'on [PRIMARY]' + @nl
               + N'TEXTIMAGE_ON [PRIMARY];'
         end;
 
@@ -357,42 +357,42 @@ begin
 
     exec Assert.Equals @equal, 1, 'generated SQL';
 end
-GO
+go
 
 create or alter proc sstr.create_table_build_sql_single_column
 as
 begin
     exec dbo.create_table_build_sql_test_case N'single_column';
 end
-GO
+go
 
 create or alter proc sstr.create_table_build_sql_ordinary_attributes
 as
 begin
     exec dbo.create_table_build_sql_test_case N'ordinary_attributes';
 end
-GO
+go
 
 create or alter proc sstr.create_table_build_sql_primary_key_clustered
 as
 begin
     exec dbo.create_table_build_sql_test_case N'primary_key_clustered';
 end
-GO
+go
 
 create or alter proc sstr.create_table_build_sql_primary_key_nonclustered
 as
 begin
     exec dbo.create_table_build_sql_test_case N'primary_key_nonclustered';
 end
-GO
+go
 
 create or alter proc sstr.create_table_build_sql_xml_lob
 as
 begin
     exec dbo.create_table_build_sql_test_case N'xml_lob';
 end
-GO
+go
 
 create or alter proc sstr.create_table_build_sql_missing_spec
 as
@@ -408,74 +408,74 @@ begin
 
     exec Assert.Equals @error, 50000;
 end
-GO
+go
 
 create or alter proc dbo.create_table_build_sql_spec_zero_rows_internal
 as
 begin
     exec dbo.create_table_build_sql_test_case N'spec_zero_rows';
 end
-GO
+go
 
 create or alter proc sstr.create_table_build_sql_spec_zero_rows
 as
 begin
     exec Assert.Raises 'dbo.create_table_build_sql_spec_zero_rows_internal', 50000;
 end
-GO
+go
 
 create or alter proc dbo.create_table_build_sql_columns_empty_internal
 as
 begin
     exec dbo.create_table_build_sql_test_case N'columns_empty';
 end
-GO
+go
 
 create or alter proc sstr.create_table_build_sql_columns_empty
 as
 begin
     exec Assert.Raises 'dbo.create_table_build_sql_columns_empty_internal', 50000;
 end
-GO
+go
 
 create or alter proc dbo.create_table_build_sql_target_exists_internal
 as
 begin
     exec dbo.create_table_build_sql_test_case N'target_exists';
 end
-GO
+go
 
 create or alter proc sstr.create_table_build_sql_target_exists
 as
 begin
     exec Assert.Raises 'dbo.create_table_build_sql_target_exists_internal', 50000;
 end
-GO
+go
 
 create or alter proc dbo.create_table_build_sql_pk_no_columns_internal
 as
 begin
     exec dbo.create_table_build_sql_test_case N'pk_no_columns';
 end
-GO
+go
 
 create or alter proc sstr.create_table_build_sql_pk_no_columns
 as
 begin
     exec Assert.Raises 'dbo.create_table_build_sql_pk_no_columns_internal', 50000;
 end
-GO
+go
 
 create or alter proc dbo.create_table_build_sql_sql_not_empty_internal
 as
 begin
     exec dbo.create_table_build_sql_test_case N'sql_not_empty';
 end
-GO
+go
 
 create or alter proc sstr.create_table_build_sql_sql_not_empty
 as
 begin
     exec Assert.Raises 'dbo.create_table_build_sql_sql_not_empty_internal', 50000;
 end
-GO
+go

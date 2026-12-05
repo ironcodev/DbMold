@@ -3,14 +3,14 @@ as
 begin
     exec dbo.create_table_validate_existing_test_case N'matching';
 end
-GO
+go
 
 create or alter proc sstr.create_table_validate_existing_omitted_settings
 as
 begin
     exec dbo.create_table_validate_existing_test_case N'omitted';
 end
-GO
+go
 
 create or alter proc dbo.create_table_validate_existing_test_case
     @scenario sysname
@@ -251,228 +251,228 @@ begin
 
     exec Assert.Equals @asserted_spec_count, 1, 'spec row remains available';
 end
-GO
+go
 
 create or alter proc dbo.create_table_validate_existing_no_existing_pk_internal
 as
 begin
     exec dbo.create_table_validate_existing_test_case N'no_existing_pk';
 end
-GO
+go
 
 create or alter proc sstr.create_table_validate_existing_no_existing_pk
 as
 begin
     exec Assert.Raises 'dbo.create_table_validate_existing_no_existing_pk_internal', 50000;
 end
-GO
+go
 
 create or alter proc dbo.create_table_validate_existing_pk_columns_internal
 as
 begin
     exec dbo.create_table_validate_existing_test_case N'pk_columns';
 end
-GO
+go
 
 create or alter proc sstr.create_table_validate_existing_pk_columns
 as
 begin
     exec Assert.Raises 'dbo.create_table_validate_existing_pk_columns_internal', 50000;
 end
-GO
+go
 
 create or alter proc dbo.create_table_validate_existing_pk_order_internal
 as
 begin
     exec dbo.create_table_validate_existing_test_case N'pk_order';
 end
-GO
+go
 
 create or alter proc sstr.create_table_validate_existing_pk_order
 as
 begin
     exec Assert.Raises 'dbo.create_table_validate_existing_pk_order_internal', 50000;
 end
-GO
+go
 
 create or alter proc dbo.create_table_validate_existing_pk_name_internal
 as
 begin
     exec dbo.create_table_validate_existing_test_case N'pk_name';
 end
-GO
+go
 
 create or alter proc sstr.create_table_validate_existing_pk_name
 as
 begin
     exec Assert.Raises 'dbo.create_table_validate_existing_pk_name_internal', 50000;
 end
-GO
+go
 
 create or alter proc dbo.create_table_validate_existing_pk_clustered_internal
 as
 begin
     exec dbo.create_table_validate_existing_test_case N'pk_clustered';
 end
-GO
+go
 
 create or alter proc sstr.create_table_validate_existing_pk_clustered
 as
 begin
     exec Assert.Raises 'dbo.create_table_validate_existing_pk_clustered_internal', 50000;
 end
-GO
+go
 
 create or alter proc dbo.create_table_validate_existing_pk_pad_index_internal
 as
 begin
     exec dbo.create_table_validate_existing_test_case N'pk_pad_index';
 end
-GO
+go
 
 create or alter proc sstr.create_table_validate_existing_pk_pad_index
 as
 begin
     exec Assert.Raises 'dbo.create_table_validate_existing_pk_pad_index_internal', 50000;
 end
-GO
+go
 
 create or alter proc dbo.create_table_validate_existing_pk_ignore_dup_key_internal
 as
 begin
     exec dbo.create_table_validate_existing_test_case N'pk_ignore_dup_key';
 end
-GO
+go
 
 create or alter proc sstr.create_table_validate_existing_pk_ignore_dup_key
 as
 begin
     exec Assert.Raises 'dbo.create_table_validate_existing_pk_ignore_dup_key_internal', 50000;
 end
-GO
+go
 
 create or alter proc dbo.create_table_validate_existing_pk_allow_row_locks_internal
 as
 begin
     exec dbo.create_table_validate_existing_test_case N'pk_allow_row_locks';
 end
-GO
+go
 
 create or alter proc sstr.create_table_validate_existing_pk_allow_row_locks
 as
 begin
     exec Assert.Raises 'dbo.create_table_validate_existing_pk_allow_row_locks_internal', 50000;
 end
-GO
+go
 
 create or alter proc dbo.create_table_validate_existing_pk_allow_page_locks_internal
 as
 begin
     exec dbo.create_table_validate_existing_test_case N'pk_allow_page_locks';
 end
-GO
+go
 
 create or alter proc sstr.create_table_validate_existing_pk_allow_page_locks
 as
 begin
     exec Assert.Raises 'dbo.create_table_validate_existing_pk_allow_page_locks_internal', 50000;
 end
-GO
+go
 
 create or alter proc dbo.create_table_validate_existing_pk_optimize_for_sequential_key_internal
 as
 begin
     exec dbo.create_table_validate_existing_test_case N'pk_optimize_for_sequential_key';
 end
-GO
+go
 
 create or alter proc sstr.create_table_validate_existing_pk_optimize_for_sequential_key
 as
 begin
     exec Assert.Raises 'dbo.create_table_validate_existing_pk_optimize_for_sequential_key_internal', 50000;
 end
-GO
+go
 
 create or alter proc dbo.create_table_validate_existing_pk_statistics_norecompute_internal
 as
 begin
     exec dbo.create_table_validate_existing_test_case N'pk_statistics_norecompute';
 end
-GO
+go
 
 create or alter proc sstr.create_table_validate_existing_pk_statistics_norecompute
 as
 begin
     exec Assert.Raises 'dbo.create_table_validate_existing_pk_statistics_norecompute_internal', 50000;
 end
-GO
+go
 
 create or alter proc dbo.create_table_validate_existing_pk_filegroup_internal
 as
 begin
     exec dbo.create_table_validate_existing_test_case N'pk_filegroup';
 end
-GO
+go
 
 create or alter proc sstr.create_table_validate_existing_pk_filegroup
 as
 begin
     exec Assert.Raises 'dbo.create_table_validate_existing_pk_filegroup_internal', 50000;
 end
-GO
+go
 
 create or alter proc dbo.create_table_validate_existing_data_filegroup_internal
 as
 begin
     exec dbo.create_table_validate_existing_test_case N'data_filegroup';
 end
-GO
+go
 
 create or alter proc sstr.create_table_validate_existing_data_filegroup
 as
 begin
     exec Assert.Raises 'dbo.create_table_validate_existing_data_filegroup_internal', 50000;
 end
-GO
+go
 
 create or alter proc dbo.create_table_validate_existing_text_image_filegroup_internal
 as
 begin
     exec dbo.create_table_validate_existing_test_case N'text_image_filegroup';
 end
-GO
+go
 
 create or alter proc sstr.create_table_validate_existing_text_image_filegroup
 as
 begin
     exec Assert.Raises 'dbo.create_table_validate_existing_text_image_filegroup_internal', 50000;
 end
-GO
+go
 
 create or alter proc dbo.create_table_validate_existing_partitioned_internal
 as
 begin
     exec dbo.create_table_validate_existing_test_case N'partitioned';
 end
-GO
+go
 
 create or alter proc sstr.create_table_validate_existing_partitioned
 as
 begin
     exec Assert.Raises 'dbo.create_table_validate_existing_partitioned_internal', 50000;
 end
-GO
+go
 
 create or alter proc dbo.create_table_validate_existing_missing_target_internal
 as
 begin
     exec dbo.create_table_validate_existing_test_case N'missing_target';
 end
-GO
+go
 
 create or alter proc sstr.create_table_validate_existing_missing_target
 as
 begin
     exec Assert.Raises 'dbo.create_table_validate_existing_missing_target_internal', 50000;
 end
-GO
+go

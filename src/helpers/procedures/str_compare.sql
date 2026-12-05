@@ -9,7 +9,7 @@
 --              0 = @a equals @b
 --              1 = @a is greater than @b
 --
--- NULL is treated as an empty string.
+-- null is treated as an empty string.
 --
 -- Note:
 -- SQL Server collation comparison semantics apply.
@@ -42,7 +42,7 @@ begin
         throw 50001, 'Invalid collation name.', 1;
     end;
 
-    -- Treat NULL as an empty string.
+    -- Treat null as an empty string.
     set @a = isnull(@a, N'');
     set @b = isnull(@b, N'');
 

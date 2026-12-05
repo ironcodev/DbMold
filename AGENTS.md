@@ -106,17 +106,17 @@ each src/mold/*/*.sql file.
 ## source-code formatting rules
 1. Use `snake-case` for naming.
 2. Use `lowercase` for T-SQL reserved words.
-3. use `inner join` instead of `JOIN`
+3. use `inner join` instead of `join`
 4. put each join in one line.
 5. make joins vertically aligned.
 6. make first table after `from` clause vertically aligned with next table in next line that uses `inner join`, `left join` etc.
 7. make second word of `inner join`, `left join` vertically aligned.
 8. indent `inner join`, `left join` one tab after `from` clause. 
 9. prefer single letter alias for tables, sub-queries or at most, 3 letters alias (use first letter of words as an acronym for a multi-part table name).
-10. do not use `AS` when using an alias for tables or columns or sub-queries.
+10. do not use `as` when using an alias for tables or columns or sub-queries.
 11. make table names and their alias in joins vertically aligned.
-12. make `ON` part vertically aligned.
-13. put `ON` clauses for multi-column joins in multiple rows, but indent the rest AND/OR parts so that the rest ON parts be almost vertically aligned with the first ON.
+12. make `on` part vertically aligned.
+13. put `on` clauses for multi-column joins in multiple rows, but indent the rest and/or parts so that the rest on parts be almost vertically aligned with the first on.
 14. make alias columns vertically aligned if possible.
 15. make last comma at the end of the lines vertically aligned if possible.
 

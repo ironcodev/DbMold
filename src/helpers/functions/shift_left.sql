@@ -14,4 +14,4 @@ begin
 	)
 end
 
-GO
+go

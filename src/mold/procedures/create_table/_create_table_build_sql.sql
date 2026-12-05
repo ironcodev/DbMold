@@ -6,8 +6,8 @@
 -- Reads the normalized staging tables #create_table_spec,
 -- #create_table_target, #create_table_columns, #create_table_primary_key,
 -- #create_table_primary_key_columns, and #create_table_filegroups, then writes
--- exactly one complete CREATE TABLE statement (columns, primary key, and
--- applicable ON / TEXTIMAGE_ON clauses) into #create_table_sql ([sql]).
+-- exactly one complete create table statement (columns, primary key, and
+-- applicable on / TEXTIMAGE_ON clauses) into #create_table_sql ([sql]).
 --
 -- It does not execute the generated statement, start or commit a transaction,
 -- or acquire locks; those belong to the public create_table orchestrator.
@@ -139,7 +139,7 @@ begin
                     quotename([name])
                     + case
                     when [is_computed] = 1 then
-                        N' AS (' + [computed_expression] + N')'
+                        N' as (' + [computed_expression] + N')'
                         + case when [computed_persisted] = 1 then N' PERSISTED' else N'' end
                     else
                         N' ' + json_value([type_metadata_json], N'$.normalized_type')
@@ -153,12 +153,12 @@ begin
                             else N''
                           end
                         + case when [is_sparse] = 1 then N' SPARSE' else N'' end
-                        + case when [is_nullable] = 1 then N' NULL' else N' NOT NULL' end
+                        + case when [is_nullable] = 1 then N' null' else N' not null' end
                         + case
                             when [default_expression] is not null then
                                 case
                                     when [default_name] is not null
-                                        then N' CONSTRAINT ' + quotename([default_name]) + N' DEFAULT ' + [default_expression]
+                                        then N' constraint ' + quotename([default_name]) + N' DEFAULT ' + [default_expression]
                                     else N' DEFAULT ' + [default_expression]
                                 end
                             else N''
@@ -181,19 +181,19 @@ begin
 
         set @pk_clause =
             N',' + char(13) + char(10) + N'    '
-            + case when @pk_name_supplied = 1 then N'CONSTRAINT ' + quotename(@pk_name) + N' ' else N'' end
+            + case when @pk_name_supplied = 1 then N'constraint ' + quotename(@pk_name) + N' ' else N'' end
             + N'PRIMARY KEY '
             + case when @pk_clustered = 1 then N'CLUSTERED' else N'NONCLUSTERED' end
             + N' (' + @pk_columns_list + N')'
-            + N' WITH ('
-            + N'PAD_INDEX = ' + case when @pk_pad_index = 1 then N'ON' else N'OFF' end
-            + N', IGNORE_DUP_KEY = ' + case when @pk_ignore_dup_key = 1 then N'ON' else N'OFF' end
-            + N', ALLOW_ROW_LOCKS = ' + case when @pk_allow_row_locks = 1 then N'ON' else N'OFF' end
-            + N', ALLOW_PAGE_LOCKS = ' + case when @pk_allow_page_locks = 1 then N'ON' else N'OFF' end
-            + N', OPTIMIZE_FOR_SEQUENTIAL_KEY = ' + case when @pk_optimize_for_sequential_key = 1 then N'ON' else N'OFF' end
-            + N', STATISTICS_NORECOMPUTE = ' + case when @pk_statistics_norecompute = 1 then N'ON' else N'OFF' end
+            + N' with ('
+            + N'PAD_INDEX = ' + case when @pk_pad_index = 1 then N'on' else N'off' end
+            + N', IGNORE_DUP_KEY = ' + case when @pk_ignore_dup_key = 1 then N'on' else N'off' end
+            + N', ALLOW_ROW_LOCKS = ' + case when @pk_allow_row_locks = 1 then N'on' else N'off' end
+            + N', ALLOW_PAGE_LOCKS = ' + case when @pk_allow_page_locks = 1 then N'on' else N'off' end
+            + N', OPTIMIZE_FOR_SEQUENTIAL_KEY = ' + case when @pk_optimize_for_sequential_key = 1 then N'on' else N'off' end
+            + N', STATISTICS_NORECOMPUTE = ' + case when @pk_statistics_norecompute = 1 then N'on' else N'off' end
             + N')'
-            + case when @pk_clustered = 0 then N' ON ' + quotename(isnull(@pk_filegroup, N'PRIMARY')) else N'' end;
+            + case when @pk_clustered = 0 then N' on ' + quotename(isnull(@pk_filegroup, N'PRIMARY')) else N'' end;
     end;
 
     set @textimage_clause =
@@ -204,12 +204,12 @@ begin
         end;
 
     set @sql =
-        N'CREATE TABLE ' + quotename(@schema_name) + N'.' + quotename(@table_name)
+        N'create table ' + quotename(@schema_name) + N'.' + quotename(@table_name)
         + char(13) + char(10) + N'('
         + char(13) + char(10) + N'    ' + @columns_list
         + @pk_clause
         + char(13) + char(10) + N')'
-        + char(13) + char(10) + N'ON ' + quotename(@effective_data_filegroup)
+        + char(13) + char(10) + N'on ' + quotename(@effective_data_filegroup)
         + @textimage_clause
         + N';';
 

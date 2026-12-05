@@ -1,8 +1,8 @@
-SET ANSI_NULLS ON;
-GO
+set ansi_nulls on;
+go
 
-SET QUOTED_IDENTIFIER ON;
-GO
+set quoted_identifier on;
+go
 -- =============================================
 -- $(SchemaName).varbinary_to_base64
 -- =============================================
@@ -11,17 +11,17 @@ GO
 -- Examples:
 --   varbinary_to_base64(0x68656C6C6F) -> N'aGVsbG8='
 --   varbinary_to_base64(0x)           -> N''
---   varbinary_to_base64(NULL)         -> NULL
+--   varbinary_to_base64(null)         -> null
 -- =============================================
-CREATE OR ALTER FUNCTION [$(SchemaName)].[varbinary_to_base64]
+create or alter function [$(SchemaName)].[varbinary_to_base64]
 (
-	 @Value		VARBINARY(MAX)
+	 @Value		varbinary(max)
 ) 
-RETURNS VARCHAR(MAX)
-AS
-BEGIN
+returns varchar(max)
+as
+begin
 	if @value is null return null;
 
     return cast(N'' as xml).value('xs:base64Binary(sql:variable("@value"))', 'nvarchar(max)');
-END
-GO
+end
+go

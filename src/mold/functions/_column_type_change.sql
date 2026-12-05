@@ -2,19 +2,19 @@
 -- $(SchemaName)._column_type_change
 -- =============================================
 -- Classifies a proposed type change and reports what, if anything, must be
--- verified before ALTER COLUMN can run.
+-- verified before alter COLUMN can run.
 --
 -- Both source and target are described by:
 --   @type_name   -- canonical name from sys.types (e.g. 'int', 'varchar')
 --   @length      -- sys.columns.max_length semantics (-1 for max)
---   @precision   -- sys.columns.precision (NULL for non-numeric)
---   @scale       -- sys.columns.scale (NULL for non-numeric/non-temporal)
+--   @precision   -- sys.columns.precision (null for non-numeric)
+--   @scale       -- sys.columns.scale (null for non-numeric/non-temporal)
 --
 -- Returns a single row:
 --   class                    'widening' | 'narrowing' | 'lateral' | 'forbidden'
 --   requires_data_check      1 when existing rows must be verified to fit the target
 --   requires_collation_check 1 when the code page / collation changes
---   reason                   human-readable summary (NULL for widening)
+--   reason                   human-readable summary (null for widening)
 --
 -- Classification:
 --   widening   target domain superset of source; no data check needed
@@ -25,13 +25,13 @@
 --   forbidden  different type family, or a change SQL Server will not accept
 --
 -- Notes:
---   - @length follows sys.columns.max_length: -1 means MAX, and nchar/nvarchar
+--   - @length follows sys.columns.max_length: -1 means max, and nchar/nvarchar
 --     lengths are in BYTES (2 per character). The comparison logic divides by
 --     two where the domain is defined in characters.
 --   - The function only classifies; it does not query data. The caller performs
 --     the data and collation checks named by the returned flags.
 -- =============================================
-CREATE OR ALTER FUNCTION $(SchemaName)._column_type_change
+create or alter function $(SchemaName)._column_type_change
 (
     @from_type      sysname,
     @from_length    int,
@@ -42,116 +42,116 @@ CREATE OR ALTER FUNCTION $(SchemaName)._column_type_change
     @to_precision   int,
     @to_scale       int
 )
-RETURNS TABLE
-AS
-RETURN
+returns table
+as
+return
 (
-    WITH
-    norm AS
+    with
+    norm as
     (
-        SELECT
+        select
             f_type   = @from_type,
             t_type   = @to_type,
 
-            f_chars  = CASE
-                           WHEN @from_type IN (N'nchar', N'nvarchar')
-                               THEN CASE WHEN @from_length = -1 THEN -1
-                                         ELSE @from_length / 2 END
-                           WHEN @from_type IN (N'char', N'varchar', N'binary', N'varbinary')
-                               THEN @from_length
-                           ELSE NULL
-                       END,
-            t_chars  = CASE
-                           WHEN @to_type IN (N'nchar', N'nvarchar')
-                               THEN CASE WHEN @to_length = -1 THEN -1
-                                         ELSE @to_length / 2 END
-                           WHEN @to_type IN (N'char', N'varchar', N'binary', N'varbinary')
-                               THEN @to_length
-                           ELSE NULL
-                       END,
+            f_chars  = case
+                           when @from_type in (N'nchar', N'nvarchar')
+                               then case when @from_length = -1 then -1
+                                         else @from_length / 2 end
+                           when @from_type in (N'char', N'varchar', N'binary', N'varbinary')
+                               then @from_length
+                           else null
+                       end,
+            t_chars  = case
+                           when @to_type in (N'nchar', N'nvarchar')
+                               then case when @to_length = -1 then -1
+                                         else @to_length / 2 end
+                           when @to_type in (N'char', N'varchar', N'binary', N'varbinary')
+                               then @to_length
+                           else null
+                       end,
 
-            f_int_digits = CASE
-                               WHEN @from_type IN (N'decimal', N'numeric')
-                                   THEN @from_precision - @from_scale
-                               ELSE NULL
-                           END,
-            t_int_digits = CASE
-                               WHEN @to_type IN (N'decimal', N'numeric')
-                                   THEN @to_precision - @to_scale
-                               ELSE NULL
-                           END
+            f_int_digits = case
+                               when @from_type in (N'decimal', N'numeric')
+                                   then @from_precision - @from_scale
+                               else null
+                           end,
+            t_int_digits = case
+                               when @to_type in (N'decimal', N'numeric')
+                                   then @to_precision - @to_scale
+                               else null
+                           end
     ),
-    classify AS
+    classify as
     (
-        SELECT
+        select
             n.*,
 
-            is_int_family  = CASE WHEN n.f_type IN (N'tinyint', N'smallint', N'int', N'bigint')
-                                   AND n.t_type IN (N'tinyint', N'smallint', N'int', N'bigint')
-                                  THEN 1 ELSE 0 END,
+            is_int_family  = case when n.f_type in (N'tinyint', N'smallint', N'int', N'bigint')
+                                   and n.t_type in (N'tinyint', N'smallint', N'int', N'bigint')
+                                  then 1 else 0 end,
 
-            int_rank_f     = CASE n.f_type WHEN N'tinyint' THEN 1 WHEN N'smallint' THEN 2
-                                           WHEN N'int' THEN 3 WHEN N'bigint' THEN 4 END,
-            int_rank_t     = CASE n.t_type WHEN N'tinyint' THEN 1 WHEN N'smallint' THEN 2
-                                           WHEN N'int' THEN 3 WHEN N'bigint' THEN 4 END,
+            int_rank_f     = case n.f_type when N'tinyint' then 1 when N'smallint' then 2
+                                           when N'int' then 3 when N'bigint' then 4 end,
+            int_rank_t     = case n.t_type when N'tinyint' then 1 when N'smallint' then 2
+                                           when N'int' then 3 when N'bigint' then 4 end,
 
-            is_char_family = CASE WHEN n.f_type IN (N'char', N'varchar', N'nchar', N'nvarchar')
-                                  THEN 1 ELSE 0 END,
-            is_char_to     = CASE WHEN n.t_type IN (N'char', N'varchar', N'nchar', N'nvarchar')
-                                  THEN 1 ELSE 0 END,
-            same_char_fam  = CASE WHEN (n.f_type IN (N'char', N'nchar')
-                                        AND n.t_type IN (N'char', N'nchar'))
-                                   OR (n.f_type IN (N'varchar', N'nvarchar')
-                                        AND n.t_type IN (N'varchar', N'nvarchar'))
-                                  THEN 1 ELSE 0 END,
-            fixed_to_var   = CASE WHEN (n.f_type = N'char'    AND n.t_type = N'varchar')
-                                   OR (n.f_type = N'nchar'   AND n.t_type = N'nvarchar')
-                                   OR (n.f_type = N'binary'  AND n.t_type = N'varbinary')
-                                  THEN 1 ELSE 0 END,
-            var_to_fixed   = CASE WHEN (n.f_type = N'varchar'    AND n.t_type = N'char')
-                                   OR (n.f_type = N'nvarchar'   AND n.t_type = N'nchar')
-                                   OR (n.f_type = N'varbinary'  AND n.t_type = N'binary')
-                                  THEN 1 ELSE 0 END,
+            is_char_family = case when n.f_type in (N'char', N'varchar', N'nchar', N'nvarchar')
+                                  then 1 else 0 end,
+            is_char_to     = case when n.t_type in (N'char', N'varchar', N'nchar', N'nvarchar')
+                                  then 1 else 0 end,
+            same_char_fam  = case when (n.f_type in (N'char', N'nchar')
+                                        and n.t_type in (N'char', N'nchar'))
+                                   or (n.f_type in (N'varchar', N'nvarchar')
+                                        and n.t_type in (N'varchar', N'nvarchar'))
+                                  then 1 else 0 end,
+            fixed_to_var   = case when (n.f_type = N'char'    and n.t_type = N'varchar')
+                                   or (n.f_type = N'nchar'   and n.t_type = N'nvarchar')
+                                   or (n.f_type = N'binary'  and n.t_type = N'varbinary')
+                                  then 1 else 0 end,
+            var_to_fixed   = case when (n.f_type = N'varchar'    and n.t_type = N'char')
+                                   or (n.f_type = N'nvarchar'   and n.t_type = N'nchar')
+                                   or (n.f_type = N'varbinary'  and n.t_type = N'binary')
+                                  then 1 else 0 end,
 
-            is_bin_family  = CASE WHEN n.f_type IN (N'binary', N'varbinary')
-                                   AND n.t_type IN (N'binary', N'varbinary')
-                                  THEN 1 ELSE 0 END,
+            is_bin_family  = case when n.f_type in (N'binary', N'varbinary')
+                                   and n.t_type in (N'binary', N'varbinary')
+                                  then 1 else 0 end,
 
-            is_dec_family  = CASE WHEN n.f_type IN (N'decimal', N'numeric')
-                                   AND n.t_type IN (N'decimal', N'numeric')
-                                  THEN 1 ELSE 0 END,
+            is_dec_family  = case when n.f_type in (N'decimal', N'numeric')
+                                   and n.t_type in (N'decimal', N'numeric')
+                                  then 1 else 0 end,
 
-            is_dt2_family  = CASE WHEN n.f_type = n.t_type
-                                   AND n.t_type IN (N'datetime2', N'datetimeoffset', N'time')
-                                  THEN 1 ELSE 0 END,
-            is_dt_family   = CASE WHEN n.f_type IN (N'smalldatetime', N'datetime', N'datetime2')
-                                   AND n.t_type IN (N'smalldatetime', N'datetime', N'datetime2')
-                                  THEN 1 ELSE 0 END,
-            dt_rank_f      = CASE n.f_type WHEN N'smalldatetime' THEN 1 WHEN N'datetime' THEN 2
-                                           WHEN N'datetime2' THEN 3 END,
-            dt_rank_t      = CASE n.t_type WHEN N'smalldatetime' THEN 1 WHEN N'datetime' THEN 2
-                                           WHEN N'datetime2' THEN 3 END,
+            is_dt2_family  = case when n.f_type = n.t_type
+                                   and n.t_type in (N'datetime2', N'datetimeoffset', N'time')
+                                  then 1 else 0 end,
+            is_dt_family   = case when n.f_type in (N'smalldatetime', N'datetime', N'datetime2')
+                                   and n.t_type in (N'smalldatetime', N'datetime', N'datetime2')
+                                  then 1 else 0 end,
+            dt_rank_f      = case n.f_type when N'smalldatetime' then 1 when N'datetime' then 2
+                                           when N'datetime2' then 3 end,
+            dt_rank_t      = case n.t_type when N'smalldatetime' then 1 when N'datetime' then 2
+                                           when N'datetime2' then 3 end,
 
-            is_float_family = CASE WHEN n.f_type IN (N'real', N'float')
-                                    AND n.t_type IN (N'real', N'float')
-                                   THEN 1 ELSE 0 END,
+            is_float_family = case when n.f_type in (N'real', N'float')
+                                    and n.t_type in (N'real', N'float')
+                                   then 1 else 0 end,
 
-            is_money_family = CASE WHEN n.f_type = n.t_type
-                                    AND n.f_type IN (N'money', N'smallmoney')
-                                   THEN 1 ELSE 0 END,
-            money_rank_f    = CASE n.f_type WHEN N'smallmoney' THEN 1 WHEN N'money' THEN 2 END,
-            money_rank_t    = CASE n.t_type WHEN N'smallmoney' THEN 1 WHEN N'money' THEN 2 END
-        FROM norm AS n
+            is_money_family = case when n.f_type = n.t_type
+                                    and n.f_type in (N'money', N'smallmoney')
+                                   then 1 else 0 end,
+            money_rank_f    = case n.f_type when N'smallmoney' then 1 when N'money' then 2 end,
+            money_rank_t    = case n.t_type when N'smallmoney' then 1 when N'money' then 2 end
+        from norm as n
     ),
-    verdict AS
+    verdict as
     (
-        SELECT
+        select
             c.*,
 
-            class = CASE
+            class = case
 
                 -- ---------- identity ----------
-                WHEN c.f_type = c.t_type AND c.f_type IN (
+                when c.f_type = c.t_type and c.f_type in (
                      N'int', N'bigint', N'smallint', N'tinyint', N'bit',
                      N'uniqueidentifier', N'date', N'xml',
                      N'varchar', N'nvarchar', N'char', N'nchar',
@@ -159,165 +159,165 @@ RETURN
                      N'money', N'smallmoney', N'datetime', N'smalldatetime',
                      N'datetime2', N'datetimeoffset', N'time',
                      N'decimal', N'numeric')
-                     AND (
-                         (c.f_chars IS NULL AND c.t_chars IS NULL)
-                         OR (c.f_chars IS NOT NULL AND c.f_chars = c.t_chars)
-                         OR (c.f_chars = -1 AND c.t_chars = -1)
+                     and (
+                         (c.f_chars is null and c.t_chars is null)
+                         or (c.f_chars is not null and c.f_chars = c.t_chars)
+                         or (c.f_chars = -1 and c.t_chars = -1)
                      )
-                     AND ISNULL(c.f_int_digits, -1)  = ISNULL(c.t_int_digits, -1)
-                     AND ISNULL(@from_scale, -1)     = ISNULL(@to_scale, -1)
-                    THEN N'widening'
+                     and isnull(c.f_int_digits, -1)  = isnull(c.t_int_digits, -1)
+                     and isnull(@from_scale, -1)     = isnull(@to_scale, -1)
+                    then N'widening'
 
                 -- ---------- integer family ----------
-                WHEN c.is_int_family = 1
-                    THEN CASE
-                             WHEN c.int_rank_t >= c.int_rank_f THEN N'widening'
-                             ELSE N'narrowing'
-                         END
+                when c.is_int_family = 1
+                    then case
+                             when c.int_rank_t >= c.int_rank_f then N'widening'
+                             else N'narrowing'
+                         end
 
                 -- ---------- character family ----------
-                WHEN c.is_char_family = 1 AND c.is_char_to = 1
-                    THEN CASE
+                when c.is_char_family = 1 and c.is_char_to = 1
+                    then case
 
-                        WHEN c.f_type = c.t_type THEN
-                            CASE
-                                WHEN c.f_chars = -1 AND c.t_chars = -1 THEN N'widening'
-                                WHEN c.f_chars = -1 THEN N'narrowing'
-                                WHEN c.t_chars = -1 THEN N'widening'
-                                WHEN c.t_chars >= c.f_chars THEN N'widening'
-                                ELSE N'narrowing'
-                            END
+                        when c.f_type = c.t_type then
+                            case
+                                when c.f_chars = -1 and c.t_chars = -1 then N'widening'
+                                when c.f_chars = -1 then N'narrowing'
+                                when c.t_chars = -1 then N'widening'
+                                when c.t_chars >= c.f_chars then N'widening'
+                                else N'narrowing'
+                            end
 
-                        WHEN c.fixed_to_var = 1 THEN
-                            CASE
-                                WHEN c.t_chars = -1 THEN N'widening'
-                                WHEN c.t_chars >= c.f_chars THEN N'widening'
-                                ELSE N'narrowing'
-                            END
+                        when c.fixed_to_var = 1 then
+                            case
+                                when c.t_chars = -1 then N'widening'
+                                when c.t_chars >= c.f_chars then N'widening'
+                                else N'narrowing'
+                            end
 
-                        WHEN c.var_to_fixed = 1 THEN N'narrowing'
+                        when c.var_to_fixed = 1 then N'narrowing'
 
-                        WHEN c.same_char_fam = 1 THEN
-                            CASE
-                                WHEN c.f_type IN (N'char', N'varchar')
-                                    AND c.t_type IN (N'nchar', N'nvarchar')
-                                    AND (c.t_chars = -1 OR (c.f_chars <> -1 AND c.t_chars >= c.f_chars))
-                                    THEN N'widening'
-                                WHEN c.f_type IN (N'nchar', N'nvarchar')
-                                    AND c.t_type IN (N'char', N'varchar')
-                                    THEN N'lateral'
+                        when c.same_char_fam = 1 then
+                            case
+                                when c.f_type in (N'char', N'varchar')
+                                    and c.t_type in (N'nchar', N'nvarchar')
+                                    and (c.t_chars = -1 or (c.f_chars <> -1 and c.t_chars >= c.f_chars))
+                                    then N'widening'
+                                when c.f_type in (N'nchar', N'nvarchar')
+                                    and c.t_type in (N'char', N'varchar')
+                                    then N'lateral'
 
-                                ELSE N'narrowing'
-                            END
+                                else N'narrowing'
+                            end
 
-                        WHEN c.f_type = N'char' AND c.t_type = N'nvarchar' THEN
-                            CASE
-                                WHEN c.t_chars = -1 THEN N'widening'
-                                WHEN c.f_chars <> -1 AND c.t_chars >= c.f_chars
-                                    THEN N'widening'
-                                ELSE N'narrowing'
-                            END
+                        when c.f_type = N'char' and c.t_type = N'nvarchar' then
+                            case
+                                when c.t_chars = -1 then N'widening'
+                                when c.f_chars <> -1 and c.t_chars >= c.f_chars
+                                    then N'widening'
+                                else N'narrowing'
+                            end
 
-                        ELSE N'forbidden'
-                    END
+                        else N'forbidden'
+                    end
 
                 -- ---------- binary family ----------
-                WHEN c.is_bin_family = 1
-                    THEN CASE
-                        WHEN c.f_type = N'binary'    AND c.t_type = N'varbinary'
-                             AND (c.t_chars = -1 OR c.t_chars >= c.f_chars) THEN N'widening'
-                        WHEN c.f_type = N'varbinary' AND c.t_type = N'binary'
-                             THEN N'narrowing'
-                        WHEN c.f_type = c.t_type THEN
-                            CASE
-                                WHEN c.f_chars = -1 AND c.t_chars = -1 THEN N'widening'
-                                WHEN c.f_chars = -1 THEN N'narrowing'
-                                WHEN c.t_chars = -1 THEN N'widening'
-                                WHEN c.t_chars >= c.f_chars THEN N'widening'
-                                ELSE N'narrowing'
-                            END
-                        ELSE N'forbidden'
-                    END
+                when c.is_bin_family = 1
+                    then case
+                        when c.f_type = N'binary'    and c.t_type = N'varbinary'
+                             and (c.t_chars = -1 or c.t_chars >= c.f_chars) then N'widening'
+                        when c.f_type = N'varbinary' and c.t_type = N'binary'
+                             then N'narrowing'
+                        when c.f_type = c.t_type then
+                            case
+                                when c.f_chars = -1 and c.t_chars = -1 then N'widening'
+                                when c.f_chars = -1 then N'narrowing'
+                                when c.t_chars = -1 then N'widening'
+                                when c.t_chars >= c.f_chars then N'widening'
+                                else N'narrowing'
+                            end
+                        else N'forbidden'
+                    end
 
                 -- ---------- decimal family ----------
-                WHEN c.is_dec_family = 1
-                    THEN CASE
-                        WHEN c.t_int_digits >= c.f_int_digits
-                             AND @to_scale >= @from_scale
-                            THEN N'widening'
-                        ELSE N'narrowing'
-                    END
+                when c.is_dec_family = 1
+                    then case
+                        when c.t_int_digits >= c.f_int_digits
+                             and @to_scale >= @from_scale
+                            then N'widening'
+                        else N'narrowing'
+                    end
 
                 -- ---------- temporal precision family ----------
-                WHEN c.is_dt2_family = 1
-                    THEN CASE
-                        WHEN @to_scale >= @from_scale THEN N'widening'
-                        ELSE N'narrowing'
-                    END
+                when c.is_dt2_family = 1
+                    then case
+                        when @to_scale >= @from_scale then N'widening'
+                        else N'narrowing'
+                    end
 
                 -- ---------- temporal family ----------
-                WHEN c.is_dt_family = 1
-                    THEN CASE
-                        WHEN c.dt_rank_t >= c.dt_rank_f THEN N'widening'
-                        ELSE N'narrowing'
-                    END
+                when c.is_dt_family = 1
+                    then case
+                        when c.dt_rank_t >= c.dt_rank_f then N'widening'
+                        else N'narrowing'
+                    end
 
                 -- ---------- float family ----------
-                WHEN c.is_float_family = 1
-                    THEN CASE
-                        WHEN c.f_type = N'real' AND c.t_type = N'float' THEN N'widening'
-                        WHEN c.f_type = c.t_type THEN N'widening'
-                        ELSE N'narrowing'
-                    END
+                when c.is_float_family = 1
+                    then case
+                        when c.f_type = N'real' and c.t_type = N'float' then N'widening'
+                        when c.f_type = c.t_type then N'widening'
+                        else N'narrowing'
+                    end
 
                 -- ---------- money family ----------
-                WHEN c.is_money_family = 1
-                    THEN CASE
-                        WHEN c.money_rank_t >= c.money_rank_f THEN N'widening'
-                        ELSE N'narrowing'
-                    END
+                when c.is_money_family = 1
+                    then case
+                        when c.money_rank_t >= c.money_rank_f then N'widening'
+                        else N'narrowing'
+                    end
 
                 -- ---------- money <-> decimal ----------
-                WHEN c.f_type = N'money' AND c.t_type IN (N'decimal', N'numeric')
-                    THEN CASE
-                        WHEN c.t_int_digits >= 15 AND @to_scale >= 4 THEN N'widening'
-                        ELSE N'narrowing'
-                    END
+                when c.f_type = N'money' and c.t_type in (N'decimal', N'numeric')
+                    then case
+                        when c.t_int_digits >= 15 and @to_scale >= 4 then N'widening'
+                        else N'narrowing'
+                    end
 
-                ELSE N'forbidden'
-            END
-        FROM classify AS c
+                else N'forbidden'
+            end
+        from classify as c
     )
-    SELECT
+    select
         class = v.class,
 
-        requires_data_check = CASE
-            WHEN v.class IN (N'narrowing', N'lateral') THEN 1
-            ELSE 0
-        END,
+        requires_data_check = case
+            when v.class in (N'narrowing', N'lateral') then 1
+            else 0
+        end,
 
-        requires_collation_check = CASE
-            WHEN v.f_type IN (N'nchar', N'nvarchar')
-                 AND v.t_type IN (N'char', N'varchar')
-                THEN 1
-            WHEN v.f_type IN (N'char', N'varchar')
-                 AND v.t_type IN (N'nchar', N'nvarchar')
-                THEN 1
-            ELSE 0
-        END,
+        requires_collation_check = case
+            when v.f_type in (N'nchar', N'nvarchar')
+                 and v.t_type in (N'char', N'varchar')
+                then 1
+            when v.f_type in (N'char', N'varchar')
+                 and v.t_type in (N'nchar', N'nvarchar')
+                then 1
+            else 0
+        end,
 
-        reason = CASE
-            WHEN v.class = N'forbidden'
-                THEN N'type change from ' + v.f_type + N' to ' + v.t_type
+        reason = case
+            when v.class = N'forbidden'
+                then N'type change from ' + v.f_type + N' to ' + v.t_type
                    + N' is not supported; use a manual migration.'
-            WHEN v.class = N'narrowing'
-                THEN N'target type is narrower than the source; '
+            when v.class = N'narrowing'
+                then N'target type is narrower than the source; '
                    + N'existing values must fit the new domain.'
-            WHEN v.class = N'lateral'
-                THEN N'Unicode to non-Unicode conversion may lose characters; '
+            when v.class = N'lateral'
+                then N'Unicode to non-Unicode conversion may lose characters; '
                    + N'an explicit target collation and a data check are required.'
-            ELSE NULL
-        END
-    FROM verdict AS v
+            else null
+        end
+    from verdict as v
 );
-GO
+go

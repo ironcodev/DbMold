@@ -11,20 +11,20 @@
 --
 -- Input formats:
 --      single column:
---          'Table.Column'                  -> {DB_NAME()}.dbo.Table.Column
+--          'Table.Column'                  -> {db_name()}.dbo.Table.Column
 --          '#Table.Column'                 -> tempdb.dbo.#Table.Column
 --          '##Table.Column'                -> tempdb.dbo.##Table.Column
---          'Schema.Table.Column'           -> {DB_NAME()}.Schema.Table.Column
+--          'Schema.Table.Column'           -> {db_name()}.Schema.Table.Column
 --          'Db.Schema.Table.Column'        -> Db.Schema.Table.Column
---          '[sales].[My.Table].[My.Column]'-> {DB_NAME()}.sales.[My.Table].[My.Column]
+--          '[sales].[My.Table].[My.Column]'-> {db_name()}.sales.[My.Table].[My.Column]
 --
 --      multiple columns:
---          'Table(Col1, Col2)'                  -> {DB_NAME()}.dbo.Table(Col1, Col2)
+--          'Table(Col1, Col2)'                  -> {db_name()}.dbo.Table(Col1, Col2)
 --          '#Table(Col1, Col2)'                 -> tempdb.dbo.#Table(Col1, Col2)
 --          '##Table(Col1, Col2)'                -> tempdb.dbo.##Table(Col1, Col2)
---          'Schema.Table(Col1, Col2)'           -> {DB_NAME()}.Schema.Table(Col1, Col2)
+--          'Schema.Table(Col1, Col2)'           -> {db_name()}.Schema.Table(Col1, Col2)
 --          'Db.Schema.Table(Col1, Col2)'        -> Db.Schema.Table(Col1, Col2)
---          '[sales].[My.Table].[My(Col1, Col2)]'-> {DB_NAME()}.sales.[My.Table].[My(Col1, Col2)]
+--          '[sales].[My.Table].[My(Col1, Col2)]'-> {db_name()}.sales.[My.Table].[My(Col1, Col2)]
 --
 -- Returned table:
 -- (
@@ -44,82 +44,82 @@
 --      $(SchemaName).parse_table_name
 --      $(SchemaName).parse_column_name
 -- =============================================
-CREATE OR ALTER FUNCTION $(SchemaName).parse_column_list
+create or alter function $(SchemaName).parse_column_list
 (
     @name nvarchar(2000)
 )
-RETURNS TABLE
-AS
-RETURN
-    WITH
-        parsed AS
+returns table
+as
+return
+    with
+        parsed as
         (
-            SELECT
+            select
                 ends_with_rparen =
-                    CASE
-                        WHEN LEN(@name) >= 1 AND RIGHT(@name, 1) = N')' THEN 1
-                        ELSE 0
-                    END
+                    case
+                        when len(@name) >= 1 and right(@name, 1) = N')' then 1
+                        else 0
+                    end
         ),
-        nums AS
+        nums as
         (
-            SELECT TOP (LEN(@name))
-                n = ROW_NUMBER() OVER (ORDER BY (SELECT NULL))
-            FROM sys.all_objects a CROSS JOIN sys.all_objects b
+            select top (len(@name))
+                n = row_number() over (order by (select null))
+            from sys.all_objects a cross join sys.all_objects b
         ),
-        positions AS
+        positions as
         (
-            SELECT
+            select
                 n = nums.n,
-                ch = SUBSTRING(@name, nums.n, 1)
-            FROM nums
+                ch = substring(@name, nums.n, 1)
+            from nums
         ),
-        depth_calc AS
+        depth_calc as
         (
-            SELECT
+            select
                 n, ch,
                 depth = SUM(
-                    CASE
-                        WHEN ch = N']' THEN 1
-                        WHEN ch = N'[' THEN -1
-                        ELSE 0
-                    END
-                ) OVER (ORDER BY n ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING)
-            FROM positions
+                    case
+                        when ch = N']' then 1
+                        when ch = N'[' then -1
+                        else 0
+                    end
+                ) over (order by n rows between unbounded preceding and 1 preceding)
+            from positions
         ),
-        matching_open AS
+        matching_open as
         (
-            SELECT TOP (1) n AS open_pos
-            FROM depth_calc
-            WHERE ch = N'('
-                AND ISNULL(depth, 0) = 0
-                AND (SELECT ends_with_rparen FROM parsed) = 1
-            ORDER BY n DESC
+            select top (1) n as open_pos
+            from depth_calc
+            where ch = N'('
+                and isnull(depth, 0) = 0
+                and (select ends_with_rparen from parsed) = 1
+            order by n DESC
         ),
-        parts AS
+        parts as
         (
-            SELECT
+            select
                 table_part =
-                    CASE
-                        WHEN (SELECT open_pos FROM matching_open) IS NOT NULL THEN
+                    case
+                        when (select open_pos from matching_open) is not null then
                             $(SchemaName).trim_right(
-                                LEFT(@name, (SELECT open_pos FROM matching_open) - 1),
+                                left(@name, (select open_pos from matching_open) - 1),
                                 N'.', 0)
-                        ELSE @name
-                    END,
+                        else @name
+                    end,
                 column_part =
-                    CASE
-                        WHEN (SELECT open_pos FROM matching_open) IS NOT NULL THEN
-                            SUBSTRING(@name,
-                                (SELECT open_pos FROM matching_open) + 1,
-                                LEN(@name) - (SELECT open_pos FROM matching_open) - 1)
-                        ELSE NULL
-                    END
-            FROM parsed
+                    case
+                        when (select open_pos from matching_open) is not null then
+                            substring(@name,
+                                (select open_pos from matching_open) + 1,
+                                len(@name) - (select open_pos from matching_open) - 1)
+                        else null
+                    end
+            from parsed
         ),
-        tbl AS
+        tbl as
         (
-            SELECT
+            select
                 pt.[object_id],
                 pt.[db],
                 pt.[schema],
@@ -128,33 +128,33 @@ RETURN
                 pt.[quoted_table],
                 pt.[quoted_column],
                 pp.column_part
-            FROM parts pp
-            CROSS APPLY $(SchemaName).parse_table_name(pp.table_part) pt
+            from parts pp
+            cross apply $(SchemaName).parse_table_name(pp.table_part) pt
         )
     -- Branch 1: multi-column form.
-    SELECT
+    select
         [object_id]     = t.object_id,
         [db]            = t.[db],
         [schema]        = t.[schema],
         [table]         = t.[table],
-        [column]        = LTRIM(RTRIM(j.[value])),
+        [column]        = ltrim(rtrim(j.[value])),
         [real_table]    = t.[real_table],
         [quoted_table]  = t.[quoted_table],
         [quoted_column] = t.[quoted_column],
         [ord]           = j.[key] + 1
-    FROM tbl t
-    CROSS APPLY OPENJSON(
-        N'[' + ISNULL(
-            N'"' + REPLACE(REPLACE(t.column_part, N'"', N'""'), N',', N'","') + N'"',
+    from tbl t
+    cross apply openjson(
+        N'[' + isnull(
+            N'"' + replace(replace(t.column_part, N'"', N'""'), N',', N'","') + N'"',
             N'null'
         ) + N']'
     ) j
-    WHERE t.column_part IS NOT NULL
+    where t.column_part is not null
 
-    UNION ALL
+    union all
 
     -- Branch 2: single-column form.
-    SELECT
+    select
         [object_id]     = pc.[object_id],
         [db]            = pc.[db],
         [schema]        = pc.[schema],
@@ -164,7 +164,7 @@ RETURN
         [quoted_table]  = pc.[quoted_table],
         [quoted_column] = pc.[quoted_column],
         [ord]           = 1
-    FROM $(SchemaName).parse_column_name(@name) pc
-    WHERE NOT EXISTS (SELECT 1 FROM parts WHERE column_part IS NOT NULL)
-        AND pc.[column] IS NOT NULL;
-GO
+    from $(SchemaName).parse_column_name(@name) pc
+    where not exists (select 1 from parts where column_part is not null)
+        and pc.[column] is not null;
+go

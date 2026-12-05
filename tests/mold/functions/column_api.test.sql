@@ -7,542 +7,542 @@ go
 -- Tests for column property functions
 -- =============================================
 
-CREATE OR ALTER PROCEDURE dbo.column_api_setup
-AS
-BEGIN
-    IF OBJECT_ID('dbo.__sstr_cp_tbl', 'U') IS NOT NULL
-        DROP TABLE dbo.__sstr_cp_tbl;
+create or alter procedure dbo.column_api_setup
+as
+begin
+    if object_id('dbo.__sstr_cp_tbl', 'U') is not null
+        drop table dbo.__sstr_cp_tbl;
     
-    CREATE TABLE dbo.__sstr_cp_tbl
+    create table dbo.__sstr_cp_tbl
     (
-        Id int NOT NULL IDENTITY(1,1),
-        Name nvarchar(100) NOT NULL,
-        Code varchar(50) NULL,
-        Price decimal(18,2) NULL,
-        Description nvarchar(max) NULL,
-        SparseCol int SPARSE NULL,
-        XmlCol xml NULL,
-        ComputedCol AS (Price * 2),
-        GuidCol uniqueidentifier ROWGUIDCOL NOT NULL UNIQUE,
-        Blob varbinary(max) FILESTREAM NULL
+        Id int not null IDENTITY(1,1),
+        Name nvarchar(100) not null,
+        Code varchar(50) null,
+        Price decimal(18,2) null,
+        Description nvarchar(max) null,
+        SparseCol int SPARSE null,
+        XmlCol xml null,
+        ComputedCol as (Price * 2),
+        GuidCol uniqueidentifier ROWGUIDCOL not null UNIQUE,
+        Blob varbinary(max) FILESTREAM null
     );
 
-    EXEC sp_addextendedproperty
+    exec sp_addextendedproperty
         @name = N'MS_Description',
         @value = N'Identifier',
-        @level0type = N'SCHEMA', @level0name = N'dbo',
-        @level1type = N'TABLE',  @level1name = N'__sstr_cp_tbl',
+        @level0type = N'schema', @level0name = N'dbo',
+        @level1type = N'table',  @level1name = N'__sstr_cp_tbl',
         @level2type = N'COLUMN', @level2name = N'Id';
 
     -- single fk constraint scneario
-    IF OBJECT_ID('dbo.__sstr_cp_detail', 'U') IS NOT NULL
-        DROP TABLE dbo.__sstr_cp_detail;
-    IF OBJECT_ID('dbo.__sstr_cp_master', 'U') IS NOT NULL
-        DROP TABLE dbo.__sstr_cp_master;
+    if object_id('dbo.__sstr_cp_detail', 'U') is not null
+        drop table dbo.__sstr_cp_detail;
+    if object_id('dbo.__sstr_cp_master', 'U') is not null
+        drop table dbo.__sstr_cp_master;
 
-    CREATE TABLE dbo.__sstr_cp_master
+    create table dbo.__sstr_cp_master
     (
-        Id int NOT NULL IDENTITY(1,1) PRIMARY KEY,
-        Name nvarchar(100) NOT NULL DEFAULT (N'unknown')
+        Id int not null IDENTITY(1,1) PRIMARY KEY,
+        Name nvarchar(100) not null DEFAULT (N'unknown')
     );
 
-    CREATE TABLE dbo.__sstr_cp_detail
+    create table dbo.__sstr_cp_detail
     (
-        ChildId  int NOT NULL CONSTRAINT PK_gci_detail PRIMARY KEY,
-        ParentId int NULL CONSTRAINT FK_gci_detail_ChildId
+        ChildId  int not null constraint PK_gci_detail PRIMARY KEY,
+        ParentId int null constraint FK_gci_detail_ChildId
                         FOREIGN KEY REFERENCES dbo.__sstr_cp_master(Id)
     );
 
     -- multi fk scenario
-    IF OBJECT_ID('dbo.__sstr_cp_parent_a', 'U') IS NOT NULL
-        DROP TABLE dbo.__sstr_cp_parent_a;
-    IF OBJECT_ID('dbo.__sstr_cp_parent_b', 'U') IS NOT NULL
-        DROP TABLE dbo.__sstr_cp_parent_b;
+    if object_id('dbo.__sstr_cp_parent_a', 'U') is not null
+        drop table dbo.__sstr_cp_parent_a;
+    if object_id('dbo.__sstr_cp_parent_b', 'U') is not null
+        drop table dbo.__sstr_cp_parent_b;
 
-    CREATE TABLE dbo.__sstr_cp_parent_a
+    create table dbo.__sstr_cp_parent_a
     (
-        Id int NOT NULL CONSTRAINT PK_gci_parent_a PRIMARY KEY
+        Id int not null constraint PK_gci_parent_a PRIMARY KEY
     );
 
-    CREATE TABLE dbo.__sstr_cp_parent_b
+    create table dbo.__sstr_cp_parent_b
     (
-        Id int NOT NULL CONSTRAINT PK_gci_parent_b PRIMARY KEY
+        Id int not null constraint PK_gci_parent_b PRIMARY KEY
     );
 
-    IF OBJECT_ID('dbo.__sstr_cp_multi_fk', 'U') IS NOT NULL
-        DROP TABLE dbo.__sstr_cp_multi_fk;
+    if object_id('dbo.__sstr_cp_multi_fk', 'U') is not null
+        drop table dbo.__sstr_cp_multi_fk;
 
-    CREATE TABLE dbo.__sstr_cp_multi_fk
+    create table dbo.__sstr_cp_multi_fk
     (
-        RefId int NULL
-            CONSTRAINT FK_gci_multi_fk_a FOREIGN KEY REFERENCES dbo.__sstr_cp_parent_a(Id),
-            CONSTRAINT FK_gci_multi_fk_b FOREIGN KEY (RefId) REFERENCES dbo.__sstr_cp_parent_b(Id)
+        RefId int null
+            constraint FK_gci_multi_fk_a FOREIGN KEY REFERENCES dbo.__sstr_cp_parent_a(Id),
+            constraint FK_gci_multi_fk_b FOREIGN KEY (RefId) REFERENCES dbo.__sstr_cp_parent_b(Id)
     );
-END
-GO
+end
+go
 
-CREATE OR ALTER PROCEDURE dbo.column_api_teardown
-AS
-BEGIN
-    IF OBJECT_ID('dbo.__sstr_cp_tbl', 'U') IS NOT NULL
-        DROP TABLE dbo.__sstr_cp_tbl;
+create or alter procedure dbo.column_api_teardown
+as
+begin
+    if object_id('dbo.__sstr_cp_tbl', 'U') is not null
+        drop table dbo.__sstr_cp_tbl;
     
-    IF OBJECT_ID('dbo.__sstr_cp_detail', 'U') IS NOT NULL
-        DROP TABLE dbo.__sstr_cp_detail;
-    IF OBJECT_ID('dbo.__sstr_cp_master', 'U') IS NOT NULL
-        DROP TABLE dbo.__sstr_cp_master;
+    if object_id('dbo.__sstr_cp_detail', 'U') is not null
+        drop table dbo.__sstr_cp_detail;
+    if object_id('dbo.__sstr_cp_master', 'U') is not null
+        drop table dbo.__sstr_cp_master;
 
-    IF OBJECT_ID('dbo.__sstr_cp_multi_fk', 'U') IS NOT NULL
-        DROP TABLE dbo.__sstr_cp_multi_fk;
-    IF OBJECT_ID('dbo.__sstr_cp_parent_a', 'U') IS NOT NULL
-        DROP TABLE dbo.__sstr_cp_parent_a;
-    IF OBJECT_ID('dbo.__sstr_cp_parent_b', 'U') IS NOT NULL
-        DROP TABLE dbo.__sstr_cp_parent_b;
-END
-GO
+    if object_id('dbo.__sstr_cp_multi_fk', 'U') is not null
+        drop table dbo.__sstr_cp_multi_fk;
+    if object_id('dbo.__sstr_cp_parent_a', 'U') is not null
+        drop table dbo.__sstr_cp_parent_a;
+    if object_id('dbo.__sstr_cp_parent_b', 'U') is not null
+        drop table dbo.__sstr_cp_parent_b;
+end
+go
 
 -- =============================================
 -- is_nullable
 -- =============================================
 
-CREATE OR ALTER PROCEDURE sstr.column_api_is_nullable_should_return_0_for_not_null
-AS
-BEGIN
-    EXEC dbo.column_api_setup;
-    DECLARE @r bit = $(SchemaName).is_nullable(N'dbo.__sstr_cp_tbl.Id');
-    EXEC Assert.Equals @r, 0;
-    EXEC dbo.column_api_teardown;
-END
-GO
+create or alter procedure sstr.column_api_is_nullable_should_return_0_for_not_null
+as
+begin
+    exec dbo.column_api_setup;
+    declare @r bit = $(SchemaName).is_nullable(N'dbo.__sstr_cp_tbl.Id');
+    exec Assert.Equals @r, 0;
+    exec dbo.column_api_teardown;
+end
+go
 
-CREATE OR ALTER PROCEDURE sstr.column_api_is_nullable_should_return_1_for_nullable
-AS
-BEGIN
-    EXEC dbo.column_api_setup;
-    DECLARE @r bit = $(SchemaName).is_nullable(N'dbo.__sstr_cp_tbl.Price');
-    EXEC Assert.Equals @r, 1;
-    EXEC dbo.column_api_teardown;
-END
-GO
+create or alter procedure sstr.column_api_is_nullable_should_return_1_for_nullable
+as
+begin
+    exec dbo.column_api_setup;
+    declare @r bit = $(SchemaName).is_nullable(N'dbo.__sstr_cp_tbl.Price');
+    exec Assert.Equals @r, 1;
+    exec dbo.column_api_teardown;
+end
+go
 
 -- =============================================
 -- is_identity
 -- =============================================
 
-CREATE OR ALTER PROCEDURE sstr.column_api_is_identity_should_return_1_for_identity
-AS
-BEGIN
-    EXEC dbo.column_api_setup;
-    DECLARE @r bit = $(SchemaName).is_identity(N'dbo.__sstr_cp_tbl.Id');
-    EXEC Assert.Equals @r, 1;
-    EXEC dbo.column_api_teardown;
-END
-GO
+create or alter procedure sstr.column_api_is_identity_should_return_1_for_identity
+as
+begin
+    exec dbo.column_api_setup;
+    declare @r bit = $(SchemaName).is_identity(N'dbo.__sstr_cp_tbl.Id');
+    exec Assert.Equals @r, 1;
+    exec dbo.column_api_teardown;
+end
+go
 
-CREATE OR ALTER PROCEDURE sstr.column_api_is_identity_should_return_0_for_non_identity
-AS
-BEGIN
-    EXEC dbo.column_api_setup;
-    DECLARE @r bit = $(SchemaName).is_identity(N'dbo.__sstr_cp_tbl.Name');
-    EXEC Assert.Equals @r, 0;
-    EXEC dbo.column_api_teardown;
-END
-GO
+create or alter procedure sstr.column_api_is_identity_should_return_0_for_non_identity
+as
+begin
+    exec dbo.column_api_setup;
+    declare @r bit = $(SchemaName).is_identity(N'dbo.__sstr_cp_tbl.Name');
+    exec Assert.Equals @r, 0;
+    exec dbo.column_api_teardown;
+end
+go
 
 -- =============================================
 -- is_sparse
 -- =============================================
 
-CREATE OR ALTER PROCEDURE sstr.column_api_is_sparse_should_return_1_for_sparse
-AS
-BEGIN
-    EXEC dbo.column_api_setup;
-    DECLARE @r bit = $(SchemaName).is_sparse(N'dbo.__sstr_cp_tbl.SparseCol');
-    EXEC Assert.Equals @r, 1;
-    EXEC dbo.column_api_teardown;
-END
-GO
+create or alter procedure sstr.column_api_is_sparse_should_return_1_for_sparse
+as
+begin
+    exec dbo.column_api_setup;
+    declare @r bit = $(SchemaName).is_sparse(N'dbo.__sstr_cp_tbl.SparseCol');
+    exec Assert.Equals @r, 1;
+    exec dbo.column_api_teardown;
+end
+go
 
-CREATE OR ALTER PROCEDURE sstr.column_api_is_sparse_should_return_0_for_non_sparse
-AS
-BEGIN
-    EXEC dbo.column_api_setup;
-    DECLARE @r bit = $(SchemaName).is_sparse(N'dbo.__sstr_cp_tbl.Name');
-    EXEC Assert.Equals @r, 0;
-    EXEC dbo.column_api_teardown;
-END
-GO
+create or alter procedure sstr.column_api_is_sparse_should_return_0_for_non_sparse
+as
+begin
+    exec dbo.column_api_setup;
+    declare @r bit = $(SchemaName).is_sparse(N'dbo.__sstr_cp_tbl.Name');
+    exec Assert.Equals @r, 0;
+    exec dbo.column_api_teardown;
+end
+go
 
 -- =============================================
 -- is_computed
 -- =============================================
 
-CREATE OR ALTER PROCEDURE sstr.column_api_is_computed_should_return_1_for_computed
-AS
-BEGIN
-    EXEC dbo.column_api_setup;
-    DECLARE @r bit = $(SchemaName).is_computed(N'dbo.__sstr_cp_tbl.ComputedCol');
-    EXEC Assert.Equals @r, 1;
-    EXEC dbo.column_api_teardown;
-END
-GO
+create or alter procedure sstr.column_api_is_computed_should_return_1_for_computed
+as
+begin
+    exec dbo.column_api_setup;
+    declare @r bit = $(SchemaName).is_computed(N'dbo.__sstr_cp_tbl.ComputedCol');
+    exec Assert.Equals @r, 1;
+    exec dbo.column_api_teardown;
+end
+go
 
-CREATE OR ALTER PROCEDURE sstr.column_api_is_computed_should_return_0_for_non_computed
-AS
-BEGIN
-    EXEC dbo.column_api_setup;
-    DECLARE @r bit = $(SchemaName).is_computed(N'dbo.__sstr_cp_tbl.Name');
-    EXEC Assert.Equals @r, 0;
-    EXEC dbo.column_api_teardown;
-END
-GO
+create or alter procedure sstr.column_api_is_computed_should_return_0_for_non_computed
+as
+begin
+    exec dbo.column_api_setup;
+    declare @r bit = $(SchemaName).is_computed(N'dbo.__sstr_cp_tbl.Name');
+    exec Assert.Equals @r, 0;
+    exec dbo.column_api_teardown;
+end
+go
 
 -- =============================================
 -- is_filestream
 -- =============================================
 
-CREATE OR ALTER PROCEDURE sstr.column_api_is_filestream_should_return_1_for_filestream
-AS
-BEGIN
-    EXEC dbo.column_api_setup;
-    DECLARE @r bit = $(SchemaName).is_filestream(N'dbo.__sstr_cp_tbl.Blob');
-    EXEC Assert.Equals @r, 1;
-    EXEC dbo.column_api_teardown;
-END
-GO
+create or alter procedure sstr.column_api_is_filestream_should_return_1_for_filestream
+as
+begin
+    exec dbo.column_api_setup;
+    declare @r bit = $(SchemaName).is_filestream(N'dbo.__sstr_cp_tbl.Blob');
+    exec Assert.Equals @r, 1;
+    exec dbo.column_api_teardown;
+end
+go
 
-CREATE OR ALTER PROCEDURE sstr.column_api_is_filestream_should_return_0_for_non_filestream
-AS
-BEGIN
-    EXEC dbo.column_api_setup;
-    DECLARE @r bit = $(SchemaName).is_filestream(N'dbo.__sstr_cp_tbl.Name');
-    EXEC Assert.Equals @r, 0;
-    EXEC dbo.column_api_teardown;
-END
-GO
+create or alter procedure sstr.column_api_is_filestream_should_return_0_for_non_filestream
+as
+begin
+    exec dbo.column_api_setup;
+    declare @r bit = $(SchemaName).is_filestream(N'dbo.__sstr_cp_tbl.Name');
+    exec Assert.Equals @r, 0;
+    exec dbo.column_api_teardown;
+end
+go
 
 -- =============================================
 -- is_xml
 -- =============================================
 
-CREATE OR ALTER PROCEDURE sstr.column_api_is_xml_should_return_1_for_xml
-AS
-BEGIN
-    EXEC dbo.column_api_setup;
-    DECLARE @r bit = $(SchemaName).is_xml(N'dbo.__sstr_cp_tbl.XmlCol');
-    EXEC Assert.Equals @r, 1;
-    EXEC dbo.column_api_teardown;
-END
-GO
+create or alter procedure sstr.column_api_is_xml_should_return_1_for_xml
+as
+begin
+    exec dbo.column_api_setup;
+    declare @r bit = $(SchemaName).is_xml(N'dbo.__sstr_cp_tbl.XmlCol');
+    exec Assert.Equals @r, 1;
+    exec dbo.column_api_teardown;
+end
+go
 
-CREATE OR ALTER PROCEDURE sstr.column_api_is_xml_should_return_0_for_non_xml
-AS
-BEGIN
-    EXEC dbo.column_api_setup;
-    DECLARE @r bit = $(SchemaName).is_xml(N'dbo.__sstr_cp_tbl.Name');
-    EXEC Assert.Equals @r, 0;
-    EXEC dbo.column_api_teardown;
-END
-GO
+create or alter procedure sstr.column_api_is_xml_should_return_0_for_non_xml
+as
+begin
+    exec dbo.column_api_setup;
+    declare @r bit = $(SchemaName).is_xml(N'dbo.__sstr_cp_tbl.Name');
+    exec Assert.Equals @r, 0;
+    exec dbo.column_api_teardown;
+end
+go
 
 -- =============================================
 -- is_rowguidcol
 -- =============================================
 
-CREATE OR ALTER PROCEDURE sstr.column_api_is_rowguidcol_should_return_1_for_rowguidcol
-AS
-BEGIN
-    EXEC dbo.column_api_setup;
-    DECLARE @r bit = $(SchemaName).is_rowguidcol(N'dbo.__sstr_cp_tbl.GuidCol');
-    EXEC Assert.Equals @r, 1;
-    EXEC dbo.column_api_teardown;
-END
-GO
+create or alter procedure sstr.column_api_is_rowguidcol_should_return_1_for_rowguidcol
+as
+begin
+    exec dbo.column_api_setup;
+    declare @r bit = $(SchemaName).is_rowguidcol(N'dbo.__sstr_cp_tbl.GuidCol');
+    exec Assert.Equals @r, 1;
+    exec dbo.column_api_teardown;
+end
+go
 
-CREATE OR ALTER PROCEDURE sstr.column_api_is_rowguidcol_should_return_0_for_non_rowguidcol
-AS
-BEGIN
-    EXEC dbo.column_api_setup;
-    DECLARE @r bit = $(SchemaName).is_rowguidcol(N'dbo.__sstr_cp_tbl.Name');
-    EXEC Assert.Equals @r, 0;
-    EXEC dbo.column_api_teardown;
-END
-GO
+create or alter procedure sstr.column_api_is_rowguidcol_should_return_0_for_non_rowguidcol
+as
+begin
+    exec dbo.column_api_setup;
+    declare @r bit = $(SchemaName).is_rowguidcol(N'dbo.__sstr_cp_tbl.Name');
+    exec Assert.Equals @r, 0;
+    exec dbo.column_api_teardown;
+end
+go
 
 -- =============================================
 -- column_typename
 -- =============================================
 
-CREATE OR ALTER PROCEDURE sstr.column_api_column_typename_should_return_int
-AS
-BEGIN
-    EXEC dbo.column_api_setup;
-    DECLARE @r sysname = $(SchemaName).column_typename(N'dbo.__sstr_cp_tbl.Id');
-    EXEC Assert.Equals @r, 'int';
-    EXEC dbo.column_api_teardown;
-END
-GO
+create or alter procedure sstr.column_api_column_typename_should_return_int
+as
+begin
+    exec dbo.column_api_setup;
+    declare @r sysname = $(SchemaName).column_typename(N'dbo.__sstr_cp_tbl.Id');
+    exec Assert.Equals @r, 'int';
+    exec dbo.column_api_teardown;
+end
+go
 
-CREATE OR ALTER PROCEDURE sstr.column_api_column_typename_should_return_nvarchar
-AS
-BEGIN
-    EXEC dbo.column_api_setup;
-    DECLARE @r sysname = $(SchemaName).column_typename(N'dbo.__sstr_cp_tbl.Name');
-    EXEC Assert.Equals @r, 'nvarchar';
-    EXEC dbo.column_api_teardown;
-END
-GO
+create or alter procedure sstr.column_api_column_typename_should_return_nvarchar
+as
+begin
+    exec dbo.column_api_setup;
+    declare @r sysname = $(SchemaName).column_typename(N'dbo.__sstr_cp_tbl.Name');
+    exec Assert.Equals @r, 'nvarchar';
+    exec dbo.column_api_teardown;
+end
+go
 
-CREATE OR ALTER PROCEDURE sstr.column_api_column_typename_should_return_null_for_missing
-AS
-BEGIN
-    DECLARE @r sysname = $(SchemaName).column_typename(N'dbo.__sstr_no_such_table.Col');
-    EXEC Assert.IsNull @r;
-END
-GO
+create or alter procedure sstr.column_api_column_typename_should_return_null_for_missing
+as
+begin
+    declare @r sysname = $(SchemaName).column_typename(N'dbo.__sstr_no_such_table.Col');
+    exec Assert.IsNull @r;
+end
+go
 
 -- =============================================
 -- column_collation
 -- =============================================
 
-CREATE OR ALTER PROCEDURE sstr.column_api_column_collation_should_return_collation_for_string
-AS
-BEGIN
-    EXEC dbo.column_api_setup;
-    DECLARE @r sysname = $(SchemaName).column_collation(N'dbo.__sstr_cp_tbl.Name');
-    EXEC Assert.IsNotNull @r;
-    EXEC dbo.column_api_teardown;
-END
-GO
+create or alter procedure sstr.column_api_column_collation_should_return_collation_for_string
+as
+begin
+    exec dbo.column_api_setup;
+    declare @r sysname = $(SchemaName).column_collation(N'dbo.__sstr_cp_tbl.Name');
+    exec Assert.IsNotNull @r;
+    exec dbo.column_api_teardown;
+end
+go
 
-CREATE OR ALTER PROCEDURE sstr.column_api_column_collation_should_return_null_for_int
-AS
-BEGIN
-    EXEC dbo.column_api_setup;
-    DECLARE @r sysname = $(SchemaName).column_collation(N'dbo.__sstr_cp_tbl.Id');
-    EXEC Assert.IsNull @r;
-    EXEC dbo.column_api_teardown;
-END
-GO
+create or alter procedure sstr.column_api_column_collation_should_return_null_for_int
+as
+begin
+    exec dbo.column_api_setup;
+    declare @r sysname = $(SchemaName).column_collation(N'dbo.__sstr_cp_tbl.Id');
+    exec Assert.IsNull @r;
+    exec dbo.column_api_teardown;
+end
+go
 
 -- =============================================
 -- column_desc
 -- =============================================
 
-CREATE OR ALTER PROCEDURE sstr.column_api_column_desc_should_return_description
-AS
-BEGIN
-    EXEC dbo.column_api_setup;
-    DECLARE @r nvarchar(4000) = CAST($(SchemaName).column_desc(N'dbo.__sstr_cp_tbl.Id') AS nvarchar(4000));
-    EXEC Assert.Equals @r, 'Identifier';
-    EXEC dbo.column_api_teardown;
-END
-GO
+create or alter procedure sstr.column_api_column_desc_should_return_description
+as
+begin
+    exec dbo.column_api_setup;
+    declare @r nvarchar(4000) = cast($(SchemaName).column_desc(N'dbo.__sstr_cp_tbl.Id') as nvarchar(4000));
+    exec Assert.Equals @r, 'Identifier';
+    exec dbo.column_api_teardown;
+end
+go
 
-CREATE OR ALTER PROCEDURE sstr.column_api_column_desc_should_return_null_for_no_description
-AS
-BEGIN
-    EXEC dbo.column_api_setup;
-    DECLARE @r nvarchar(4000) = CAST($(SchemaName).column_desc(N'dbo.__sstr_cp_tbl.Name') AS nvarchar(4000));
-    EXEC Assert.IsNull @r;
-    EXEC dbo.column_api_teardown;
-END
-GO
+create or alter procedure sstr.column_api_column_desc_should_return_null_for_no_description
+as
+begin
+    exec dbo.column_api_setup;
+    declare @r nvarchar(4000) = cast($(SchemaName).column_desc(N'dbo.__sstr_cp_tbl.Name') as nvarchar(4000));
+    exec Assert.IsNull @r;
+    exec dbo.column_api_teardown;
+end
+go
 
 -- =============================================
 -- column_scale / column_precision
 -- =============================================
 
-CREATE OR ALTER PROCEDURE sstr.column_api_column_scale_should_return_scale_for_decimal
-AS
-BEGIN
-    EXEC dbo.column_api_setup;
-    DECLARE @r tinyint = $(SchemaName).column_scale(N'dbo.__sstr_cp_tbl.Price');
-    EXEC Assert.Equals @r, 2;
-    EXEC dbo.column_api_teardown;
-END
-GO
+create or alter procedure sstr.column_api_column_scale_should_return_scale_for_decimal
+as
+begin
+    exec dbo.column_api_setup;
+    declare @r tinyint = $(SchemaName).column_scale(N'dbo.__sstr_cp_tbl.Price');
+    exec Assert.Equals @r, 2;
+    exec dbo.column_api_teardown;
+end
+go
 
-CREATE OR ALTER PROCEDURE sstr.column_api_column_precision_should_return_precision_for_decimal
-AS
-BEGIN
-    EXEC dbo.column_api_setup;
-    DECLARE @r tinyint = $(SchemaName).column_precision(N'dbo.__sstr_cp_tbl.Price');
-    EXEC Assert.Equals @r, 18;
-    EXEC dbo.column_api_teardown;
-END
-GO
+create or alter procedure sstr.column_api_column_precision_should_return_precision_for_decimal
+as
+begin
+    exec dbo.column_api_setup;
+    declare @r tinyint = $(SchemaName).column_precision(N'dbo.__sstr_cp_tbl.Price');
+    exec Assert.Equals @r, 18;
+    exec dbo.column_api_teardown;
+end
+go
 
 -- =============================================
 -- column_formula
 -- =============================================
 
-CREATE OR ALTER PROCEDURE sstr.column_api_column_formula_should_return_computed_definition
-AS
-BEGIN
-    EXEC dbo.column_api_setup;
-    DECLARE @r nvarchar(4000) = CAST($(SchemaName).column_formula(N'dbo.__sstr_cp_tbl.ComputedCol') AS nvarchar(4000));
-    EXEC Assert.IsNotNull @r;
-    EXEC dbo.column_api_teardown;
-END
-GO
+create or alter procedure sstr.column_api_column_formula_should_return_computed_definition
+as
+begin
+    exec dbo.column_api_setup;
+    declare @r nvarchar(4000) = cast($(SchemaName).column_formula(N'dbo.__sstr_cp_tbl.ComputedCol') as nvarchar(4000));
+    exec Assert.IsNotNull @r;
+    exec dbo.column_api_teardown;
+end
+go
 
-CREATE OR ALTER PROCEDURE sstr.column_api_column_formula_should_return_null_for_non_computed
-AS
-BEGIN
-    EXEC dbo.column_api_setup;
-    DECLARE @r nvarchar(4000) = CAST($(SchemaName).column_formula(N'dbo.__sstr_cp_tbl.Name') AS nvarchar(4000));
-    EXEC Assert.IsNull @r;
-    EXEC dbo.column_api_teardown;
-END
-GO
+create or alter procedure sstr.column_api_column_formula_should_return_null_for_non_computed
+as
+begin
+    exec dbo.column_api_setup;
+    declare @r nvarchar(4000) = cast($(SchemaName).column_formula(N'dbo.__sstr_cp_tbl.Name') as nvarchar(4000));
+    exec Assert.IsNull @r;
+    exec dbo.column_api_teardown;
+end
+go
 
 -- =============================================
 -- column_max_length
 -- =============================================
 
-CREATE OR ALTER PROCEDURE sstr.column_api_column_length_should_return_200_for_nvarchar_100
-AS
-BEGIN
-    EXEC dbo.column_api_setup;
-    DECLARE @r int = $(SchemaName).column_max_length(N'dbo.__sstr_cp_tbl.Name');
-    EXEC Assert.Equals @r, 200;
-    EXEC dbo.column_api_teardown;
-END
-GO
+create or alter procedure sstr.column_api_column_length_should_return_200_for_nvarchar_100
+as
+begin
+    exec dbo.column_api_setup;
+    declare @r int = $(SchemaName).column_max_length(N'dbo.__sstr_cp_tbl.Name');
+    exec Assert.Equals @r, 200;
+    exec dbo.column_api_teardown;
+end
+go
 
-CREATE OR ALTER PROCEDURE sstr.column_api_column_length_should_return_50_for_varchar_50
-AS
-BEGIN
-    EXEC dbo.column_api_setup;
-    DECLARE @r int = $(SchemaName).column_max_length(N'dbo.__sstr_cp_tbl.Code');
-    EXEC Assert.Equals @r, 50;
-    EXEC dbo.column_api_teardown;
-END
-GO
+create or alter procedure sstr.column_api_column_length_should_return_50_for_varchar_50
+as
+begin
+    exec dbo.column_api_setup;
+    declare @r int = $(SchemaName).column_max_length(N'dbo.__sstr_cp_tbl.Code');
+    exec Assert.Equals @r, 50;
+    exec dbo.column_api_teardown;
+end
+go
 
 -- =============================================
 -- column_length
 -- =============================================
 
-CREATE OR ALTER PROCEDURE sstr.column_api_column_size_should_return_100_for_nvarchar_100
-AS
-BEGIN
-    EXEC dbo.column_api_setup;
-    DECLARE @r int = $(SchemaName).column_length(N'dbo.__sstr_cp_tbl.Name');
-    EXEC Assert.Equals @r, 100;
-    EXEC dbo.column_api_teardown;
-END
-GO
+create or alter procedure sstr.column_api_column_size_should_return_100_for_nvarchar_100
+as
+begin
+    exec dbo.column_api_setup;
+    declare @r int = $(SchemaName).column_length(N'dbo.__sstr_cp_tbl.Name');
+    exec Assert.Equals @r, 100;
+    exec dbo.column_api_teardown;
+end
+go
 
-CREATE OR ALTER PROCEDURE sstr.column_api_column_size_should_return_50_for_varchar_50
-AS
-BEGIN
-    EXEC dbo.column_api_setup;
-    DECLARE @r int = $(SchemaName).column_length(N'dbo.__sstr_cp_tbl.Code');
-    EXEC Assert.Equals @r, 50;
-    EXEC dbo.column_api_teardown;
-END
-GO
+create or alter procedure sstr.column_api_column_size_should_return_50_for_varchar_50
+as
+begin
+    exec dbo.column_api_setup;
+    declare @r int = $(SchemaName).column_length(N'dbo.__sstr_cp_tbl.Code');
+    exec Assert.Equals @r, 50;
+    exec dbo.column_api_teardown;
+end
+go
 
-CREATE OR ALTER PROCEDURE sstr.column_api_column_size_should_return_0_for_int
-AS
-BEGIN
-    EXEC dbo.column_api_setup;
-    DECLARE @r int = $(SchemaName).column_length(N'dbo.__sstr_cp_tbl.Id');
-    EXEC Assert.Equals @r, 0;
-    EXEC dbo.column_api_teardown;
-END
-GO
+create or alter procedure sstr.column_api_column_size_should_return_0_for_int
+as
+begin
+    exec dbo.column_api_setup;
+    declare @r int = $(SchemaName).column_length(N'dbo.__sstr_cp_tbl.Id');
+    exec Assert.Equals @r, 0;
+    exec dbo.column_api_teardown;
+end
+go
 
 -- =============================================
 -- column_type_info (TVF)
 -- =============================================
 
-CREATE OR ALTER PROCEDURE sstr.column_api_column_type_should_return_int_info
-AS
-BEGIN
-    EXEC dbo.column_api_setup;
+create or alter procedure sstr.column_api_column_type_should_return_int_info
+as
+begin
+    exec dbo.column_api_setup;
 
-    DECLARE @type sysname, @user_type_id int, @system_type_id int;
-    SELECT
+    declare @type sysname, @user_type_id int, @system_type_id int;
+    select
         @type = type_name,
         @user_type_id = user_type_id,
         @system_type_id = system_type_id
-    FROM $(SchemaName).column_type_info(N'dbo.__sstr_cp_tbl.Id');
+    from $(SchemaName).column_type_info(N'dbo.__sstr_cp_tbl.Id');
 
-    EXEC Assert.Equals @type, 'int';
-    EXEC Assert.Equals @system_type_id, 56;          -- int = 56
-    EXEC Assert.Equals @user_type_id, 56;
-    EXEC Assert.Equals @system_type_id, 56;
+    exec Assert.Equals @type, 'int';
+    exec Assert.Equals @system_type_id, 56;          -- int = 56
+    exec Assert.Equals @user_type_id, 56;
+    exec Assert.Equals @system_type_id, 56;
 
-    EXEC dbo.column_api_teardown;
-END
-GO
+    exec dbo.column_api_teardown;
+end
+go
 
-CREATE OR ALTER PROCEDURE sstr.column_api_column_type_should_return_empty_for_missing
-AS
-BEGIN
-    DECLARE @count int =
-        (SELECT COUNT(*) FROM $(SchemaName).column_type_info(N'dbo.__sstr_no_such_table.Col'));
-    EXEC Assert.Equals @count, 0;
-END
-GO
+create or alter procedure sstr.column_api_column_type_should_return_empty_for_missing
+as
+begin
+    declare @count int =
+        (select count(*) from $(SchemaName).column_type_info(N'dbo.__sstr_no_such_table.Col'));
+    exec Assert.Equals @count, 0;
+end
+go
 
-CREATE OR ALTER PROCEDURE sstr.column_api_multi_fk_column_returns_one_row_in_non_column_fk_name_apis
-AS
-BEGIN
-    EXEC dbo.column_api_setup;
+create or alter procedure sstr.column_api_multi_fk_column_returns_one_row_in_non_column_fk_name_apis
+as
+begin
+    exec dbo.column_api_setup;
 
-    DECLARE @raised_error BIT = 1
-    DECLARE @bool_value BIT
-    DECLARE @int_value INT
-    DECLARE @str_value NVARCHAR(4000)
-    DECLARE @has_comma BIT
-    DECLARE @label VARCHAR(100)
+    declare @raised_error bit = 1
+    declare @bool_value bit
+    declare @int_value int
+    declare @str_value nvarchar(4000)
+    declare @has_comma bit
+    declare @label varchar(100)
 
-    BEGIN TRY
-        SET @bool_value = $(SchemaName).is_nullable(N'dbo.__sstr_cp_multi_fk.RefId');
-        SET @bool_value = $(SchemaName).is_identity(N'dbo.__sstr_cp_multi_fk.RefId');
-        SET @bool_value = $(SchemaName).is_sparse(N'dbo.__sstr_cp_multi_fk.RefId');
-        SET @bool_value = $(SchemaName).is_computed(N'dbo.__sstr_cp_multi_fk.RefId');
-        SET @bool_value = $(SchemaName).is_filestream(N'dbo.__sstr_cp_multi_fk.RefId');
-        SET @bool_value = $(SchemaName).is_xml(N'dbo.__sstr_cp_multi_fk.RefId');
-        SET @bool_value = $(SchemaName).is_rowguidcol(N'dbo.__sstr_cp_multi_fk.RefId');
-        SET @str_value = $(SchemaName).column_typename(N'dbo.__sstr_cp_multi_fk.RefId');
-        SET @str_value = $(SchemaName).column_collation(N'dbo.__sstr_cp_multi_fk.RefId');
-        SET @str_value = $(SchemaName).column_desc(N'dbo.__sstr_cp_multi_fk.RefId');
-        SET @int_value = $(SchemaName).column_scale(N'dbo.__sstr_cp_multi_fk.RefId');
-        SET @int_value = $(SchemaName).column_precision(N'dbo.__sstr_cp_multi_fk.RefId');
-        SET @str_value = $(SchemaName).column_formula(N'dbo.__sstr_cp_multi_fk.RefId');
-        SET @bool_value = $(SchemaName).is_primary_key(N'dbo.__sstr_cp_multi_fk.RefId');
-        SET @bool_value = $(SchemaName).is_foreign_key(N'dbo.__sstr_cp_multi_fk.RefId');
+    begin try
+        set @bool_value = $(SchemaName).is_nullable(N'dbo.__sstr_cp_multi_fk.RefId');
+        set @bool_value = $(SchemaName).is_identity(N'dbo.__sstr_cp_multi_fk.RefId');
+        set @bool_value = $(SchemaName).is_sparse(N'dbo.__sstr_cp_multi_fk.RefId');
+        set @bool_value = $(SchemaName).is_computed(N'dbo.__sstr_cp_multi_fk.RefId');
+        set @bool_value = $(SchemaName).is_filestream(N'dbo.__sstr_cp_multi_fk.RefId');
+        set @bool_value = $(SchemaName).is_xml(N'dbo.__sstr_cp_multi_fk.RefId');
+        set @bool_value = $(SchemaName).is_rowguidcol(N'dbo.__sstr_cp_multi_fk.RefId');
+        set @str_value = $(SchemaName).column_typename(N'dbo.__sstr_cp_multi_fk.RefId');
+        set @str_value = $(SchemaName).column_collation(N'dbo.__sstr_cp_multi_fk.RefId');
+        set @str_value = $(SchemaName).column_desc(N'dbo.__sstr_cp_multi_fk.RefId');
+        set @int_value = $(SchemaName).column_scale(N'dbo.__sstr_cp_multi_fk.RefId');
+        set @int_value = $(SchemaName).column_precision(N'dbo.__sstr_cp_multi_fk.RefId');
+        set @str_value = $(SchemaName).column_formula(N'dbo.__sstr_cp_multi_fk.RefId');
+        set @bool_value = $(SchemaName).is_primary_key(N'dbo.__sstr_cp_multi_fk.RefId');
+        set @bool_value = $(SchemaName).is_foreign_key(N'dbo.__sstr_cp_multi_fk.RefId');
 
-        SET @str_value = $(SchemaName).column_parent(N'dbo.__sstr_cp_multi_fk.RefId');
-        SET @has_comma = CASE WHEN CHARINDEX(',', @str_value) = 0 THEN 0 ELSE 1 END
-        SET @label = 'column_parent: ' + @str_value
+        set @str_value = $(SchemaName).column_parent(N'dbo.__sstr_cp_multi_fk.RefId');
+        set @has_comma = case when charindex(',', @str_value) = 0 then 0 else 1 end
+        set @label = 'column_parent: ' + @str_value
 
-        EXEC Assert.IsTrue @has_comma
+        exec Assert.IsTrue @has_comma
 
-        SET @str_value = $(SchemaName).column_fk_name(N'dbo.__sstr_cp_multi_fk.RefId');
-        SET @has_comma = CASE WHEN CHARINDEX(',', @str_value) = 0 THEN 0 ELSE 1 END
-        SET @label = 'column_fk_name: ' + @str_value
+        set @str_value = $(SchemaName).column_fk_name(N'dbo.__sstr_cp_multi_fk.RefId');
+        set @has_comma = case when charindex(',', @str_value) = 0 then 0 else 1 end
+        set @label = 'column_fk_name: ' + @str_value
 
-        EXEC Assert.IsTrue @has_comma
+        exec Assert.IsTrue @has_comma
         
-        SET @str_value = $(SchemaName).column_pk_name(N'dbo.__sstr_cp_multi_fk.RefId');
-        SET @int_value = $(SchemaName).column_max_length(N'dbo.__sstr_cp_multi_fk.RefId');
-        SET @int_value = $(SchemaName).column_length(N'dbo.__sstr_cp_multi_fk.RefId');
+        set @str_value = $(SchemaName).column_pk_name(N'dbo.__sstr_cp_multi_fk.RefId');
+        set @int_value = $(SchemaName).column_max_length(N'dbo.__sstr_cp_multi_fk.RefId');
+        set @int_value = $(SchemaName).column_length(N'dbo.__sstr_cp_multi_fk.RefId');
 
-        SET @raised_error = 0
-    END TRY
-    BEGIN CATCH
-        SET @label = @label + ' ' + error_message()
-        SET @raised_error = 1
-    END CATCH
+        set @raised_error = 0
+    end try
+    begin catch
+        set @label = @label + ' ' + error_message()
+        set @raised_error = 1
+    end catch
 
-    EXEC Assert.IsFalse @raised_error, @label;
+    exec Assert.IsFalse @raised_error, @label;
 
-    EXEC dbo.column_api_teardown;
-END
-GO
+    exec dbo.column_api_teardown;
+end
+go

@@ -10,37 +10,40 @@
 --   'db.sales.Products.IsShipped'
 --   '[sales].[My.Table].[IsShipped]'
 --
--- If @expected_value is NULL, only the presence of the default is checked.
+-- If @expected_value is null, only the presence of the default is checked.
 -- If @expected_value is provided, the default definition is normalized
 -- (via _normalize_default) and compared to the normalized expected value.
+--
+-- Notes:
+--   - does not support temp tables.
 --
 -- Depends on:
 --      $(SchemaName).column_default
 --      $(SchemaName)._normalize_default
 -- =============================================
-CREATE OR ALTER FUNCTION $(SchemaName).default_exists
+create or alter function $(SchemaName).default_exists
 (
     @name           $(SchemaName).object_name,
-    @expected_value nvarchar(max) = NULL
+    @expected_value nvarchar(max) = null
 )
-RETURNS bit
-AS
-BEGIN
-    DECLARE @existing_default nvarchar(max)
+returns bit
+as
+begin
+    declare @existing_default nvarchar(max)
 
-    SET @existing_default = $(SchemaName).column_default(@name)
+    set @existing_default = $(SchemaName).column_default(@name)
 
-    IF @existing_default IS NULL
-        RETURN 0;
+    if @existing_default is null
+        return 0;
 
     -- Presence-only check.
-    IF @expected_value IS NULL
-        RETURN 1;
+    if @expected_value is null
+        return 1;
 
     -- Value check.
-    DECLARE @actual_norm   nvarchar(max) = $(SchemaName)._normalize_default(@existing_default);
-    DECLARE @expected_norm nvarchar(max) = $(SchemaName)._normalize_default(@expected_value);
+    declare @actual_norm   nvarchar(max) = $(SchemaName)._normalize_default(@existing_default);
+    declare @expected_norm nvarchar(max) = $(SchemaName)._normalize_default(@expected_value);
 
-    RETURN CASE WHEN @actual_norm = @expected_norm THEN 1 ELSE 0 END;
-END;
-GO
+    return case when @actual_norm = @expected_norm then 1 else 0 end;
+end;
+go

@@ -5,16 +5,16 @@
 --
 -- Notes:
 -- 	- ignores @db and returns 'tempdb' if @table starts with # (temp table).
---	- returns DB_NAME() if @db is null or empty (zero-length string).
+--	- returns db_name() if @db is null or empty (zero-length string).
 --	- otherwise returns @db.
 --	- does not check whether the @db database really exists or not.
 --
 -- Examples:
---   $(SchemaName)._resolve_db(null, null)				-> DB_NAME()
---   $(SchemaName)._resolve_db('', null)				-> DB_NAME()
---   $(SchemaName)._resolve_db('', '')					-> DB_NAME()
+--   $(SchemaName)._resolve_db(null, null)				-> db_name()
+--   $(SchemaName)._resolve_db('', null)				-> db_name()
+--   $(SchemaName)._resolve_db('', '')					-> db_name()
 --   $(SchemaName)._resolve_db('mydb', 'Table')			-> mydb
---   $(SchemaName)._resolve_db(null, 'Table')			-> DB_NAME()
+--   $(SchemaName)._resolve_db(null, 'Table')			-> db_name()
 --   $(SchemaName)._resolve_db(null, '#Table')			-> tempdb
 --   $(SchemaName)._resolve_db('mydb', '#Table')		-> tempdb
 --
@@ -29,7 +29,7 @@ begin
 	(
 		case when left(@table, 1) = '#' then 'tempdb'
 		else
-			case when $(SchemaName).is_null_or_empty(@db) = 1 THEN DB_NAME() else @db end
+			case when $(SchemaName).is_null_or_empty(@db) = 1 then db_name() else @db end
 		end
 	);
 end

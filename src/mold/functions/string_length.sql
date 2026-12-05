@@ -1,62 +1,62 @@
-CREATE OR ALTER FUNCTION $(SchemaName)._string_length
+create or alter function $(SchemaName)._string_length
 (
     @system_type_id int,
     @max_length int
 )
-RETURNS int
-AS
-BEGIN
-    IF @system_type_id IS NULL
-        RETURN NULL;
+returns int
+as
+begin
+    if @system_type_id is null
+        return null;
 
-    DECLARE @size int = 0;
+    declare @size int = 0;
 
-    ;WITH string_type_families AS
+    ;with string_type_families as
     (
-        SELECT
+        select
             system_type_id,
-            CASE
-                WHEN name IN (N'varchar', N'char', N'varbinary', N'binary')
-                    THEN N'bytes'
+            case
+                when name in (N'varchar', N'char', N'varbinary', N'binary')
+                    then N'bytes'
 
-                WHEN name IN (N'nvarchar', N'nchar')
-                    THEN N'unicode'
+                when name in (N'nvarchar', N'nchar')
+                    then N'unicode'
 
-                WHEN name IN (N'text', N'ntext', N'xml', N'image')
-                    THEN N'max'
-            END AS size_family
-        FROM sys.types
-        WHERE user_type_id = system_type_id
-          AND is_user_defined = 0
+                when name in (N'text', N'ntext', N'xml', N'image')
+                    then N'max'
+            end as size_family
+        from sys.types
+        where user_type_id = system_type_id
+          and is_user_defined = 0
     )
-    SELECT @size =
-        CASE size_family
-            WHEN N'bytes'   THEN @max_length
-            WHEN N'unicode' THEN CASE WHEN @max_length = -1 THEN -1 ELSE @max_length / 2 END
-            WHEN N'max'     THEN -1
-            ELSE 0
-        END
-    FROM string_type_families
-    WHERE system_type_id = @system_type_id;
+    select @size =
+        case size_family
+            when N'bytes'   then @max_length
+            when N'unicode' then case when @max_length = -1 then -1 else @max_length / 2 end
+            when N'max'     then -1
+            else 0
+        end
+    from string_type_families
+    where system_type_id = @system_type_id;
 
-    RETURN @size;
-END;
-GO
+    return @size;
+end;
+go
 
-CREATE OR ALTER FUNCTION $(SchemaName).string_length
+create or alter function $(SchemaName).string_length
 (
     @type       sysname,
     @max_length int
 )
-RETURNS int
-AS
-BEGIN
-    RETURN (
-        SELECT $(SchemaName)._string_length(bt.system_type_id, @max_length)
-        FROM            sys.types AS rt -- requested type
-            INNER JOIN  sys.types AS bt -- base type
-                ON bt.user_type_id = rt.system_type_id AND bt.user_type_id = bt.system_type_id
-        WHERE rt.user_type_id = TYPE_ID(@type)
+returns int
+as
+begin
+    return (
+        select $(SchemaName)._string_length(bt.system_type_id, @max_length)
+        from            sys.types as rt -- requested type
+            inner join  sys.types as bt -- base type
+                on bt.user_type_id = rt.system_type_id and bt.user_type_id = bt.system_type_id
+        where rt.user_type_id = TYPE_ID(@type)
     )
-END;
-GO
+end;
+go

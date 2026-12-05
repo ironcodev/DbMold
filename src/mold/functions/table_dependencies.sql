@@ -13,7 +13,7 @@
 -- Parameters:
 --   @table             Table name.
 --   @dependency_type   Optional filter:
---                        NULL       -> all dependencies
+--                        null       -> all dependencies
 --                        structural -> structural dependencies
 --                        logical    -> logical dependencies
 --
@@ -56,183 +56,183 @@
 --   - CLR modules are included where catalog dependency information
 --     is available.
 --   - Indexes, constraints, and triggers are structural associations,
---     but do not necessarily prevent DROP TABLE.
+--     but do not necessarily prevent drop table.
 --   - Dynamic SQL references and application-level dependencies
 --     cannot be discovered reliably.
 --   - Synonyms and cross-database references are not resolved.
 --   - Only dependencies in the current database are reported.
 --   - Invalid @dependency_type values return no rows.
 -- =============================================
-CREATE OR ALTER FUNCTION $(SchemaName).table_dependencies
+create or alter function $(SchemaName).table_dependencies
 (
     @table $(SchemaName).object_name,
     @dependency_type varchar(10)
 )
-RETURNS TABLE
-AS
-RETURN
+returns table
+as
+return
 (
-    WITH
-    parsed AS
+    with
+    parsed as
     (
-        SELECT
+        select
             [object_id],
             [db],
             [schema],
             [table]
-        FROM $(SchemaName).parse_table_name(@table)
-        WHERE [db] = DB_NAME() AND [table] IS NOT NULL
+        from $(SchemaName).parse_table_name(@table)
+        where [db] = db_name() and [table] is not null
     ),
     -- Foreign keys: incoming, outgoing, and self-referencing.
-    foreign_keys AS
+    foreign_keys as
     (
-        SELECT
-            dependency = QUOTENAME(OBJECT_SCHEMA_NAME(fk.parent_object_id))
-                       + N'.' + QUOTENAME(OBJECT_NAME(fk.parent_object_id))
-                       + N'.' + QUOTENAME(fk.name),
+        select
+            dependency = quotename(OBJECT_SCHEMA_NAME(fk.parent_object_id))
+                       + N'.' + quotename(object_name(fk.parent_object_id))
+                       + N'.' + quotename(fk.name),
             type            = N'foreign key',
             dependency_type = N'structural',
-            direction       = CASE
-                                  WHEN fk.parent_object_id = fk.referenced_object_id
-                                      THEN N'both'
-                                  WHEN fk.referenced_object_id = p.object_id
-                                      THEN N'incoming'
-                                  ELSE N'outgoing'
-                              END,
-            is_schema_bound = CAST(0 AS bit)
-        FROM            parsed              p
-            INNER JOIN  sys.foreign_keys    fk
-                ON fk.referenced_object_id = p.object_id
-                OR fk.parent_object_id = p.object_id
+            direction       = case
+                                  when fk.parent_object_id = fk.referenced_object_id
+                                      then N'both'
+                                  when fk.referenced_object_id = p.object_id
+                                      then N'incoming'
+                                  else N'outgoing'
+                              end,
+            is_schema_bound = cast(0 as bit)
+        from            parsed              p
+            inner join  sys.foreign_keys    fk
+                on fk.referenced_object_id = p.object_id
+                or fk.parent_object_id = p.object_id
     ),
     -- Default constraints.
-    defaults AS
+    defaults as
     (
-        SELECT
-            dependency = QUOTENAME(OBJECT_SCHEMA_NAME(dc.parent_object_id))
-                       + N'.' + QUOTENAME(OBJECT_NAME(dc.parent_object_id))
-                       + N'.' + QUOTENAME(dc.name),
+        select
+            dependency = quotename(OBJECT_SCHEMA_NAME(dc.parent_object_id))
+                       + N'.' + quotename(object_name(dc.parent_object_id))
+                       + N'.' + quotename(dc.name),
             type            = N'default',
             dependency_type = N'structural',
             direction       = N'attached',
-            is_schema_bound = CAST(0 AS bit)
-        FROM            parsed                  p
-            INNER JOIN  sys.default_constraints dc
-                ON dc.parent_object_id = p.object_id
+            is_schema_bound = cast(0 as bit)
+        from            parsed                  p
+            inner join  sys.default_constraints dc
+                on dc.parent_object_id = p.object_id
     ),
     -- CHECK constraints.
-    checks AS
+    checks as
     (
-        SELECT
-            dependency = QUOTENAME(OBJECT_SCHEMA_NAME(cc.parent_object_id))
-                       + N'.' + QUOTENAME(OBJECT_NAME(cc.parent_object_id))
-                       + N'.' + QUOTENAME(cc.name),
+        select
+            dependency = quotename(OBJECT_SCHEMA_NAME(cc.parent_object_id))
+                       + N'.' + quotename(object_name(cc.parent_object_id))
+                       + N'.' + quotename(cc.name),
             type            = N'check',
             dependency_type = N'structural',
             direction       = N'attached',
-            is_schema_bound = CAST(0 AS bit)
-        FROM            parsed              p
-            INNER JOIN  sys.check_constraints cc
-                ON cc.parent_object_id = p.object_id
+            is_schema_bound = cast(0 as bit)
+        from            parsed              p
+            inner join  sys.check_constraints cc
+                on cc.parent_object_id = p.object_id
     ),
     -- Primary-key and unique constraints.
-    key_constraints AS
+    key_constraints as
     (
-        SELECT
-            dependency = QUOTENAME(OBJECT_SCHEMA_NAME(kc.parent_object_id))
-                       + N'.' + QUOTENAME(OBJECT_NAME(kc.parent_object_id))
-                       + N'.' + QUOTENAME(kc.name),
-            type            = CASE kc.type
-                                  WHEN N'PK' THEN N'primary key'
-                                  WHEN N'UQ' THEN N'unique'
-                              END,
+        select
+            dependency = quotename(OBJECT_SCHEMA_NAME(kc.parent_object_id))
+                       + N'.' + quotename(object_name(kc.parent_object_id))
+                       + N'.' + quotename(kc.name),
+            type            = case kc.type
+                                  when N'PK' then N'primary key'
+                                  when N'UQ' then N'unique'
+                              end,
             dependency_type = N'structural',
             direction       = N'attached',
-            is_schema_bound = CAST(0 AS bit)
-        FROM            parsed                  p
-            INNER JOIN  sys.key_constraints    kc
-                ON kc.parent_object_id = p.object_id
+            is_schema_bound = cast(0 as bit)
+        from            parsed                  p
+            inner join  sys.key_constraints    kc
+                on kc.parent_object_id = p.object_id
     ),
     -- Ordinary indexes, excluding indexes backing PK/unique constraints.
-    indexes AS
+    indexes as
     (
-        SELECT
-            dependency = QUOTENAME(OBJECT_SCHEMA_NAME(i.object_id))
-                       + N'.' + QUOTENAME(OBJECT_NAME(i.object_id))
-                       + N'.' + QUOTENAME(i.name),
+        select
+            dependency = quotename(OBJECT_SCHEMA_NAME(i.object_id))
+                       + N'.' + quotename(object_name(i.object_id))
+                       + N'.' + quotename(i.name),
             type            = N'index',
             dependency_type = N'structural',
             direction       = N'attached',
-            is_schema_bound = CAST(0 AS bit)
-        FROM            parsed          p
-            INNER JOIN  sys.indexes     i
-                ON i.object_id = p.object_id
-        WHERE i.index_id > 0
-          AND i.is_hypothetical = 0
-          AND i.is_primary_key = 0
-          AND i.is_unique_constraint = 0
+            is_schema_bound = cast(0 as bit)
+        from            parsed          p
+            inner join  sys.indexes     i
+                on i.object_id = p.object_id
+        where i.index_id > 0
+          and i.is_hypothetical = 0
+          and i.is_primary_key = 0
+          and i.is_unique_constraint = 0
     ),
     -- DML triggers attached to the target table.
-    triggers AS
+    triggers as
     (
-        SELECT
-            dependency = QUOTENAME(OBJECT_SCHEMA_NAME(tr.parent_id))
-                       + N'.' + QUOTENAME(OBJECT_NAME(tr.parent_id))
-                       + N'.' + QUOTENAME(tr.name),
+        select
+            dependency = quotename(OBJECT_SCHEMA_NAME(tr.parent_id))
+                       + N'.' + quotename(object_name(tr.parent_id))
+                       + N'.' + quotename(tr.name),
             type            = N'trigger',
             dependency_type = N'structural',
             direction       = N'attached',
-            is_schema_bound = CAST(0 AS bit)
-        FROM            parsed          p
-            INNER JOIN  sys.triggers    tr
-                ON tr.parent_id = p.object_id
+            is_schema_bound = cast(0 as bit)
+        from            parsed          p
+            inner join  sys.triggers    tr
+                on tr.parent_id = p.object_id
     ),
     -- Security policies with predicates targeting the table.
-    security_policies AS
+    security_policies as
     (
-        SELECT DISTINCT
-            dependency = QUOTENAME(SCHEMA_NAME(sp.schema_id))
-                       + N'.' + QUOTENAME(sp.name),
+        select distinct
+            dependency = quotename(schema_name(sp.schema_id))
+                       + N'.' + quotename(sp.name),
             type            = N'security policy',
             dependency_type = N'structural',
             direction       = N'attached',
-            is_schema_bound = CAST(0 AS bit)
-        FROM            parsed                  p
-            INNER JOIN  sys.security_predicates pred
-                ON pred.target_object_id = p.object_id
-            INNER JOIN  sys.security_policies   sp
-                ON sp.object_id = pred.object_id
+            is_schema_bound = cast(0 as bit)
+        from            parsed                  p
+            inner join  sys.security_predicates pred
+                on pred.target_object_id = p.object_id
+            inner join  sys.security_policies   sp
+                on sp.object_id = pred.object_id
     ),
     -- Views and other SQL modules referencing the target table.
-    modules AS
+    modules as
     (
-        SELECT DISTINCT
-            dependency = QUOTENAME(OBJECT_SCHEMA_NAME(d.referencing_id))
-                       + N'.' + QUOTENAME(OBJECT_NAME(d.referencing_id)),
-            type            = CASE o.type
-                                  WHEN N'V' THEN N'view'
-                                  WHEN N'TR' THEN N'trigger'
-                                  WHEN N'TA' THEN N'trigger'
-                                  ELSE N'module'
-                              END,
-            dependency_type = CASE d.is_schema_bound_reference
-                                  WHEN 1 THEN N'structural'
-                                  ELSE N'logical'
-                              END,
+        select distinct
+            dependency = quotename(OBJECT_SCHEMA_NAME(d.referencing_id))
+                       + N'.' + quotename(object_name(d.referencing_id)),
+            type            = case o.type
+                                  when N'V' then N'view'
+                                  when N'TR' then N'trigger'
+                                  when N'TA' then N'trigger'
+                                  else N'module'
+                              end,
+            dependency_type = case d.is_schema_bound_reference
+                                  when 1 then N'structural'
+                                  else N'logical'
+                              end,
             direction       = N'references',
             is_schema_bound = d.is_schema_bound_reference
-        FROM            parsed                           p
-            INNER JOIN  sys.sql_expression_dependencies d
-                ON d.referenced_id = p.object_id
-               AND d.referenced_class = 1
-            INNER JOIN  sys.objects                      o
-                ON o.object_id = d.referencing_id
-        WHERE o.type IN
+        from            parsed                           p
+            inner join  sys.sql_expression_dependencies d
+                on d.referenced_id = p.object_id
+               and d.referenced_class = 1
+            inner join  sys.objects                      o
+                on o.object_id = d.referencing_id
+        where o.type in
               (
                   N'V',   -- SQL view
                   N'P',   -- SQL stored procedure
                   N'FN',  -- SQL scalar function
-                  N'IF',  -- SQL inline table-valued function
+                  N'if',  -- SQL inline table-valued function
                   N'TF',  -- SQL table-valued function
                   N'PC',  -- CLR stored procedure
                   N'FS',  -- CLR scalar function
@@ -241,67 +241,67 @@ RETURN
                   N'TA'   -- CLR DML trigger
               )
           -- Avoid reporting triggers attached to the target twice.
-          AND NOT EXISTS
+          and not exists
               (
-                  SELECT 1
-                  FROM sys.triggers tr
-                  WHERE tr.object_id = d.referencing_id
-                    AND tr.parent_id = p.object_id
+                  select 1
+                  from sys.triggers tr
+                  where tr.object_id = d.referencing_id
+                    and tr.parent_id = p.object_id
               )
     ),
-    all_deps AS
+    all_deps as
     (
-        SELECT dependency, type, dependency_type, direction, is_schema_bound
-        FROM foreign_keys
+        select dependency, type, dependency_type, direction, is_schema_bound
+        from foreign_keys
 
-        UNION ALL
+        union all
 
-        SELECT dependency, type, dependency_type, direction, is_schema_bound
-        FROM defaults
+        select dependency, type, dependency_type, direction, is_schema_bound
+        from defaults
 
-        UNION ALL
+        union all
 
-        SELECT dependency, type, dependency_type, direction, is_schema_bound
-        FROM checks
+        select dependency, type, dependency_type, direction, is_schema_bound
+        from checks
 
-        UNION ALL
+        union all
 
-        SELECT dependency, type, dependency_type, direction, is_schema_bound
-        FROM key_constraints
+        select dependency, type, dependency_type, direction, is_schema_bound
+        from key_constraints
 
-        UNION ALL
+        union all
 
-        SELECT dependency, type, dependency_type, direction, is_schema_bound
-        FROM indexes
+        select dependency, type, dependency_type, direction, is_schema_bound
+        from indexes
 
-        UNION ALL
+        union all
 
-        SELECT dependency, type, dependency_type, direction, is_schema_bound
-        FROM triggers
+        select dependency, type, dependency_type, direction, is_schema_bound
+        from triggers
 
-        UNION ALL
+        union all
 
-        SELECT dependency, type, dependency_type, direction, is_schema_bound
-        FROM security_policies
+        select dependency, type, dependency_type, direction, is_schema_bound
+        from security_policies
 
-        UNION ALL
+        union all
 
-        SELECT dependency, type, dependency_type, direction, is_schema_bound
-        FROM modules
+        select dependency, type, dependency_type, direction, is_schema_bound
+        from modules
     )
-    SELECT
-        dependency      = CAST(dependency AS nvarchar(1000)),
-        type            = CAST(type AS nvarchar(64)),
-        dependency_type = CAST(dependency_type AS nvarchar(10)),
-        direction       = CAST(direction AS nvarchar(16)),
+    select
+        dependency      = cast(dependency as nvarchar(1000)),
+        type            = cast(type as nvarchar(64)),
+        dependency_type = cast(dependency_type as nvarchar(10)),
+        direction       = cast(direction as nvarchar(16)),
         is_schema_bound
-    FROM all_deps
-    WHERE dependency IS NOT NULL
-      AND
+    from all_deps
+    where dependency is not null
+      and
       (
-          @dependency_type IS NULL
-          OR @dependency_type = ''
-          OR dependency_type = @dependency_type
+          @dependency_type is null
+          or @dependency_type = ''
+          or dependency_type = @dependency_type
       )
 );
-GO
+go

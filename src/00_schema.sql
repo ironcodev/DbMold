@@ -1,11 +1,11 @@
-IF NOT EXISTS (SELECT 1 FROM sys.schemas WHERE name = N'$(SchemaName)')
-    EXEC(N'CREATE SCHEMA [$(SchemaName)]');
-GO
-IF '$(SchemaName)' = 'mold' AND NOT EXISTS (SELECT 1 FROM sys.tables WHERE name = 'config' AND schema_id = schema_id('$(SchemaName)'))
-    CREATE TABLE $(SchemaName).config([key] VARCHAR(100) PRIMARY KEY, [value] NVARCHAR(1000));
-GO
+if not exists (select 1 from sys.schemas where name = N'$(SchemaName)')
+    exec(N'create schema [$(SchemaName)]');
+go
+if '$(SchemaName)' = 'mold' and not exists (select 1 from sys.tables where name = 'config' and schema_id = schema_id('$(SchemaName)'))
+    create table $(SchemaName).config([key] varchar(100) PRIMARY KEY, [value] nvarchar(1000));
+go
 
-IF NOT EXISTS (SELECT 1 FROM sys.types WHERE name = 'object_name' AND schema_id = schema_id('$(SchemaName)'))
-    CREATE TYPE $(SchemaName).object_name FROM nvarchar(1035); -- 4 * 258 (return type of QUOTENAME) + 3 (dots)
+if not exists (select 1 from sys.types where name = 'object_name' and schema_id = schema_id('$(SchemaName)'))
+    create type $(SchemaName).object_name from nvarchar(1035); -- 4 * 258 (return type of quotename) + 3 (dots)
 
-GO
+go

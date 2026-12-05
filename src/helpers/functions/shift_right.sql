@@ -12,4 +12,4 @@ begin
 	)
 end
 
-GO
+go

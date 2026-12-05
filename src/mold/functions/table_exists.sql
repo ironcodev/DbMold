@@ -14,48 +14,48 @@
 -- Unqualified names resolve to dbo (via parse_table_name).
 -- Only user tables (type 'U') are recognized.
 -- =============================================
-CREATE OR ALTER FUNCTION $(SchemaName).table_exists
+create or alter function $(SchemaName).table_exists
 (
     @name $(SchemaName).object_name
 )
-RETURNS bit
-AS
-BEGIN
-    IF @name IS NULL OR LTRIM(RTRIM(@name)) = ''
-        RETURN 0;
+returns bit
+as
+begin
+    if @name is null or ltrim(rtrim(@name)) = ''
+        return 0;
 
-    DECLARE @normalized nvarchar(1000) = LTRIM(RTRIM(@name));
+    declare @normalized nvarchar(1000) = ltrim(rtrim(@name));
 
-    -- Temp tables: parse_table_name returns schema = NULL and table = '#...'.
+    -- Temp tables: parse_table_name returns schema = null and table = '#...'.
     -- Resolve them in tempdb explicitly.
-    IF LEFT(@normalized, 1) = N'#'
-    BEGIN
-        RETURN CASE
-            WHEN OBJECT_ID(N'tempdb..' + @normalized, N'U') IS NOT NULL THEN 1
-            ELSE 0
-        END;
-    END
+    if left(@normalized, 1) = N'#'
+    begin
+        return case
+            when object_id(N'tempdb..' + @normalized, N'U') is not null then 1
+            else 0
+        end;
+    end
 
     -- Regular tables.
-    DECLARE @db sysname, @schema sysname, @table sysname;
+    declare @db sysname, @schema sysname, @table sysname;
 
-    SELECT
-        @db     = ISNULL(p.[db], DB_NAME()),
+    select
+        @db     = isnull(p.[db], db_name()),
         @schema = p.[schema],
         @table  = p.[table]
-    FROM $(SchemaName).parse_table_name(@normalized) p;
+    from $(SchemaName).parse_table_name(@normalized) p;
 
-    -- parse_table_name returns schema = NULL only for temp tables
-    -- (handled above). Any other NULL means an invalid input.
-    IF @schema IS NULL OR @table IS NULL
-        RETURN 0;
+    -- parse_table_name returns schema = null only for temp tables
+    -- (handled above). Any other null means an invalid input.
+    if @schema is null or @table is null
+        return 0;
 
-    DECLARE @full_name nvarchar(1000) =
-        QUOTENAME(@db) + N'.' + QUOTENAME(@schema) + N'.' + QUOTENAME(@table);
+    declare @full_name nvarchar(1000) =
+        quotename(@db) + N'.' + quotename(@schema) + N'.' + quotename(@table);
 
-    RETURN CASE
-        WHEN OBJECT_ID(@full_name, N'U') IS NOT NULL THEN 1
-        ELSE 0
-    END;
-END;
-GO
+    return case
+        when object_id(@full_name, N'U') is not null then 1
+        else 0
+    end;
+end;
+go

@@ -10,7 +10,7 @@ Idempotent: re-running the same spec is safe.
 ## Signature
 
 ```sql
-CREATE OR ALTER PROCEDURE create_foreign_key
+create or alter procedure create_foreign_key
     @spec nvarchar(max)
 ```
 
@@ -25,7 +25,7 @@ CREATE OR ALTER PROCEDURE create_foreign_key
 | `status` | `nvarchar(20)`  | `CREATED` · `ALTERED` · `NO CHANGE` · `DRY RUN`   |
 | `detail` | `nvarchar(max)` | Human summary, or the SQL for a dry run.          |
 
-On error, no row is returned; the procedure `THROW`s instead.
+On error, no row is returned; the procedure `throw`s instead.
 
 ---
 
@@ -61,7 +61,7 @@ composite keys, `schema.table(col1,col2)`.
 
 ## Behavior
 
-- **Absent** — adds the FK with one `ALTER TABLE … ADD CONSTRAINT`.
+- **Absent** — adds the FK with one `alter table … ADD constraint`.
 - **Present** — if the rules (and name, when supplied) already match, this is a
   `NO CHANGE`; otherwise the old constraint is dropped and re-created in one
   transaction (`ALTERED`), so a failed re-add rolls back to the original.
@@ -76,7 +76,7 @@ composite keys, `schema.table(col1,col2)`.
 ### Create a foreign key
 
 ```sql
-EXEC m.create_foreign_key @spec = N'{
+exec m.create_foreign_key @spec = N'{
   "child":  "sales.OrderDetails.OrderId",
   "parent": "sales.Orders.Id"
 }';
@@ -85,7 +85,7 @@ EXEC m.create_foreign_key @spec = N'{
 ### Composite key with cascade delete
 
 ```sql
-EXEC m.create_foreign_key @spec = N'{
+exec m.create_foreign_key @spec = N'{
   "name":       "FK_OrderLines_Orders",
   "child":      "sales.OrderLines(OrderId,LineNo)",
   "parent":     "sales.Orders(Id,Version)",
@@ -96,12 +96,12 @@ EXEC m.create_foreign_key @spec = N'{
 ### Dry run
 
 ```sql
-EXEC m.create_foreign_key @spec = N'{
+exec m.create_foreign_key @spec = N'{
   "child":  "sales.OrderDetails.OrderId",
   "parent": "sales.Orders.Id",
   "dryRun": true
 }';
--- status = DRY RUN, detail = the ALTER TABLE statement
+-- status = DRY RUN, detail = the alter table statement
 ```
 
 ---

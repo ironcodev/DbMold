@@ -10,31 +10,31 @@
 --   '((10))'      -> '10'
 --   '(getdate())' -> 'getdate()'
 --   'N''x'''      -> 'N''x'''
---   NULL          -> NULL
+--   null          -> null
 -- =============================================
-CREATE OR ALTER FUNCTION $(SchemaName)._normalize_default
+create or alter function $(SchemaName)._normalize_default
 (
     @value nvarchar(max)
 )
-RETURNS nvarchar(max)
-AS
-BEGIN
-    IF @value IS NULL
-        RETURN NULL;
+returns nvarchar(max)
+as
+begin
+    if @value is null
+        return null;
 
-    DECLARE @v nvarchar(max) = LTRIM(RTRIM(@value));
-    DECLARE @i int = 0;
+    declare @v nvarchar(max) = ltrim(rtrim(@value));
+    declare @i int = 0;
 
     -- Strip wrapping parentheses up to 20 levels deep.
-    WHILE @i < 20
-      AND LEN(@v) >= 2
-      AND LEFT(@v, 1) = N'('
-      AND RIGHT(@v, 1) = N')'
-    BEGIN
-        SET @v = LTRIM(RTRIM(SUBSTRING(@v, 2, LEN(@v) - 2)));
-        SET @i += 1;
-    END
+    while @i < 20
+      and len(@v) >= 2
+      and left(@v, 1) = N'('
+      and right(@v, 1) = N')'
+    begin
+        set @v = ltrim(rtrim(substring(@v, 2, len(@v) - 2)));
+        set @i += 1;
+    end
 
-    RETURN @v;
-END;
-GO
+    return @v;
+end;
+go

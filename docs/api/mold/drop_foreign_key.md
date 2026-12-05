@@ -10,7 +10,7 @@ foreign key is a silent no-op.
 ## Signature
 
 ```sql
-CREATE OR ALTER PROCEDURE drop_foreign_key
+create or alter procedure drop_foreign_key
     @spec nvarchar(max)
 ```
 
@@ -25,7 +25,7 @@ CREATE OR ALTER PROCEDURE drop_foreign_key
 | `status` | `nvarchar(20)`  | `DROPPED` · `NO CHANGE` · `DRY RUN`               |
 | `detail` | `nvarchar(max)` | Human summary, or the SQL for a dry run.          |
 
-On error, no row is returned; the procedure `THROW`s instead.
+On error, no row is returned; the procedure `throw`s instead.
 
 ---
 
@@ -64,7 +64,7 @@ On error, no row is returned; the procedure `THROW`s instead.
   a composite FK by naming one of its columns).
 - `column` accepts `schema.table.column` and `schema.table(col1,col2)`.
 - Uses a transaction; no application lock (SQL Server's `Sch-M` locks serialize
-  the `ALTER TABLE`).
+  the `alter table`).
 
 ---
 
@@ -73,7 +73,7 @@ On error, no row is returned; the procedure `THROW`s instead.
 ### Drop by name
 
 ```sql
-EXEC m.drop_foreign_key @spec = N'{
+exec m.drop_foreign_key @spec = N'{
   "name": "FK_OrderDetails_OrderId"
 }';
 ```
@@ -81,7 +81,7 @@ EXEC m.drop_foreign_key @spec = N'{
 ### Drop every FK touching a column (either side)
 
 ```sql
-EXEC m.drop_foreign_key @spec = N'{
+exec m.drop_foreign_key @spec = N'{
   "column": "sales.Orders.Id"
 }';
 ```
@@ -89,7 +89,7 @@ EXEC m.drop_foreign_key @spec = N'{
 ### Cross-checked drop
 
 ```sql
-EXEC m.drop_foreign_key @spec = N'{
+exec m.drop_foreign_key @spec = N'{
   "name":   "FK_OrderDetails_OrderId",
   "column": "sales.OrderDetails.OrderId"
 }';

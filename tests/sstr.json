@@ -20,11 +20,11 @@
       "skip": true
     },
     "default_exists": {
-      "skip": false
+      "skip": true
     },
     "foreign_key_exists": {
       "logExecution": true,
-      "skip": true
+      "skip": false
     },
     "primary_key_exists": {
       "skip": true

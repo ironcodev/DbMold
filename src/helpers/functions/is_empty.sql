@@ -1,15 +1,15 @@
-CREATE OR ALTER FUNCTION $(SchemaName).is_empty
+create or alter function $(SchemaName).is_empty
 (
     @value nvarchar(max)
 )
-RETURNS bit
-AS
-BEGIN
-    RETURN CASE
-        WHEN @value IS NULL
-          OR DATALENGTH($(SchemaName).trim_whitespace(@value)) = 0
-        THEN 1
-        ELSE 0
-    END;
-END;
-GO
+returns bit
+as
+begin
+    return case
+        when @value is null
+          or datalength($(SchemaName).trim_whitespace(@value)) = 0
+        then 1
+        else 0
+    end;
+end;
+go

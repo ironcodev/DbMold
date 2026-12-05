@@ -13,7 +13,7 @@
 --   pad_left(N'7',   N'0', 3)  -> N'007'
 --   pad_left(N'123', N'0', 3)  -> N'123'
 --   pad_left(N'1',   N'0', 0)  -> N'1'
---   pad_left(NULL,   N'0', 3)  -> NULL
+--   pad_left(null,   N'0', 3)  -> null
 -- =============================================
 create or alter function $(SchemaName).pad_left
 (

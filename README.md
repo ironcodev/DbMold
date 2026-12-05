@@ -133,7 +133,7 @@ painful. To "just add a column", you must:
 `DbMold` collapses all of this into a single call:
 
 ```sql
-EXEC m.create_column N'{
+exec m.create_column N'{
   "table": "sales.Products",
   "name": "DiscountPrice",
   "type": "int",
@@ -312,10 +312,10 @@ The general-purpose non-schema management helpers follow no conventions in their
 | `hex_to_varbinary` | `bit` | converts given `hex` string into byte array |
 | `is_decimal` | `bit` | returns `true` if given argument contains a decimal number, otherwise `false` |
 | `is_zero` | `bit` | returns `true` if given argument contains zero number (either  as integer or decimal), otherwise `false` |
-| `is_empty` | `bit` | returns `true` if given argument if `NULL`, zero-length string or whitespace only string, otherwise `false` |
+| `is_empty` | `bit` | returns `true` if given argument if `null`, zero-length string or whitespace only string, otherwise `false` |
 | `is_integer` | `bit` | returns `true` if given argument contains an `integer` number, otherwise `false` |
-| `is_null_or_empty` | `bit` | returns `true` if given argument if `NULL` or zero-length string, otherwise `false` |
-| `is_null_or_whitespace` | `bit` | returns `true` if given argument if `NULL`, zero-length string or whitespace only string, otherwise `false` (same as `is_empty`) |
+| `is_null_or_empty` | `bit` | returns `true` if given argument if `null` or zero-length string, otherwise `false` |
+| `is_null_or_whitespace` | `bit` | returns `true` if given argument if `null`, zero-length string or whitespace only string, otherwise `false` (same as `is_empty`) |
 | `is_whitespace` | `bit` | returns `true` if given value consists of only whitesapce characters, otherwise `false` |
 | `json_array_equals` | `bit` | returns `true` if the two json array strings are equal, otherwise `false` |
 | `json_object_equals` | `bit` | returns `true` if the two json object strings are equal, otherwise `false` |
@@ -334,7 +334,7 @@ The general-purpose non-schema management helpers follow no conventions in their
 | `trim_left` | `nvarchar(max)` | trimms given characters from the left side of a string|
 | `trim_right` | `nvarchar(max)` | trimms given characters from the right side of a string |
 | `trim_trailing_zeros` | `nvarchar(max)` | trimms traling zeros from the right side of  a string |
-| `trim_whitespace` | `nvarchar(max)` | trims all whitespace characters from both sides of a string (trimms any types of whitespace characters, unicode, non-unicode, compared to SQL Server's own `TRIM` function that only supports non-unicode characters getting trimmed ) |
+| `trim_whitespace` | `nvarchar(max)` | trims all whitespace characters from both sides of a string (trimms any types of whitespace characters, unicode, non-unicode, compared to SQL Server's own `trim` function that only supports non-unicode characters getting trimmed ) |
 | `varbinary_to_base64` | `nvarchar(max)` | converts a byte array (`varbinary`) to base64 string |
 | `varbinary_to_hex` | `nvarchar(max)` | converts a byte array (`varbinary`) to hex string |
 
@@ -370,7 +370,7 @@ sstr run -c sstr.config.m.json
 ### Add/Update a column to a table
 
 ```sql
-EXEC m.create_column N'{
+exec m.create_column N'{
   "table": "sales.Products",
   "name": "DiscountPrice",
   "type": "int?",
@@ -385,7 +385,7 @@ You don't need to specify all props. For instance, there is a `nullable` prop th
 ### Create a table
 
 ```sql
-EXEC m.create_table N'{
+exec m.create_table N'{
   "name": "sales.Docs",
   "columns": [
     { "name": "Id", "type": "int", "identity": { "seed": 1, "increment": 1 } },
@@ -400,7 +400,7 @@ EXEC m.create_table N'{
 ### Create a foreign key
 
 ```sql
-EXEC m.create_foreign_key N'{
+exec m.create_foreign_key N'{
   "child": "sales.OrderDetails.OrderId",
   "parent": "sales.Orders.Id",
   "onDelete": "cascade",
@@ -412,17 +412,17 @@ EXEC m.create_foreign_key N'{
 
 ```sql
 IF m.table_exists('sales.Products') = 1
-    PRINT 'Table exists.';
+    print 'Table exists.';
 
 IF m.column_exists('sales.Products.IsShipped') = 1
-    PRINT 'Column exists.';
+    print 'Column exists.';
 ```
 
 ### Drop
 
 ```sql
-EXEC m.drop_column N'{ "name": "sales.Products.IsShipped" }';
-EXEC m.drop_table '#tmp1';
+exec m.drop_column N'{ "name": "sales.Products.IsShipped" }';
+exec m.drop_table '#tmp1';
 ```
 
 ---

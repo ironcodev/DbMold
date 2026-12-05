@@ -9,25 +9,25 @@
 --   is_whitespace(N'   ')      -> 1
 --   is_whitespace(N'  a  ')    -> 0
 --   is_whitespace(N'')         -> 1
---   is_whitespace(NULL)        -> 0
---   is_whitespace(NCHAR(9))    -> 1
---   is_whitespace(N'a' + NCHAR(10) + N'b') -> 0
+--   is_whitespace(null)        -> 0
+--   is_whitespace(nchar(9))    -> 1
+--   is_whitespace(N'a' + nchar(10) + N'b') -> 0
 -- =============================================
-CREATE OR ALTER FUNCTION $(SchemaName).is_whitespace
+create or alter function $(SchemaName).is_whitespace
 (
     @value nvarchar(max)
 )
-RETURNS bit
-AS
-BEGIN
-    IF @value IS NULL
-        RETURN 0;
+returns bit
+as
+begin
+    if @value is null
+        return 0;
 
-    RETURN CASE
-        WHEN DATALENGTH(
+    return case
+        when datalength(
             $(SchemaName).trim_whitespace(@value)
-        ) = 0 THEN 1
-        ELSE 0
-    END;
-END;
-GO
+        ) = 0 then 1
+        else 0
+    end;
+end;
+go

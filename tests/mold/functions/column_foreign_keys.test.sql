@@ -7,96 +7,96 @@ go
 -- Tests for $(SchemaName).column_foreign_keys
 -- =============================================
 
-CREATE OR ALTER PROCEDURE dbo.column_foreign_keys_setup
-AS
-BEGIN
-    IF OBJECT_ID('dbo.__sstr_cfk_child', 'U') IS NOT NULL
-        DROP TABLE dbo.__sstr_cfk_child;
-    IF OBJECT_ID('dbo.__sstr_cfk_parent', 'U') IS NOT NULL
-        DROP TABLE dbo.__sstr_cfk_parent;
+create or alter procedure dbo.column_foreign_keys_setup
+as
+begin
+    if object_id('dbo.__sstr_cfk_child', 'U') is not null
+        drop table dbo.__sstr_cfk_child;
+    if object_id('dbo.__sstr_cfk_parent', 'U') is not null
+        drop table dbo.__sstr_cfk_parent;
 
-    CREATE TABLE dbo.__sstr_cfk_parent
+    create table dbo.__sstr_cfk_parent
     (
-        Id int NOT NULL IDENTITY(1,1) CONSTRAINT PK_cfk_tbl PRIMARY KEY,
-        Name nvarchar(100) NOT NULL DEFAULT (N'unknown'),
-        Price decimal(18,2) NULL,
-        ComputedCol AS (Price * 2),
-        SparseCol int SPARSE NULL,
-        Code char(4) NOT NULL
+        Id int not null IDENTITY(1,1) constraint PK_cfk_tbl PRIMARY KEY,
+        Name nvarchar(100) not null DEFAULT (N'unknown'),
+        Price decimal(18,2) null,
+        ComputedCol as (Price * 2),
+        SparseCol int SPARSE null,
+        Code char(4) not null
     );
 
     -- composite unique key, so a column can be a non-PK unique column
-    ALTER TABLE dbo.__sstr_cfk_parent
-        ADD CONSTRAINT UQ_cfk_tbl_code UNIQUE (Code);
+    alter table dbo.__sstr_cfk_parent
+        ADD constraint UQ_cfk_tbl_code UNIQUE (Code);
 
     -- child table with two single-column FKs and one composite FK
-    CREATE TABLE dbo.__sstr_cfk_child
+    create table dbo.__sstr_cfk_child
     (
-        ChildId  int NOT NULL CONSTRAINT PK_cfk_child PRIMARY KEY,
-        ParentId int NULL CONSTRAINT FK_cfk_child_tbl_id
-                       FOREIGN KEY REFERENCES dbo.__sstr_cfk_parent(Id) ON DELETE CASCADE,
-        Code     char(4) NULL CONSTRAINT FK_cfk_child_tbl_code
-                       FOREIGN KEY REFERENCES dbo.__sstr_cfk_parent(Code) ON DELETE NO ACTION ON UPDATE SET NULL,
-        Price    decimal(18,2) NULL
+        ChildId  int not null constraint PK_cfk_child PRIMARY KEY,
+        ParentId int null constraint FK_cfk_child_tbl_id
+                       FOREIGN KEY REFERENCES dbo.__sstr_cfk_parent(Id) on delete cascade,
+        Code     char(4) null constraint FK_cfk_child_tbl_code
+                       FOREIGN KEY REFERENCES dbo.__sstr_cfk_parent(Code) on delete NO ACTION on update set null,
+        Price    decimal(18,2) null
     );
 
-    EXEC sp_addextendedproperty
+    exec sp_addextendedproperty
         @name = N'MS_Description',
         @value = N'Identifier of the row',
-        @level0type = N'SCHEMA', @level0name = N'dbo',
-        @level1type = N'TABLE',  @level1name = N'__sstr_cfk_parent',
+        @level0type = N'schema', @level0name = N'dbo',
+        @level1type = N'table',  @level1name = N'__sstr_cfk_parent',
         @level2type = N'COLUMN', @level2name = N'Id';
 
-    IF OBJECT_ID('dbo.__sstr_cfk_multi_fk', 'U') IS NOT NULL
-        DROP TABLE dbo.__sstr_cfk_multi_fk;
-    IF OBJECT_ID('dbo.__sstr_cfk_parent_a', 'U') IS NOT NULL
-        DROP TABLE dbo.__sstr_cfk_parent_a;
-    IF OBJECT_ID('dbo.__sstr_cfk_parent_b', 'U') IS NOT NULL
-        DROP TABLE dbo.__sstr_cfk_parent_b;
+    if object_id('dbo.__sstr_cfk_multi_fk', 'U') is not null
+        drop table dbo.__sstr_cfk_multi_fk;
+    if object_id('dbo.__sstr_cfk_parent_a', 'U') is not null
+        drop table dbo.__sstr_cfk_parent_a;
+    if object_id('dbo.__sstr_cfk_parent_b', 'U') is not null
+        drop table dbo.__sstr_cfk_parent_b;
 
-    CREATE TABLE dbo.__sstr_cfk_parent_a
+    create table dbo.__sstr_cfk_parent_a
     (
-        Id int NOT NULL CONSTRAINT PK_cfk_parent_a PRIMARY KEY
+        Id int not null constraint PK_cfk_parent_a PRIMARY KEY
     );
 
-    CREATE TABLE dbo.__sstr_cfk_parent_b
+    create table dbo.__sstr_cfk_parent_b
     (
-        Id int NOT NULL CONSTRAINT PK_cfk_parent_b PRIMARY KEY
+        Id int not null constraint PK_cfk_parent_b PRIMARY KEY
     );
 
-    CREATE TABLE dbo.__sstr_cfk_multi_fk
+    create table dbo.__sstr_cfk_multi_fk
     (
-        RefId int NULL
-            CONSTRAINT FK_cfk_multi_fk_a FOREIGN KEY REFERENCES dbo.__sstr_cfk_parent_a(Id) ON DELETE CASCADE ON UPDATE CASCADE,
-            CONSTRAINT FK_cfk_multi_fk_b FOREIGN KEY (RefId) REFERENCES dbo.__sstr_cfk_parent_b(Id)  ON DELETE NO ACTION ON UPDATE SET NULL
+        RefId int null
+            constraint FK_cfk_multi_fk_a FOREIGN KEY REFERENCES dbo.__sstr_cfk_parent_a(Id) on delete cascade on update cascade,
+            constraint FK_cfk_multi_fk_b FOREIGN KEY (RefId) REFERENCES dbo.__sstr_cfk_parent_b(Id)  on delete NO ACTION on update set null
     );
-END
-GO
+end
+go
 
-CREATE OR ALTER PROCEDURE dbo.column_foreign_keys_teardown
-AS
-BEGIN
-    IF OBJECT_ID('dbo.__sstr_cfk_child', 'U') IS NOT NULL
-        DROP TABLE dbo.__sstr_cfk_child;
-    IF OBJECT_ID('dbo.__sstr_cfk_parent', 'U') IS NOT NULL
-        DROP TABLE dbo.__sstr_cfk_parent;
+create or alter procedure dbo.column_foreign_keys_teardown
+as
+begin
+    if object_id('dbo.__sstr_cfk_child', 'U') is not null
+        drop table dbo.__sstr_cfk_child;
+    if object_id('dbo.__sstr_cfk_parent', 'U') is not null
+        drop table dbo.__sstr_cfk_parent;
     
-    IF OBJECT_ID('dbo.__sstr_cfk_multi_fk', 'U') IS NOT NULL
-        DROP TABLE dbo.__sstr_cfk_multi_fk;
-    IF OBJECT_ID('dbo.__sstr_cfk_parent_a', 'U') IS NOT NULL
-        DROP TABLE dbo.__sstr_cfk_parent_a;
-    IF OBJECT_ID('dbo.__sstr_cfk_parent_b', 'U') IS NOT NULL
-        DROP TABLE dbo.__sstr_cfk_parent_b;
-END
-GO
+    if object_id('dbo.__sstr_cfk_multi_fk', 'U') is not null
+        drop table dbo.__sstr_cfk_multi_fk;
+    if object_id('dbo.__sstr_cfk_parent_a', 'U') is not null
+        drop table dbo.__sstr_cfk_parent_a;
+    if object_id('dbo.__sstr_cfk_parent_b', 'U') is not null
+        drop table dbo.__sstr_cfk_parent_b;
+end
+go
 
 -- 19. FK column reports the FK constraint name.
-CREATE OR ALTER PROCEDURE sstr.column_foreign_keys_fk_column_reports_constraint
-AS
-BEGIN
-    EXEC dbo.column_foreign_keys_setup;
+create or alter procedure sstr.column_foreign_keys_fk_column_reports_constraint
+as
+begin
+    exec dbo.column_foreign_keys_setup;
 
-    DECLARE @info table
+    declare @info table
     (
         direction varchar(8),
         constraint_name nvarchar(500),
@@ -113,8 +113,8 @@ BEGIN
         update_rule nvarchar(60)
     )
     
-    INSERT INTO @info
-    SELECT
+    insert into @info
+    select
         direction,
         constraint_name,
         child_schema,
@@ -128,10 +128,10 @@ BEGIN
         is_not_trusted,
         delete_rule,
         update_rule
-    FROM $(SchemaName).column_foreign_keys(N'dbo.__sstr_cfk_child.ParentId', 'out');
+    from $(SchemaName).column_foreign_keys(N'dbo.__sstr_cfk_child.ParentId', 'out');
 
-    DECLARE
-        @count                  INT,
+    declare
+        @count                  int,
         @direction              varchar(8),
         @constraint_name        nvarchar(500),
         @child_schema           sysname,
@@ -146,10 +146,10 @@ BEGIN
         @delete_rule            nvarchar(60),
         @update_rule            nvarchar(60)
 
-    SELECT @count = count(*) FROM @info
+    select @count = count(*) from @info
 
-    EXEC Assert.Equals @count, 1;
-    SELECT
+    exec Assert.Equals @count, 1;
+    select
         @direction              = [direction],
         @constraint_name        = [constraint_name],
         @child_schema           = [child_schema],
@@ -163,31 +163,31 @@ BEGIN
         @is_not_trusted         = [is_not_trusted],
         @delete_rule            = [delete_rule],
         @update_rule            = [update_rule]
-    FROM @info
+    from @info
 
-    EXEC Assert.Equals @direction       , 'outgoing'            , 'direction';
-    EXEC Assert.Equals @constraint_name , 'FK_cfk_child_tbl_id' , 'constraint_name';
-    EXEC Assert.Equals @child_schema    , 'dbo'                 , 'child_schema';
-    EXEC Assert.Equals @child_table     , '__sstr_cfk_child'    , 'child_table';
-    EXEC Assert.Equals @child_column    , 'ParentId'            , 'child_column';
-    EXEC Assert.Equals @parent_schema   , 'dbo'                 , 'parent_schema';
-    EXEC Assert.Equals @parent_table    , '__sstr_cfk_parent'   , 'parent_table';
-    EXEC Assert.Equals @parent_column   , 'Id'                  , 'parent_column';
-    EXEC Assert.Equals @is_disabled     , 0                     , 'is_disabled';
-    EXEC Assert.Equals @is_not_trusted  , 0                     , 'is_not_trusted';
-    EXEC Assert.Equals @delete_rule     , 'CASCADE'             , 'delete_rule';
-    EXEC Assert.Equals @update_rule     , 'NO_ACTION'           , 'update_rule';
+    exec Assert.Equals @direction       , 'outgoing'            , 'direction';
+    exec Assert.Equals @constraint_name , 'FK_cfk_child_tbl_id' , 'constraint_name';
+    exec Assert.Equals @child_schema    , 'dbo'                 , 'child_schema';
+    exec Assert.Equals @child_table     , '__sstr_cfk_child'    , 'child_table';
+    exec Assert.Equals @child_column    , 'ParentId'            , 'child_column';
+    exec Assert.Equals @parent_schema   , 'dbo'                 , 'parent_schema';
+    exec Assert.Equals @parent_table    , '__sstr_cfk_parent'   , 'parent_table';
+    exec Assert.Equals @parent_column   , 'Id'                  , 'parent_column';
+    exec Assert.Equals @is_disabled     , 0                     , 'is_disabled';
+    exec Assert.Equals @is_not_trusted  , 0                     , 'is_not_trusted';
+    exec Assert.Equals @delete_rule     , 'CASCADE'             , 'delete_rule';
+    exec Assert.Equals @update_rule     , 'NO_ACTION'           , 'update_rule';
 
-    EXEC dbo.column_foreign_keys_teardown;
-END
-GO
+    exec dbo.column_foreign_keys_teardown;
+end
+go
 
-CREATE OR ALTER PROCEDURE sstr.column_foreign_keys_multi_fk_column_reports_constraint
-AS
-BEGIN
-    EXEC dbo.column_foreign_keys_setup;
+create or alter procedure sstr.column_foreign_keys_multi_fk_column_reports_constraint
+as
+begin
+    exec dbo.column_foreign_keys_setup;
 
-    DECLARE @info table
+    declare @info table
     (
         direction varchar(8),
         constraint_name nvarchar(500),
@@ -204,8 +204,8 @@ BEGIN
         update_rule nvarchar(60)
     )
     
-    INSERT INTO @info
-    SELECT
+    insert into @info
+    select
         direction,
         constraint_name,
         child_schema,
@@ -219,10 +219,10 @@ BEGIN
         is_not_trusted,
         delete_rule,
         update_rule
-    FROM $(SchemaName).column_foreign_keys(N'dbo.__sstr_cfk_multi_fk.RefId', 'out');
+    from $(SchemaName).column_foreign_keys(N'dbo.__sstr_cfk_multi_fk.RefId', 'out');
 
-    DECLARE
-        @count                  INT,
+    declare
+        @count                  int,
         @direction              varchar(8),
         @constraint_name        nvarchar(500),
         @child_schema           sysname,
@@ -237,11 +237,11 @@ BEGIN
         @delete_rule            nvarchar(60),
         @update_rule            nvarchar(60)
 
-    SELECT @count = count(*) FROM @info
+    select @count = count(*) from @info
 
-    EXEC Assert.Equals @count, 2;
+    exec Assert.Equals @count, 2;
 
-    SELECT
+    select
         @direction              = [direction],
         @constraint_name        = [constraint_name],
         @child_schema           = [child_schema],
@@ -255,22 +255,22 @@ BEGIN
         @is_not_trusted         = [is_not_trusted],
         @delete_rule            = [delete_rule],
         @update_rule            = [update_rule]
-    FROM @info
-    WHERE [parent_table] = '__sstr_cfk_parent_a'
+    from @info
+    where [parent_table] = '__sstr_cfk_parent_a'
 
-    EXEC Assert.Equals @direction       , 'outgoing'            , 'a: direction';
-    EXEC Assert.Equals @constraint_name , 'FK_cfk_multi_fk_a'   , 'a: constraint_name';
-    EXEC Assert.Equals @child_schema    , 'dbo'                 , 'a: child_schema';
-    EXEC Assert.Equals @child_table     , '__sstr_cfk_multi_fk' , 'a: child_table';
-    EXEC Assert.Equals @child_column    , 'RefId'               , 'a: child_column';
-    EXEC Assert.Equals @parent_schema   , 'dbo'                 , 'a: parent_schema';
-    EXEC Assert.Equals @parent_column   , 'Id'                  , 'a: parent_column';
-    EXEC Assert.Equals @is_disabled     , 0                     , 'a: is_disabled';
-    EXEC Assert.Equals @is_not_trusted  , 0                     , 'a: is_not_trusted';
-    EXEC Assert.Equals @delete_rule     , 'CASCADE'             , 'a: delete_rule';
-    EXEC Assert.Equals @update_rule     , 'CASCADE'             , 'a: update_rule';
+    exec Assert.Equals @direction       , 'outgoing'            , 'a: direction';
+    exec Assert.Equals @constraint_name , 'FK_cfk_multi_fk_a'   , 'a: constraint_name';
+    exec Assert.Equals @child_schema    , 'dbo'                 , 'a: child_schema';
+    exec Assert.Equals @child_table     , '__sstr_cfk_multi_fk' , 'a: child_table';
+    exec Assert.Equals @child_column    , 'RefId'               , 'a: child_column';
+    exec Assert.Equals @parent_schema   , 'dbo'                 , 'a: parent_schema';
+    exec Assert.Equals @parent_column   , 'Id'                  , 'a: parent_column';
+    exec Assert.Equals @is_disabled     , 0                     , 'a: is_disabled';
+    exec Assert.Equals @is_not_trusted  , 0                     , 'a: is_not_trusted';
+    exec Assert.Equals @delete_rule     , 'CASCADE'             , 'a: delete_rule';
+    exec Assert.Equals @update_rule     , 'CASCADE'             , 'a: update_rule';
 
-    SELECT
+    select
         @direction              = [direction],
         @constraint_name        = [constraint_name],
         @child_schema           = [child_schema],
@@ -284,21 +284,21 @@ BEGIN
         @is_not_trusted         = [is_not_trusted],
         @delete_rule            = [delete_rule],
         @update_rule            = [update_rule]
-    FROM @info
-    WHERE [parent_table] = '__sstr_cfk_parent_b'
+    from @info
+    where [parent_table] = '__sstr_cfk_parent_b'
 
-    EXEC Assert.Equals @direction       , 'outgoing'            , 'b: direction';
-    EXEC Assert.Equals @constraint_name , 'FK_cfk_multi_fk_b'   , 'b: constraint_name';
-    EXEC Assert.Equals @child_schema    , 'dbo'                 , 'b: child_schema';
-    EXEC Assert.Equals @child_table     , '__sstr_cfk_multi_fk' , 'b: child_table';
-    EXEC Assert.Equals @child_column    , 'RefId'               , 'b: child_column';
-    EXEC Assert.Equals @parent_schema   , 'dbo'                 , 'b: parent_schema';
-    EXEC Assert.Equals @parent_column   , 'Id'                  , 'b: parent_column';
-    EXEC Assert.Equals @is_disabled     , 0                     , 'b: is_disabled';
-    EXEC Assert.Equals @is_not_trusted  , 0                     , 'b: is_not_trusted';
-    EXEC Assert.Equals @delete_rule     , 'NO_ACTION'           , 'b: delete_rule';
-    EXEC Assert.Equals @update_rule     , 'SET_NULL'            , 'b: update_rule';
+    exec Assert.Equals @direction       , 'outgoing'            , 'b: direction';
+    exec Assert.Equals @constraint_name , 'FK_cfk_multi_fk_b'   , 'b: constraint_name';
+    exec Assert.Equals @child_schema    , 'dbo'                 , 'b: child_schema';
+    exec Assert.Equals @child_table     , '__sstr_cfk_multi_fk' , 'b: child_table';
+    exec Assert.Equals @child_column    , 'RefId'               , 'b: child_column';
+    exec Assert.Equals @parent_schema   , 'dbo'                 , 'b: parent_schema';
+    exec Assert.Equals @parent_column   , 'Id'                  , 'b: parent_column';
+    exec Assert.Equals @is_disabled     , 0                     , 'b: is_disabled';
+    exec Assert.Equals @is_not_trusted  , 0                     , 'b: is_not_trusted';
+    exec Assert.Equals @delete_rule     , 'NO_ACTION'           , 'b: delete_rule';
+    exec Assert.Equals @update_rule     , 'SET_NULL'            , 'b: update_rule';
 
-    EXEC dbo.column_foreign_keys_teardown;
-END
-GO
+    exec dbo.column_foreign_keys_teardown;
+end
+go

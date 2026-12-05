@@ -10,7 +10,7 @@ match) is a silent no-op.
 ## Signature
 
 ```sql
-CREATE OR ALTER PROCEDURE drop_index
+create or alter procedure drop_index
     @spec nvarchar(max)
 ```
 
@@ -25,7 +25,7 @@ CREATE OR ALTER PROCEDURE drop_index
 | `status` | `nvarchar(20)`  | `DROPPED` · `NO CHANGE` · `DRY RUN`               |
 | `detail` | `nvarchar(max)` | Human summary, or the SQL for a dry run.          |
 
-On error, no row is returned; the procedure `THROW`s instead.
+On error, no row is returned; the procedure `throw`s instead.
 
 ---
 
@@ -48,7 +48,7 @@ On error, no row is returned; the procedure `THROW`s instead.
 | `columns` | array  | yes\*    | —       | Key columns; each is `"name"` or `{"name":"…","sort":"asc"/"desc"}`. |
 | `table`   | string    | no\*\*   | —       | Table: `Tbl`, `Schema.Tbl`, or `Db.Schema.Tbl`. |
 | `dryRun`  | boolean   | no       | `false` | Generate SQL without executing it.           |
-| `forceDrop` | boolean | no       | `false` | Drop a PK/unique constraint via `DROP CONSTRAINT`. |
+| `forceDrop` | boolean | no       | `false` | Drop a PK/unique constraint via `drop constraint`. |
 | `timeout` | integer   | no       | `10000` | Accepted for consistency (no app-lock is taken). |
 
 \* Exactly one of `name` / `columns` is required; they are mutually exclusive.
@@ -68,7 +68,7 @@ On error, no row is returned; the procedure `THROW`s instead.
   table and columns.
 - A primary-key or unique-constraint backing index is **refused** unless
   `forceDrop` is `true`, in which case it is dropped with
-  `ALTER TABLE ... DROP CONSTRAINT`. This applies to both `name` and `columns`
+  `alter table ... drop constraint`. This applies to both `name` and `columns`
   matching.
 
 ---
@@ -76,12 +76,12 @@ On error, no row is returned; the procedure `THROW`s instead.
 ## Behavior
 
 - A missing table, missing index, or no match is a silent `NO CHANGE`.
-- The drop is `DROP INDEX IF EXISTS ... ON ...`, so re-running is safe even
+- The drop is `drop index if exists ... on ...`, so re-running is safe even
   under concurrent drops.
 - With `forceDrop: true`, a PK/unique constraint is dropped via
-  `ALTER TABLE ... DROP CONSTRAINT`. Note the engine still refuses to drop a
+  `alter table ... drop constraint`. Note the engine still refuses to drop a
   primary key that foreign keys reference.
-- Uses a transaction; no application lock (`DROP INDEX` takes a Sch-M lock).
+- Uses a transaction; no application lock (`drop index` takes a Sch-M lock).
 
 ---
 
@@ -90,7 +90,7 @@ On error, no row is returned; the procedure `THROW`s instead.
 ### Drop by name and table
 
 ```sql
-EXEC m.drop_index @spec = N'{
+exec m.drop_index @spec = N'{
   "name": "IX_Products_Code",
   "table": "sales.Products"
 }';
@@ -99,13 +99,13 @@ EXEC m.drop_index @spec = N'{
 ### Drop by name only (unique name)
 
 ```sql
-EXEC m.drop_index @spec = N'{ "name": "IX_Products_Code_Unique" }';
+exec m.drop_index @spec = N'{ "name": "IX_Products_Code_Unique" }';
 ```
 
 ### Drop by columns (no need to know the index name)
 
 ```sql
-EXEC m.drop_index @spec = N'{
+exec m.drop_index @spec = N'{
   "table": "sales.Products",
   "columns": [ "Code" ]
 }';
@@ -114,7 +114,7 @@ EXEC m.drop_index @spec = N'{
 ### Preview without dropping
 
 ```sql
-EXEC m.drop_index @spec = N'{
+exec m.drop_index @spec = N'{
   "name": "IX_Products_Code",
   "table": "sales.Products",
   "dryRun": true

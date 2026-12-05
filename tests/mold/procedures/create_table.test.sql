@@ -1,6 +1,6 @@
-SET ANSI_NULLS ON;
-SET QUOTED_IDENTIFIER ON;
-GO
+set ansi_nulls on;
+set quoted_identifier on;
+go
 
 create or alter proc sstr.create_table_creates_new_table
 as
@@ -37,7 +37,7 @@ begin
 
     drop table $(SchemaName).create_table_new_test;
 end
-GO
+go
 
 create or alter proc sstr.create_table_dry_run
 as
@@ -60,7 +60,7 @@ begin
 
     exec Assert.Equals @table_exists, 0, 'table not created in dry run';
 end
-GO
+go
 
 create or alter proc sstr.create_table_converges_existing
 as
@@ -91,7 +91,7 @@ begin
 
     drop table $(SchemaName).create_table_existing_test;
 end
-GO
+go
 
 create or alter proc sstr.create_table_invalid_spec
 as
@@ -109,7 +109,7 @@ begin
 
     exec Assert.Equals @error, 50000;
 end
-GO
+go
 
 create or alter proc sstr.create_table_pk_mismatch
 as
@@ -146,7 +146,7 @@ begin
 
     drop table $(SchemaName).create_table_pk_mismatch_test;
 end
-GO
+go
 
 create or alter proc sstr.create_table_primary_key_array
 as
@@ -173,7 +173,7 @@ begin
 
     drop table $(SchemaName).create_table_pk_array_test;
 end
-GO
+go
 
 create or alter proc sstr.create_table_primary_key_object
 as
@@ -219,7 +219,7 @@ begin
 
     drop table $(SchemaName).create_table_pk_object_test;
 end
-GO
+go
 
 create or alter proc sstr.create_table_no_primary_key
 as
@@ -251,7 +251,7 @@ begin
 
     drop table $(SchemaName).create_table_no_pk_test;
 end
-GO
+go
 
 create or alter proc sstr.create_table_identity_default_computed
 as
@@ -288,7 +288,7 @@ begin
 
     drop table $(SchemaName).create_table_attrs_test;
 end
-GO
+go
 
 create or alter proc sstr.create_table_dry_run_existing
 as
@@ -320,7 +320,7 @@ begin
 
     drop table $(SchemaName).create_table_dry_existing_test;
 end
-GO
+go
 
 create or alter proc sstr.create_table_duplicate_columns
 as
@@ -344,7 +344,7 @@ begin
 
     exec Assert.Equals @error, 50000;
 end
-GO
+go
 
 create or alter proc sstr.create_table_unknown_property
 as
@@ -366,7 +366,7 @@ begin
 
     exec Assert.Equals @error, 50000;
 end
-GO
+go
 
 create or alter proc sstr.create_table_nonexistent_schema
 as
@@ -387,7 +387,7 @@ begin
 
     exec Assert.Equals @error, 50000;
 end
-GO
+go
 
 create or alter proc sstr.create_table_primary_key_clustered_mismatch
 as
@@ -423,4 +423,4 @@ begin
 
     drop table $(SchemaName).create_table_pk_cluster_mismatch_test;
 end
-GO
+go

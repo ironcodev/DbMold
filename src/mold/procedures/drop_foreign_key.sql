@@ -27,7 +27,7 @@
 --   - "name" + "column": cross-checks that the FKs named "name" are exactly the
 --     FKs on "column"; a mismatch raises. A missing column is a silent no-op.
 --   - A missing FK (or missing column/table) is a silent 'NO CHANGE'.
---   - Uses a transaction (no app-lock; ALTER TABLE takes Sch-M locks).
+--   - Uses a transaction (no app-lock; alter table takes Sch-M locks).
 -- =============================================
 create or alter procedure $(SchemaName).drop_foreign_key
     @spec nvarchar(max)
@@ -297,8 +297,8 @@ begin
     -- -------------------------------------------------------------
     declare @sql nvarchar(max) = N'';
 
-    select @sql += N'ALTER TABLE ' + quotename([child_schema]) + N'.' + quotename([child_table])
-                 + N' DROP CONSTRAINT ' + quotename([fk_name]) + N';' + char(13) + char(10)
+    select @sql += N'alter table ' + quotename([child_schema]) + N'.' + quotename([child_table])
+                 + N' drop constraint ' + quotename([fk_name]) + N';' + char(13) + char(10)
     from @drop_fks;
 
     declare @started_transaction bit = 0;

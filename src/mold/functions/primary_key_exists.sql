@@ -27,24 +27,24 @@
         - A partial or superset column list is not considered a match.
 */
 
-CREATE OR ALTER FUNCTION $(SchemaName).primary_key_exists
+create or alter function $(SchemaName).primary_key_exists
 (
     @name nvarchar(1000)
 )
-RETURNS bit
-AS
-BEGIN
-    IF $(SchemaName).is_empty(@name) = 1
-        RETURN 0;
+returns bit
+as
+begin
+    if $(SchemaName).is_empty(@name) = 1
+        return 0;
 
-    DECLARE
+    declare
         @db             sysname,
         @schema         sysname,
         @table          sysname,
         @object_id      int,
         @column_count   int;
 
-    DECLARE @columns TABLE
+    declare @columns table
     (
         [object_id] int,
         [db]        sysname,
@@ -54,7 +54,7 @@ BEGIN
         [ord]       int
     );
 
-    INSERT INTO @columns
+    insert into @columns
     (
         [object_id],
         [db],
@@ -63,35 +63,35 @@ BEGIN
         [column],
         [ord]
     )
-    SELECT
+    select
         [object_id],
         [db],
         [schema],
         [table],
         [column],
         [ord]
-    FROM $(SchemaName).parse_column_list(@name);
+    from $(SchemaName).parse_column_list(@name);
 
-    SELECT TOP (1)
+    select top (1)
         @object_id  = [object_id],
         @db         = [db],
         @schema     = [schema],
         @table      = [table]
-    FROM @columns;
+    from @columns;
 
-    SELECT @column_count = COUNT(*) FROM @columns;
+    select @column_count = count(*) from @columns;
 
     -- A valid specification must identify a database, schema, table,
     -- and at least one column.
-    IF @column_count = 0 OR @db IS NULL OR @schema IS NULL OR @table IS NULL
-        RETURN 0;
+    if @column_count = 0 or @db is null or @schema is null or @table is null
+        return 0;
 
     -- Scalar UDFs cannot use dynamic SQL to inspect another database.
-    IF @db <> DB_NAME()
-        RETURN 0;
+    if @db <> db_name()
+        return 0;
 
-    IF @object_id IS NULL
-        RETURN 0;
+    if @object_id is null
+        return 0;
 
     /*
         Match a primary-key constraint only when:
@@ -99,43 +99,43 @@ BEGIN
           2. Every requested column matches the key column at the same
              ordinal position.
 
-        The second condition uses a double NOT EXISTS so that every
+        The second condition uses a double not exists so that every
         requested column must have a corresponding key column.
     */
-    IF EXISTS
+    if exists
     (
-        SELECT 1
-        FROM sys.key_constraints kc
-        WHERE kc.parent_object_id = @object_id
-          AND kc.type = N'PK'
-          AND
+        select 1
+        from sys.key_constraints kc
+        where kc.parent_object_id = @object_id
+          and kc.type = N'PK'
+          and
           (
-              SELECT COUNT(*)
-              FROM sys.index_columns ic
-              WHERE ic.object_id = kc.parent_object_id
-                AND ic.index_id = kc.unique_index_id
-                AND ic.key_ordinal > 0
+              select count(*)
+              from sys.index_columns ic
+              where ic.object_id = kc.parent_object_id
+                and ic.index_id = kc.unique_index_id
+                and ic.key_ordinal > 0
           ) = @column_count
-          AND NOT EXISTS
+          and not exists
           (
-              SELECT 1
-              FROM @columns requested
-              WHERE NOT EXISTS
+              select 1
+              from @columns requested
+              where not exists
               (
-                  SELECT 1
-                  FROM sys.index_columns ic
-                  INNER JOIN sys.columns c
-                      ON c.object_id = ic.object_id
-                     AND c.column_id = ic.column_id
-                  WHERE ic.object_id = kc.parent_object_id
-                    AND ic.index_id = kc.unique_index_id
-                    AND ic.key_ordinal = requested.[ord]
-                    AND c.name = requested.[column]
+                  select 1
+                  from sys.index_columns ic
+                  inner join sys.columns c
+                      on c.object_id = ic.object_id
+                     and c.column_id = ic.column_id
+                  where ic.object_id = kc.parent_object_id
+                    and ic.index_id = kc.unique_index_id
+                    and ic.key_ordinal = requested.[ord]
+                    and c.name = requested.[column]
               )
           )
     )
-        RETURN 1;
+        return 1;
 
-    RETURN 0;
-END
-GO
+    return 0;
+end
+go

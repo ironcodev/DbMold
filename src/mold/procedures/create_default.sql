@@ -16,129 +16,129 @@
 --            'Db.Schema.Table.Column', '[sales].[My.Table].[Col]', etc.
 --   @value   SQL expression for the default (e.g. '0', N''hello'',
 --            'getdate()', '' for empty string). It is inserted verbatim
---            into the ALTER statement; the caller is responsible for
+--            into the alter statement; the caller is responsible for
 --            quoting strings.
---   @name    Optional constraint name. If NULL, the default name is
+--   @name    Optional constraint name. If null, the default name is
 --            DF_<table>_<column>.
 -- =============================================
-CREATE OR ALTER PROCEDURE $(SchemaName).create_default
+create or alter procedure $(SchemaName).create_default
 (
     @column $(SchemaName).object_name,
     @value  nvarchar(max),
-    @name   sysname = NULL
+    @name   sysname = null
 )
-AS
-BEGIN
-    SET NOCOUNT ON;
+as
+begin
+    set nocount on;
 
     -- ---------------------------------------------------------
     -- 1. Validate inputs.
     -- ---------------------------------------------------------
-    IF @column IS NULL OR LTRIM(RTRIM(@column)) = N''
-    BEGIN
-        RAISERROR('create_default: @column is required.', 16, 1);
-        RETURN;
-    END
+    if @column is null or ltrim(rtrim(@column)) = N''
+    begin
+        raiserror('create_default: @column is required.', 16, 1);
+        return;
+    end
 
-    IF @value IS NULL
-    BEGIN
-        RAISERROR('create_default: @value is required.', 16, 1);
-        RETURN;
-    END
+    if @value is null
+    begin
+        raiserror('create_default: @value is required.', 16, 1);
+        return;
+    end
 
     -- ---------------------------------------------------------
     -- 2. Parse the column reference.
     -- ---------------------------------------------------------
-    DECLARE @db sysname, @schema sysname, @table sysname, @col sysname;
+    declare @db sysname, @schema sysname, @table sysname, @col sysname;
 
-    SELECT
-        @db     = ISNULL(p.[db], DB_NAME()),
+    select
+        @db     = isnull(p.[db], db_name()),
         @schema = p.[schema],
         @table  = p.[table],
         @col    = p.[column]
-    FROM $(SchemaName).parse_column_name(@column) p;
+    from $(SchemaName).parse_column_name(@column) p;
 
-    IF @db IS NULL OR @schema IS NULL OR @table IS NULL OR @col IS NULL
-    BEGIN
-        RAISERROR('create_default: invalid column reference "%s".', 16, 1, @column);
-        RETURN;
-    END
+    if @db is null or @schema is null or @table is null or @col is null
+    begin
+        raiserror('create_default: invalid column reference "%s".', 16, 1, @column);
+        return;
+    end
 
     -- ---------------------------------------------------------
     -- 3. Verify the table and column exist.
     -- ---------------------------------------------------------
-    DECLARE @full_name nvarchar(1000) =
-        QUOTENAME(@db) + N'.' + QUOTENAME(@schema) + N'.' + QUOTENAME(@table);
+    declare @full_name nvarchar(1000) =
+        quotename(@db) + N'.' + quotename(@schema) + N'.' + quotename(@table);
 
-    DECLARE @table_id int = OBJECT_ID(@full_name, N'U');
-    IF @table_id IS NULL
-    BEGIN
-        RAISERROR('create_default: table "%s" does not exist.', 16, 1, @full_name);
-        RETURN;
-    END
+    declare @table_id int = object_id(@full_name, N'U');
+    if @table_id is null
+    begin
+        raiserror('create_default: table "%s" does not exist.', 16, 1, @full_name);
+        return;
+    end
 
-    IF NOT EXISTS (
-        SELECT 1 FROM sys.columns
-        WHERE object_id = @table_id AND name = @col
+    if not exists (
+        select 1 from sys.columns
+        where object_id = @table_id and name = @col
     )
-    BEGIN
-        RAISERROR('create_default: column "%s" does not exist on "%s".', 16, 1, @col, @full_name);
-        RETURN;
-    END
+    begin
+        raiserror('create_default: column "%s" does not exist on "%s".', 16, 1, @col, @full_name);
+        return;
+    end
 
     -- ---------------------------------------------------------
     -- 4. Look up the existing default (name + definition) in one go.
     -- ---------------------------------------------------------
-    DECLARE @existing_constraint sysname;
-    DECLARE @existing_definition nvarchar(max);
+    declare @existing_constraint sysname;
+    declare @existing_definition nvarchar(max);
 
-    SELECT
+    select
         @existing_constraint = dc.name,
         @existing_definition = dc.definition
-    FROM sys.default_constraints dc
-    JOIN sys.columns c
-      ON c.object_id = dc.parent_object_id
-     AND c.column_id = dc.parent_column_id
-    WHERE dc.parent_object_id = @table_id
-      AND c.name = @col;
+    from sys.default_constraints dc
+    join sys.columns c
+      on c.object_id = dc.parent_object_id
+     and c.column_id = dc.parent_column_id
+    where dc.parent_object_id = @table_id
+      and c.name = @col;
 
-    IF @existing_constraint IS NOT NULL
-    BEGIN
-        DECLARE @actual_norm   nvarchar(max) = $(SchemaName)._normalize_default(@existing_definition);
-        DECLARE @expected_norm nvarchar(max) = $(SchemaName)._normalize_default(@value);
+    if @existing_constraint is not null
+    begin
+        declare @actual_norm   nvarchar(max) = $(SchemaName)._normalize_default(@existing_definition);
+        declare @expected_norm nvarchar(max) = $(SchemaName)._normalize_default(@value);
 
         -- 4a. Same value: no-op.
-        IF @actual_norm = @expected_norm
-        BEGIN
-            PRINT 'create_default: default already exists; nothing to do.';
-            RETURN;
-        END
+        if @actual_norm = @expected_norm
+        begin
+            print 'create_default: default already exists; nothing to do.';
+            return;
+        end
 
         -- 4b. Different value: drop the old constraint.
-        DECLARE @drop_sql nvarchar(max) =
-            N'ALTER TABLE ' + @full_name
-          + N' DROP CONSTRAINT ' + QUOTENAME(@existing_constraint) + N';';
-        EXEC sp_executesql @drop_sql;
-        PRINT 'create_default: dropped existing constraint "' + @existing_constraint + '".';
-    END
+        declare @drop_sql nvarchar(max) =
+            N'alter table ' + @full_name
+          + N' drop constraint ' + quotename(@existing_constraint) + N';';
+        exec sp_executesql @drop_sql;
+        print 'create_default: dropped existing constraint "' + @existing_constraint + '".';
+    end
 
     -- ---------------------------------------------------------
     -- 5. Determine the constraint name.
     -- ---------------------------------------------------------
-    DECLARE @constraint_name sysname =
-        ISNULL(@name, N'DF_' + @table + N'_' + @col);
+    declare @constraint_name sysname =
+        isnull(@name, N'DF_' + @table + N'_' + @col);
 
     -- ---------------------------------------------------------
     -- 6. Create the new default constraint.
     -- ---------------------------------------------------------
-    DECLARE @add_sql nvarchar(max) =
-        N'ALTER TABLE ' + @full_name
-      + N' ADD CONSTRAINT ' + QUOTENAME(@constraint_name)
+    declare @add_sql nvarchar(max) =
+        N'alter table ' + @full_name
+      + N' ADD constraint ' + quotename(@constraint_name)
       + N' DEFAULT ' + @value
-      + N' FOR ' + QUOTENAME(@col) + N';';
-    EXEC sp_executesql @add_sql;
+      + N' FOR ' + quotename(@col) + N';';
+    exec sp_executesql @add_sql;
 
-    PRINT 'create_default: created constraint "' + @constraint_name + '" on '
-        + @full_name + N'.' + QUOTENAME(@col) + '.';
-END;
-GO
+    print 'create_default: created constraint "' + @constraint_name + '" on '
+        + @full_name + N'.' + quotename(@col) + '.';
+end;
+go

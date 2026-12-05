@@ -164,7 +164,7 @@ begin
         if exists (select 1 from @deps where type = N'security policy')
             throw 50000, N'drop_table: the table has a security policy; remove or alter the policy explicitly before dropping the table.', 1;
 
-        -- Schema-bound references prevent DROP TABLE regardless of the
+        -- Schema-bound references prevent drop table regardless of the
         -- allowLogicalDependencies option.
         if exists
         (
@@ -241,13 +241,13 @@ begin
         if @drop_fk = 1
         begin
             select @sql +=
-                N'ALTER TABLE ' + quotename(child_schema) + N'.' + quotename(child_table)
-                + N' DROP CONSTRAINT ' + quotename(constraint_name) + N';'
+                N'alter table ' + quotename(child_schema) + N'.' + quotename(child_table)
+                + N' drop constraint ' + quotename(constraint_name) + N';'
                 + char(13) + char(10)
             from @fks;
         end;
 
-        set @sql += N'DROP TABLE ' + @full_table + N';';
+        set @sql += N'drop table ' + @full_table + N';';
 
         if @dry_run = 1
         begin

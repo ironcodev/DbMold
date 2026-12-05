@@ -34,45 +34,45 @@
 --   - Heaps (index_id = 0) and hypothetical indexes are excluded.
 --   - Constraint-backed indexes (primary key / unique constraint) are also
 --     reported; use is_primary_key / is_unique_constraint to tell them apart.
---   - key_columns / include_columns are QUOTENAME'd, ordered lists.
+--   - key_columns / include_columns are quotename'd, ordered lists.
 --     Key columns carry a trailing ' DESC' marker when descending.
---   - data_compression is NULL when the index's partitions disagree, and
+--   - data_compression is null when the index's partitions disagree, and
 --     is the tinyint from sys.partitions otherwise (0 = NONE, 1 = ROW,
 --     2 = PAGE).
 --   - no_recompute comes from sys.stats (statistics_norecompute).
 --   - Catalog metadata is read from the current database only.
 -- =============================================
-CREATE OR ALTER FUNCTION $(SchemaName).index_info
+create or alter function $(SchemaName).index_info
 (
     @table      $(SchemaName).object_name,
-    @columns    nvarchar(max) = NULL,
-    @index_name sysname = NULL
+    @columns    nvarchar(max) = null,
+    @index_name sysname = null
 )
-RETURNS TABLE
-AS
-RETURN
+returns table
+as
+return
 (
-    WITH
-    parsed AS
+    with
+    parsed as
     (
-        SELECT
+        select
             p.[object_id],
             p.[db],
             p.[schema],
             p.[table]
-        FROM $(SchemaName).parse_table_name(@table) p
-        WHERE p.[db] = DB_NAME()
-          AND p.[table] IS NOT NULL
+        from $(SchemaName).parse_table_name(@table) p
+        where p.[db] = db_name()
+          and p.[table] is not null
     ),
-    spec AS
+    spec as
     (
-        SELECT key_columns = STRING_AGG(
-                   QUOTENAME(ci.[name]) + CASE WHEN ci.sort_order = N'DESC' THEN N' DESC' ELSE N'' END,
-                   N', ') WITHIN GROUP (ORDER BY CONVERT(int, k.[key]))
-        FROM OPENJSON(@columns) k
-        CROSS APPLY $(SchemaName)._index_column_info(k.[value]) ci
+        select key_columns = string_agg(
+                   quotename(ci.[name]) + case when ci.sort_order = N'DESC' then N' DESC' else N'' end,
+                   N', ') within group (order by convert(int, k.[key]))
+        from openjson(@columns) k
+        cross apply $(SchemaName)._index_column_info(k.[value]) ci
     )
-    SELECT
+    select
         [object_id]                     = p.[object_id],
         [db]                            = p.[db],
         [schema_name]                   = p.[schema],
@@ -104,50 +104,50 @@ RETURN
 
         [key_columns]                   = kc.key_columns,
         [include_columns]               = inc.include_columns
-    FROM            parsed          p
-        INNER JOIN  sys.indexes     i   ON i.object_id = p.[object_id]
-        LEFT JOIN   sys.stats       st  ON st.object_id = i.object_id
-                                            AND st.stats_id = i.index_id
-        LEFT JOIN   sys.data_spaces ds  ON ds.data_space_id = i.data_space_id
-        OUTER APPLY
+    from            parsed          p
+        inner join  sys.indexes     i   on i.object_id = p.[object_id]
+        left join   sys.stats       st  on st.object_id = i.object_id
+                                            and st.stats_id = i.index_id
+        left join   sys.data_spaces ds  on ds.data_space_id = i.data_space_id
+        outer apply
         (
-            SELECT data_compression = MAX(pd.data_compression)
-            FROM sys.partitions pd
-            WHERE pd.object_id = i.object_id
-              AND pd.index_id  = i.index_id
-            HAVING COUNT(DISTINCT pd.data_compression) = 1
+            select data_compression = max(pd.data_compression)
+            from sys.partitions pd
+            where pd.object_id = i.object_id
+              and pd.index_id  = i.index_id
+            having count(distinct pd.data_compression) = 1
         ) cmp
-        OUTER APPLY
+        outer apply
         (
-            SELECT key_columns = STRING_AGG(
-                       QUOTENAME(c.name)
-                       + CASE WHEN ic.is_descending_key = 1 THEN N' DESC' ELSE N'' END,
-                       N', ') WITHIN GROUP (ORDER BY ic.key_ordinal)
-            FROM            sys.index_columns ic
-                INNER JOIN  sys.columns      c
-                    ON c.object_id = ic.object_id
-                   AND c.column_id = ic.column_id
-            WHERE ic.object_id = i.object_id
-              AND ic.index_id  = i.index_id
-              AND ic.is_included_column = 0
-              AND ic.key_ordinal > 0
+            select key_columns = string_agg(
+                       quotename(c.name)
+                       + case when ic.is_descending_key = 1 then N' DESC' else N'' end,
+                       N', ') within group (order by ic.key_ordinal)
+            from            sys.index_columns ic
+                inner join  sys.columns      c
+                    on c.object_id = ic.object_id
+                   and c.column_id = ic.column_id
+            where ic.object_id = i.object_id
+              and ic.index_id  = i.index_id
+              and ic.is_included_column = 0
+              and ic.key_ordinal > 0
         ) kc
-        OUTER APPLY
+        outer apply
         (
-            SELECT include_columns = STRING_AGG(QUOTENAME(c.name), N', ')
-                                         WITHIN GROUP (ORDER BY ic.index_column_id)
-            FROM            sys.index_columns ic
-                INNER JOIN  sys.columns      c
-                    ON c.object_id = ic.object_id
-                   AND c.column_id = ic.column_id
-            WHERE ic.object_id = i.object_id
-              AND ic.index_id  = i.index_id
-              AND ic.is_included_column = 1
+            select include_columns = string_agg(quotename(c.name), N', ')
+                                         within group (order by ic.index_column_id)
+            from            sys.index_columns ic
+                inner join  sys.columns      c
+                    on c.object_id = ic.object_id
+                   and c.column_id = ic.column_id
+            where ic.object_id = i.object_id
+              and ic.index_id  = i.index_id
+              and ic.is_included_column = 1
         ) inc
-        CROSS JOIN spec
-    WHERE i.index_id > 0
-      AND i.is_hypothetical = 0
-      AND (@index_name IS NULL OR i.name = @index_name)
-      AND (@columns IS NULL OR LOWER(kc.key_columns) = LOWER(spec.key_columns))
+        cross join spec
+    where i.index_id > 0
+      and i.is_hypothetical = 0
+      and (@index_name is null or i.name = @index_name)
+      and (@columns is null or lower(kc.key_columns) = lower(spec.key_columns))
 );
-GO
+go

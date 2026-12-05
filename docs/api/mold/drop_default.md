@@ -10,7 +10,7 @@ Idempotent: a missing column, table, or default is a silent no-op.
 ## Signature
 
 ```sql
-CREATE OR ALTER PROCEDURE drop_default
+create or alter procedure drop_default
     @spec nvarchar(max)
 ```
 
@@ -25,7 +25,7 @@ CREATE OR ALTER PROCEDURE drop_default
 | `status` | `nvarchar(20)`  | `DROPPED` · `NO CHANGE` · `DRY RUN`               |
 | `detail` | `nvarchar(max)` | Human summary, or the SQL for a dry run.          |
 
-On error, no row is returned; the procedure `THROW`s instead.
+On error, no row is returned; the procedure `throw`s instead.
 
 ---
 
@@ -68,7 +68,7 @@ On error, no row is returned; the procedure `THROW`s instead.
 ### Drop a default
 
 ```sql
-EXEC m.drop_default @spec = N'{
+exec m.drop_default @spec = N'{
   "name": "sales.Products.Price"
 }';
 ```
@@ -76,7 +76,7 @@ EXEC m.drop_default @spec = N'{
 ### Preview the SQL without dropping
 
 ```sql
-EXEC m.drop_default @spec = N'{
+exec m.drop_default @spec = N'{
   "name": "sales.Products.Price",
   "dryRun": true
 }';

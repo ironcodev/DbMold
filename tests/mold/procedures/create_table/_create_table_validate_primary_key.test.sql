@@ -244,7 +244,7 @@ begin
     select @actual_int = count(*) from #create_table_primary_key_columns;
     exec Assert.Equals @actual_int, 0, 'missing primaryKey has no key columns';
 end
-GO
+go
 
 
 create or alter proc dbo.create_table_validate_primary_key_test_case
@@ -332,312 +332,312 @@ begin
 
     exec $(SchemaName)._create_table_validate_primary_key;
 end
-GO
+go
 
 create or alter proc dbo.create_table_validate_primary_key_invalid_type_internal
 as
 begin
     exec dbo.create_table_validate_primary_key_test_case null, 2;
 end
-GO
+go
 
 create or alter proc sstr.create_table_validate_primary_key_invalid_type
 as
 begin
     exec Assert.Raises 'dbo.create_table_validate_primary_key_invalid_type_internal', 50000;
 end
-GO
+go
 
 create or alter proc dbo.create_table_validate_primary_key_null_definition_internal
 as
 begin
     exec dbo.create_table_validate_primary_key_test_case null, 0;
 end
-GO
+go
 
 create or alter proc sstr.create_table_validate_primary_key_null_definition
 as
 begin
     exec Assert.Raises 'dbo.create_table_validate_primary_key_null_definition_internal', 50000;
 end
-GO
+go
 
 create or alter proc dbo.create_table_validate_primary_key_empty_array_internal
 as
 begin
     exec dbo.create_table_validate_primary_key_test_case N'[]', 4;
 end
-GO
+go
 
 create or alter proc sstr.create_table_validate_primary_key_empty_array
 as
 begin
     exec Assert.Raises 'dbo.create_table_validate_primary_key_empty_array_internal', 50000;
 end
-GO
+go
 
 create or alter proc dbo.create_table_validate_primary_key_non_string_column_internal
 as
 begin
     exec dbo.create_table_validate_primary_key_test_case N'[1]', 4;
 end
-GO
+go
 
 create or alter proc sstr.create_table_validate_primary_key_non_string_column
 as
 begin
     exec Assert.Raises 'dbo.create_table_validate_primary_key_non_string_column_internal', 50000;
 end
-GO
+go
 
 create or alter proc dbo.create_table_validate_primary_key_missing_columns_internal
 as
 begin
     exec dbo.create_table_validate_primary_key_test_case N'{}', 5;
 end
-GO
+go
 
 create or alter proc sstr.create_table_validate_primary_key_missing_columns
 as
 begin
     exec Assert.Raises 'dbo.create_table_validate_primary_key_missing_columns_internal', 50000;
 end
-GO
+go
 
 create or alter proc dbo.create_table_validate_primary_key_columns_not_array_internal
 as
 begin
     exec dbo.create_table_validate_primary_key_test_case N'{"columns":"Id"}', 5;
 end
-GO
+go
 
 create or alter proc sstr.create_table_validate_primary_key_columns_not_array
 as
 begin
     exec Assert.Raises 'dbo.create_table_validate_primary_key_columns_not_array_internal', 50000;
 end
-GO
+go
 
 create or alter proc dbo.create_table_validate_primary_key_unknown_property_internal
 as
 begin
     exec dbo.create_table_validate_primary_key_test_case N'{"columns":["Id"],"unknown":true}', 5;
 end
-GO
+go
 
 create or alter proc sstr.create_table_validate_primary_key_unknown_property
 as
 begin
     exec Assert.Raises 'dbo.create_table_validate_primary_key_unknown_property_internal', 50000;
 end
-GO
+go
 
 create or alter proc dbo.create_table_validate_primary_key_duplicate_property_internal
 as
 begin
     exec dbo.create_table_validate_primary_key_test_case N'{"columns":["Id"],"columns":["UserId"]}', 5;
 end
-GO
+go
 
 create or alter proc sstr.create_table_validate_primary_key_duplicate_property
 as
 begin
     exec Assert.Raises 'dbo.create_table_validate_primary_key_duplicate_property_internal', 50000;
 end
-GO
+go
 
 create or alter proc dbo.create_table_validate_primary_key_duplicate_column_internal
 as
 begin
     exec dbo.create_table_validate_primary_key_test_case N'["Id","Id"]', 4;
 end
-GO
+go
 
 create or alter proc sstr.create_table_validate_primary_key_duplicate_column
 as
 begin
     exec Assert.Raises 'dbo.create_table_validate_primary_key_duplicate_column_internal', 50000;
 end
-GO
+go
 
 create or alter proc dbo.create_table_validate_primary_key_unknown_column_internal
 as
 begin
     exec dbo.create_table_validate_primary_key_test_case N'"Missing"', 1;
 end
-GO
+go
 
 create or alter proc sstr.create_table_validate_primary_key_unknown_column
 as
 begin
     exec Assert.Raises 'dbo.create_table_validate_primary_key_unknown_column_internal', 50000;
 end
-GO
+go
 
 create or alter proc dbo.create_table_validate_primary_key_nullable_column_internal
 as
 begin
     exec dbo.create_table_validate_primary_key_test_case N'"NullableId"', 1;
 end
-GO
+go
 
 create or alter proc sstr.create_table_validate_primary_key_nullable_column
 as
 begin
     exec Assert.Raises 'dbo.create_table_validate_primary_key_nullable_column_internal', 50000;
 end
-GO
+go
 
 create or alter proc dbo.create_table_validate_primary_key_computed_column_internal
 as
 begin
     exec dbo.create_table_validate_primary_key_test_case N'"ComputedId"', 1;
 end
-GO
+go
 
 create or alter proc sstr.create_table_validate_primary_key_computed_column
 as
 begin
     exec Assert.Raises 'dbo.create_table_validate_primary_key_computed_column_internal', 50000;
 end
-GO
+go
 
 create or alter proc dbo.create_table_validate_primary_key_invalid_clustered_internal
 as
 begin
     exec dbo.create_table_validate_primary_key_test_case N'{"columns":["Id"],"clustered":"true"}', 5;
 end
-GO
+go
 
 create or alter proc sstr.create_table_validate_primary_key_invalid_clustered
 as
 begin
     exec Assert.Raises 'dbo.create_table_validate_primary_key_invalid_clustered_internal', 50000;
 end
-GO
+go
 
 create or alter proc dbo.create_table_validate_primary_key_invalid_filegroup_type_internal
 as
 begin
     exec dbo.create_table_validate_primary_key_test_case N'{"columns":["Id"],"filegroup":true}', 5;
 end
-GO
+go
 
 create or alter proc sstr.create_table_validate_primary_key_invalid_filegroup_type
 as
 begin
     exec Assert.Raises 'dbo.create_table_validate_primary_key_invalid_filegroup_type_internal', 50000;
 end
-GO
+go
 
 create or alter proc dbo.create_table_validate_primary_key_empty_filegroup_internal
 as
 begin
     exec dbo.create_table_validate_primary_key_test_case N'{"columns":["Id"],"filegroup":"  "}', 5;
 end
-GO
+go
 
 create or alter proc sstr.create_table_validate_primary_key_empty_filegroup
 as
 begin
     exec Assert.Raises 'dbo.create_table_validate_primary_key_empty_filegroup_internal', 50000;
 end
-GO
+go
 
 create or alter proc dbo.create_table_validate_primary_key_invalid_name_internal
 as
 begin
     exec dbo.create_table_validate_primary_key_test_case N'{"columns":["Id"],"name":"  "}', 5;
 end
-GO
+go
 
 create or alter proc sstr.create_table_validate_primary_key_invalid_name
 as
 begin
     exec Assert.Raises 'dbo.create_table_validate_primary_key_invalid_name_internal', 50000;
 end
-GO
+go
 
 create or alter proc dbo.create_table_validate_primary_key_options_not_object_internal
 as
 begin
     exec dbo.create_table_validate_primary_key_test_case N'{"columns":["Id"],"options":[]}', 5;
 end
-GO
+go
 
 create or alter proc sstr.create_table_validate_primary_key_options_not_object
 as
 begin
     exec Assert.Raises 'dbo.create_table_validate_primary_key_options_not_object_internal', 50000;
 end
-GO
+go
 
 create or alter proc dbo.create_table_validate_primary_key_unknown_option_internal
 as
 begin
     exec dbo.create_table_validate_primary_key_test_case N'{"columns":["Id"],"options":{"fill_factor":"90"}}', 5;
 end
-GO
+go
 
 create or alter proc sstr.create_table_validate_primary_key_unknown_option
 as
 begin
     exec Assert.Raises 'dbo.create_table_validate_primary_key_unknown_option_internal', 50000;
 end
-GO
+go
 
 create or alter proc dbo.create_table_validate_primary_key_duplicate_option_internal
 as
 begin
     exec dbo.create_table_validate_primary_key_test_case N'{"columns":["Id"],"options":{"pad_index":"on","pad_index":"off"}}', 5;
 end
-GO
+go
 
 create or alter proc sstr.create_table_validate_primary_key_duplicate_option
 as
 begin
     exec Assert.Raises 'dbo.create_table_validate_primary_key_duplicate_option_internal', 50000;
 end
-GO
+go
 
 create or alter proc dbo.create_table_validate_primary_key_invalid_option_value_internal
 as
 begin
     exec dbo.create_table_validate_primary_key_test_case N'{"columns":["Id"],"options":{"pad_index":"yes"}}', 5;
 end
-GO
+go
 
 create or alter proc sstr.create_table_validate_primary_key_invalid_option_value
 as
 begin
     exec Assert.Raises 'dbo.create_table_validate_primary_key_invalid_option_value_internal', 50000;
 end
-GO
+go
 
 create or alter proc dbo.create_table_validate_primary_key_invalid_option_type_internal
 as
 begin
     exec dbo.create_table_validate_primary_key_test_case N'{"columns":["Id"],"options":{"pad_index":true}}', 5;
 end
-GO
+go
 
 create or alter proc sstr.create_table_validate_primary_key_invalid_option_type
 as
 begin
     exec Assert.Raises 'dbo.create_table_validate_primary_key_invalid_option_type_internal', 50000;
 end
-GO
+go
 
 create or alter proc dbo.create_table_validate_primary_key_empty_object_columns_internal
 as
 begin
     exec dbo.create_table_validate_primary_key_test_case N'{"columns":[]}', 5;
 end
-GO
+go
 
 create or alter proc sstr.create_table_validate_primary_key_empty_object_columns
 as
 begin
     exec Assert.Raises 'dbo.create_table_validate_primary_key_empty_object_columns_internal', 50000;
 end
-GO
+go

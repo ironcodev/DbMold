@@ -7,10 +7,10 @@
 -- @ignoreCase 1 = case-insensitive comparison
 --             0 = case-sensitive comparison
 --
--- Null is treated as the empty string, so string_equals(NULL, '') = 1.
+-- Null is treated as the empty string, so string_equals(null, '') = 1.
 -- That matches the two-value semantics of a string comparison; if a
--- caller needs null to be distinct from '', check @a IS NULL and @b IS
--- NULL before calling.
+-- caller needs null to be distinct from '', check @a is null and @b is
+-- null before calling.
 --
 -- Examples:
 --   string_equals(N' a ', N'a',   1, 1) -> 1   -- trim + CI

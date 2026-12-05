@@ -29,18 +29,18 @@ procedure calls several assertions and you need to know which one failed.
 | `IsNull` | `@a` | `@a` is not null. |
 | `IsNotNull` | `@a` | `@a` is null. |
 | `IsNumeric` | `@a` | `@a` is null or cannot be cast to `float`. |
-| `IsEmpty` | `@a` | `@a` is not `NULL` and, after trimming, is not an empty string. Whitespace-only strings pass. |
-| `IsNullOrEmpty` | `@a` | `@a` is not `NULL` and is not a zero-length string. Whitespace-only strings fail. |
-| `IsMaxEmpty` | `@a nvarchar(max)` | `@a` is not `NULL` and, after trimming, is not an empty string. Whitespace-only strings pass. Use for values longer than 4000 characters. |
-| `IsMaxNullOrEmpty` | `@a nvarchar(max)` | `@a` is not `NULL` and is not a zero-length string. Whitespace-only strings fail. Use for values longer than 4000 characters. |
-| `IsMaxNull` | `@a nvarchar(max)` | `@a` is not `NULL`. Use for values longer than 4000 characters. |
-| `IsMaxNotNull` | `@a nvarchar(max)` | `@a` is `NULL`. Use for values longer than 4000 characters. |
-| `IsMaxNumeric` | `@a nvarchar(max)` | `@a` is not `NULL` and cannot be cast to `float`. Use for values longer than 4000 characters. |
+| `IsEmpty` | `@a` | `@a` is not `null` and, after trimming, is not an empty string. Whitespace-only strings pass. |
+| `IsNullOrEmpty` | `@a` | `@a` is not `null` and is not a zero-length string. Whitespace-only strings fail. |
+| `IsMaxEmpty` | `@a nvarchar(max)` | `@a` is not `null` and, after trimming, is not an empty string. Whitespace-only strings pass. Use for values longer than 4000 characters. |
+| `IsMaxNullOrEmpty` | `@a nvarchar(max)` | `@a` is not `null` and is not a zero-length string. Whitespace-only strings fail. Use for values longer than 4000 characters. |
+| `IsMaxNull` | `@a nvarchar(max)` | `@a` is not `null`. Use for values longer than 4000 characters. |
+| `IsMaxNotNull` | `@a nvarchar(max)` | `@a` is `null`. Use for values longer than 4000 characters. |
+| `IsMaxNumeric` | `@a nvarchar(max)` | `@a` is not `null` and cannot be cast to `float`. Use for values longer than 4000 characters. |
 
 > `IsEmpty` and `IsNullOrEmpty` differ on whitespace: `IsEmpty` treats a
 > whitespace-only string (after trimming) as empty, while `IsNullOrEmpty` only
 > accepts a zero-length string. Use `IsEmpty` when whitespace should count as
-> "no value," and `IsNullOrEmpty` when only a true empty string (or `NULL`)
+> "no value," and `IsNullOrEmpty` when only a true empty string (or `null`)
 > should pass.
 
 ### comparison
@@ -60,20 +60,20 @@ These comparisons cast to `float`.
 
 | Procedure | Signature | Fails when |
 |---|---|---|
-| `Equals` | `@a, @b sql_variant` | the two values are **not** equal. Two `NULL`s are considered equal. **Limited to values up to 4000 characters** (a `sql_variant` restriction); use `MaxEquals` for longer strings. |
-| `NotEquals` | `@a, @b sql_variant` | the two values **are** equal. Two `NULL`s fail. **Limited to values up to 4000 characters**; use `MaxNotEquals` for longer strings. |
-| `MaxEquals` | `@a, @b nvarchar(max)` | the two values are **not** equal. Two `NULL`s are considered equal. Use this for values longer than 4000 characters. |
-| `MaxNotEquals` | `@a, @b nvarchar(max)` | the two values **are** equal. Two `NULL`s fail. Use this for values longer than 4000 characters. |
-| `CollateEquals` | `@a, @b sql_variant, @collation sysname` | the two values are **not** equal under the given collation. Two `NULL`s are considered equal. The collation name must exist on the server; an invalid name fails the assertion. Limited to 4000 characters; use `CollateMaxEquals` for longer strings. |
-| `CollateNotEquals` | `@a, @b sql_variant, @collation sysname` | the two values **are** equal under the given collation. Two `NULL`s fail. Same collation and length caveats. |
-| `CollateMaxEquals` | `@a, @b nvarchar(max), @collation sysname` | the two values are **not** equal under the given collation. Two `NULL`s are considered equal. Use this for values longer than 4000 characters. |
-| `CollateMaxNotEquals` | `@a, @b nvarchar(max), @collation sysname` | the two values **are** equal under the given collation. Two `NULL`s fail. Use this for values longer than 4000 characters. |
-| `EqualsOrdinal` | `@a, @b sql_variant` | the two values are **not** equal under `Latin1_General_100_BIN2`. Case-sensitive and accent-sensitive. **Trailing spaces are ignored** (ANSI padding). Two `NULL`s are considered equal. Limited to 4000 characters; use `MaxEqualsOrdinal` for longer strings. |
-| `NotEqualsOrdinal` | `@a, @b sql_variant` | the two values **are** equal under `Latin1_General_100_BIN2`. Same case, accent, and padding behaviour. Two `NULL`s fail. Limited to 4000 characters; use `MaxNotEqualsOrdinal` for longer strings. |
-| `MaxEqualsOrdinal` | `@a, @b nvarchar(max)` | the two values are **not** equal under `Latin1_General_100_BIN2`. Case-sensitive, accent-sensitive, trailing spaces ignored. Two `NULL`s are considered equal. Use this for values longer than 4000 characters. |
-| `MaxNotEqualsOrdinal` | `@a, @b nvarchar(max)` | the two values **are** equal under `Latin1_General_100_BIN2`. Same behaviour. Two `NULL`s fail. Use this for values longer than 4000 characters. |
-| `BinaryEquals` | `@a, @b nvarchar(max)` | the two values are **not** **byte-identical** (`varbinary` comparison). Case-sensitive, accent-sensitive, and **trailing spaces are significant**. Two `NULL`s are considered equal. No `sql_variant` variant: byte identity is undefined for non-string types. |
-| `BinaryNotEquals` | `@a, @b nvarchar(max)` | the two values **are** **byte-identical**. Same behaviour. Two `NULL`s fail. No `sql_variant` variant. |
+| `Equals` | `@a, @b sql_variant` | the two values are **not** equal. Two `null`s are considered equal. **Limited to values up to 4000 characters** (a `sql_variant` restriction); use `MaxEquals` for longer strings. |
+| `NotEquals` | `@a, @b sql_variant` | the two values **are** equal. Two `null`s fail. **Limited to values up to 4000 characters**; use `MaxNotEquals` for longer strings. |
+| `MaxEquals` | `@a, @b nvarchar(max)` | the two values are **not** equal. Two `null`s are considered equal. Use this for values longer than 4000 characters. |
+| `MaxNotEquals` | `@a, @b nvarchar(max)` | the two values **are** equal. Two `null`s fail. Use this for values longer than 4000 characters. |
+| `CollateEquals` | `@a, @b sql_variant, @collation sysname` | the two values are **not** equal under the given collation. Two `null`s are considered equal. The collation name must exist on the server; an invalid name fails the assertion. Limited to 4000 characters; use `CollateMaxEquals` for longer strings. |
+| `CollateNotEquals` | `@a, @b sql_variant, @collation sysname` | the two values **are** equal under the given collation. Two `null`s fail. Same collation and length caveats. |
+| `CollateMaxEquals` | `@a, @b nvarchar(max), @collation sysname` | the two values are **not** equal under the given collation. Two `null`s are considered equal. Use this for values longer than 4000 characters. |
+| `CollateMaxNotEquals` | `@a, @b nvarchar(max), @collation sysname` | the two values **are** equal under the given collation. Two `null`s fail. Use this for values longer than 4000 characters. |
+| `EqualsOrdinal` | `@a, @b sql_variant` | the two values are **not** equal under `Latin1_General_100_BIN2`. Case-sensitive and accent-sensitive. **Trailing spaces are ignored** (ANSI padding). Two `null`s are considered equal. Limited to 4000 characters; use `MaxEqualsOrdinal` for longer strings. |
+| `NotEqualsOrdinal` | `@a, @b sql_variant` | the two values **are** equal under `Latin1_General_100_BIN2`. Same case, accent, and padding behaviour. Two `null`s fail. Limited to 4000 characters; use `MaxNotEqualsOrdinal` for longer strings. |
+| `MaxEqualsOrdinal` | `@a, @b nvarchar(max)` | the two values are **not** equal under `Latin1_General_100_BIN2`. Case-sensitive, accent-sensitive, trailing spaces ignored. Two `null`s are considered equal. Use this for values longer than 4000 characters. |
+| `MaxNotEqualsOrdinal` | `@a, @b nvarchar(max)` | the two values **are** equal under `Latin1_General_100_BIN2`. Same behaviour. Two `null`s fail. Use this for values longer than 4000 characters. |
+| `BinaryEquals` | `@a, @b nvarchar(max)` | the two values are **not** **byte-identical** (`varbinary` comparison). Case-sensitive, accent-sensitive, and **trailing spaces are significant**. Two `null`s are considered equal. No `sql_variant` variant: byte identity is undefined for non-string types. |
+| `BinaryNotEquals` | `@a, @b nvarchar(max)` | the two values **are** **byte-identical**. Same behaviour. Two `null`s fail. No `sql_variant` variant. |
 
 `Equals` and `NotEquals` compare values as strings.
 
@@ -127,7 +127,7 @@ exec sstr._drop_helpers 'dbo';
 ```
 
 `_drop_helpers` does not delete data; it only drops procedures that match the
-naming convention. If `@schema` is `NULL` or does not exist, it prints a
+naming convention. If `@schema` is `null` or does not exist, it prints a
 message and returns without touching anything.
 
 ## Examples

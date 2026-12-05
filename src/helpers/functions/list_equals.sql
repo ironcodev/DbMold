@@ -1,61 +1,61 @@
-CREATE OR ALTER FUNCTION $(SchemaName).list_equals
+create or alter function $(SchemaName).list_equals
 (
-    @List1 NVARCHAR(MAX),
-    @List2 NVARCHAR(MAX)
+    @List1 nvarchar(max),
+    @List2 nvarchar(max)
 )
-RETURNS BIT
-AS
-BEGIN
-    DECLARE @Result BIT = 0
+returns bit
+as
+begin
+    declare @Result bit = 0
     
-    IF (trim(isnull(@List1, '')) = '' AND trim(isnull(@List2, '')) = '')
-        RETURN 1
+    if (trim(isnull(@List1, '')) = '' and trim(isnull(@List2, '')) = '')
+        return 1
         
-    IF (trim(isnull(@List1, '')) = '' OR trim(isnull(@List2, '')) = '')
-        RETURN 0
+    if (trim(isnull(@List1, '')) = '' or trim(isnull(@List2, '')) = '')
+        return 0
     
     -- Split strings into tables and compare
-    ;WITH CTE_List1 AS (
-        SELECT trim(value) AS Item
-        FROM STRING_SPLIT(@List1, ',')
+    ;with CTE_List1 as (
+        select trim(value) as Item
+        from string_split(@List1, ',')
     ),
-    CTE_List2 AS (
-        SELECT trim(value) AS Item
-        FROM STRING_SPLIT(@List2, ',')
+    CTE_List2 as (
+        select trim(value) as Item
+        from string_split(@List2, ',')
     ),
-    CTE_List1_Counts AS (
-        SELECT Item, COUNT(*) AS Count
-        FROM CTE_List1
-        GROUP BY Item
+    CTE_List1_Counts as (
+        select Item, count(*) as Count
+        from CTE_List1
+        group by Item
     ),
-    CTE_List2_Counts AS (
-        SELECT Item, COUNT(*) AS Count
-        FROM CTE_List2
-        GROUP BY Item
+    CTE_List2_Counts as (
+        select Item, count(*) as Count
+        from CTE_List2
+        group by Item
     ),
-    CTE_AllItems AS (
-        SELECT Item FROM CTE_List1
-        UNION
-        SELECT Item FROM CTE_List2
+    CTE_AllItems as (
+        select Item from CTE_List1
+        union
+        select Item from CTE_List2
     ),
-    CTE_Comparison AS (
-        SELECT 
+    CTE_Comparison as (
+        select 
             AI.Item,
-            ISNULL(L1.Count, 0) AS Count1,
-            ISNULL(L2.Count, 0) AS Count2
-        FROM CTE_AllItems AI
-        LEFT JOIN CTE_List1_Counts L1 ON AI.Item = L1.Item
-        LEFT JOIN CTE_List2_Counts L2 ON AI.Item = L2.Item
+            isnull(L1.Count, 0) as Count1,
+            isnull(L2.Count, 0) as Count2
+        from CTE_AllItems AI
+        left join CTE_List1_Counts L1 on AI.Item = L1.Item
+        left join CTE_List2_Counts L2 on AI.Item = L2.Item
     )
-    SELECT @Result = CASE 
-        WHEN EXISTS (
-            SELECT 1 FROM CTE_Comparison 
-            WHERE Count1 != Count2
-        ) THEN 0 
-        ELSE 1 
-    END
+    select @Result = case 
+        when exists (
+            select 1 from CTE_Comparison 
+            where Count1 != Count2
+        ) then 0 
+        else 1 
+    end
     
-    RETURN @Result
-END
+    return @Result
+end
 
-GO
+go

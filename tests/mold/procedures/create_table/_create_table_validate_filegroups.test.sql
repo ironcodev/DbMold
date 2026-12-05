@@ -119,7 +119,7 @@ begin
     exec Assert.Equals @text_image_filegroup, null, 'omitted textImage filegroup';
     exec Assert.Equals @text_image_filegroup_supplied, 0, 'omitted textImage filegroup not supplied';
 end
-GO
+go
 
 create or alter proc dbo.create_table_validate_filegroups_test_case
     @filegroups_json nvarchar(max),
@@ -196,119 +196,119 @@ begin
 
     exec $(SchemaName)._create_table_validate_filegroups;
 end
-GO
+go
 
 create or alter proc dbo.create_table_validate_filegroups_invalid_json_internal
 as
 begin
     exec dbo.create_table_validate_filegroups_test_case N'not json';
 end
-GO
+go
 
 create or alter proc sstr.create_table_validate_filegroups_invalid_json
 as
 begin
     exec Assert.Raises 'dbo.create_table_validate_filegroups_invalid_json_internal', 50000;
 end
-GO
+go
 
 create or alter proc dbo.create_table_validate_filegroups_not_object_internal
 as
 begin
     exec dbo.create_table_validate_filegroups_test_case N'[]';
 end
-GO
+go
 
 create or alter proc sstr.create_table_validate_filegroups_not_object
 as
 begin
     exec Assert.Raises 'dbo.create_table_validate_filegroups_not_object_internal', 50000;
 end
-GO
+go
 
 create or alter proc dbo.create_table_validate_filegroups_unknown_property_internal
 as
 begin
     exec dbo.create_table_validate_filegroups_test_case N'{"data":"PRIMARY","unknown":"PRIMARY"}';
 end
-GO
+go
 
 create or alter proc sstr.create_table_validate_filegroups_unknown_property
 as
 begin
     exec Assert.Raises 'dbo.create_table_validate_filegroups_unknown_property_internal', 50000;
 end
-GO
+go
 
 create or alter proc dbo.create_table_validate_filegroups_duplicate_property_internal
 as
 begin
     exec dbo.create_table_validate_filegroups_test_case N'{"data":"PRIMARY","data":"PRIMARY"}';
 end
-GO
+go
 
 create or alter proc sstr.create_table_validate_filegroups_duplicate_property
 as
 begin
     exec Assert.Raises 'dbo.create_table_validate_filegroups_duplicate_property_internal', 50000;
 end
-GO
+go
 
 create or alter proc dbo.create_table_validate_filegroups_invalid_value_internal
 as
 begin
     exec dbo.create_table_validate_filegroups_test_case N'{"data":true}';
 end
-GO
+go
 
 create or alter proc sstr.create_table_validate_filegroups_invalid_value
 as
 begin
     exec Assert.Raises 'dbo.create_table_validate_filegroups_invalid_value_internal', 50000;
 end
-GO
+go
 
 create or alter proc dbo.create_table_validate_filegroups_empty_value_internal
 as
 begin
     exec dbo.create_table_validate_filegroups_test_case N'{"textImage":"  "}';
 end
-GO
+go
 
 create or alter proc sstr.create_table_validate_filegroups_empty_value
 as
 begin
     exec Assert.Raises 'dbo.create_table_validate_filegroups_empty_value_internal', 50000;
 end
-GO
+go
 
 create or alter proc dbo.create_table_validate_filegroups_unknown_data_internal
 as
 begin
     exec dbo.create_table_validate_filegroups_test_case N'{"data":"__dbmold_missing_filegroup__"}';
 end
-GO
+go
 
 create or alter proc sstr.create_table_validate_filegroups_unknown_data
 as
 begin
     exec Assert.Raises 'dbo.create_table_validate_filegroups_unknown_data_internal', 50000;
 end
-GO
+go
 
 create or alter proc dbo.create_table_validate_filegroups_unknown_text_image_internal
 as
 begin
     exec dbo.create_table_validate_filegroups_test_case N'{"textImage":"__dbmold_missing_filegroup__"}';
 end
-GO
+go
 
 create or alter proc sstr.create_table_validate_filegroups_unknown_text_image
 as
 begin
     exec Assert.Raises 'dbo.create_table_validate_filegroups_unknown_text_image_internal', 50000;
 end
-GO
+go
 
 create or alter proc dbo.create_table_validate_filegroups_unknown_primary_key_internal
 as
@@ -316,14 +316,14 @@ begin
     exec dbo.create_table_validate_filegroups_test_case
         null, 0, 1, 0, N'__dbmold_missing_filegroup__', 1;
 end
-GO
+go
 
 create or alter proc sstr.create_table_validate_filegroups_unknown_primary_key
 as
 begin
     exec Assert.Raises 'dbo.create_table_validate_filegroups_unknown_primary_key_internal', 50000;
 end
-GO
+go
 
 create or alter proc dbo.create_table_validate_filegroups_clustered_conflict_internal
 as
@@ -338,7 +338,7 @@ begin
     exec dbo.create_table_validate_filegroups_test_case
         N'{"data":"PRIMARY"}', 1, 1, 1, @other_filegroup, 1;
 end
-GO
+go
 
 create or alter proc sstr.create_table_validate_filegroups_clustered_conflict
 as
@@ -351,4 +351,4 @@ begin
     )
         exec Assert.Raises 'dbo.create_table_validate_filegroups_clustered_conflict_internal', 50000;
 end
-GO
+go

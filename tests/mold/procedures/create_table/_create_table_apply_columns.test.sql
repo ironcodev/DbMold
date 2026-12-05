@@ -95,7 +95,7 @@ begin
 
     drop table $(SchemaName).create_table_apply_columns_add_match;
 end
-GO
+go
 
 create or alter proc sstr.create_table_apply_columns_dry_run
 as
@@ -184,7 +184,7 @@ begin
 
     drop table $(SchemaName).create_table_apply_columns_dry_run;
 end
-GO
+go
 
 create or alter proc dbo.create_table_apply_columns_test_case
     @scenario sysname
@@ -263,7 +263,7 @@ begin
 
     exec $(SchemaName)._create_table_apply_columns;
 end
-GO
+go
 
 create or alter proc sstr.create_table_apply_columns_missing_columns_table
 as
@@ -279,46 +279,46 @@ begin
 
     exec Assert.Equals @error, 50000;
 end
-GO
+go
 
 create or alter proc dbo.create_table_apply_columns_columns_empty_internal
 as
 begin
     exec dbo.create_table_apply_columns_test_case N'columns_empty';
 end
-GO
+go
 
 create or alter proc sstr.create_table_apply_columns_columns_empty
 as
 begin
     exec Assert.Raises 'dbo.create_table_apply_columns_columns_empty_internal', 50000;
 end
-GO
+go
 
 create or alter proc dbo.create_table_apply_columns_target_missing_internal
 as
 begin
     exec dbo.create_table_apply_columns_test_case N'target_missing';
 end
-GO
+go
 
 create or alter proc sstr.create_table_apply_columns_target_missing
 as
 begin
     exec Assert.Raises 'dbo.create_table_apply_columns_target_missing_internal', 50000;
 end
-GO
+go
 
 create or alter proc dbo.create_table_apply_columns_results_not_empty_internal
 as
 begin
     exec dbo.create_table_apply_columns_test_case N'results_not_empty';
 end
-GO
+go
 
 create or alter proc sstr.create_table_apply_columns_results_not_empty
 as
 begin
     exec Assert.Raises 'dbo.create_table_apply_columns_results_not_empty_internal', 50000;
 end
-GO
+go

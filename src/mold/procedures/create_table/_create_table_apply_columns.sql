@@ -12,7 +12,7 @@
 -- create_column is treated as a black box: it decides CREATED/ALTERED/
 -- NO CHANGE/DRY RUN and is transaction-aware. This helper does not begin or
 -- commit a transaction or acquire locks; the public create_table orchestrator
--- owns those. Errors propagate via THROW (50000).
+-- owns those. Errors propagate via throw (50000).
 -- =============================================
 create or alter procedure $(SchemaName)._create_table_apply_columns
 as

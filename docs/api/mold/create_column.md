@@ -10,7 +10,7 @@ Idempotent: re-running with the same spec is safe and produces no side effects.
 ## Signature
 
 ```sql
-CREATE OR ALTER PROCEDURE create_column
+create or alter procedure create_column
     @spec nvarchar(max)
 ```
 
@@ -25,7 +25,7 @@ CREATE OR ALTER PROCEDURE create_column
 | `status` | `nvarchar(20)`  | `CREATED` · `ALTERED` · `NO CHANGE` · `DRY RUN`          |
 | `detail` | `nvarchar(max)` | Human summary, or the SQL that would run for a dry run.  |
 
-On error, no row is returned; the procedure `THROW`s instead.
+On error, no row is returned; the procedure `throw`s instead.
 
 ---
 
@@ -74,11 +74,11 @@ trailing `?` marks the column nullable (`varchar(100)?`).
 ## Behavior
 
 - **Column absent** — adds the column with the requested definition in one
-  `ALTER TABLE`.
+  `alter table`.
 - **Column present** — converges supported type changes, nullability, sparse
   settings, and a supplied default:
   - Type changes are classified by `_column_type_change`; unsupported family
-    changes/conversions are refused. Narrowing and `NULL` → `NOT NULL` changes
+    changes/conversions are refused. Narrowing and `null` → `not null` changes
     check existing data.
   - A default is added/replaced only when `default` is supplied; an omitted
     default is never touched (use `drop_default` to remove one).
@@ -98,7 +98,7 @@ trailing `?` marks the column nullable (`varchar(100)?`).
 ### Add a nullable column
 
 ```sql
-EXEC m.create_column @spec = N'{
+exec m.create_column @spec = N'{
   "table": "sales.Products",
   "name": "DiscountPrice",
   "type": "int",
@@ -110,7 +110,7 @@ EXEC m.create_column @spec = N'{
 ### Add a not-null column with a named default
 
 ```sql
-EXEC m.create_column @spec = N'{
+exec m.create_column @spec = N'{
   "table": "sales.Products",
   "name": "Code",
   "type": "varchar(20)",
@@ -122,7 +122,7 @@ EXEC m.create_column @spec = N'{
 ### Add an identity column
 
 ```sql
-EXEC m.create_column @spec = N'{
+exec m.create_column @spec = N'{
   "table": "sales.Products",
   "name": "Id",
   "type": "int",
@@ -133,7 +133,7 @@ EXEC m.create_column @spec = N'{
 ### Add a persisted computed column
 
 ```sql
-EXEC m.create_column @spec = N'{
+exec m.create_column @spec = N'{
   "table": "sales.Products",
   "name": "Total",
   "computed": { "expression": "Qty * Price", "persisted": true }

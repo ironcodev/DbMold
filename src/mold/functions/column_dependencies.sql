@@ -18,138 +18,139 @@
 --
 -- Notes:
 --   - Primary key and unique constraints are reported as 'index' (the
---     underlying index is what blocks ALTER COLUMN).
+--     underlying index is what blocks alter COLUMN).
 --   - A column that participates in an FK is reported once per constraint,
 --     with the constraint name, not the table name.
 --   - `sys.sql_expression_dependencies` is the source for view and module
 --     dependencies; it is authoritative for schema-bound objects and
 --     best-effort for non-schema-bound ones.
 --
--- Temp tables are NOT supported.
+-- Notes:
+--   - does not support temp tables.
 --
 -- Dependens on:
 --      $(SchemaName).column_info
 -- =============================================
-CREATE OR ALTER FUNCTION $(SchemaName).column_dependencies
+create or alter function $(SchemaName).column_dependencies
 (
     @column $(SchemaName).object_name
 )
-RETURNS TABLE
-AS
-RETURN
+returns table
+as
+return
 (
-    WITH
-    parsed AS
+    with
+    parsed as
     (
-        SELECT
+        select
             [object_id],
             [db],
             [schema_name],
             [table_name],
             [column_name],
             [column_id]
-        FROM $(SchemaName).column_info(@column)
-        WHERE [db] = DB_NAME() AND [column_name] IS NOT NULL
+        from $(SchemaName).column_info(@column)
+        where [db] = db_name() and [column_name] is not null
     ),
     -- Indexes and statistics that reference the column. PK/unique constraints
-    -- are reported as 'index' because that is what blocks ALTER COLUMN.
-    idx AS
+    -- are reported as 'index' because that is what blocks alter COLUMN.
+    idx as
     (
-        SELECT
-            dependency = QUOTENAME(OBJECT_SCHEMA_NAME(i.object_id))
-                       + N'.' + QUOTENAME(OBJECT_NAME(i.object_id))
-                       + N'.' + QUOTENAME(i.name),
+        select
+            dependency = quotename(OBJECT_SCHEMA_NAME(i.object_id))
+                       + N'.' + quotename(object_name(i.object_id))
+                       + N'.' + quotename(i.name),
             type       = N'index'
-        FROM            parsed              p
-            INNER JOIN  sys.index_columns   ic   ON ic.object_id = p.object_id AND ic.column_id = p.column_id
-            INNER JOIN  sys.indexes         i    ON i.object_id = ic.object_id AND i.index_id = ic.index_id
-        WHERE i.type <> 0                          -- skip heaps
-          AND i.is_hypothetical = 0
+        from            parsed              p
+            inner join  sys.index_columns   ic   on ic.object_id = p.object_id and ic.column_id = p.column_id
+            inner join  sys.indexes         i    on i.object_id = ic.object_id and i.index_id = ic.index_id
+        where i.type <> 0                          -- skip heaps
+          and i.is_hypothetical = 0
     ),
-    stats AS
+    stats as
     (
-        SELECT
-            dependency = QUOTENAME(OBJECT_SCHEMA_NAME(s.object_id))
-                       + N'.' + QUOTENAME(OBJECT_NAME(s.object_id))
-                       + N'.' + QUOTENAME(s.name),
+        select
+            dependency = quotename(OBJECT_SCHEMA_NAME(s.object_id))
+                       + N'.' + quotename(object_name(s.object_id))
+                       + N'.' + quotename(s.name),
             type       = N'statistics'
-        FROM            parsed              p
-            INNER JOIN  sys.stats_columns   sc   ON sc.object_id = p.object_id AND sc.column_id = p.column_id
-            INNER JOIN  sys.stats           s    ON s.object_id = sc.object_id AND s.stats_id = sc.stats_id
+        from            parsed              p
+            inner join  sys.stats_columns   sc   on sc.object_id = p.object_id and sc.column_id = p.column_id
+            inner join  sys.stats           s    on s.object_id = sc.object_id and s.stats_id = sc.stats_id
         -- user-created stats only; auto-created stats are not a dependency
-        -- the user can act on and should not block ALTER COLUMN
-        WHERE s.auto_created = 0
-          AND s.user_created = 1
+        -- the user can act on and should not block alter COLUMN
+        where s.auto_created = 0
+          and s.user_created = 1
     ),
-    fk AS
+    fk as
     (
-        SELECT
-            dependency = QUOTENAME(OBJECT_SCHEMA_NAME(fk.object_id))
-                       + N'.' + QUOTENAME(OBJECT_NAME(fk.object_id))
-                       + N'.' + QUOTENAME(fk.name),
+        select
+            dependency = quotename(OBJECT_SCHEMA_NAME(fk.object_id))
+                       + N'.' + quotename(object_name(fk.object_id))
+                       + N'.' + quotename(fk.name),
             type       = N'foreign key'
-        FROM            parsed              p
-            INNER JOIN  sys.foreign_key_columns fkc  ON
-                (fkc.parent_object_id = p.object_id AND fkc.parent_column_id = p.column_id)
-                OR
-                (fkc.referenced_object_id = p.object_id AND fkc.referenced_column_id = p.column_id)
-            INNER JOIN  sys.foreign_keys        fk   ON fk.object_id = fkc.constraint_object_id
+        from            parsed              p
+            inner join  sys.foreign_key_columns fkc  on
+                (fkc.parent_object_id = p.object_id and fkc.parent_column_id = p.column_id)
+                or
+                (fkc.referenced_object_id = p.object_id and fkc.referenced_column_id = p.column_id)
+            inner join  sys.foreign_keys        fk   on fk.object_id = fkc.constraint_object_id
     ),
     -- Computed columns in the same table that reference this column
-    computed AS
+    computed as
     (
-        SELECT
-            dependency = QUOTENAME(OBJECT_SCHEMA_NAME(c.object_id))
-                       + N'.' + QUOTENAME(OBJECT_NAME(c.object_id))
-                       + N'.' + QUOTENAME(c.name),
+        select
+            dependency = quotename(OBJECT_SCHEMA_NAME(c.object_id))
+                       + N'.' + quotename(object_name(c.object_id))
+                       + N'.' + quotename(c.name),
             type       = N'computed column'
-        FROM            parsed              p
-            INNER JOIN  sys.sql_expression_dependencies d
-                ON d.referenced_id = p.object_id AND d.referenced_minor_id = p.column_id
-            INNER JOIN  sys.columns                     c
-                ON c.object_id = d.referencing_id AND c.column_id = d.referencing_minor_id
-        WHERE c.is_computed = 1
+        from            parsed              p
+            inner join  sys.sql_expression_dependencies d
+                on d.referenced_id = p.object_id and d.referenced_minor_id = p.column_id
+            inner join  sys.columns                     c
+                on c.object_id = d.referencing_id and c.column_id = d.referencing_minor_id
+        where c.is_computed = 1
     ),
     -- Views and other modules (procs, functions, triggers) that reference
     -- the column. sys.sql_expression_dependencies covers schema-bound
     -- objects and is best-effort for non-schema-bound ones.
-    modules AS
+    modules as
     (
-        SELECT
-            dependency = QUOTENAME(OBJECT_SCHEMA_NAME(d.referencing_id))
-                       + N'.' + QUOTENAME(OBJECT_NAME(d.referencing_id)),
-            type       = CASE o.type
-                             WHEN N'V'  THEN N'view'
-                             WHEN N'P'  THEN N'module'
-                             WHEN N'FN' THEN N'module'
-                             WHEN N'IF' THEN N'module'
-                             WHEN N'TF' THEN N'module'
-                             WHEN N'TR' THEN N'module'
-                             ELSE N'module'
-                         END
-        FROM            parsed              p
-            INNER JOIN  sys.sql_expression_dependencies d
-                ON d.referenced_id = p.object_id AND d.referenced_minor_id = p.column_id
-            INNER JOIN  sys.objects                     o
-                ON o.object_id = d.referencing_id
-        WHERE o.type IN (N'V', N'P', N'FN', N'IF', N'TF', N'TR')
+        select
+            dependency = quotename(OBJECT_SCHEMA_NAME(d.referencing_id))
+                       + N'.' + quotename(object_name(d.referencing_id)),
+            type       = case o.type
+                             when N'V'  then N'view'
+                             when N'P'  then N'module'
+                             when N'FN' then N'module'
+                             when N'if' then N'module'
+                             when N'TF' then N'module'
+                             when N'TR' then N'module'
+                             else N'module'
+                         end
+        from            parsed              p
+            inner join  sys.sql_expression_dependencies d
+                on d.referenced_id = p.object_id and d.referenced_minor_id = p.column_id
+            inner join  sys.objects                     o
+                on o.object_id = d.referencing_id
+        where o.type in (N'V', N'P', N'FN', N'if', N'TF', N'TR')
     ),
-    all_deps AS
+    all_deps as
     (
-        SELECT dependency, type FROM idx
-        UNION ALL
-        SELECT dependency, type FROM stats
-        UNION ALL
-        SELECT dependency, type FROM fk
-        UNION ALL
-        SELECT dependency, type FROM computed
-        UNION ALL
-        SELECT dependency, type FROM modules
+        select dependency, type from idx
+        union all
+        select dependency, type from stats
+        union all
+        select dependency, type from fk
+        union all
+        select dependency, type from computed
+        union all
+        select dependency, type from modules
     )
-    SELECT
+    select
         dependency,
         type
-    FROM all_deps
-    WHERE dependency IS NOT NULL
+    from all_deps
+    where dependency is not null
 );
-GO
+go

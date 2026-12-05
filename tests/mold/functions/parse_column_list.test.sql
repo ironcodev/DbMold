@@ -2,106 +2,106 @@
 -- Tests for $(SchemaName).parse_column_list
 -- =============================================
 
-CREATE OR ALTER PROCEDURE dbo.parse_column_list_setup
-AS
-BEGIN
+create or alter procedure dbo.parse_column_list_setup
+as
+begin
     -- Drop tables from previous runs.
-    IF OBJECT_ID('dbo.__sstr_pcl_tbl1', 'U') IS NOT NULL
-        DROP TABLE dbo.__sstr_pcl_tbl1;
+    if object_id('dbo.__sstr_pcl_tbl1', 'U') is not null
+        drop table dbo.__sstr_pcl_tbl1;
 
-    CREATE TABLE dbo.__sstr_pcl_tbl1
+    create table dbo.__sstr_pcl_tbl1
     (
-        Id int NOT NULL PRIMARY KEY,
-        Name nvarchar(50) NULL
+        Id int not null PRIMARY KEY,
+        Name nvarchar(50) null
     );
-END
-GO
+end
+go
 
-CREATE OR ALTER PROCEDURE dbo.parse_column_list_teardown
-AS
-BEGIN
-    IF OBJECT_ID('dbo.__sstr_pcl_tbl1', 'U') IS NOT NULL
-        DROP TABLE dbo.__sstr_pcl_tbl1;
-END
-GO
+create or alter procedure dbo.parse_column_list_teardown
+as
+begin
+    if object_id('dbo.__sstr_pcl_tbl1', 'U') is not null
+        drop table dbo.__sstr_pcl_tbl1;
+end
+go
 
-CREATE OR ALTER PROCEDURE sstr.parse_column_list_should_parse_single_column
-AS
-BEGIN
-    DECLARE @schema sysname, @table sysname, @column sysname, @ord int;
+create or alter procedure sstr.parse_column_list_should_parse_single_column
+as
+begin
+    declare @schema sysname, @table sysname, @column sysname, @ord int;
 
-    SELECT @schema = [schema], @table = [table],
+    select @schema = [schema], @table = [table],
            @column = [column], @ord = ord
-    FROM $(SchemaName).parse_column_list(N'dbo.Child.Col1');
+    from $(SchemaName).parse_column_list(N'dbo.Child.Col1');
 
-    EXEC Assert.Equals @schema, 'dbo';
-    EXEC Assert.Equals @table,  'Child';
-    EXEC Assert.Equals @column, 'Col1';
-    EXEC Assert.Equals @ord,    1;
-END
-GO
+    exec Assert.Equals @schema, 'dbo';
+    exec Assert.Equals @table,  'Child';
+    exec Assert.Equals @column, 'Col1';
+    exec Assert.Equals @ord,    1;
+end
+go
 
-CREATE OR ALTER PROCEDURE sstr.parse_column_list_should_parse_composite_key
-AS
-BEGIN
-    DECLARE @count int = (SELECT COUNT(*) FROM $(SchemaName).parse_column_list(N'dbo.Child.(Col1,Col2,Col3)'));
-    EXEC Assert.Equals @count, 3;
+create or alter procedure sstr.parse_column_list_should_parse_composite_key
+as
+begin
+    declare @count int = (select count(*) from $(SchemaName).parse_column_list(N'dbo.Child.(Col1,Col2,Col3)'));
+    exec Assert.Equals @count, 3;
 
-    DECLARE @col1 sysname = (SELECT [column] FROM $(SchemaName).parse_column_list(N'dbo.Child.(Col1,Col2,Col3)') WHERE ord = 1);
-    DECLARE @col2 sysname = (SELECT [column] FROM $(SchemaName).parse_column_list(N'dbo.Child.(Col1,Col2,Col3)') WHERE ord = 2);
-    DECLARE @col3 sysname = (SELECT [column] FROM $(SchemaName).parse_column_list(N'dbo.Child.(Col1,Col2,Col3)') WHERE ord = 3);
+    declare @col1 sysname = (select [column] from $(SchemaName).parse_column_list(N'dbo.Child.(Col1,Col2,Col3)') where ord = 1);
+    declare @col2 sysname = (select [column] from $(SchemaName).parse_column_list(N'dbo.Child.(Col1,Col2,Col3)') where ord = 2);
+    declare @col3 sysname = (select [column] from $(SchemaName).parse_column_list(N'dbo.Child.(Col1,Col2,Col3)') where ord = 3);
 
-    EXEC Assert.Equals @col1, 'Col1';
-    EXEC Assert.Equals @col2, 'Col2';
-    EXEC Assert.Equals @col3, 'Col3';
-END
-GO
+    exec Assert.Equals @col1, 'Col1';
+    exec Assert.Equals @col2, 'Col2';
+    exec Assert.Equals @col3, 'Col3';
+end
+go
 
-CREATE OR ALTER PROCEDURE sstr.parse_column_list_should_default_schema_to_dbo
-AS
-BEGIN
-    DECLARE @schema sysname = (SELECT [schema] FROM $(SchemaName).parse_column_list(N'Child.Col1'));
-    EXEC Assert.Equals @schema, 'dbo';
-END
-GO
+create or alter procedure sstr.parse_column_list_should_default_schema_to_dbo
+as
+begin
+    declare @schema sysname = (select [schema] from $(SchemaName).parse_column_list(N'Child.Col1'));
+    exec Assert.Equals @schema, 'dbo';
+end
+go
 
-CREATE OR ALTER PROCEDURE sstr.parse_column_list_should_handle_quoted_table
-AS
-BEGIN
-    DECLARE @schema sysname, @table sysname, @column sysname;
+create or alter procedure sstr.parse_column_list_should_handle_quoted_table
+as
+begin
+    declare @schema sysname, @table sysname, @column sysname;
 
-    SELECT @schema = [schema], @table = [table], @column = [column]
-    FROM $(SchemaName).parse_column_list(N'[sales].[My.Table].(Col1,Col2)')
-    WHERE ord = 1;
+    select @schema = [schema], @table = [table], @column = [column]
+    from $(SchemaName).parse_column_list(N'[sales].[My.Table].(Col1,Col2)')
+    where ord = 1;
 
-    EXEC Assert.Equals @schema, 'sales';
-    EXEC Assert.Equals @table,  'My.Table';
-    EXEC Assert.Equals @column, 'Col1';
-END
-GO
+    exec Assert.Equals @schema, 'sales';
+    exec Assert.Equals @table,  'My.Table';
+    exec Assert.Equals @column, 'Col1';
+end
+go
 
-CREATE OR ALTER PROCEDURE sstr.parse_column_list_should_return_correct_object_id
-AS
-BEGIN
-    DECLARE @object_id int, @real_object_id int, @column sysname;
+create or alter procedure sstr.parse_column_list_should_return_correct_object_id
+as
+begin
+    declare @object_id int, @real_object_id int, @column sysname;
 
-    SELECT @object_id = [object_id], @column = [column]
-    FROM $(SchemaName).parse_column_list(N'[sales].[My.Table].Col1')
+    select @object_id = [object_id], @column = [column]
+    from $(SchemaName).parse_column_list(N'[sales].[My.Table].Col1')
 
-    EXEC Assert.Equals @column, 'Col1', 'dummy table column';
-    EXEC Assert.IsNull @object_id, 'dummy table object_idcol';
+    exec Assert.Equals @column, 'Col1', 'dummy table column';
+    exec Assert.IsNull @object_id, 'dummy table object_idcol';
 
-    EXEC dbo.parse_column_list_setup
+    exec dbo.parse_column_list_setup
 
-    SET @real_object_id = object_id('dbo.__sstr_pcl_tbl1')
+    set @real_object_id = object_id('dbo.__sstr_pcl_tbl1')
 
-    SELECT @object_id = [object_id], @column = [column]
-    FROM $(SchemaName).parse_column_list(N'__sstr_pcl_tbl1.Col1')
+    select @object_id = [object_id], @column = [column]
+    from $(SchemaName).parse_column_list(N'__sstr_pcl_tbl1.Col1')
 
-    EXEC Assert.Equals @column, 'Col1', 'real table column';
-    EXEC Assert.IsNotNull @object_id, 'real table object_id not null';
-    EXEC Assert.Equals @object_id, @real_object_id, 'real table object_id';
+    exec Assert.Equals @column, 'Col1', 'real table column';
+    exec Assert.IsNotNull @object_id, 'real table object_id not null';
+    exec Assert.Equals @object_id, @real_object_id, 'real table object_id';
 
-    EXEC dbo.parse_column_list_teardown
-END
-GO
+    exec dbo.parse_column_list_teardown
+end
+go

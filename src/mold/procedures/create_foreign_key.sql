@@ -76,10 +76,10 @@ begin
     if @parent is null or $(SchemaName).is_empty(@parent) = 1
         throw 50000, N'create_foreign_key: "parent" is required.', 1;
 
-    if @delete_rule not in (N'noaction', N'cascade', N'setnull', N'setdefault')
+    if @delete_rule not in (N'noaction', N'CASCADE', N'setnull', N'setdefault')
         throw 50000, N'create_foreign_key: invalid "onDelete".', 1;
 
-    if @update_rule not in (N'noaction', N'cascade', N'setnull', N'setdefault')
+    if @update_rule not in (N'noaction', N'CASCADE', N'setnull', N'setdefault')
         throw 50000, N'create_foreign_key: invalid "onUpdate".', 1;
 
     declare @child_cols table
@@ -229,14 +229,14 @@ begin
     declare
         @delete_desc nvarchar(60) =
             case @delete_rule
-                when N'cascade'    then N'CASCADE'
+                when N'CASCADE'    then N'CASCADE'
                 when N'setnull'    then N'SET_NULL'
                 when N'setdefault' then N'SET_DEFAULT'
                 else N'NO_ACTION'
             end,
         @update_desc nvarchar(60) =
             case @update_rule
-                when N'cascade'    then N'CASCADE'
+                when N'CASCADE'    then N'CASCADE'
                 when N'setnull'    then N'SET_NULL'
                 when N'setdefault' then N'SET_DEFAULT'
                 else N'NO_ACTION'
@@ -349,12 +349,12 @@ begin
             @detail nvarchar(max);
 
         set @add_sql =
-            N'ALTER TABLE ' + @full_child_table
-            + N' ADD CONSTRAINT ' + quotename(@constraint_name)
+            N'alter table ' + @full_child_table
+            + N' ADD constraint ' + quotename(@constraint_name)
             + N' FOREIGN KEY (' + @child_col_list + N')'
             + N' REFERENCES ' + @full_parent_table + N' (' + @parent_col_list + N')'
-            + N' ON DELETE ' + replace(@delete_desc, N'_', N' ')
-            + N' ON UPDATE ' + replace(@update_desc, N'_', N' ');
+            + N' on delete ' + replace(@delete_desc, N'_', N' ')
+            + N' on update ' + replace(@update_desc, N'_', N' ');
 
         if @existing_name is null
         begin
@@ -385,7 +385,7 @@ begin
             end
             else
             begin
-                set @drop_sql = N'ALTER TABLE ' + @full_child_table + N' DROP CONSTRAINT ' + quotename(@existing_name) + N';';
+                set @drop_sql = N'alter table ' + @full_child_table + N' drop constraint ' + quotename(@existing_name) + N';';
 
                 if @dry_run = 1
                 begin

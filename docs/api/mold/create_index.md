@@ -10,7 +10,7 @@ Idempotent: re-running the same spec is safe.
 ## Signature
 
 ```sql
-CREATE OR ALTER PROCEDURE create_index
+create or alter procedure create_index
     @spec nvarchar(max)
 ```
 
@@ -25,7 +25,7 @@ CREATE OR ALTER PROCEDURE create_index
 | `status` | `nvarchar(20)`  | `CREATED` · `ALTERED` · `NO CHANGE` · `DRY RUN`   |
 | `detail` | `nvarchar(max)` | Human summary, or the SQL for a dry run.          |
 
-On error, no row is returned; the procedure `THROW`s instead.
+On error, no row is returned; the procedure `throw`s instead.
 
 ---
 
@@ -39,7 +39,7 @@ On error, no row is returned; the procedure `THROW`s instead.
   "include":   [ "price" ],
   "unique":    false,
   "clustered": false,
-  "filter":    "code IS NOT NULL",
+  "filter":    "code is not null",
   "filegroup": "PRIMARY",
   "rebuild":   false,
   "dryRun":    false,
@@ -69,7 +69,7 @@ On error, no row is returned; the procedure `THROW`s instead.
 | `include`   | string[]         | no       | —       | `INCLUDE` columns (nonclustered only).                             |
 | `unique`    | boolean          | no       | `false` | Unique index.                                                      |
 | `clustered` | boolean          | no       | `false` | Clustered index.                                                   |
-| `filter`    | string           | no       | —       | Filtered-index `WHERE` predicate.                                  |
+| `filter`    | string           | no       | —       | Filtered-index `where` predicate.                                  |
 | `filegroup` | string           | no       | inherit | Target filegroup; omit to inherit the table's filegroup.           |
 | `rebuild`   | boolean          | no       | `false` | Force a rebuild even when the definition already matches.          |
 | `dryRun`    | boolean          | no       | `false` | Generate SQL without executing it.                                 |
@@ -94,9 +94,9 @@ On error, no row is returned; the procedure `THROW`s instead.
 
 ## Behavior
 
-- **Absent** → `CREATE` (`CREATED`).
+- **Absent** → `create` (`CREATED`).
 - **Present & identical** → `NO CHANGE` (unless `rebuild: true`).
-- **Present & different** → rebuild atomically via `WITH (DROP_EXISTING = ON)` (`ALTERED`).
+- **Present & different** → rebuild atomically via `with (DROP_EXISTING = on)` (`ALTERED`).
 
 The index is keyed by its **name** (explicit, or the derived default). Two indexes with
 different names are treated as different indexes; create_index does not detect
@@ -119,7 +119,7 @@ different names are treated as different indexes; create_index does not detect
   only when the index is actually created or rebuilt — they never, by themselves, trigger
   a rebuild.
 - `filter` is compared after stripping outer parentheses, brackets, and case
-  (best-effort). Write bracket-quoted identifiers in the filter (e.g. `[code] IS NOT NULL`)
+  (best-effort). Write bracket-quoted identifiers in the filter (e.g. `[code] is not null`)
   to match SQL Server's stored form exactly.
 - `data_compression: "NONE"` is the default and means "no compression, do not
   specify it"; it does **not** participate in convergence (an existing compressed
@@ -135,7 +135,7 @@ different names are treated as different indexes; create_index does not detect
 ### Add a covering index
 
 ```sql
-EXEC m.create_index @spec = N'{
+exec m.create_index @spec = N'{
   "table": "sales.Products",
   "columns": [ "Code" ],
   "include": [ "Price" ]
@@ -145,19 +145,19 @@ EXEC m.create_index @spec = N'{
 ### Add a unique filtered index
 
 ```sql
-EXEC m.create_index @spec = N'{
+exec m.create_index @spec = N'{
   "name": "UX_Products_Code_active",
   "table": "sales.Products",
   "columns": [ "Code" ],
   "unique": true,
-  "filter": "[DeletedAt] IS NULL"
+  "filter": "[DeletedAt] is null"
 }';
 ```
 
 ### Preview without creating
 
 ```sql
-EXEC m.create_index @spec = N'{
+exec m.create_index @spec = N'{
   "table": "sales.Products",
   "columns": [ { "name": "CreatedAt", "sort": "desc" }, "Id" ],
   "dryRun": true

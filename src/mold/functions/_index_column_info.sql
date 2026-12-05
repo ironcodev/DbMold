@@ -20,32 +20,32 @@
 --   sort_order_valid  bit          -- 0 when sort is neither ASC nor DESC
 --
 -- The function never raises. Callers decide how to handle sort_order_valid = 0
--- (procedures can THROW; table-valued functions stay lenient).
+-- (procedures can throw; table-valued functions stay lenient).
 -- =============================================
-CREATE OR ALTER FUNCTION $(SchemaName)._index_column_info
+create or alter function $(SchemaName)._index_column_info
 (
     @column nvarchar(max)
 )
-RETURNS TABLE
-AS
-RETURN
+returns table
+as
+return
 (
-    SELECT
-        [name]           = CAST(LTRIM(RTRIM(REPLACE(REPLACE(p.raw_name, N'[', N''), N']', N''))) AS sysname),
-        sort_order       = CAST(ISNULL(sn.sort_norm, N'ASC') AS nvarchar(20)),
-        sort_order_valid = CASE
-                               WHEN sn.sort_norm IS NULL OR sn.sort_norm IN (N'ASC', N'DESC')
-                                   THEN CAST(1 AS bit)
-                               ELSE CAST(0 AS bit)
-                           END
-    FROM (SELECT raw = @column) r
-    CROSS APPLY (SELECT is_object = CASE WHEN LEFT(LTRIM(r.raw), 1) = N'{' THEN 1 ELSE 0 END) o
-    CROSS APPLY
+    select
+        [name]           = cast(ltrim(rtrim(replace(replace(p.raw_name, N'[', N''), N']', N''))) as sysname),
+        sort_order       = cast(isnull(sn.sort_norm, N'ASC') as nvarchar(20)),
+        sort_order_valid = case
+                               when sn.sort_norm is null or sn.sort_norm in (N'ASC', N'DESC')
+                                   then cast(1 as bit)
+                               else cast(0 as bit)
+                           end
+    from (select raw = @column) r
+    cross apply (select is_object = case when left(ltrim(r.raw), 1) = N'{' then 1 else 0 end) o
+    cross apply
     (
-        SELECT
-            raw_name = CASE WHEN o.is_object = 1 THEN JSON_VALUE(r.raw, N'$.name') ELSE r.raw END,
-            raw_sort = CASE WHEN o.is_object = 1 THEN JSON_VALUE(r.raw, N'$.sort') ELSE NULL END
+        select
+            raw_name = case when o.is_object = 1 then json_value(r.raw, N'$.name') else r.raw end,
+            raw_sort = case when o.is_object = 1 then json_value(r.raw, N'$.sort') else null end
     ) p
-    CROSS APPLY (SELECT sort_norm = UPPER(LTRIM(RTRIM(p.raw_sort)))) sn
+    cross apply (select sort_norm = upper(ltrim(rtrim(p.raw_sort)))) sn
 );
-GO
+go

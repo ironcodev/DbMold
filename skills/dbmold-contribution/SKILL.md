@@ -65,9 +65,9 @@ sufficient context.
 - **Procedures**: one `@spec nvarchar(max)` JSON parameter; return exactly one
   `(status, detail)` row. `status` ∈ `CREATED|ALTERED|NO CHANGE|DRY RUN`
   (drops: `DROPPED|NO CHANGE|DRY RUN`). Accept `dryRun:false`, `timeout:10000`.
-  Raise errors with `THROW` (no result row on error).
+  Raise errors with `throw` (no result row on error).
 - **Functions**: positional parameters, **never** `@spec`. Predicates return
-  `bit`; getters return a table or scalar. Functions **cannot THROW** — return
+  `bit`; getters return a table or scalar. Functions **cannot throw** — return
   a `bit` validity column instead and let the calling procedure raise.
 
 ## Convergence pattern
@@ -83,19 +83,19 @@ compares key columns / include / unique / filter / options and rebuilds with
 A `columns` entry is a **plain name** (ascending) or an object
 `{"name":"...","sort":"asc"|"desc"}`. There is **no** trailing `" ASC"`/`" DESC"`.
 Parse **only** via `_index_column_info` (returns `name`, `sort_order`,
-`sort_order_valid`). Procedures `THROW` when `sort_order_valid = 0`; TVFs stay
+`sort_order_valid`). Procedures `throw` when `sort_order_valid = 0`; TVFs stay
 lenient.
 
 ## Safety rules (must follow)
 
-- App-lock + transaction-or-savepoint (`sp_getapplock`, `SAVE TRANSACTION`).
-- `DROP INDEX IF EXISTS … ON …` for idempotent drops.
+- App-lock + transaction-or-savepoint (`sp_getapplock`, `save transaction`).
+- `drop index if exists … on …` for idempotent drops.
 - Data checks before destructive ALTERs (see `create_column`).
 - Dependency gates before altering (see `column_dependencies`,
   `table_dependencies`).
 - `forceDrop:true` → drop a PK/unique-constraint backing index via
-  `ALTER TABLE … DROP CONSTRAINT`.
-- `QUOTENAME` every identifier.
+  `alter table … drop constraint`.
+- `quotename` every identifier.
 
 ## Reserved error states
 
@@ -166,7 +166,7 @@ The `dbmold` CLI is `Node-based` (`npx dbmold`).
 — files field, bin entry for dbmold, versioning, npx compatibility, pre-built dist/ in the tarball.
 
 ### SQL script assembly
-— deterministic ordering of procedures/functions, idempotent install scripts (CREATE OR ALTER or IF NOT EXISTS), schema creation (mold/m).
+— deterministic ordering of procedures/functions, idempotent install scripts (create or alter or if not exists), schema creation (mold/m).
 
 ### Dual-schema generation
 — same API emitted under two schema names without code duplication (template substitution or a single source rendered twice).

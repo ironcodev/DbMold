@@ -1,53 +1,53 @@
 
-CREATE OR ALTER FUNCTION $(SchemaName).trim_invisible_characters
+create or alter function $(SchemaName).trim_invisible_characters
 (
     @value nvarchar(max)
 )
-RETURNS nvarchar(max)
-AS
-BEGIN
-    IF @value IS NULL
-        RETURN NULL;
+returns nvarchar(max)
+as
+begin
+    if @value is null
+        return null;
 
-    DECLARE @length int = DATALENGTH(@value) / 2;
-    DECLARE @codepoint int;
+    declare @length int = datalength(@value) / 2;
+    declare @codepoint int;
 
     -- Trim from the beginning.
-    WHILE @length > 0
-    BEGIN
-        SET @codepoint = UNICODE(LEFT(@value, 1));
+    while @length > 0
+    begin
+        set @codepoint = unicode(left(@value, 1));
 
-        IF NOT
+        if not
         (
-            @codepoint IN (173, 847, 1564, 6158, 65279)
-            OR @codepoint BETWEEN 8203 AND 8207
-            OR @codepoint BETWEEN 8234 AND 8238
-            OR @codepoint BETWEEN 8288 AND 8303
+            @codepoint in (173, 847, 1564, 6158, 65279)
+            or @codepoint between 8203 and 8207
+            or @codepoint between 8234 and 8238
+            or @codepoint between 8288 and 8303
         )
-            BREAK;
+            break;
 
-        SET @value = SUBSTRING(@value, 2, @length - 1);
-        SET @length = @length - 1;
-    END;
+        set @value = substring(@value, 2, @length - 1);
+        set @length = @length - 1;
+    end;
 
     -- Trim from the end.
-    WHILE @length > 0
-    BEGIN
-        SET @codepoint = UNICODE(RIGHT(@value, 1));
+    while @length > 0
+    begin
+        set @codepoint = unicode(right(@value, 1));
 
-        IF NOT
+        if not
         (
-            @codepoint IN (173, 847, 1564, 6158, 65279)
-            OR @codepoint BETWEEN 8203 AND 8207
-            OR @codepoint BETWEEN 8234 AND 8238
-            OR @codepoint BETWEEN 8288 AND 8303
+            @codepoint in (173, 847, 1564, 6158, 65279)
+            or @codepoint between 8203 and 8207
+            or @codepoint between 8234 and 8238
+            or @codepoint between 8288 and 8303
         )
-            BREAK;
+            break;
 
-        SET @value = SUBSTRING(@value, 1, @length - 1);
-        SET @length = @length - 1;
-    END;
+        set @value = substring(@value, 1, @length - 1);
+        set @length = @length - 1;
+    end;
 
-    RETURN @value;
-END;
-GO
+    return @value;
+end;
+go

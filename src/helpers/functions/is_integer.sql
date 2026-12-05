@@ -1,23 +1,23 @@
-CREATE OR ALTER FUNCTION $(SchemaName).[is_integer]
+create or alter function $(SchemaName).[is_integer]
 (
-    @x VARCHAR(30)
+    @x varchar(30)
 )
-RETURNS BIT
-AS
-BEGIN
-    DECLARE @digits VARCHAR(30) =
-        CASE
-            WHEN @x LIKE '[+-]%' THEN SUBSTRING(@x, 2, 30)
-            ELSE @x
-        END;
+returns bit
+as
+begin
+    declare @digits varchar(30) =
+        case
+            when @x like '[+-]%' then substring(@x, 2, 30)
+            else @x
+        end;
 
-    RETURN
+    return
     (
-        SELECT ISNULL(
-            (SELECT 0
-             WHERE @digits LIKE '%[^0-9]%'
-                OR @digits = ''
+        select isnull(
+            (select 0
+             where @digits like '%[^0-9]%'
+                or @digits = ''
             ), 1)
     )
-END
-GO
+end
+go

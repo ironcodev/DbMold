@@ -1,6 +1,6 @@
-SET ANSI_NULLS ON;
-SET QUOTED_IDENTIFIER ON;
-GO
+set ansi_nulls on;
+set quoted_identifier on;
+go
 
 create or alter proc sstr.drop_column_drops
 as
@@ -26,7 +26,7 @@ begin
 
     drop table sstr.drop_col_basic_test;
 end
-GO
+go
 
 create or alter proc sstr.drop_column_missing_column
 as
@@ -48,7 +48,7 @@ begin
 
     drop table sstr.drop_col_missing_test;
 end
-GO
+go
 
 create or alter proc sstr.drop_column_missing_table
 as
@@ -63,7 +63,7 @@ begin
 
     exec Assert.Equals @exists, 0, 'table not created';
 end
-GO
+go
 
 create or alter proc sstr.drop_column_drops_default
 as
@@ -89,7 +89,7 @@ begin
 
     drop table sstr.drop_col_default_test;
 end
-GO
+go
 
 create or alter proc sstr.drop_column_protects_data
 as
@@ -126,7 +126,7 @@ begin
 
     drop table sstr.drop_col_data_test;
 end
-GO
+go
 
 create or alter proc sstr.drop_column_drops_data
 as
@@ -155,7 +155,7 @@ begin
 
     drop table sstr.drop_col_data2_test;
 end
-GO
+go
 
 create or alter proc sstr.drop_column_protects_fk
 as
@@ -200,7 +200,7 @@ begin
     drop table sstr.drop_col_fk_child_test;
     drop table sstr.drop_col_fk_parent_test;
 end
-GO
+go
 
 create or alter proc sstr.drop_column_drops_fk
 as
@@ -235,7 +235,7 @@ begin
     drop table sstr.drop_col_fk2_child_test;
     drop table sstr.drop_col_fk2_parent_test;
 end
-GO
+go
 
 create or alter proc sstr.drop_column_protects_incoming_fk
 as
@@ -276,7 +276,7 @@ begin
     drop table sstr.drop_col_infk_child_test;
     drop table sstr.drop_col_infk_parent_test;
 end
-GO
+go
 
 create or alter proc sstr.drop_column_dry_run
 as
@@ -303,7 +303,7 @@ begin
 
     drop table sstr.drop_col_dry_test;
 end
-GO
+go
 
 create or alter proc sstr.drop_column_missing_name
 as
@@ -321,4 +321,4 @@ begin
 
     exec Assert.Equals @error, 50000, 'missing name';
 end
-GO
+go

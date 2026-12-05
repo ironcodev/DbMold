@@ -10,13 +10,13 @@ current database.
 ## Signature
 
 ```sql
-CREATE OR ALTER FUNCTION index_exists
+create or alter function index_exists
 (
     @table      nvarchar(1035),
-    @columns    nvarchar(max) = NULL,
-    @index_name sysname = NULL
+    @columns    nvarchar(max) = null,
+    @index_name sysname = null
 )
-RETURNS bit
+returns bit
 ```
 
 | Parameter     | Type             | Description                                     |
@@ -56,7 +56,7 @@ order and direction.
 
 | Situation                          | Result |
 |------------------------------------|--------|
-| `@table` is NULL/empty             | `0`    |
+| `@table` is null/empty             | `0`    |
 | Table does not exist               | `0`    |
 | No index matches the filters       | `0`    |
 
@@ -71,15 +71,15 @@ order and direction.
 ### By name
 
 ```sql
-IF index_exists('sales.Products', NULL, 'IX_Products_Code') = 1
-    PRINT 'Index exists.';
+if index_exists('sales.Products', null, 'IX_Products_Code') = 1
+    print 'Index exists.';
 ```
 
 ### By columns
 
 ```sql
-IF index_exists('sales.Products', N'["Code"]', NULL) = 1
-    PRINT 'An index on Code exists.';
+if index_exists('sales.Products', N'["Code"]', null) = 1
+    print 'An index on Code exists.';
 ```
 
 ---

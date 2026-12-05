@@ -35,72 +35,72 @@
 -- Behavior:
 --   - A missing table, missing index, or no match is a silent no-op.
 --   - A primary-key or unique-constraint backing index is refused by default.
---     With "forceDrop": true it is dropped via ALTER TABLE ... DROP CONSTRAINT.
---   - Uses a transaction; no application lock (DROP INDEX takes a Sch-M lock).
+--     With "forceDrop": true it is dropped via alter table ... drop constraint.
+--   - Uses a transaction; no application lock (drop index takes a Sch-M lock).
 -- =============================================
-CREATE OR ALTER PROCEDURE $(SchemaName).drop_index
+create or alter procedure $(SchemaName).drop_index
     @spec nvarchar(max)
-AS
-BEGIN
-    SET NOCOUNT ON;
-    SET XACT_ABORT OFF;
+as
+begin
+    set nocount on;
+    set xact_abort off;
 
-    DECLARE
+    declare
         @name       sysname,
         @table      nvarchar(1000),
         @force_drop bit = 0,
         @dry_run    bit = 0,
         @timeout    int = 10000;
 
-    IF @spec IS NULL OR ISJSON(@spec) <> 1
-        THROW 50000, N'drop_index: invalid JSON specification.', 1;
+    if @spec is null or ISJSON(@spec) <> 1
+        throw 50000, N'drop_index: invalid JSON specification.', 1;
 
-    SELECT
+    select
         @name       = j.[name],
         @table      = j.[table],
-        @force_drop = ISNULL(TRY_CAST(JSON_VALUE(@spec, N'$.forceDrop') AS bit), 0),
-        @dry_run    = ISNULL(TRY_CAST(JSON_VALUE(@spec, N'$.dryRun')  AS bit), 0),
-        @timeout    = ISNULL(TRY_CAST(JSON_VALUE(@spec, N'$.timeout') AS int), 10000)
-    FROM OPENJSON(@spec)
-    WITH
+        @force_drop = isnull(TRY_CAST(json_value(@spec, N'$.forceDrop') as bit), 0),
+        @dry_run    = isnull(TRY_CAST(json_value(@spec, N'$.dryRun')  as bit), 0),
+        @timeout    = isnull(TRY_CAST(json_value(@spec, N'$.timeout') as int), 10000)
+    from openjson(@spec)
+    with
     (
         [name]  sysname        N'$.name',
         [table] nvarchar(1000) N'$.table'
     ) j;
 
-    DECLARE @has_name bit =
-        CASE WHEN @name IS NULL OR $(SchemaName).is_empty(@name) = 1 THEN 0 ELSE 1 END;
-    DECLARE @has_table bit =
-        CASE WHEN @table IS NULL OR $(SchemaName).is_empty(@table) = 1 THEN 0 ELSE 1 END;
-    DECLARE @has_columns bit =
-        CASE WHEN EXISTS (SELECT 1 FROM OPENJSON(@spec, N'$.columns')) THEN 1 ELSE 0 END;
+    declare @has_name bit =
+        case when @name is null or $(SchemaName).is_empty(@name) = 1 then 0 else 1 end;
+    declare @has_table bit =
+        case when @table is null or $(SchemaName).is_empty(@table) = 1 then 0 else 1 end;
+    declare @has_columns bit =
+        case when exists (select 1 from openjson(@spec, N'$.columns')) then 1 else 0 end;
 
-    IF @has_name = 0 AND @has_columns = 0
-        THROW 50000, N'drop_index: either "name" or "columns" is required.', 1;
+    if @has_name = 0 and @has_columns = 0
+        throw 50000, N'drop_index: either "name" or "columns" is required.', 1;
 
-    IF @has_name = 1 AND @has_columns = 1
-        THROW 50000, N'drop_index: "name" and "columns" are mutually exclusive.', 1;
+    if @has_name = 1 and @has_columns = 1
+        throw 50000, N'drop_index: "name" and "columns" are mutually exclusive.', 1;
 
-    IF @has_columns = 1 AND @has_table = 0
-        THROW 50000, N'drop_index: "columns" requires "table".', 1;
+    if @has_columns = 1 and @has_table = 0
+        throw 50000, N'drop_index: "columns" requires "table".', 1;
 
     -- Resolve the table once when provided.
-    DECLARE @table_id int, @db sysname, @schema sysname, @tbl sysname;
+    declare @table_id int, @db sysname, @schema sysname, @tbl sysname;
 
-    IF @has_table = 1
-    BEGIN
-        SELECT
+    if @has_table = 1
+    begin
+        select
             @table_id = p.[object_id],
             @db       = p.[db],
             @schema   = p.[schema],
             @tbl      = p.[table]
-        FROM $(SchemaName).parse_table_name(@table) p;
+        from $(SchemaName).parse_table_name(@table) p;
 
-        IF @db IS NULL SET @db = DB_NAME();
-        IF @schema IS NULL SET @schema = N'dbo';
-    END;
+        if @db is null set @db = db_name();
+        if @schema is null set @schema = N'dbo';
+    end;
 
-    DECLARE @matched TABLE
+    declare @matched table
     (
         schema_name          sysname,
         table_name           sysname,
@@ -109,131 +109,131 @@ BEGIN
         is_unique_constraint bit
     );
 
-    IF @has_columns = 1
-    BEGIN
+    if @has_columns = 1
+    begin
         -- Missing table -> silent no-op.
-        IF @table_id IS NULL
-        BEGIN
-            SELECT status = N'NO CHANGE', detail = N'index does not exist';
-            RETURN;
-        END;
+        if @table_id is null
+        begin
+            select status = N'NO CHANGE', detail = N'index does not exist';
+            return;
+        end;
 
         -- Validate sort order (the helper cannot raise).
-        IF EXISTS
+        if exists
         (
-            SELECT 1
-            FROM OPENJSON(@spec, N'$.columns') k
-            CROSS APPLY $(SchemaName)._index_column_info(k.[value]) ci
-            WHERE ci.sort_order_valid = 0
+            select 1
+            from openjson(@spec, N'$.columns') k
+            cross apply $(SchemaName)._index_column_info(k.[value]) ci
+            where ci.sort_order_valid = 0
         )
-            THROW 50000, N'drop_index: a key column has an invalid sort order (expected "asc" or "desc").', 1;
+            throw 50000, N'drop_index: a key column has an invalid sort order (expected "asc" or "desc").', 1;
 
         -- Delegate key-column matching to index_info.
-        INSERT @matched (schema_name, table_name, index_name, is_primary_key, is_unique_constraint)
-        SELECT schema_name, table_name, index_name, is_primary_key, is_unique_constraint
-        FROM $(SchemaName).index_info(@table, JSON_QUERY(@spec, N'$.columns'), NULL)
-        WHERE [type] IN (1, 2);
-    END
-    ELSE IF @has_name = 1 AND @has_table = 1
-    BEGIN
-        IF @table_id IS NULL
-        BEGIN
-            SELECT status = N'NO CHANGE', detail = N'index does not exist';
-            RETURN;
-        END;
+        insert @matched (schema_name, table_name, index_name, is_primary_key, is_unique_constraint)
+        select schema_name, table_name, index_name, is_primary_key, is_unique_constraint
+        from $(SchemaName).index_info(@table, JSON_QUERY(@spec, N'$.columns'), null)
+        where [type] in (1, 2);
+    end
+    else if @has_name = 1 and @has_table = 1
+    begin
+        if @table_id is null
+        begin
+            select status = N'NO CHANGE', detail = N'index does not exist';
+            return;
+        end;
 
-        INSERT @matched (schema_name, table_name, index_name, is_primary_key, is_unique_constraint)
-        SELECT schema_name, table_name, index_name, is_primary_key, is_unique_constraint
-        FROM $(SchemaName).index_info(@table, NULL, @name);
-    END
-    ELSE -- name only: search the whole database
-    BEGIN
-        INSERT @matched (schema_name, table_name, index_name, is_primary_key, is_unique_constraint)
-        SELECT s.name, o.name, i.name, i.is_primary_key, i.is_unique_constraint
-        FROM sys.indexes i
-        INNER JOIN sys.objects o ON o.object_id = i.object_id AND o.type = N'U'
-        INNER JOIN sys.schemas s ON s.schema_id = o.schema_id
-        WHERE i.name = @name
-          AND i.index_id > 0
-          AND i.is_hypothetical = 0;
-    END;
+        insert @matched (schema_name, table_name, index_name, is_primary_key, is_unique_constraint)
+        select schema_name, table_name, index_name, is_primary_key, is_unique_constraint
+        from $(SchemaName).index_info(@table, null, @name);
+    end
+    else -- name only: search the whole database
+    begin
+        insert @matched (schema_name, table_name, index_name, is_primary_key, is_unique_constraint)
+        select s.name, o.name, i.name, i.is_primary_key, i.is_unique_constraint
+        from sys.indexes i
+        inner join sys.objects o on o.object_id = i.object_id and o.type = N'U'
+        inner join sys.schemas s on s.schema_id = o.schema_id
+        where i.name = @name
+          and i.index_id > 0
+          and i.is_hypothetical = 0;
+    end;
 
     -- Evaluate matches.
-    IF NOT EXISTS (SELECT 1 FROM @matched)
-    BEGIN
-        SELECT status = N'NO CHANGE', detail = N'index does not exist';
-        RETURN;
-    END;
+    if not exists (select 1 from @matched)
+    begin
+        select status = N'NO CHANGE', detail = N'index does not exist';
+        return;
+    end;
 
-    IF (SELECT COUNT(*) FROM @matched) > 1
-    BEGIN
-        IF @has_columns = 1
-            THROW 50000, N'drop_index: the columns match more than one index; specify "name".', 1;
-        ELSE
-            THROW 50000, N'drop_index: the name matches more than one index; specify "table".', 1;
-    END;
+    if (select count(*) from @matched) > 1
+    begin
+        if @has_columns = 1
+            throw 50000, N'drop_index: the columns match more than one index; specify "name".', 1;
+        else
+            throw 50000, N'drop_index: the name matches more than one index; specify "table".', 1;
+    end;
 
-    DECLARE
+    declare
         @target_schema sysname,
         @target_table  sysname,
         @target_index  sysname,
         @target_is_pk  bit,
         @target_is_uq  bit;
 
-    SELECT
+    select
         @target_schema = schema_name,
         @target_table  = table_name,
         @target_index  = index_name,
         @target_is_pk  = is_primary_key,
         @target_is_uq  = is_unique_constraint
-    FROM @matched;
+    from @matched;
 
-    DECLARE @ddl nvarchar(max);
+    declare @ddl nvarchar(max);
 
-    IF @target_is_pk = 1 OR @target_is_uq = 1
-    BEGIN
-        IF @force_drop = 0
-            THROW 50000, N'drop_index: the index backs a primary key or unique constraint; set "forceDrop": true to drop it via ALTER TABLE ... DROP CONSTRAINT.', 1;
+    if @target_is_pk = 1 or @target_is_uq = 1
+    begin
+        if @force_drop = 0
+            throw 50000, N'drop_index: the index backs a primary key or unique constraint; set "forceDrop": true to drop it via alter table ... drop constraint.', 1;
 
-        SET @ddl = N'ALTER TABLE ' + QUOTENAME(@target_schema) + N'.' + QUOTENAME(@target_table)
-                 + N' DROP CONSTRAINT ' + QUOTENAME(@target_index) + N';';
-    END
-    ELSE
-    BEGIN
-        SET @ddl = N'DROP INDEX IF EXISTS ' + QUOTENAME(@target_index)
-                 + N' ON ' + QUOTENAME(@target_schema) + N'.' + QUOTENAME(@target_table) + N';';
-    END;
+        set @ddl = N'alter table ' + quotename(@target_schema) + N'.' + quotename(@target_table)
+                 + N' drop constraint ' + quotename(@target_index) + N';';
+    end
+    else
+    begin
+        set @ddl = N'drop index if exists ' + quotename(@target_index)
+                 + N' on ' + quotename(@target_schema) + N'.' + quotename(@target_table) + N';';
+    end;
 
-    IF @dry_run = 1
-    BEGIN
-        SELECT status = N'DRY RUN', detail = @ddl;
-        RETURN;
-    END;
+    if @dry_run = 1
+    begin
+        select status = N'DRY RUN', detail = @ddl;
+        return;
+    end;
 
-    DECLARE @started_transaction bit = 0;
+    declare @started_transaction bit = 0;
 
-    BEGIN TRY
-        IF @@TRANCOUNT = 0
-        BEGIN
-            BEGIN TRANSACTION;
-            SET @started_transaction = 1;
-        END;
+    begin try
+        if @@trancount = 0
+        begin
+            begin transaction;
+            set @started_transaction = 1;
+        end;
 
-        EXEC sp_executesql @ddl;
+        exec sp_executesql @ddl;
 
-        IF @started_transaction = 1
-            COMMIT TRANSACTION;
+        if @started_transaction = 1
+            commit transaction;
 
-        SELECT status = N'DROPPED', detail = N'index dropped';
-    END TRY
-    BEGIN CATCH
-        IF @started_transaction = 1
-        BEGIN
-            IF XACT_STATE() <> 0
-                ROLLBACK TRANSACTION;
-        END;
+        select status = N'DROPPED', detail = N'index dropped';
+    end try
+    begin catch
+        if @started_transaction = 1
+        begin
+            if xact_state() <> 0
+                rollback transaction;
+        end;
 
-        THROW;
-    END CATCH;
-END;
-GO
+        throw;
+    end catch;
+end;
+go

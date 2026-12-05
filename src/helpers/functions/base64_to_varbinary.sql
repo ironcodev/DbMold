@@ -11,19 +11,19 @@ go
 -- Examples:
 --   base64_to_varbinary(N'aGVsbG8=') -> 0x68656C6C6F
 --   base64_to_varbinary(N'')         -> 0x
---   base64_to_varbinary(NULL)        -> NULL
+--   base64_to_varbinary(null)        -> null
 -- =============================================
-CREATE OR ALTER FUNCTION [$(SchemaName)].[base64_to_varbinary]
+create or alter function [$(SchemaName)].[base64_to_varbinary]
 (
-	 @s		VARCHAR(MAX)
+	 @s		varchar(max)
 ) 
-RETURNS VARBINARY(MAX)
-AS
-BEGIN
+returns varbinary(max)
+as
+begin
 	if @s is null return null;
 
     -- SQL Server 2022+: return cast(N'' as xml).value('xs:base64Binary(sql:variable("@s"))', 'varbinary(max)');
     return cast(N'' as xml).value('xs:base64Binary(sql:variable("@s"))', 'varbinary(max)');
-END
+end
 
-GO
+go

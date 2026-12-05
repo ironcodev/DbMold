@@ -152,7 +152,7 @@ begin
 
     drop table $(SchemaName).create_table_inspect_existing_heap;
 end
-GO
+go
 
 create or alter proc sstr.create_table_inspect_missing_table
 as
@@ -225,7 +225,7 @@ begin
     select @target_count = count(*) from #create_table_target;
     exec Assert.Equals @target_count, 1, 'target row exists';
 end
-GO
+go
 
 create or alter proc dbo.create_table_inspect_test_case
     @table_name nvarchar(776)
@@ -284,32 +284,32 @@ begin
 
     exec $(SchemaName)._create_table_inspect;
 end
-GO
+go
 
 create or alter proc dbo.create_table_inspect_invalid_name_internal
 as
 begin
     exec dbo.create_table_inspect_test_case N'not-a-two-part-name';
 end
-GO
+go
 
 create or alter proc sstr.create_table_inspect_invalid_name
 as
 begin
     exec Assert.Raises 'dbo.create_table_inspect_invalid_name_internal', 50000;
 end
-GO
+go
 
 create or alter proc dbo.create_table_inspect_missing_schema_internal
 as
 begin
     exec dbo.create_table_inspect_test_case N'create_table_inspect_missing_schema.Table1';
 end
-GO
+go
 
 create or alter proc sstr.create_table_inspect_missing_schema
 as
 begin
     exec Assert.Raises 'dbo.create_table_inspect_missing_schema_internal', 50000;
 end
-GO
+go

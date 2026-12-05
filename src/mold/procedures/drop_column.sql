@@ -25,7 +25,7 @@
 --   - The default constraint is dropped first when present.
 --   - Foreign keys (incoming and outgoing) on the column are dropped only when
 --     "dropFk" is true; otherwise the call is refused.
---   - A column that contains non-NULL data is dropped only when "dropData" is
+--   - A column that contains non-null data is dropped only when "dropData" is
 --     true; otherwise the call is refused.
 --   - Owns a transaction and an application lock on the table.
 -- =============================================
@@ -135,7 +135,7 @@ begin
         if @lock_rc < 0
             throw 50003, N'drop_column: could not acquire lock within timeout.', 1;
 
-        -- Data guard: refuse to drop a column that holds non-NULL data.
+        -- Data guard: refuse to drop a column that holds non-null data.
         if @drop_data = 0
         begin
             declare @has_data bit = 0;
@@ -183,16 +183,16 @@ begin
             and dc.parent_column_id = @column_id;
 
         if @default_name is not null
-            set @sql += N'ALTER TABLE ' + @full_table + N' DROP CONSTRAINT ' + quotename(@default_name) + N';' + char(13) + char(10);
+            set @sql += N'alter table ' + @full_table + N' drop constraint ' + quotename(@default_name) + N';' + char(13) + char(10);
 
         if @drop_fk = 1 and exists (select 1 from @fks)
         begin
-            select @sql += N'ALTER TABLE ' + quotename([child_schema]) + N'.' + quotename([child_table])
-                         + N' DROP CONSTRAINT ' + quotename([constraint_name]) + N';' + char(13) + char(10)
+            select @sql += N'alter table ' + quotename([child_schema]) + N'.' + quotename([child_table])
+                         + N' drop constraint ' + quotename([constraint_name]) + N';' + char(13) + char(10)
             from @fks;
         end;
 
-        set @sql += N'ALTER TABLE ' + @full_table + N' DROP COLUMN ' + quotename(@col) + N';';
+        set @sql += N'alter table ' + @full_table + N' drop COLUMN ' + quotename(@col) + N';';
 
         if @dry_run = 1
         begin

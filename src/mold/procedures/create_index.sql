@@ -12,7 +12,7 @@
 --     "include":   [ "price" ],          -- optional; INCLUDE columns (nonclustered only)
 --     "unique":    false,                -- optional, default false
 --     "clustered": false,                -- optional, default false
---     "filter":    "code IS NOT NULL",   -- optional; filtered-index WHERE predicate
+--     "filter":    "code is not null",   -- optional; filtered-index where predicate
 --     "filegroup": "PRIMARY",            -- optional; omit to inherit the table's filegroup
 --     "rebuild":   false,                -- optional; force a rebuild even when unchanged
 --     "dryRun":    false,                -- optional
@@ -39,14 +39,14 @@
 --   detail  human summary, or the SQL for a dry run.
 --
 -- Behavior:
---   - Absent index      -> CREATE.
+--   - Absent index      -> create.
 --   - Present & identical -> NO CHANGE (unless "rebuild": true).
---   - Present & different  -> rebuild atomically via DROP_EXISTING = ON.
+--   - Present & different  -> rebuild atomically via DROP_EXISTING = on.
 --
 -- Convergence notes:
 --   - The index is keyed by its NAME (explicit, or the derived default).
 --   - Only catalog-visible attributes participate in convergence. The
---     build-time-only options -- "sort_in_tempdb" and "online" -- are NOT
+--     build-time-only options -- "sort_in_tempdb" and "online" -- are not
 --     stored by SQL Server, so they are applied only when the index is
 --     actually created or rebuilt; they never, by themselves, trigger a
 --     rebuild.
@@ -67,17 +67,17 @@
 --   50011  table already has a clustered index
 --   50020  caller transaction is not committable
 -- =============================================
-CREATE OR ALTER PROCEDURE $(SchemaName).create_index
+create or alter procedure $(SchemaName).create_index
     @spec nvarchar(max)
-AS
-BEGIN
-    SET NOCOUNT ON;
-    SET XACT_ABORT OFF;
+as
+begin
+    set nocount on;
+    set xact_abort off;
 
     ------------------------------------------------------------------
     -- 1. Parse @spec
     ------------------------------------------------------------------
-    DECLARE
+    declare
         @name       sysname,
         @table      nvarchar(1000),
         @unique     bit,
@@ -88,7 +88,7 @@ BEGIN
         @dry_run    bit,
         @timeout    int;
 
-    DECLARE
+    declare
         @fillfactor      int,
         @pad_index       bit,
         @stats_norecompute bit,
@@ -100,21 +100,21 @@ BEGIN
         @opt_seq_key     bit,
         @data_compression nvarchar(10);
 
-    IF @spec IS NULL OR ISJSON(@spec) <> 1
-        THROW 50000, N'create_index: invalid JSON specification.', 1;
+    if @spec is null or ISJSON(@spec) <> 1
+        throw 50000, N'create_index: invalid JSON specification.', 1;
 
-    SELECT
+    select
         @name       = j.[name],
         @table      = j.[table],
-        @unique     = ISNULL(j.[unique], 0),
-        @clustered  = ISNULL(j.[clustered], 0),
+        @unique     = isnull(j.[unique], 0),
+        @clustered  = isnull(j.[clustered], 0),
         @filter     = j.[filter],
         @filegroup  = j.[filegroup],
-        @rebuild    = ISNULL(TRY_CAST(JSON_VALUE(@spec, N'$.rebuild') AS bit), 0),
-        @dry_run    = ISNULL(TRY_CAST(JSON_VALUE(@spec, N'$.dryRun')  AS bit), 0),
-        @timeout    = ISNULL(TRY_CAST(JSON_VALUE(@spec, N'$.timeout') AS int), 10000)
-    FROM OPENJSON(@spec)
-    WITH
+        @rebuild    = isnull(TRY_CAST(json_value(@spec, N'$.rebuild') as bit), 0),
+        @dry_run    = isnull(TRY_CAST(json_value(@spec, N'$.dryRun')  as bit), 0),
+        @timeout    = isnull(TRY_CAST(json_value(@spec, N'$.timeout') as int), 10000)
+    from openjson(@spec)
+    with
     (
         [name]      sysname        N'$.name',
         [table]     nvarchar(1000) N'$.table',
@@ -124,231 +124,231 @@ BEGIN
         [filegroup] sysname        N'$.filegroup'
     ) j;
 
-    SELECT
-        @fillfactor       = ISNULL(TRY_CAST(JSON_VALUE(@spec, N'$.options.fillfactor') AS int), 0),
-        @pad_index        = ISNULL(TRY_CAST(JSON_VALUE(@spec, N'$.options.pad_index') AS bit), 0),
-        @stats_norecompute= ISNULL(TRY_CAST(JSON_VALUE(@spec, N'$.options.statistics_norecompute') AS bit), 0),
-        @sort_tempdb      = ISNULL(TRY_CAST(JSON_VALUE(@spec, N'$.options.sort_in_tempdb') AS bit), 0),
-        @ignore_dup_key   = ISNULL(TRY_CAST(JSON_VALUE(@spec, N'$.options.ignore_dup_key') AS bit), 0),
-        @online           = ISNULL(TRY_CAST(JSON_VALUE(@spec, N'$.options.online') AS bit), 0),
-        @allow_row_locks  = ISNULL(TRY_CAST(JSON_VALUE(@spec, N'$.options.allow_row_locks') AS bit), 1),
-        @allow_page_locks = ISNULL(TRY_CAST(JSON_VALUE(@spec, N'$.options.allow_page_locks') AS bit), 1),
-        @opt_seq_key      = ISNULL(TRY_CAST(JSON_VALUE(@spec, N'$.options.optimize_for_sequential_key') AS bit), 0),
-        @data_compression = ISNULL(JSON_VALUE(@spec, N'$.options.data_compression'), N'NONE');
+    select
+        @fillfactor       = isnull(TRY_CAST(json_value(@spec, N'$.options.fillfactor') as int), 0),
+        @pad_index        = isnull(TRY_CAST(json_value(@spec, N'$.options.pad_index') as bit), 0),
+        @stats_norecompute= isnull(TRY_CAST(json_value(@spec, N'$.options.statistics_norecompute') as bit), 0),
+        @sort_tempdb      = isnull(TRY_CAST(json_value(@spec, N'$.options.sort_in_tempdb') as bit), 0),
+        @ignore_dup_key   = isnull(TRY_CAST(json_value(@spec, N'$.options.ignore_dup_key') as bit), 0),
+        @online           = isnull(TRY_CAST(json_value(@spec, N'$.options.online') as bit), 0),
+        @allow_row_locks  = isnull(TRY_CAST(json_value(@spec, N'$.options.allow_row_locks') as bit), 1),
+        @allow_page_locks = isnull(TRY_CAST(json_value(@spec, N'$.options.allow_page_locks') as bit), 1),
+        @opt_seq_key      = isnull(TRY_CAST(json_value(@spec, N'$.options.optimize_for_sequential_key') as bit), 0),
+        @data_compression = isnull(json_value(@spec, N'$.options.data_compression'), N'NONE');
 
-    IF @table IS NULL OR $(SchemaName).is_empty(@table) = 1
-        THROW 50000, N'create_index: "table" is required.', 1;
+    if @table is null or $(SchemaName).is_empty(@table) = 1
+        throw 50000, N'create_index: "table" is required.', 1;
 
-    IF NOT EXISTS (SELECT 1 FROM OPENJSON(@spec, N'$.columns'))
-        THROW 50000, N'create_index: "columns" must be a non-empty array.', 1;
+    if not exists (select 1 from openjson(@spec, N'$.columns'))
+        throw 50000, N'create_index: "columns" must be a non-empty array.', 1;
 
     ------------------------------------------------------------------
     -- 2. Validate option values
     ------------------------------------------------------------------
-    IF UPPER(@data_compression) NOT IN (N'NONE', N'ROW', N'PAGE')
-        THROW 50000, N'create_index: "options.data_compression" must be NONE, ROW, or PAGE.', 1;
+    if upper(@data_compression) not in (N'NONE', N'ROW', N'PAGE')
+        throw 50000, N'create_index: "options.data_compression" must be NONE, ROW, or PAGE.', 1;
 
-    IF @fillfactor <> 0 AND (@fillfactor < 1 OR @fillfactor > 100)
-        THROW 50000, N'create_index: "options.fillfactor" must be between 1 and 100, or 0 for the server default.', 1;
+    if @fillfactor <> 0 and (@fillfactor < 1 or @fillfactor > 100)
+        throw 50000, N'create_index: "options.fillfactor" must be between 1 and 100, or 0 for the server default.', 1;
 
-    IF @ignore_dup_key = 1 AND @unique = 0
-        THROW 50000, N'create_index: "options.ignore_dup_key" requires "unique": true.', 1;
+    if @ignore_dup_key = 1 and @unique = 0
+        throw 50000, N'create_index: "options.ignore_dup_key" requires "unique": true.', 1;
 
     ------------------------------------------------------------------
     -- 3. Resolve table
     ------------------------------------------------------------------
-    DECLARE @db sysname, @schema sysname, @tbl sysname, @table_id int;
+    declare @db sysname, @schema sysname, @tbl sysname, @table_id int;
 
-    SELECT
+    select
         @table_id = p.[object_id],
         @db       = p.[db],
         @schema   = p.[schema],
         @tbl      = p.[table]
-    FROM $(SchemaName).parse_table_name(@table) p;
+    from $(SchemaName).parse_table_name(@table) p;
 
-    IF @db IS NULL SET @db = DB_NAME();
-    IF @schema IS NULL SET @schema = N'dbo';
+    if @db is null set @db = db_name();
+    if @schema is null set @schema = N'dbo';
 
-    IF @table_id IS NULL
-        THROW 50001, N'create_index: target table does not exist.', 1;
+    if @table_id is null
+        throw 50001, N'create_index: target table does not exist.', 1;
 
-    DECLARE @full_table nvarchar(1000) = QUOTENAME(@schema) + N'.' + QUOTENAME(@tbl);
+    declare @full_table nvarchar(1000) = quotename(@schema) + N'.' + quotename(@tbl);
 
     ------------------------------------------------------------------
     -- 4. Parse and validate columns (key + include)
     ------------------------------------------------------------------
-    DECLARE @key_cols TABLE (ord int, name sysname, is_desc bit);
-    DECLARE @inc_cols TABLE (ord int, name sysname);
+    declare @key_cols table (ord int, name sysname, is_desc bit);
+    declare @inc_cols table (ord int, name sysname);
 
     -- Validate sort order before parsing (the helper cannot raise).
-    IF EXISTS
+    if exists
     (
-        SELECT 1
-        FROM OPENJSON(@spec, N'$.columns') k
-        CROSS APPLY $(SchemaName)._index_column_info(k.[value]) ci
-        WHERE ci.sort_order_valid = 0
+        select 1
+        from openjson(@spec, N'$.columns') k
+        cross apply $(SchemaName)._index_column_info(k.[value]) ci
+        where ci.sort_order_valid = 0
     )
-        THROW 50000, N'create_index: a key column has an invalid sort order (expected "asc" or "desc").', 1;
+        throw 50000, N'create_index: a key column has an invalid sort order (expected "asc" or "desc").', 1;
 
-    INSERT @key_cols (ord, name, is_desc)
-    SELECT
-        ord     = CONVERT(int, k.[key]) + 1,
+    insert @key_cols (ord, name, is_desc)
+    select
+        ord     = convert(int, k.[key]) + 1,
         name    = c.name,
-        is_desc = CASE WHEN ci.sort_order = N'DESC' THEN 1 ELSE 0 END
-    FROM OPENJSON(@spec, N'$.columns') k
-    CROSS APPLY $(SchemaName)._index_column_info(k.[value]) ci
-    INNER JOIN sys.columns c
-        ON c.object_id = @table_id
-       AND c.name = ci.[name];
+        is_desc = case when ci.sort_order = N'DESC' then 1 else 0 end
+    from openjson(@spec, N'$.columns') k
+    cross apply $(SchemaName)._index_column_info(k.[value]) ci
+    inner join sys.columns c
+        on c.object_id = @table_id
+       and c.name = ci.[name];
 
-    IF (SELECT COUNT(*) FROM @key_cols) <> (SELECT COUNT(*) FROM OPENJSON(@spec, N'$.columns'))
-        THROW 50000, N'create_index: one or more key columns do not exist on the table.', 1;
+    if (select count(*) from @key_cols) <> (select count(*) from openjson(@spec, N'$.columns'))
+        throw 50000, N'create_index: one or more key columns do not exist on the table.', 1;
 
-    IF (SELECT COUNT(*) FROM @key_cols) = 0
-        THROW 50000, N'create_index: "columns" must be a non-empty array.', 1;
+    if (select count(*) from @key_cols) = 0
+        throw 50000, N'create_index: "columns" must be a non-empty array.', 1;
 
-    IF EXISTS (SELECT 1 FROM @key_cols GROUP BY name HAVING COUNT(*) > 1)
-        THROW 50000, N'create_index: a key column is listed more than once.', 1;
+    if exists (select 1 from @key_cols group by name having count(*) > 1)
+        throw 50000, N'create_index: a key column is listed more than once.', 1;
 
-    IF JSON_QUERY(@spec, N'$.include') IS NOT NULL
-    BEGIN
-        INSERT @inc_cols (ord, name)
-        SELECT
-            ord  = CONVERT(int, k.[key]) + 1,
+    if JSON_QUERY(@spec, N'$.include') is not null
+    begin
+        insert @inc_cols (ord, name)
+        select
+            ord  = convert(int, k.[key]) + 1,
             name = c.name
-        FROM OPENJSON(@spec, N'$.include') k
-        CROSS APPLY (SELECT col = LTRIM(RTRIM(REPLACE(REPLACE(k.[value], N'[', N''), N']', N'')))) e
-        INNER JOIN sys.columns c
-            ON c.object_id = @table_id
-           AND c.name = e.col;
+        from openjson(@spec, N'$.include') k
+        cross apply (select col = ltrim(rtrim(replace(replace(k.[value], N'[', N''), N']', N'')))) e
+        inner join sys.columns c
+            on c.object_id = @table_id
+           and c.name = e.col;
 
-        IF (SELECT COUNT(*) FROM @inc_cols) <> (SELECT COUNT(*) FROM OPENJSON(@spec, N'$.include'))
-            THROW 50000, N'create_index: one or more include columns do not exist on the table.', 1;
-    END;
+        if (select count(*) from @inc_cols) <> (select count(*) from openjson(@spec, N'$.include'))
+            throw 50000, N'create_index: one or more include columns do not exist on the table.', 1;
+    end;
 
-    IF @clustered = 1 AND EXISTS (SELECT 1 FROM @inc_cols)
-        THROW 50000, N'create_index: "include" cannot be used with a clustered index.', 1;
+    if @clustered = 1 and exists (select 1 from @inc_cols)
+        throw 50000, N'create_index: "include" cannot be used with a clustered index.', 1;
 
-    IF EXISTS (SELECT 1 FROM @inc_cols ic JOIN @key_cols kc ON ic.name = kc.name)
-        THROW 50000, N'create_index: a column cannot be both a key and an include column.', 1;
+    if exists (select 1 from @inc_cols ic join @key_cols kc on ic.name = kc.name)
+        throw 50000, N'create_index: a column cannot be both a key and an include column.', 1;
 
     ------------------------------------------------------------------
     -- 5. Build column lists + default name
     ------------------------------------------------------------------
-    DECLARE @key_list nvarchar(max), @inc_list nvarchar(max);
+    declare @key_list nvarchar(max), @inc_list nvarchar(max);
 
-    SELECT @key_list = STRING_AGG(
-               QUOTENAME(name) + CASE WHEN is_desc = 1 THEN N' DESC' ELSE N'' END,
-               N', ') WITHIN GROUP (ORDER BY ord)
-    FROM @key_cols;
+    select @key_list = string_agg(
+               quotename(name) + case when is_desc = 1 then N' DESC' else N'' end,
+               N', ') within group (order by ord)
+    from @key_cols;
 
-    SELECT @inc_list = STRING_AGG(QUOTENAME(name), N', ') WITHIN GROUP (ORDER BY ord)
-    FROM @inc_cols;
+    select @inc_list = string_agg(quotename(name), N', ') within group (order by ord)
+    from @inc_cols;
 
-    IF @name IS NULL
-    BEGIN
-        DECLARE @base nvarchar(500);
+    if @name is null
+    begin
+        declare @base nvarchar(500);
 
-        SELECT @base = N'IX_' + @tbl + N'_' + STRING_AGG(name, N'X') WITHIN GROUP (ORDER BY ord)
-        FROM @key_cols;
+        select @base = N'IX_' + @tbl + N'_' + string_agg(name, N'X') within group (order by ord)
+        from @key_cols;
 
-        IF LEN(@base) <= 128
-            SET @name = @base;
-        ELSE
-            SET @name = LEFT(@base, 119) + N'_'
-                      + RIGHT(CONVERT(varchar(64), HASHBYTES('SHA2_256', @base), 2), 8);
-    END;
+        if len(@base) <= 128
+            set @name = @base;
+        else
+            set @name = left(@base, 119) + N'_'
+                      + right(convert(varchar(64), HASHBYTES('SHA2_256', @base), 2), 8);
+    end;
 
     ------------------------------------------------------------------
-    -- 6. Build the WITH clause (only non-default options are emitted)
+    -- 6. Build the with clause (only non-default options are emitted)
     ------------------------------------------------------------------
-    DECLARE @with_base nvarchar(max) = N'';
+    declare @with_base nvarchar(max) = N'';
 
-    IF @fillfactor > 0
-        SET @with_base += N'FILLFACTOR = ' + CONVERT(nvarchar(10), @fillfactor) + N', ';
-    IF @pad_index = 1
-        SET @with_base += N'PAD_INDEX = ON, ';
-    IF @stats_norecompute = 1
-        SET @with_base += N'STATISTICS_NORECOMPUTE = ON, ';
-    IF @sort_tempdb = 1
-        SET @with_base += N'SORT_IN_TEMPDB = ON, ';
-    IF @ignore_dup_key = 1
-        SET @with_base += N'IGNORE_DUP_KEY = ON, ';
-    IF @online = 1
-        SET @with_base += N'ONLINE = ON, ';
-    IF @allow_row_locks = 0
-        SET @with_base += N'ALLOW_ROW_LOCKS = OFF, ';
-    IF @allow_page_locks = 0
-        SET @with_base += N'ALLOW_PAGE_LOCKS = OFF, ';
-    IF @opt_seq_key = 1
-        SET @with_base += N'OPTIMIZE_FOR_SEQUENTIAL_KEY = ON, ';
+    if @fillfactor > 0
+        set @with_base += N'FILLFACTOR = ' + convert(nvarchar(10), @fillfactor) + N', ';
+    if @pad_index = 1
+        set @with_base += N'PAD_INDEX = on, ';
+    if @stats_norecompute = 1
+        set @with_base += N'STATISTICS_NORECOMPUTE = on, ';
+    if @sort_tempdb = 1
+        set @with_base += N'SORT_IN_TEMPDB = on, ';
+    if @ignore_dup_key = 1
+        set @with_base += N'IGNORE_DUP_KEY = on, ';
+    if @online = 1
+        set @with_base += N'ONLINE = on, ';
+    if @allow_row_locks = 0
+        set @with_base += N'ALLOW_ROW_LOCKS = off, ';
+    if @allow_page_locks = 0
+        set @with_base += N'ALLOW_PAGE_LOCKS = off, ';
+    if @opt_seq_key = 1
+        set @with_base += N'OPTIMIZE_FOR_SEQUENTIAL_KEY = on, ';
 
     -- DATA_COMPRESSION is only emitted for ROW / PAGE. NONE is the default
     -- and means "no compression, do not specify it", so it is omitted.
-    IF UPPER(@data_compression) IN (N'ROW', N'PAGE')
-        SET @with_base += N'DATA_COMPRESSION = ' + UPPER(@data_compression) + N', ';
+    if upper(@data_compression) in (N'ROW', N'PAGE')
+        set @with_base += N'DATA_COMPRESSION = ' + upper(@data_compression) + N', ';
 
-    IF @with_base <> N''
-        SET @with_base = LEFT(@with_base, LEN(@with_base) - 2);
+    if @with_base <> N''
+        set @with_base = left(@with_base, len(@with_base) - 2);
 
-    DECLARE @head nvarchar(max) =
-        N'CREATE '
-        + CASE WHEN @unique = 1 THEN N'UNIQUE ' ELSE N'' END
-        + CASE WHEN @clustered = 1 THEN N'CLUSTERED ' ELSE N'NONCLUSTERED ' END
-        + N'INDEX ' + QUOTENAME(@name)
-        + N' ON ' + @full_table
+    declare @head nvarchar(max) =
+        N'create '
+        + case when @unique = 1 then N'UNIQUE ' else N'' end
+        + case when @clustered = 1 then N'CLUSTERED ' else N'NONCLUSTERED ' end
+        + N'index ' + quotename(@name)
+        + N' on ' + @full_table
         + N' (' + @key_list + N')'
-        + CASE WHEN @inc_list IS NOT NULL THEN N' INCLUDE (' + @inc_list + N')' ELSE N'' END
-        + CASE WHEN @filter IS NOT NULL THEN N' WHERE ' + @filter ELSE N'' END;
+        + case when @inc_list is not null then N' INCLUDE (' + @inc_list + N')' else N'' end
+        + case when @filter is not null then N' where ' + @filter else N'' end;
 
-    DECLARE @ddl nvarchar(max) =
+    declare @ddl nvarchar(max) =
         @head
-        + CASE WHEN @with_base <> N'' THEN N' WITH (' + @with_base + N')' ELSE N'' END
-        + CASE WHEN @filegroup IS NOT NULL THEN N' ON ' + QUOTENAME(@filegroup) ELSE N'' END + N';';
+        + case when @with_base <> N'' then N' with (' + @with_base + N')' else N'' end
+        + case when @filegroup is not null then N' on ' + quotename(@filegroup) else N'' end + N';';
 
-    DECLARE @ddl_rebuild nvarchar(max) =
+    declare @ddl_rebuild nvarchar(max) =
         @head
-        + N' WITH (' + CASE WHEN @with_base <> N'' THEN @with_base + N', ' ELSE N'' END + N'DROP_EXISTING = ON)'
-        + CASE WHEN @filegroup IS NOT NULL THEN N' ON ' + QUOTENAME(@filegroup) ELSE N'' END + N';';
+        + N' with (' + case when @with_base <> N'' then @with_base + N', ' else N'' end + N'DROP_EXISTING = on)'
+        + case when @filegroup is not null then N' on ' + quotename(@filegroup) else N'' end + N';';
 
     ------------------------------------------------------------------
     -- 7. Applock + transaction
     ------------------------------------------------------------------
-    DECLARE @lock_resource nvarchar(255) =
-        N'create_index:' + QUOTENAME(@db) + N'.' + QUOTENAME(@schema) + N'.' + QUOTENAME(@tbl);
+    declare @lock_resource nvarchar(255) =
+        N'create_index:' + quotename(@db) + N'.' + quotename(@schema) + N'.' + quotename(@tbl);
 
-    DECLARE @lock_rc int,
+    declare @lock_rc int,
             @started_transaction bit = 0,
             @savepoint_created bit = 0;
 
-    BEGIN TRY
-        IF @@TRANCOUNT = 0
-        BEGIN
-            BEGIN TRANSACTION;
-            SET @started_transaction = 1;
-        END
-        ELSE
-        BEGIN
-            IF XACT_STATE() <> 1
-                THROW 50020, N'create_index: the caller transaction is not committable.', 1;
+    begin try
+        if @@trancount = 0
+        begin
+            begin transaction;
+            set @started_transaction = 1;
+        end
+        else
+        begin
+            if xact_state() <> 1
+                throw 50020, N'create_index: the caller transaction is not committable.', 1;
 
-            SAVE TRANSACTION create_index_savepoint;
-            SET @savepoint_created = 1;
-        END;
+            save transaction create_index_savepoint;
+            set @savepoint_created = 1;
+        end;
 
-        EXEC @lock_rc = sp_getapplock
+        exec @lock_rc = sp_getapplock
             @Resource    = @lock_resource,
             @LockMode    = N'Exclusive',
             @LockOwner   = N'Transaction',
             @LockTimeout = @timeout;
 
-        IF @lock_rc < 0
-            THROW 50003, N'create_index: could not acquire lock within timeout.', 1;
+        if @lock_rc < 0
+            throw 50003, N'create_index: could not acquire lock within timeout.', 1;
 
         ------------------------------------------------------------------
         -- 8. Read the existing index (if any) under the lock
         ------------------------------------------------------------------
-        DECLARE @existing TABLE
+        declare @existing table
         (
             [type]                         tinyint,
             is_unique                      bit,
@@ -370,8 +370,8 @@ BEGIN
             include_columns                nvarchar(max)
         );
 
-        INSERT @existing
-        SELECT
+        insert @existing
+        select
             [type],
             is_unique,
             is_primary_key,
@@ -390,40 +390,40 @@ BEGIN
             data_compression,
             key_columns,
             include_columns
-        FROM $(SchemaName).index_info(@table, NULL, @name);
+        from $(SchemaName).index_info(@table, null, @name);
 
         ------------------------------------------------------------------
-        -- 9. CREATE path
+        -- 9. create path
         ------------------------------------------------------------------
-        IF NOT EXISTS (SELECT 1 FROM @existing)
-        BEGIN
-            IF @clustered = 1
-                AND EXISTS (SELECT 1 FROM sys.indexes
-                            WHERE object_id = @table_id AND type = 1 AND is_hypothetical = 0)
-                THROW 50011, N'create_index: the table already has a clustered index.', 1;
+        if not exists (select 1 from @existing)
+        begin
+            if @clustered = 1
+                and exists (select 1 from sys.indexes
+                            where object_id = @table_id and type = 1 and is_hypothetical = 0)
+                throw 50011, N'create_index: the table already has a clustered index.', 1;
 
-            IF @dry_run = 1
-            BEGIN
-                IF @started_transaction = 1
-                    COMMIT TRANSACTION;
+            if @dry_run = 1
+            begin
+                if @started_transaction = 1
+                    commit transaction;
 
-                SELECT status = N'DRY RUN', detail = @ddl;
-                RETURN;
-            END;
+                select status = N'DRY RUN', detail = @ddl;
+                return;
+            end;
 
-            EXEC sp_executesql @ddl;
+            exec sp_executesql @ddl;
 
-            IF @started_transaction = 1
-                COMMIT TRANSACTION;
+            if @started_transaction = 1
+                commit transaction;
 
-            SELECT status = N'CREATED', detail = N'index created';
-            RETURN;
-        END;
+            select status = N'CREATED', detail = N'index created';
+            return;
+        end;
 
         ------------------------------------------------------------------
         -- 10. Converge path
         ------------------------------------------------------------------
-        DECLARE
+        declare
             @ex_type          tinyint,
             @ex_is_unique     bit,
             @ex_is_pk         bit,
@@ -443,7 +443,7 @@ BEGIN
             @ex_keys          nvarchar(max),
             @ex_inc           nvarchar(max);
 
-        SELECT
+        select
             @ex_type          = [type],
             @ex_is_unique     = is_unique,
             @ex_is_pk         = is_primary_key,
@@ -462,87 +462,87 @@ BEGIN
             @ex_compression   = data_compression,
             @ex_keys          = key_columns,
             @ex_inc           = include_columns
-        FROM @existing;
+        from @existing;
 
-        IF @ex_is_pk = 1 OR @ex_is_uq = 1
-            THROW 50010, N'create_index: the name collides with a primary key or unique constraint.', 1;
+        if @ex_is_pk = 1 or @ex_is_uq = 1
+            throw 50010, N'create_index: the name collides with a primary key or unique constraint.', 1;
 
-        IF @ex_type NOT IN (1, 2)
-            THROW 50010, N'create_index: the existing object is not a b-tree index.', 1;
+        if @ex_type not in (1, 2)
+            throw 50010, N'create_index: the existing object is not a b-tree index.', 1;
 
-        IF (@ex_type = 1 AND @clustered = 0) OR (@ex_type = 2 AND @clustered = 1)
-            THROW 50010, N'create_index: cannot change an index between clustered and nonclustered; drop it manually first.', 1;
+        if (@ex_type = 1 and @clustered = 0) or (@ex_type = 2 and @clustered = 1)
+            throw 50010, N'create_index: cannot change an index between clustered and nonclustered; drop it manually first.', 1;
 
-        IF @filegroup IS NOT NULL AND UPPER(@ex_space) <> UPPER(@filegroup)
-            THROW 50010, N'create_index: the index is on a different filegroup; drop it manually before moving it.', 1;
+        if @filegroup is not null and upper(@ex_space) <> upper(@filegroup)
+            throw 50010, N'create_index: the index is on a different filegroup; drop it manually before moving it.', 1;
 
-        DECLARE @spec_compression tinyint =
-            CASE UPPER(@data_compression)
-                WHEN N'ROW'  THEN 1
-                WHEN N'PAGE' THEN 2
-                ELSE NULL
-            END;
+        declare @spec_compression tinyint =
+            case upper(@data_compression)
+                when N'ROW'  then 1
+                when N'PAGE' then 2
+                else null
+            end;
 
-        DECLARE @diff bit = 0;
+        declare @diff bit = 0;
 
-        IF LOWER(ISNULL(@ex_keys, N'')) <> LOWER(@key_list)
-            OR LOWER(ISNULL(@ex_inc, N'')) <> LOWER(ISNULL(@inc_list, N''))
-            OR @ex_is_unique <> @unique
-            OR @ex_has_filter <> CASE WHEN @filter IS NULL THEN 0 ELSE 1 END
-            OR $(SchemaName)._normalize_default(LOWER(REPLACE(REPLACE(ISNULL(@ex_filter, N''), N'[', N''), N']', N'')))
-               <> $(SchemaName)._normalize_default(LOWER(REPLACE(REPLACE(ISNULL(@filter,  N''), N'[', N''), N']', N'')))
-            OR (@fillfactor > 0 AND CASE WHEN @ex_fillfactor = 0 THEN 100 ELSE @ex_fillfactor END <> @fillfactor)
-            OR @ex_is_padded <> @pad_index
-            OR @ex_ignore_dup <> @ignore_dup_key
-            OR @ex_allow_row <> @allow_row_locks
-            OR @ex_allow_page <> @allow_page_locks
-            OR @ex_opt_seq <> @opt_seq_key
-            OR @ex_norecompute <> @stats_norecompute
-            OR (@spec_compression IS NOT NULL AND (@ex_compression IS NULL OR @ex_compression <> @spec_compression))
-            OR @ex_is_disabled = 1
-        BEGIN
-            SET @diff = 1;
-        END;
+        if lower(isnull(@ex_keys, N'')) <> lower(@key_list)
+            or lower(isnull(@ex_inc, N'')) <> lower(isnull(@inc_list, N''))
+            or @ex_is_unique <> @unique
+            or @ex_has_filter <> case when @filter is null then 0 else 1 end
+            or $(SchemaName)._normalize_default(lower(replace(replace(isnull(@ex_filter, N''), N'[', N''), N']', N'')))
+               <> $(SchemaName)._normalize_default(lower(replace(replace(isnull(@filter,  N''), N'[', N''), N']', N'')))
+            or (@fillfactor > 0 and case when @ex_fillfactor = 0 then 100 else @ex_fillfactor end <> @fillfactor)
+            or @ex_is_padded <> @pad_index
+            or @ex_ignore_dup <> @ignore_dup_key
+            or @ex_allow_row <> @allow_row_locks
+            or @ex_allow_page <> @allow_page_locks
+            or @ex_opt_seq <> @opt_seq_key
+            or @ex_norecompute <> @stats_norecompute
+            or (@spec_compression is not null and (@ex_compression is null or @ex_compression <> @spec_compression))
+            or @ex_is_disabled = 1
+        begin
+            set @diff = 1;
+        end;
 
-        IF @rebuild = 0 AND @diff = 0
-        BEGIN
-            IF @started_transaction = 1
-                COMMIT TRANSACTION;
+        if @rebuild = 0 and @diff = 0
+        begin
+            if @started_transaction = 1
+                commit transaction;
 
-            SELECT status = N'NO CHANGE', detail = N'index already matches spec';
-            RETURN;
-        END;
+            select status = N'NO CHANGE', detail = N'index already matches spec';
+            return;
+        end;
 
-        IF @dry_run = 1
-        BEGIN
-            IF @started_transaction = 1
-                COMMIT TRANSACTION;
+        if @dry_run = 1
+        begin
+            if @started_transaction = 1
+                commit transaction;
 
-            SELECT status = N'DRY RUN', detail = @ddl_rebuild;
-            RETURN;
-        END;
+            select status = N'DRY RUN', detail = @ddl_rebuild;
+            return;
+        end;
 
-        EXEC sp_executesql @ddl_rebuild;
+        exec sp_executesql @ddl_rebuild;
 
-        IF @started_transaction = 1
-            COMMIT TRANSACTION;
+        if @started_transaction = 1
+            commit transaction;
 
-        SELECT
+        select
             status = N'ALTERED',
-            detail = CASE WHEN @diff = 1 THEN N'index updated' ELSE N'index rebuilt' END;
-    END TRY
-    BEGIN CATCH
-        IF @started_transaction = 1
-        BEGIN
-            IF XACT_STATE() <> 0
-                ROLLBACK TRANSACTION;
-        END
-        ELSE IF @savepoint_created = 1 AND XACT_STATE() = 1
-        BEGIN
-            ROLLBACK TRANSACTION create_index_savepoint;
-        END;
+            detail = case when @diff = 1 then N'index updated' else N'index rebuilt' end;
+    end try
+    begin catch
+        if @started_transaction = 1
+        begin
+            if xact_state() <> 0
+                rollback transaction;
+        end
+        else if @savepoint_created = 1 and xact_state() = 1
+        begin
+            rollback transaction create_index_savepoint;
+        end;
 
-        THROW;
-    END CATCH;
-END;
-GO
+        throw;
+    end catch;
+end;
+go

@@ -7,41 +7,41 @@ go
 -- Tests for $(SchemaName).table_columns_info
 -- =============================================
 
-CREATE OR ALTER PROCEDURE dbo.table_info_setup
-AS
-BEGIN
+create or alter procedure dbo.table_info_setup
+as
+begin
     -- Drop tables from previous runs.
-    IF OBJECT_ID('dbo.__sstr_ti_tbl1', 'U') IS NOT NULL
-        DROP TABLE dbo.__sstr_ti_tbl1;
+    if object_id('dbo.__sstr_ti_tbl1', 'U') is not null
+        drop table dbo.__sstr_ti_tbl1;
 
-    CREATE TABLE dbo.__sstr_ti_tbl1
+    create table dbo.__sstr_ti_tbl1
     (
-        Id int NOT NULL PRIMARY KEY,
-        Name nvarchar(50) NULL
+        Id int not null PRIMARY KEY,
+        Name nvarchar(50) null
     );
-END
-GO
+end
+go
 
-CREATE OR ALTER PROCEDURE dbo.table_info_teardown
-AS
-BEGIN
-    IF OBJECT_ID('dbo.__sstr_ti_tbl1', 'U') IS NOT NULL
-        DROP TABLE dbo.__sstr_ti_tbl1;
-END
-GO
+create or alter procedure dbo.table_info_teardown
+as
+begin
+    if object_id('dbo.__sstr_ti_tbl1', 'U') is not null
+        drop table dbo.__sstr_ti_tbl1;
+end
+go
 
 -- 1. A superset of a composite primary key does not match.
-CREATE OR ALTER PROCEDURE sstr.table_info_should_return_2_for_two_column_tbl
-AS
-BEGIN
-    EXEC dbo.table_info_setup;
+create or alter procedure sstr.table_info_should_return_2_for_two_column_tbl
+as
+begin
+    exec dbo.table_info_setup;
 
-    DECLARE @count INT;
+    declare @count int;
 
-    SET @count = (SELECT count(*) FROM $(SchemaName).table_columns_info('dbo.__sstr_ti_tbl1'));
+    set @count = (select count(*) from $(SchemaName).table_columns_info('dbo.__sstr_ti_tbl1'));
 
-    EXEC Assert.Equals @count, 2;
+    exec Assert.Equals @count, 2;
 
-    EXEC dbo.table_info_teardown;
-END
-GO
+    exec dbo.table_info_teardown;
+end
+go

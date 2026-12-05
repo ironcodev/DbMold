@@ -1,6 +1,6 @@
-SET ANSI_NULLS ON;
-SET QUOTED_IDENTIFIER ON;
-GO
+set ansi_nulls on;
+set quoted_identifier on;
+go
 
 create or alter proc dbo.create_foreign_key_setup
 as
@@ -22,7 +22,7 @@ begin
         [ParentId] int null
     );
 end
-GO
+go
 
 create or alter proc dbo.create_foreign_key_teardown
 as
@@ -33,7 +33,7 @@ begin
     if object_id(N'sstr.create_fk_parent_test', N'U') is not null
         drop table sstr.create_fk_parent_test;
 end
-GO
+go
 
 create or alter proc sstr.create_foreign_key_creates
 as
@@ -53,7 +53,7 @@ begin
 
     exec dbo.create_foreign_key_teardown;
 end
-GO
+go
 
 create or alter proc sstr.create_foreign_key_idempotent
 as
@@ -80,7 +80,7 @@ begin
 
     exec dbo.create_foreign_key_teardown;
 end
-GO
+go
 
 create or alter proc sstr.create_foreign_key_custom_name
 as
@@ -103,7 +103,7 @@ begin
 
     exec dbo.create_foreign_key_teardown;
 end
-GO
+go
 
 create or alter proc sstr.create_foreign_key_converge_rule
 as
@@ -132,7 +132,7 @@ begin
 
     exec dbo.create_foreign_key_teardown;
 end
-GO
+go
 
 create or alter proc sstr.create_foreign_key_dry_run
 as
@@ -153,7 +153,7 @@ begin
 
     exec dbo.create_foreign_key_teardown;
 end
-GO
+go
 
 create or alter proc sstr.create_foreign_key_composite
 as
@@ -192,7 +192,7 @@ begin
     drop table sstr.create_fk_comp_child_test;
     drop table sstr.create_fk_comp_parent_test;
 end
-GO
+go
 
 create or alter proc sstr.create_foreign_key_parent_not_unique
 as
@@ -231,7 +231,7 @@ begin
     drop table sstr.create_fk_child_test2;
     drop table sstr.create_fk_parent_nonunique_test;
 end
-GO
+go
 
 create or alter proc sstr.create_foreign_key_missing_child_table
 as
@@ -250,7 +250,7 @@ begin
 
     exec Assert.Equals @error, 50001, 'missing child table';
 end
-GO
+go
 
 create or alter proc sstr.create_foreign_key_missing_child_property
 as
@@ -268,4 +268,4 @@ begin
 
     exec Assert.Equals @error, 50000, 'missing child property';
 end
-GO
+go

@@ -1,73 +1,73 @@
-CREATE OR ALTER FUNCTION $(SchemaName).ltrim_whitespace
+create or alter function $(SchemaName).ltrim_whitespace
 (
     @value nvarchar(max)
 )
-RETURNS nvarchar(max)
-AS
-BEGIN
-    IF @value IS NULL
-        RETURN NULL;
+returns nvarchar(max)
+as
+begin
+    if @value is null
+        return null;
 
-    DECLARE @codepoint int;
+    declare @codepoint int;
 
-    WHILE DATALENGTH(@value) > 0
-    BEGIN
-        SET @codepoint = UNICODE(LEFT(@value, 1));
+    while datalength(@value) > 0
+    begin
+        set @codepoint = unicode(left(@value, 1));
 
-        IF NOT
+        if not
         (
-            @codepoint BETWEEN 9 AND 13
-            OR @codepoint IN
+            @codepoint between 9 and 13
+            or @codepoint in
             (
                 32,       -- U+0020 SPACE
-                133,      -- U+0085 NEXT LINE
-                160,      -- U+00A0 NO-BREAK SPACE
+                133,      -- U+0085 next LINE
+                160,      -- U+00A0 NO-break SPACE
                 5760,     -- U+1680 OGHAM SPACE MARK
                 8232,     -- U+2028 LINE SEPARATOR
                 8233,     -- U+2029 PARAGRAPH SEPARATOR
-                8239,     -- U+202F NARROW NO-BREAK SPACE
+                8239,     -- U+202F NARROW NO-break SPACE
                 8287,     -- U+205F MEDIUM MATHEMATICAL SPACE
                 12288     -- U+3000 IDEOGRAPHIC SPACE
             )
-            OR @codepoint BETWEEN 8192 AND 8202
+            or @codepoint between 8192 and 8202
         )
-            BREAK;
+            break;
 
-        SET @value = SUBSTRING(
+        set @value = substring(
             @value,
             2,
-            DATALENGTH(@value) / 2
+            datalength(@value) / 2
         );
-    END;
+    end;
 
-    RETURN @value;
-END;
-GO
+    return @value;
+end;
+go
 
-CREATE OR ALTER FUNCTION $(SchemaName).rtrim_whitespace
+create or alter function $(SchemaName).rtrim_whitespace
 (
     @value nvarchar(max)
 )
-RETURNS nvarchar(max)
-AS
-BEGIN
-    RETURN REVERSE(
+returns nvarchar(max)
+as
+begin
+    return REVERSE(
         $(SchemaName).ltrim_whitespace(
             REVERSE(@value)
         )
     );
-END;
-GO
+end;
+go
 
-CREATE OR ALTER FUNCTION $(SchemaName).trim_whitespace
+create or alter function $(SchemaName).trim_whitespace
 (
     @value nvarchar(max)
 )
-RETURNS nvarchar(max)
-AS
-BEGIN
-    RETURN $(SchemaName).ltrim_whitespace(
+returns nvarchar(max)
+as
+begin
+    return $(SchemaName).ltrim_whitespace(
         $(SchemaName).rtrim_whitespace(@value)
     );
-END;
-GO
+end;
+go

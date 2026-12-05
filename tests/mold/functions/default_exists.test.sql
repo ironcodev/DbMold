@@ -2,153 +2,153 @@
 -- Tests for $(SchemaName).default_exists
 -- =============================================
 
-CREATE OR ALTER PROCEDURE dbo.default_exists_setup
-AS
-BEGIN
-    IF OBJECT_ID('dbo.__sstr_def_tbl', 'U') IS NOT NULL
-        DROP TABLE dbo.__sstr_def_tbl;
-    CREATE TABLE dbo.__sstr_def_tbl
+create or alter procedure dbo.default_exists_setup
+as
+begin
+    if object_id('dbo.__sstr_def_tbl', 'U') is not null
+        drop table dbo.__sstr_def_tbl;
+    create table dbo.__sstr_def_tbl
     (
-        Id int NOT NULL,
-        WithDefault int NOT NULL DEFAULT (0),
-        WithStringDefault nvarchar(50) NOT NULL DEFAULT (N'hello'),
-        NoDefault int NULL
+        Id int not null,
+        WithDefault int not null DEFAULT (0),
+        WithStringDefault nvarchar(50) not null DEFAULT (N'hello'),
+        NoDefault int null
     );
-END
-GO
+end
+go
 
-CREATE OR ALTER PROCEDURE dbo.default_exists_teardown
-AS
-BEGIN
-    IF OBJECT_ID('dbo.__sstr_def_tbl', 'U') IS NOT NULL
-        DROP TABLE dbo.__sstr_def_tbl;
-END
-GO
+create or alter procedure dbo.default_exists_teardown
+as
+begin
+    if object_id('dbo.__sstr_def_tbl', 'U') is not null
+        drop table dbo.__sstr_def_tbl;
+end
+go
 
 -- 1. Column with default exists (presence only).
-CREATE OR ALTER PROCEDURE sstr.default_exists_should_return_1_for_column_with_default
-AS
-BEGIN
-    EXEC dbo.default_exists_setup;
+create or alter procedure sstr.default_exists_should_return_1_for_column_with_default
+as
+begin
+    exec dbo.default_exists_setup;
 
-    DECLARE @result bit = $(SchemaName).default_exists(N'dbo.__sstr_def_tbl.WithDefault', NULL);
-    EXEC Assert.Equals @result, 1;
+    declare @result bit = $(SchemaName).default_exists(N'dbo.__sstr_def_tbl.WithDefault', null);
+    exec Assert.Equals @result, 1;
 
-    EXEC dbo.default_exists_teardown;
-END
-GO
+    exec dbo.default_exists_teardown;
+end
+go
 
 -- 2. Column without default.
-CREATE OR ALTER PROCEDURE sstr.default_exists_should_return_0_for_column_without_default
-AS
-BEGIN
-    EXEC dbo.default_exists_setup;
+create or alter procedure sstr.default_exists_should_return_0_for_column_without_default
+as
+begin
+    exec dbo.default_exists_setup;
 
-    DECLARE @result bit = $(SchemaName).default_exists(N'dbo.__sstr_def_tbl.NoDefault', NULL);
-    EXEC Assert.Equals @result, 0;
+    declare @result bit = $(SchemaName).default_exists(N'dbo.__sstr_def_tbl.NoDefault', null);
+    exec Assert.Equals @result, 0;
 
-    EXEC dbo.default_exists_teardown;
-END
-GO
+    exec dbo.default_exists_teardown;
+end
+go
 
 -- 3. Missing table.
-CREATE OR ALTER PROCEDURE sstr.default_exists_should_return_0_for_missing_table
-AS
-BEGIN
-    DECLARE @result bit = $(SchemaName).default_exists(N'dbo.__sstr_no_such_table.Col', NULL);
-    EXEC Assert.Equals @result, 0;
-END
-GO
+create or alter procedure sstr.default_exists_should_return_0_for_missing_table
+as
+begin
+    declare @result bit = $(SchemaName).default_exists(N'dbo.__sstr_no_such_table.Col', null);
+    exec Assert.Equals @result, 0;
+end
+go
 
--- 4. NULL input.
-CREATE OR ALTER PROCEDURE sstr.default_exists_should_return_0_for_null_input
-AS
-BEGIN
-    DECLARE @result bit = $(SchemaName).default_exists(NULL, NULL);
-    EXEC Assert.Equals @result, 0;
-END
-GO
+-- 4. null input.
+create or alter procedure sstr.default_exists_should_return_0_for_null_input
+as
+begin
+    declare @result bit = $(SchemaName).default_exists(null, null);
+    exec Assert.Equals @result, 0;
+end
+go
 
 -- 5. Empty input.
-CREATE OR ALTER PROCEDURE sstr.default_exists_should_return_0_for_empty_input
-AS
-BEGIN
-    DECLARE @result bit = $(SchemaName).default_exists(N'', NULL);
-    EXEC Assert.Equals @result, 0;
-END
-GO
+create or alter procedure sstr.default_exists_should_return_0_for_empty_input
+as
+begin
+    declare @result bit = $(SchemaName).default_exists(N'', null);
+    exec Assert.Equals @result, 0;
+end
+go
 
 -- 6. Value matches (normalized).
-CREATE OR ALTER PROCEDURE sstr.default_exists_should_return_1_for_matching_value
-AS
-BEGIN
-    EXEC dbo.default_exists_setup;
+create or alter procedure sstr.default_exists_should_return_1_for_matching_value
+as
+begin
+    exec dbo.default_exists_setup;
 
-    DECLARE @result bit = $(SchemaName).default_exists(N'dbo.__sstr_def_tbl.WithDefault', N'0');
-    EXEC Assert.Equals @result, 1;
+    declare @result bit = $(SchemaName).default_exists(N'dbo.__sstr_def_tbl.WithDefault', N'0');
+    exec Assert.Equals @result, 1;
 
-    EXEC dbo.default_exists_teardown;
-END
-GO
+    exec dbo.default_exists_teardown;
+end
+go
 
 -- 7. Value matches with extra parens in expected.
-CREATE OR ALTER PROCEDURE sstr.default_exists_should_normalize_expected_value
-AS
-BEGIN
-    EXEC dbo.default_exists_setup;
+create or alter procedure sstr.default_exists_should_normalize_expected_value
+as
+begin
+    exec dbo.default_exists_setup;
 
-    DECLARE @result bit = $(SchemaName).default_exists(N'dbo.__sstr_def_tbl.WithDefault', N'((0))');
-    EXEC Assert.Equals @result, 1;
+    declare @result bit = $(SchemaName).default_exists(N'dbo.__sstr_def_tbl.WithDefault', N'((0))');
+    exec Assert.Equals @result, 1;
 
-    EXEC dbo.default_exists_teardown;
-END
-GO
+    exec dbo.default_exists_teardown;
+end
+go
 
 -- 8. Value does not match.
-CREATE OR ALTER PROCEDURE sstr.default_exists_should_return_0_for_non_matching_value
-AS
-BEGIN
-    EXEC dbo.default_exists_setup;
+create or alter procedure sstr.default_exists_should_return_0_for_non_matching_value
+as
+begin
+    exec dbo.default_exists_setup;
 
-    DECLARE @result bit = $(SchemaName).default_exists(N'dbo.__sstr_def_tbl.WithDefault', N'1');
-    EXEC Assert.Equals @result, 0;
+    declare @result bit = $(SchemaName).default_exists(N'dbo.__sstr_def_tbl.WithDefault', N'1');
+    exec Assert.Equals @result, 0;
 
-    EXEC dbo.default_exists_teardown;
-END
-GO
+    exec dbo.default_exists_teardown;
+end
+go
 
 -- 9. String default matches.
-CREATE OR ALTER PROCEDURE sstr.default_exists_should_handle_string_default
-AS
-BEGIN
-    EXEC dbo.default_exists_setup;
+create or alter procedure sstr.default_exists_should_handle_string_default
+as
+begin
+    exec dbo.default_exists_setup;
 
-    DECLARE @result bit = $(SchemaName).default_exists(
+    declare @result bit = $(SchemaName).default_exists(
         N'dbo.__sstr_def_tbl.WithStringDefault', N'N''hello''');
-    EXEC Assert.Equals @result, 1;
+    exec Assert.Equals @result, 1;
 
-    EXEC dbo.default_exists_teardown;
-END
-GO
+    exec dbo.default_exists_teardown;
+end
+go
 
 -- 10. Unqualified table name.
-CREATE OR ALTER PROCEDURE sstr.default_exists_should_resolve_unqualified_table
-AS
-BEGIN
-    EXEC dbo.default_exists_setup;
+create or alter procedure sstr.default_exists_should_resolve_unqualified_table
+as
+begin
+    exec dbo.default_exists_setup;
 
-    DECLARE @result bit = $(SchemaName).default_exists(N'__sstr_def_tbl.WithDefault', NULL);
-    EXEC Assert.Equals @result, 1;
+    declare @result bit = $(SchemaName).default_exists(N'__sstr_def_tbl.WithDefault', null);
+    exec Assert.Equals @result, 1;
 
-    EXEC dbo.default_exists_teardown;
-END
-GO
+    exec dbo.default_exists_teardown;
+end
+go
 
 -- 11. No dot in name.
-CREATE OR ALTER PROCEDURE sstr.default_exists_should_return_0_for_name_without_dot
-AS
-BEGIN
-    DECLARE @result bit = $(SchemaName).default_exists(N'__sstr_def_tbl', NULL);
-    EXEC Assert.Equals @result, 0;
-END
-GO
+create or alter procedure sstr.default_exists_should_return_0_for_name_without_dot
+as
+begin
+    declare @result bit = $(SchemaName).default_exists(N'__sstr_def_tbl', null);
+    exec Assert.Equals @result, 0;
+end
+go

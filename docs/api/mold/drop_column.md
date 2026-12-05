@@ -10,7 +10,7 @@ specification. Idempotent: a missing column is a silent no-op.
 ## Signature
 
 ```sql
-CREATE OR ALTER PROCEDURE drop_column
+create or alter procedure drop_column
     @spec nvarchar(max)
 ```
 
@@ -25,7 +25,7 @@ CREATE OR ALTER PROCEDURE drop_column
 | `status` | `nvarchar(20)`  | `DROPPED` · `NO CHANGE` · `DRY RUN`               |
 | `detail` | `nvarchar(max)` | Human summary, or the SQL for a dry run.          |
 
-On error, no row is returned; the procedure `THROW`s instead.
+On error, no row is returned; the procedure `throw`s instead.
 
 ---
 
@@ -45,7 +45,7 @@ On error, no row is returned; the procedure `THROW`s instead.
 |------------|---------|----------|---------|----------------------------------------------------|
 | `name`     | string  | yes      | —       | Full column reference.                             |
 | `dropFk`   | boolean | no       | `true`  | Drop foreign keys (incoming and outgoing).         |
-| `dropData` | boolean | no       | `false` | Allow dropping a column that contains non-NULL data. |
+| `dropData` | boolean | no       | `false` | Allow dropping a column that contains non-null data. |
 | `dryRun`   | boolean | no       | `false` | Generate SQL without executing it.                 |
 | `timeout`  | integer | no       | `10000` | App-lock timeout in ms.                            |
 
@@ -60,7 +60,7 @@ On error, no row is returned; the procedure `THROW`s instead.
 - The default constraint is dropped first when present.
 - Foreign keys on the column (incoming and outgoing) are dropped only when
   `dropFk` is `true`; otherwise the call is refused.
-- A column holding non-NULL data is dropped only when `dropData` is `true`;
+- A column holding non-null data is dropped only when `dropData` is `true`;
   otherwise the call is refused.
 - Owns a transaction and an application lock on the table.
 
@@ -75,7 +75,7 @@ On error, no row is returned; the procedure `THROW`s instead.
 ### Drop a column
 
 ```sql
-EXEC m.drop_column @spec = N'{
+exec m.drop_column @spec = N'{
   "name": "sales.Products.OldPrice"
 }';
 ```
@@ -83,7 +83,7 @@ EXEC m.drop_column @spec = N'{
 ### Drop a column that has data
 
 ```sql
-EXEC m.drop_column @spec = N'{
+exec m.drop_column @spec = N'{
   "name": "sales.Products.OldPrice",
   "dropData": true
 }';
@@ -92,7 +92,7 @@ EXEC m.drop_column @spec = N'{
 ### Keep foreign keys (refuse if any exist)
 
 ```sql
-EXEC m.drop_column @spec = N'{
+exec m.drop_column @spec = N'{
   "name": "sales.Products.OldPrice",
   "dropFk": false
 }';

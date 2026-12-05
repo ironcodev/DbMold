@@ -7,11 +7,11 @@ Returns whether a column exists on a user table.
 ## Signature
 
 ```sql
-CREATE OR ALTER FUNCTION column_exists
+create or alter function column_exists
 (
     @column $(SchemaName).object_name
 )
-RETURNS bit
+returns bit
 ```
 
 | Parameter | Type             | Description                                  |
@@ -35,7 +35,7 @@ The last dot separates the column from the object. Everything before it is treat
 
 ### Default schema
 
-If the object part has no dot, it is resolved against the the caller's `DEFAULT_SCHEMA` or **`dbo`** if caller's schema is `NULL`.
+If the object part has no dot, it is resolved against the the caller's `DEFAULT_SCHEMA` or **`dbo`** if caller's schema is `null`.
 
 ### Quoted names
 
@@ -46,11 +46,11 @@ Bracketed identifiers work for both the object and the column part. `[sales].[My
 ## Examples
 
 ```sql
-IF column_exists('Products.Id') = 1
-    PRINT 'Column exists.';
+if column_exists('Products.Id') = 1
+    print 'Column exists.';
 
-IF column_exists('sales.Products.DiscountPrice') = 1
-    PRINT 'Column exists.';
+if column_exists('sales.Products.DiscountPrice') = 1
+    print 'Column exists.';
 ```
 
 ---
@@ -59,7 +59,7 @@ IF column_exists('sales.Products.DiscountPrice') = 1
 
 | Situation                                    | Result |
 |----------------------------------------------|--------|
-| `@column` is `NULL`                            | `0`    |
+| `@column` is `null`                            | `0`    |
 | `@column` is empty or whitespace-only          | `0`    |
 | `@column` contains no dot                      | `0`    |
 | Object part starts with `#`                  | `0` (temp tables are not supported) |

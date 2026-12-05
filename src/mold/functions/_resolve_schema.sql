@@ -5,16 +5,16 @@
 --
 -- Notes:
 -- 	- ignores @db, @schema and returns 'dbo' if @table starts with # (temp table).
---	- returns SCHEMA_NAME() if @db and @schema are null or empty (zero-length string).
+--	- returns schema_name() if @db and @schema are null or empty (zero-length string).
 --	- otherwise returns @schema if it is not null or 'dbo' as a last fallback.
 --	- does not check whether the @db database or @schema are really exist or not.
 --
 -- Examples:
---   $(SchemaName)._resolve_schema(null, null)				-> DB_NAME()
---   $(SchemaName)._resolve_schema('', null)				-> DB_NAME()
---   $(SchemaName)._resolve_schema('', '')					-> DB_NAME()
+--   $(SchemaName)._resolve_schema(null, null)				-> db_name()
+--   $(SchemaName)._resolve_schema('', null)				-> db_name()
+--   $(SchemaName)._resolve_schema('', '')					-> db_name()
 --   $(SchemaName)._resolve_schema('mydb', 'Table')			-> mydb
---   $(SchemaName)._resolve_schema(null, 'Table')			-> DB_NAME()
+--   $(SchemaName)._resolve_schema(null, 'Table')			-> db_name()
 --   $(SchemaName)._resolve_schema(null, '#Table')			-> tempdb
 --   $(SchemaName)._resolve_schema('mydb', '#Table')		-> tempdb
 --
@@ -29,8 +29,8 @@ begin
 	(
 		case $(SchemaName)._resolve_db(@db, @table)
 			when N'tempdb' then N'dbo'
-			when DB_NAME() then ISNULL(@schema, ISNULL(SCHEMA_NAME(), N'dbo'))
-			else ISNULL(@schema, N'dbo')
+			when db_name() then isnull(@schema, isnull(schema_name(), N'dbo'))
+			else isnull(@schema, N'dbo')
 		end
 	);
 end
