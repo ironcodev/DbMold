@@ -4,8 +4,19 @@
 -- Returns a single row with type information for a column,
 -- or an empty result set if the column does not exist.
 --
--- Columns returned:
---   type_name, user_type_id, system_type_id
+-- Returns table
+-- (
+--        [type_name]               sysname,
+--        [type_schema_id]          int,
+--        [type_schema_name]        sysname,
+--        [user_type_id]            int,
+--        [system_type_id]          int,
+--        [has_user_defined_type]   bit,
+--        [has_assembly_type]       bit
+-- )
+--
+-- Depends on:
+--      $(SchemaName).column_info
 -- =============================================
 CREATE OR ALTER FUNCTION $(SchemaName).column_type_info
 (

@@ -76,7 +76,7 @@ BEGIN
     (
         RefId int NULL
             CONSTRAINT FK_gci_multi_fk_a FOREIGN KEY REFERENCES dbo.__sstr_cp_parent_a(Id),
-        CONSTRAINT FK_gci_multi_fk_b FOREIGN KEY (RefId) REFERENCES dbo.__sstr_cp_parent_b(Id)
+            CONSTRAINT FK_gci_multi_fk_b FOREIGN KEY (RefId) REFERENCES dbo.__sstr_cp_parent_b(Id)
     );
 END
 GO
@@ -497,7 +497,7 @@ BEGIN
     DECLARE @raised_error BIT = 1
     DECLARE @bool_value BIT
     DECLARE @int_value INT
-    DECLARE @str_value NVARCHAR(2000)
+    DECLARE @str_value NVARCHAR(4000)
     DECLARE @has_comma BIT
     DECLARE @label VARCHAR(100)
 
@@ -537,6 +537,7 @@ BEGIN
         SET @raised_error = 0
     END TRY
     BEGIN CATCH
+        SET @label = @label + ' ' + error_message()
         SET @raised_error = 1
     END CATCH
 

@@ -55,11 +55,11 @@ mold/functions/parse_column_list.sql
 #mold/functions/primary_key_exists.sql
 #mold/functions/column_default.sql
 mold/functions/column_info.sql
-#mold/functions/column_foreign_keys.sql
-#mold/functions/column_api.sql
+mold/functions/column_foreign_keys.sql
+mold/functions/column_api.sql
 mold/functions/column_type.sql
 #mold/functions/column_has_foreign_key.sql
-#mold/functions/column_type_info.sql
+mold/functions/column_type_info.sql
 #mold/functions/column_xml_info.sql
 mold/functions/column_summary.sql
 #mold/functions/column_exists.sql

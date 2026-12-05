@@ -2835,6 +2835,328 @@ go
 
 
 -- ---------------------------------------------
+-- mold/functions/column_foreign_keys.sql
+-- ---------------------------------------------
+
+create or alter function mold.column_foreign_keys
+(
+    @column mold.object_name,
+    @dir varchar(8)
+)
+returns table
+as
+return
+(
+    with parsed as
+    (
+        select
+            [object_id], [db], [schema], [table], [column]
+        from mold.parse_column_name(@column)
+        where [column] is not null
+
+        union all
+
+        select
+            [object_id], [db], [schema], [table], [column]
+        from mold.parse_table_name(@column)
+        where [column] is null
+    ),
+    target_columns as
+    (
+        select
+            c.object_id,
+            c.column_id
+        from            parsed      p
+            inner join  sys.columns c   on  c.object_id = p.object_id
+                                            and (c.name = p.[column] or p.[column] is null)
+        where p.object_id is not null
+            and p.[db] = db_name()
+    )
+    select
+        direction               = cast('outgoing' as varchar(8)),
+        constraint_name         = fk.name,
+
+        child_schema            = object_schema_name(fk.parent_object_id),
+        child_table             = object_name(fk.parent_object_id),
+        child_column            = pc.name,
+
+        parent_schema           = object_schema_name(fk.referenced_object_id),
+        parent_table            = object_name(fk.referenced_object_id),
+        parent_column           = rc.name,
+
+        constraint_column_id    = fkc.constraint_column_id,
+        is_disabled             = fk.is_disabled,
+        is_not_trusted          = fk.is_not_trusted,
+        delete_rule             = fk.delete_referential_action_desc,
+        update_rule             = fk.update_referential_action_desc
+    from            target_columns          tc
+        inner join  sys.foreign_key_columns fkc on  fkc.parent_object_id = tc.object_id
+                                                    and fkc.parent_column_id = tc.column_id
+        inner join  sys.foreign_keys        fk  on  fk.object_id = fkc.constraint_object_id
+        inner join  sys.columns             pc  on  pc.object_id = fkc.parent_object_id
+                                                    and pc.column_id = fkc.parent_column_id
+        inner join  sys.columns             rc  on  rc.object_id = fkc.referenced_object_id
+                                                    and rc.column_id = fkc.referenced_column_id
+    where @dir is null or @dir = '' or @dir in ('out', 'outgoing')
+
+    union all
+
+    select
+        direction               = cast('incoming' as varchar(8)),
+        constraint_name         = fk.name,
+
+        child_schema            = object_schema_name(fk.parent_object_id),
+        child_table             = object_name(fk.parent_object_id),
+        child_column            = pc.name,
+
+        parent_schema           = object_schema_name(fk.referenced_object_id),
+        parent_table            = object_name(fk.referenced_object_id),
+        parent_column           = rc.name,
+
+        constraint_column_id    = fkc.constraint_column_id,
+        is_disabled             = fk.is_disabled,
+        is_not_trusted          = fk.is_not_trusted,
+        delete_rule             = fk.delete_referential_action_desc,
+        update_rule             = fk.update_referential_action_desc
+    from            target_columns          tc
+        inner join  sys.foreign_key_columns fkc on  fkc.referenced_object_id = tc.object_id
+                                                    and fkc.referenced_column_id = tc.column_id
+        inner join  sys.foreign_keys        fk  on  fk.object_id = fkc.constraint_object_id
+        inner join  sys.columns             pc  on  pc.object_id = fkc.parent_object_id
+                                                    and pc.column_id = fkc.parent_column_id
+        inner join  sys.columns             rc  on  rc.object_id = fkc.referenced_object_id
+                                                    and rc.column_id = fkc.referenced_column_id
+    where @dir is null or @dir = '' or @dir in ('in', 'incoming')
+);
+go
+
+
+-- ---------------------------------------------
+-- mold/functions/column_api.sql
+-- ---------------------------------------------
+-- =============================================
+-- Column property functions (scalar)
+-- =============================================
+-- These are thin wrappers over mold.column_info to make it easy
+-- to check a single property of a column.
+--
+-- All take a single argument: a column reference
+--   ('Table.Column', 'Schema.Table.Column', 'Db.Schema.Table.Column', ...).
+--
+-- If the column does not exist, they return NULL (for most) or 0 (for
+-- boolean checks).
+-- =============================================
+
+
+-- ---------------------------------------------
+-- Boolean checks (return bit)
+-- ---------------------------------------------
+
+CREATE OR ALTER FUNCTION mold.is_nullable(@column mold.object_name)
+RETURNS bit
+AS
+BEGIN
+    RETURN (select is_nullable FROM mold.column_info(@column));
+END;
+GO
+
+CREATE OR ALTER FUNCTION mold.is_identity(@column mold.object_name)
+RETURNS bit
+AS
+BEGIN
+    RETURN (select is_identity FROM mold.column_info(@column));
+END;
+GO
+
+CREATE OR ALTER FUNCTION mold.is_sparse(@column mold.object_name)
+RETURNS bit
+AS
+BEGIN
+    RETURN (select is_sparse FROM mold.column_info(@column));
+END;
+GO
+
+CREATE OR ALTER FUNCTION mold.is_computed(@column mold.object_name)
+RETURNS bit
+AS
+BEGIN
+    RETURN (select is_computed FROM mold.column_info(@column));
+END;
+GO
+
+CREATE OR ALTER FUNCTION mold.is_filestream(@column mold.object_name)
+RETURNS bit
+AS
+BEGIN
+    RETURN (select is_filestream FROM mold.column_info(@column));
+END;
+GO
+
+CREATE OR ALTER FUNCTION mold.is_xml(@column mold.object_name)
+RETURNS bit
+AS
+BEGIN
+    RETURN (select is_xml FROM mold.column_info(@column));
+END;
+GO
+
+CREATE OR ALTER FUNCTION mold.is_rowguidcol(@column mold.object_name)
+RETURNS bit
+AS
+BEGIN
+    RETURN (select is_rowguidcol FROM mold.column_info(@column));
+END;
+GO
+
+
+-- ---------------------------------------------
+-- String / scalar properties
+-- ---------------------------------------------
+
+CREATE OR ALTER FUNCTION mold.column_typename(@column mold.object_name)
+RETURNS sysname
+AS
+BEGIN
+    RETURN (select type_name FROM mold.column_info(@column));
+END;
+GO
+
+CREATE OR ALTER FUNCTION mold.column_collation(@column mold.object_name)
+RETURNS sysname
+AS
+BEGIN
+    RETURN (select collation_name FROM mold.column_info(@column));
+END;
+GO
+
+CREATE OR ALTER FUNCTION mold.column_desc(@column mold.object_name)
+RETURNS nvarchar(max)
+AS
+BEGIN
+    RETURN (select column_description FROM mold.column_info(@column));
+END;
+GO
+
+CREATE OR ALTER FUNCTION mold.column_scale(@column mold.object_name)
+RETURNS tinyint
+AS
+BEGIN
+    RETURN (select scale FROM mold.column_info(@column));
+END;
+GO
+
+CREATE OR ALTER FUNCTION mold.column_precision(@column mold.object_name)
+RETURNS tinyint
+AS
+BEGIN
+    RETURN (select [precision] FROM mold.column_info(@column));
+END;
+GO
+
+CREATE OR ALTER FUNCTION mold.column_formula(@column mold.object_name)
+RETURNS nvarchar(max)
+AS
+BEGIN
+    RETURN (select computed_definition FROM mold.column_info(@column));
+END;
+GO
+
+CREATE OR ALTER FUNCTION mold.is_primary_key(@column mold.object_name)
+RETURNS bit
+AS
+BEGIN
+    RETURN (select is_primary_key FROM mold.column_info(@column));
+END;
+GO
+
+CREATE OR ALTER FUNCTION mold.is_foreign_key(@column mold.object_name)
+RETURNS bit
+AS
+BEGIN
+    RETURN CASE WHEN (SELECT parent_column FROM mold.column_info(@column)) IS NULL THEN 0 ELSE 1 END;
+END;
+GO
+
+CREATE OR ALTER FUNCTION mold.column_parent(@column mold.object_name)
+RETURNS nvarchar(max)
+AS
+BEGIN
+    RETURN (SELECT parent_column FROM mold.column_info(@column));
+END;
+GO
+
+-- =============================================
+-- mold.column_fk_name
+-- =============================================
+-- Returns the name of the foreign key constraint on a column, or NULL
+-- when the column is not the child side of any FK.
+--
+-- If the column participates in more than one FK, the alphabetically
+-- first constraint name is returned, so the function is deterministic.
+-- Use column_info when you need every constraint name.
+-- =============================================
+create or alter function mold.column_fk_name(@column mold.object_name)
+returns nvarchar(max)
+as
+begin
+    return
+    (
+        select STRING_AGG(constraint_name, ',')
+        from mold.column_foreign_keys(@column, 'out')
+    );
+end;
+go
+
+-- =============================================
+-- mold.column_pk_name
+-- =============================================
+-- Returns the name of the primary key constraint on a column, or NULL
+-- when the column is not part of the primary key.
+-- =============================================
+create or alter function mold.column_pk_name(@column mold.object_name)
+returns sysname
+as
+begin
+    return (
+        select primary_key_constraint
+        from mold.column_info(@column)
+    );
+end;
+go
+
+-- ---------------------------------------------
+-- column_length: mirrors COL_LENGTH (bytes).
+-- Returns NULL if the column does not exist.
+CREATE OR ALTER FUNCTION mold.column_max_length(@column mold.object_name)
+RETURNS int
+AS
+BEGIN
+    RETURN (select max_length FROM mold.column_info(@column));
+END;
+GO
+
+-- ---------------------------------------------
+-- column_length: logical length for string columns.
+--   varchar  -> max_length
+--   nvarchar -> max_length / 2
+--   text, ntext -> -1
+--   other    -> 0
+-- Returns NULL if the column does not exist.
+-- ---------------------------------------------
+CREATE OR ALTER FUNCTION mold.column_length
+(
+    @column mold.object_name
+)
+RETURNS int
+AS
+BEGIN
+    RETURN (select [length] FROM mold.column_info(@column));
+END;
+GO
+
+go
+
+-- ---------------------------------------------
 -- mold/functions/column_type.sql
 -- ---------------------------------------------
 -- =============================================
@@ -2948,6 +3270,40 @@ begin
 end;
 go
 
+
+-- ---------------------------------------------
+-- mold/functions/column_type_info.sql
+-- ---------------------------------------------
+-- =============================================
+-- mold.column_type_info
+-- =============================================
+-- Returns a single row with type information for a column,
+-- or an empty result set if the column does not exist.
+--
+-- Columns returned:
+--   type_name, user_type_id, system_type_id
+-- =============================================
+CREATE OR ALTER FUNCTION mold.column_type_info
+(
+    @column mold.object_name
+)
+RETURNS TABLE
+AS
+RETURN
+(
+    SELECT
+        [type_name],
+        [type_schema_id],
+        [type_schema_name],
+        [user_type_id],
+        [system_type_id],
+        [has_user_defined_type],
+        [has_assembly_type]
+    FROM mold.column_info(@column)
+);
+GO
+
+go
 
 -- ---------------------------------------------
 -- mold/functions/column_summary.sql

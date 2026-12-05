@@ -1,4 +1,38 @@
-
+-- =============================================
+-- $(SchemaName).column_foreign_keys
+-- =============================================
+-- Returns incoming and/or outgoing foreign keys of a given column.
+--
+-- Input formats:
+--   'Table.Column'
+--   'Schema.Table.Column'
+--   'Db.Schema.Table.Column'
+--   '[sales].[My.Table].[My.Column]'
+--
+-- Returns table
+-- (
+--      [direction]               varchar(8) -- 'incoming', 'outgoing',
+--      [constraint_name]         sysname,
+--      [child_schema]            sysname,
+--      [child_table]             sysname,
+--      [child_column]            sysname,
+--      [parent_schema]           sysname,
+--      [parent_table]            sysname,
+--      [parent_column]           sysname,
+--      [constraint_column_id]    int,
+--      [is_disabled]             bit,
+--      [is_not_trusted]          bit,
+--      [delete_rule]             varchar(100),
+--      [update_rule]             varchar(100)
+-- )
+--
+-- Notes:
+--   - does not support temp tables.
+--
+-- Dependens on:
+--      $(SchemaName).parse_column_name
+--      $(SchemaName).parse_table_name
+-- =============================================
 create or alter function $(SchemaName).column_foreign_keys
 (
     @column $(SchemaName).object_name,

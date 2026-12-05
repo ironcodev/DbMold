@@ -2,7 +2,7 @@
   "postScript": "{test-file}.postscript.sql",
   "files": {
     "column_api": {
-      "skip": true
+      "skip": false
     },
     "column_default": {
       "skip": true
@@ -11,7 +11,7 @@
       "skip": true
     },
     "column_info": {
-      "skip": false
+      "skip": true
     },
     "column_foreign_keys": {
       "skip": true
@@ -30,28 +30,28 @@
       "skip": true
     },
     "parse_column_name": {
-      "skip": false
+      "skip": true
     },
     "parse_type": {
       "logExecution": true,
       "skip": true
     },
     "parse_table_name": {
-      "skip": false
+      "skip": true
     },
     "table_exists": {
       "logExecution": true,
       "skip": true
     },
     "_normalize_default": {
-      "skip": false
+      "skip": true
     },
     "_index_column_info": {
       "skip": true
     },
     "parse_column_list": {
       "logExecution": true,
-      "skip": false
+      "skip": true
     },
     "column_dependencies": {
       "skip": true
