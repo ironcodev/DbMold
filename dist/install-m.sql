@@ -2612,6 +2612,58 @@ GO
 go
 
 -- ---------------------------------------------
+-- mold/functions/default_exists.sql
+-- ---------------------------------------------
+-- =============================================
+-- m.default_exists
+-- =============================================
+-- Returns 1 if the column has a default constraint (optionally matching
+-- a specific value), 0 otherwise.
+--
+-- Accepts a column reference in these forms:
+--   'Products.IsShipped'
+--   'sales.Products.IsShipped'
+--   'db.sales.Products.IsShipped'
+--   '[sales].[My.Table].[IsShipped]'
+--
+-- If @expected_value is NULL, only the presence of the default is checked.
+-- If @expected_value is provided, the default definition is normalized
+-- (via _normalize_default) and compared to the normalized expected value.
+--
+-- Depends on:
+--      m.column_default
+--      m._normalize_default
+-- =============================================
+CREATE OR ALTER FUNCTION m.default_exists
+(
+    @name           m.object_name,
+    @expected_value nvarchar(max) = NULL
+)
+RETURNS bit
+AS
+BEGIN
+    DECLARE @existing_default nvarchar(max)
+
+    SET @existing_default = m.column_default(@name)
+
+    IF @existing_default IS NULL
+        RETURN 0;
+
+    -- Presence-only check.
+    IF @expected_value IS NULL
+        RETURN 1;
+
+    -- Value check.
+    DECLARE @actual_norm   nvarchar(max) = m._normalize_default(@existing_default);
+    DECLARE @expected_norm nvarchar(max) = m._normalize_default(@expected_value);
+
+    RETURN CASE WHEN @actual_norm = @expected_norm THEN 1 ELSE 0 END;
+END;
+GO
+
+go
+
+-- ---------------------------------------------
 -- mold/functions/column_default.sql
 -- ---------------------------------------------
 -- =============================================
@@ -3245,10 +3297,10 @@ go
 --  precision, scale, or other supplimentary info.
 --
 -- Input formats:
---   'Table.Column'                  -> dbo.Table.Column
---   'Schema.Table.Column'           -> Schema.Table.Column
---   'Db.Schema.Table.Column'        -> Db.Schema.Table.Column
---   '[sales].[My.Table].[My.Column]'-> sales.[My.Table].[My.Column]
+--   'Table.Column'
+--   'Schema.Table.Column'
+--   'Db.Schema.Table.Column'
+--   '[sales].[My.Table].[My.Column]'
 --
 -- Notes:
 --   - does not support temp tables.
@@ -3346,6 +3398,43 @@ begin
             ) + N')';
 
     return @type_name;
+end;
+go
+
+
+-- ---------------------------------------------
+-- mold/functions/column_has_foreign_key.sql
+-- ---------------------------------------------
+-- =============================================
+-- m.column_has_foreign_key
+-- =============================================
+-- Returns bit
+-- checks whether a column involves in a foreign key or not.
+-- it expects a single column
+-- for exmaple if UserRoles has a fk on UserId and RoleId
+-- m.column_has_foreign_key('UserRoles.UserId') will return 1
+--
+-- Temp tables are NOT supported.
+--
+-- Dependens on:
+--      m.column_foreign_keys
+--      m.parse_column_name
+-- =============================================
+create or alter function m.column_has_foreign_key(@column m.object_name)
+returns bit
+as
+begin
+    return
+    case when exists
+        (
+            select 1
+            from m.column_foreign_keys(@column, 'out') cfk
+                inner join m.parse_column_name(@column) pcn on
+                        cfk.[child_schema]    = pcn.[schema]
+                    and cfk.[child_table]     = pcn.[table]
+                    and cfk.[child_column]    = pcn.[column]
+        )
+    then 1 else 0 end;
 end;
 go
 

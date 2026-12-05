@@ -6,6 +6,12 @@
 -- it expects a single column
 -- for exmaple if UserRoles has a fk on UserId and RoleId
 -- $(SchemaName).column_has_foreign_key('UserRoles.UserId') will return 1
+--
+-- Temp tables are NOT supported.
+--
+-- Dependens on:
+--      $(SchemaName).column_foreign_keys
+--      $(SchemaName).parse_column_name
 -- =============================================
 create or alter function $(SchemaName).column_has_foreign_key(@column $(SchemaName).object_name)
 returns bit

@@ -5,10 +5,10 @@
 --  precision, scale, or other supplimentary info.
 --
 -- Input formats:
---   'Table.Column'                  -> dbo.Table.Column
---   'Schema.Table.Column'           -> Schema.Table.Column
---   'Db.Schema.Table.Column'        -> Db.Schema.Table.Column
---   '[sales].[My.Table].[My.Column]'-> sales.[My.Table].[My.Column]
+--   'Table.Column'
+--   'Schema.Table.Column'
+--   'Db.Schema.Table.Column'
+--   '[sales].[My.Table].[My.Column]'
 --
 -- Notes:
 --   - does not support temp tables.

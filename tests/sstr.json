@@ -8,7 +8,7 @@
       "skip": true
     },
     "column_exists": {
-      "skip": false
+      "skip": true
     },
     "column_info": {
       "skip": true
@@ -20,7 +20,7 @@
       "skip": true
     },
     "default_exists": {
-      "skip": true
+      "skip": false
     },
     "foreign_key_exists": {
       "logExecution": true,

@@ -49,7 +49,7 @@ mold/functions/parse_table_name.sql
 mold/functions/parse_type.sql
 mold/functions/parse_column_name.sql
 mold/functions/parse_column_list.sql
-#mold/functions/default_exists.sql
+mold/functions/default_exists.sql
 #mold/functions/foreign_key_exists.sql
 #mold/functions/foreign_info.sql
 #mold/functions/primary_key_exists.sql
@@ -58,7 +58,7 @@ mold/functions/column_info.sql
 mold/functions/column_foreign_keys.sql
 mold/functions/column_api.sql
 mold/functions/column_type.sql
-#mold/functions/column_has_foreign_key.sql
+mold/functions/column_has_foreign_key.sql
 mold/functions/column_type_info.sql
 #mold/functions/column_xml_info.sql
 mold/functions/column_summary.sql

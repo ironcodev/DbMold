@@ -5,14 +5,18 @@
 -- a specific value), 0 otherwise.
 --
 -- Accepts a column reference in these forms:
---   'Products.IsShipped'                -> dbo.Products.IsShipped
---   'sales.Products.IsShipped'          -> sales.Products.IsShipped
---   'db.sales.Products.IsShipped'       -> db.sales.Products.IsShipped
---   '[sales].[My.Table].[IsShipped]'    -> sales.[My.Table].[IsShipped]
+--   'Products.IsShipped'
+--   'sales.Products.IsShipped'
+--   'db.sales.Products.IsShipped'
+--   '[sales].[My.Table].[IsShipped]'
 --
 -- If @expected_value is NULL, only the presence of the default is checked.
 -- If @expected_value is provided, the default definition is normalized
 -- (via _normalize_default) and compared to the normalized expected value.
+--
+-- Depends on:
+--      $(SchemaName).column_default
+--      $(SchemaName)._normalize_default
 -- =============================================
 CREATE OR ALTER FUNCTION $(SchemaName).default_exists
 (
