@@ -4,12 +4,15 @@
 -- Returns 1 if the specified column exists on a user table, 0 otherwise.
 --
 -- Input formats:
---   'Table.Column'                  -> dbo.Table.Column
---   'Schema.Table.Column'           -> Schema.Table.Column
---   'Db.Schema.Table.Column'        -> Db.Schema.Table.Column
---   '[sales].[My.Table].[My.Column]'-> sales.[My.Table].[My.Column]
+--   'Table.Column'
+--   'Schema.Table.Column'
+--   'Db.Schema.Table.Column'
+--   '[sales].[My.Table].[My.Column]'
 --
--- Temp tables are NOT supported (UDF limitation).
+-- Temp tables are NOT supported.
+--
+-- Dependens on:
+--      $(SchemaName).column_info
 -- =============================================
 CREATE OR ALTER FUNCTION $(SchemaName).column_exists
 (

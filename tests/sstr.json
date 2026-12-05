@@ -8,7 +8,7 @@
       "skip": true
     },
     "column_exists": {
-      "skip": true
+      "skip": false
     },
     "column_info": {
       "skip": true
@@ -54,7 +54,7 @@
       "skip": true
     },
     "column_dependencies": {
-      "skip": false
+      "skip": true
     },
     "table_dependencies": {
       "skip": true

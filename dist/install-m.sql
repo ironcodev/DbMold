@@ -2631,6 +2631,8 @@ go
 --   'db.sales.Products.IsShipped'
 --   '[sales].[My.Table].[IsShipped]'
 --
+-- Temp tables are NOT supported.
+--
 -- Dependens on:
 --      m.column_info
 -- =============================================
@@ -3471,6 +3473,72 @@ go
 
 
 -- ---------------------------------------------
+-- mold/functions/column_exists.sql
+-- ---------------------------------------------
+-- =============================================
+-- m.column_exists
+-- =============================================
+-- Returns 1 if the specified column exists on a user table, 0 otherwise.
+--
+-- Input formats:
+--   'Table.Column'
+--   'Schema.Table.Column'
+--   'Db.Schema.Table.Column'
+--   '[sales].[My.Table].[My.Column]'
+--
+-- Temp tables are NOT supported.
+--
+-- Dependens on:
+--      m.column_info
+-- =============================================
+CREATE OR ALTER FUNCTION m.column_exists
+(
+    @column m.object_name
+)
+RETURNS bit
+AS
+BEGIN
+    DECLARE @object_id              int,
+            @column_id              int,
+            @db                     sysname,
+            @table                  sysname,
+            @column_name            sysname,
+            @original_column_name   sysname;
+
+    SELECT TOP(1)
+        @object_id              = p.[object_id],
+        @db                     = p.[db],
+        @table                  = p.[table_name],
+        @column_id              = p.[column_id],
+        @column_name            = p.[column_name],
+        @original_column_name   = p.[original_column_name]
+    FROM m.column_info(@column) p;
+
+    -- Current database only
+    IF @db <> DB_NAME()
+        RETURN 0;
+
+    -- Object and column must exist
+    IF @object_id IS NULL
+        OR @original_column_name IS NULL
+        OR @column_name IS NULL
+        OR @column_name <> @original_column_name
+        OR datalength(@column_name) <> datalength(@original_column_name)
+        OR @column_id IS NULL
+        RETURN 0;
+
+    -- For temp tables, parse_column_name returns schema = NULL and
+    -- table = '#...'. Reject them (UDFs cannot access temp tables).
+    IF LEFT(@table, 1) = N'#'   -- we can't support temp tables in a UDF, so reject them
+        RETURN 0;
+
+    RETURN 1;
+END;
+GO
+
+go
+
+-- ---------------------------------------------
 -- mold/functions/column_dependencies.sql
 -- ---------------------------------------------
 -- =============================================
@@ -3499,6 +3567,8 @@ go
 --   - `sys.sql_expression_dependencies` is the source for view and module
 --     dependencies; it is authoritative for schema-bound objects and
 --     best-effort for non-schema-bound ones.
+--
+-- Temp tables are NOT supported.
 --
 -- Dependens on:
 --      m.column_info

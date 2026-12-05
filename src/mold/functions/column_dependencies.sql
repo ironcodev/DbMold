@@ -25,6 +25,8 @@
 --     dependencies; it is authoritative for schema-bound objects and
 --     best-effort for non-schema-bound ones.
 --
+-- Temp tables are NOT supported.
+--
 -- Dependens on:
 --      $(SchemaName).column_info
 -- =============================================

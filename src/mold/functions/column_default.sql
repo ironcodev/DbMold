@@ -15,6 +15,8 @@
 --   'db.sales.Products.IsShipped'
 --   '[sales].[My.Table].[IsShipped]'
 --
+-- Temp tables are NOT supported.
+--
 -- Dependens on:
 --      $(SchemaName).column_info
 -- =============================================

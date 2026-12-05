@@ -62,7 +62,7 @@ mold/functions/column_type.sql
 mold/functions/column_type_info.sql
 #mold/functions/column_xml_info.sql
 mold/functions/column_summary.sql
-#mold/functions/column_exists.sql
+mold/functions/column_exists.sql
 mold/functions/column_dependencies.sql
 #mold/functions/table_dependencies.sql
 #mold/functions/_column_type_change.sql
