@@ -74,6 +74,7 @@ mold/functions/table_exists.sql
 mold/functions/table_api.sql
 mold/functions/index_info.sql
 mold/functions/primary_key_info.sql
+mold/functions/primary_key_summary.sql
 mold/functions/index_exists.sql
 mold/functions/unique_constraint_exists.sql
 mold/functions/type_info.sql
