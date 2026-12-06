@@ -5453,6 +5453,227 @@ go
 
 
 -- ---------------------------------------------
+-- mold/functions/unique_constraint_exists.sql
+-- ---------------------------------------------
+-- =============================================
+-- mold.unique_constraint_exists
+-- =============================================
+-- Returns 1 if the table has a UNIQUE CONSTRAINT matching the given filters,
+-- 0 otherwise.
+--
+-- Signature:
+--   create or alter function mold.unique_constraint_exists
+--   (
+--       @table      mold.object_name,
+--       @definition nvarchar(max) = null,
+--       @name       sysname = null
+--   )
+--   returns bit
+--
+-- @table accepts the same forms as index_info/table_exists:
+--   'Table', 'Schema.Table', 'Db.Schema.Table', '[sales].[My.Table]'.
+--
+-- @definition (optional) is a JSON array of key columns, e.g. N'["Code"]'.
+--   Each entry is a plain name (ascending) or an object
+--   {"name":"...","sort":"asc"|"desc"}. Parsed only via _index_column_info.
+-- @name (optional) is a unique-constraint name.
+--
+-- Filters:
+--   @definition only  -> 1 if any unique constraint has exactly those key
+--                        columns, in that order and direction.
+--   @name only        -> 1 if a unique constraint with that name exists.
+--   both              -> 1 if a unique constraint matches BOTH filters.
+--   neither           -> 1 if the table has at least one unique constraint.
+--
+--   Input                          Result
+--   @table null/empty              0
+--   table does not exist           0
+--   no unique constraint matches   0
+--
+-- Examples:
+--   mold.unique_constraint_exists(N'dbo.Users', null, N'UQ_Users_Email')
+--   mold.unique_constraint_exists(N'dbo.Users', N'["Email"]', null)
+--   mold.unique_constraint_exists(N'sales.Products', N'[{"name":"Code","sort":"desc"}]', null)
+--   mold.unique_constraint_exists(N'dbo.Users', null, null)
+--
+-- Notes:
+--   - Never raises: an unparsable @definition yields 0, and an invalid sort
+--     order simply fails the match (sort_order_valid is not checked).
+--   - Only constraints with sys.key_constraints.type = 'UQ' are considered;
+--     a plain unique INDEX (is_unique_constraint = 0) never satisfies this
+--     predicate.
+--   - Current database only: a scalar UDF cannot use dynamic SQL to inspect
+--     another database, so a specification for another database yields 0.
+--     Temp tables (#t) therefore always yield 0.
+--   - Composite-key column order is significant; a partial or superset
+--     column list is not a match.
+--
+-- Depends on:
+--      mold.is_empty
+--      mold.parse_table_name
+--      mold._index_column_info
+-- =============================================
+create or alter function mold.unique_constraint_exists
+(
+    @table      mold.object_name,
+    @definition nvarchar(max) = null,
+    @name       sysname = null
+)
+returns bit
+as
+begin
+    if mold.is_empty(@table) = 1
+        return 0;
+
+    declare
+        @object_id     int,
+        @db            sysname,
+        @schema        sysname,
+        @table_name    sysname,
+        @column_count  int,
+        @result        bit = 0;
+
+    declare @table_info table
+    (
+        [object_id] int,
+        [db]        sysname,
+        [schema]    sysname,
+        [table]     sysname
+    );
+
+    declare @columns table
+    (
+        [ord]        int,
+        [column]     sysname,
+        [sort_order] nvarchar(20)
+    );
+
+    insert into @table_info
+    (
+        [object_id],
+        [db],
+        [schema],
+        [table]
+    )
+    select
+        top (1)
+        [object_id],
+        [db],
+        [schema],
+        [table]
+    from mold.parse_table_name(@table);
+
+    select top (1)
+        @object_id  = [object_id],
+        @db         = [db],
+        @schema     = [schema],
+        @table_name = [table]
+    from @table_info;
+
+    if @db is null or @schema is null or @table_name is null
+        return 0;
+
+    -- Scalar UDFs cannot use dynamic SQL to inspect another database.
+    if @db <> db_name()
+        return 0;
+
+    if @object_id is null
+        return 0;
+
+    /*
+        Temp-table object ids are allocated in tempdb, so the current database
+        catalogs can never match them. (parse_table_name would also have kept
+        @db = 'tempdb', but the "@db <> db_name()" gate above returns 0 first.)
+    */
+    declare @is_temp bit = case when @db = N'tempdb' then 1 else 0 end;
+
+    -- An unparsable @definition yields 0; the empty string is treated as
+    -- "no definition filter".
+    if @definition is not null and ltrim(rtrim(@definition)) <> N''
+    begin
+        if isjson(@definition) = 0
+            return 0;
+
+        insert into @columns
+        (
+            [ord],
+            [column],
+            [sort_order]
+        )
+        select
+            cast(j.[key] as int),
+            c.[name],
+            c.sort_order
+        from openjson(@definition) j
+        cross apply mold._index_column_info(j.[value]) c;
+
+        select @column_count = count(*) from @columns;
+    end
+
+    -- An empty definition array cannot match any constraint.
+    if @definition is not null and ltrim(rtrim(@definition)) <> N'' and isnull(@column_count, 0) = 0
+        return 0;
+
+    /*
+        Match a unique constraint only when:
+          1. Its number of key columns equals the requested column count.
+          2. Every requested column matches the key column at the same
+             ordinal position and direction.
+
+        The second condition uses a double not exists so that every
+        requested column must have a corresponding key column.
+
+        An invalid sort order is compared as a raw value and therefore
+        matches nothing instead of raising.
+    */
+    set @result = case
+        when exists
+        (
+            select 1
+            from sys.key_constraints kc
+            where kc.parent_object_id = @object_id
+              and kc.type = N'UQ'
+              and (@name is null or kc.name = @name)
+              and @is_temp = 0
+              and (@column_count is null
+                   or
+                   (
+                       select count(*)
+                       from sys.index_columns ic
+                       where ic.object_id = kc.parent_object_id
+                         and ic.index_id = kc.unique_index_id
+                         and ic.key_ordinal > 0
+                   ) = @column_count)
+              and (@column_count is null
+                   or not exists
+                   (
+                       select 1
+                       from @columns requested
+                       where not exists
+                       (
+                           select 1
+                           from sys.index_columns ic
+                           inner join sys.columns c
+                               on  c.object_id  = ic.object_id
+                              and  c.column_id  = ic.column_id
+                           where ic.object_id  = kc.parent_object_id
+                             and ic.index_id   = kc.unique_index_id
+                             and ic.key_ordinal = requested.[ord]
+                             and c.name         = requested.[column]
+                             and cast(case when ic.is_descending_key = 1 then N'DESC' else N'ASC' end as nvarchar(20)) = requested.[sort_order]
+                       )
+                   ))
+        )
+            then 1
+        else 0
+    end;
+
+    return @result;
+end
+go
+
+
+-- ---------------------------------------------
 -- mold/functions/type_info.sql
 -- ---------------------------------------------
 set ansi_nulls on
@@ -7644,6 +7865,614 @@ go
 
 
 -- ---------------------------------------------
+-- mold/procedures/create_unique_constraint.sql
+-- ---------------------------------------------
+-- =============================================
+-- mold.create_unique_constraint
+-- =============================================
+-- Creates or converges a UNIQUE constraint on a table from a JSON
+-- specification. Idempotent: re-running the same @spec is safe.
+--
+-- Input (@spec nvarchar(max)):
+--   {
+--     "name":       "UQ_products_code",  -- optional (see default below)
+--     "table":      "products",          -- required: Tbl | Schema.Tbl | Db.Schema.Tbl
+--     "definition": [ "code",            -- required, non-empty; each entry is a
+--                     {"name":"price",   --   name or {"name":..., "sort":"asc|desc"}
+--                      "sort":"desc"} ],
+--     "clustered":  false,               -- optional, default false
+--     "filegroup":  "primary",           -- optional; omit to inherit the table's filegroup
+--     "rebuild":    false,               -- optional; force a rebuild even when unchanged
+--     "dryRun":     false,               -- optional
+--     "timeout":    10000,               -- optional, lock timeout ms
+--     "options": {
+--       "fillfactor": 0,                 -- 0 = server default
+--       "pad_index": false,
+--       "statistics_norecompute": false,
+--       "sort_in_tempdb": false,
+--       "ignore_dup_key": false,         -- allowed: the constraint is unique
+--       "online": false,
+--       "allow_row_locks": true,
+--       "allow_page_locks": true,
+--       "optimize_for_sequential_key": false,
+--       "data_compression": "NONE"       -- NONE (default) | ROW | PAGE; NONE omits the clause
+--     }
+--   }
+--
+--   Default name: UQ_<table>_<col1>X<col2>... (truncated to 128 chars with a
+--   '_' + 8 hex chars of HASHBYTES('SHA2_256', <base>) suffix when too long).
+--
+--   Generated DDL:
+--     alter table <Schema>.<Tbl> add constraint <name> unique [clustered|
+--     nonclustered] (<key list>) with (<options>) on <filegroup>;
+--   with DROP_EXISTING = on appended to the option list on a converge.
+--
+-- Result: one row (status, detail).
+--   status  'CREATED' | 'ALTERED' | 'NO CHANGE' | 'DRY RUN'
+--   detail  human summary, or the SQL for a dry run.
+--
+-- Behavior:
+--   - The current state is read in ONE catalog query (sys.key_constraints
+--     left joined to sys.indexes on the UNIQUE constraint's unique_index_id).
+--   - Absent constraint    -> create (CREATED, or DRY RUN with the SQL).
+--   - Present & identical  -> NO CHANGE (unless "rebuild": true).
+--   - Present & different  -> a single
+--     `alter table ... add constraint <same name> ... with (...
+--     DROP_EXISTING = on)` (ALTERED, or DRY RUN with the SQL).
+--   - The constraint converges by the NAME in the spec (explicit, or the
+--     derived default); a differently named UNIQUE constraint on the same
+--     columns is not matched.
+--   - A disabled constraint is re-enabled via DROP_EXISTING (ALTERED).
+--   - Temp tables ("table": "#t") are supported: their catalogs are read from
+--     tempdb and the DDL targets "tempdb.dbo.[#t]".
+--
+-- Convergence notes:
+--   - Compared attributes: key columns and their sort order, clustered-ness,
+--     FILLFACTOR, PAD_INDEX, IGNORE_DUP_KEY, ALLOW_ROW_LOCKS,
+--     ALLOW_PAGE_LOCKS, OPTIMIZE_FOR_SEQUENTIAL_KEY, STATISTICS_NORECOMPUTE
+--     and DATA_COMPRESSION.
+--   - The build-time-only options -- "sort_in_tempdb" and "online" -- are not
+--     stored by SQL Server, so they are applied only when the constraint is
+--     created or rebuilt; they never, by themselves, trigger a rebuild.
+--   - "data_compression": "NONE" is the default and means "no compression,
+--     do not specify it"; it does not participate in convergence. ROW and
+--     PAGE are compared and applied on create/rebuild.
+--   - "filegroup" is compared only when supplied. A clustered-ness mismatch
+--     and a filegroup mismatch cannot be done via DROP_EXISTING, so they are
+--     refused (50010) rather than silently ignored.
+--   - "rebuild": true forces the DROP_EXISTING path even when unchanged.
+--
+-- Reserved error states:
+--   50000  invalid @spec (missing table/definition, bad option, bad enum,
+--          invalid sort order, unknown or duplicate column, ...)
+--   50001  target table does not exist
+--   50003  could not acquire app lock within timeout
+--   50010  existing object cannot be converged: the name is a primary key, a
+--          plain index or a different constraint type, or the constraint's
+--          clustered-ness / filegroup differ -- drop it manually
+--   50011  the table already has a clustered index (clustered constraint asked
+--          for and no such unique constraint exists)
+--   50020  caller transaction is not committable
+--
+-- Depends on:
+--      mold.is_empty
+--      mold.parse_table_name
+--      mold._is_minimum_supported_server
+--      mold._index_column_info
+-- =============================================
+create or alter procedure mold.create_unique_constraint
+    @spec nvarchar(max)
+as
+begin
+    set nocount on;
+    set xact_abort off;
+
+    ------------------------------------------------------------------
+    -- 1. Parse @spec
+    ------------------------------------------------------------------
+    declare
+        @name       sysname,
+        @table      nvarchar(1000),
+        @clustered  bit,
+        @filegroup  sysname,
+        @rebuild    bit,
+        @dry_run    bit,
+        @timeout    int;
+
+    declare
+        @fillfactor       int,
+        @pad_index        bit,
+        @stats_norecompute bit,
+        @sort_tempdb      bit,
+        @ignore_dup_key   bit,
+        @online           bit,
+        @allow_row_locks  bit,
+        @allow_page_locks bit,
+        @opt_seq_key      bit,
+        @data_compression nvarchar(10);
+
+    if @spec is null or isjson(@spec) <> 1
+        throw 50000, N'create_unique_constraint: invalid JSON specification.', 1;
+
+    select
+        @name      = j.[name],
+        @table     = j.[table],
+        @clustered = isnull(j.[clustered], 0),
+        @filegroup = j.[filegroup],
+        @rebuild   = isnull(try_cast(json_value(@spec, N'$.rebuild') as bit), 0),
+        @dry_run   = isnull(try_cast(json_value(@spec, N'$.dryRun')  as bit), 0),
+        @timeout   = isnull(try_cast(json_value(@spec, N'$.timeout') as int), 10000)
+    from openjson(@spec)
+    with
+    (
+        [name]      sysname        N'$.name',
+        [table]     nvarchar(1000) N'$.table',
+        [clustered] bit            N'$.clustered',
+        [filegroup] sysname        N'$.filegroup'
+    ) j;
+
+    select
+        @fillfactor        = isnull(try_cast(json_value(@spec, N'$.options.fillfactor') as int), 0),
+        @pad_index         = isnull(try_cast(json_value(@spec, N'$.options.pad_index') as bit), 0),
+        @stats_norecompute = isnull(try_cast(json_value(@spec, N'$.options.statistics_norecompute') as bit), 0),
+        @sort_tempdb       = isnull(try_cast(json_value(@spec, N'$.options.sort_in_tempdb') as bit), 0),
+        @ignore_dup_key    = isnull(try_cast(json_value(@spec, N'$.options.ignore_dup_key') as bit), 0),
+        @online            = isnull(try_cast(json_value(@spec, N'$.options.online') as bit), 0),
+        @allow_row_locks   = isnull(try_cast(json_value(@spec, N'$.options.allow_row_locks') as bit), 1),
+        @allow_page_locks  = isnull(try_cast(json_value(@spec, N'$.options.allow_page_locks') as bit), 1),
+        @opt_seq_key       = isnull(try_cast(json_value(@spec, N'$.options.optimize_for_sequential_key') as bit), 0),
+        @data_compression  = isnull(json_value(@spec, N'$.options.data_compression'), N'NONE');
+
+    if @table is null or mold.is_empty(@table) = 1
+        throw 50000, N'create_unique_constraint: "table" is required.', 1;
+
+    if @name is not null and mold.is_empty(@name) = 1
+        throw 50000, N'create_unique_constraint: "name" cannot be empty.', 1;
+
+    -- "definition" must be a (non-empty) JSON array; a plain string is not.
+    if json_query(@spec, N'$.definition') is null
+        or left(ltrim(json_query(@spec, N'$.definition')), 1) <> N'['
+        throw 50000, N'create_unique_constraint: "definition" must be a non-empty array.', 1;
+
+    if not exists (select 1 from openjson(@spec, N'$.definition'))
+        throw 50000, N'create_unique_constraint: "definition" must be a non-empty array.', 1;
+
+    ------------------------------------------------------------------
+    -- 2. Validate option values
+    ------------------------------------------------------------------
+    if upper(@data_compression) not in (N'NONE', N'ROW', N'PAGE')
+        throw 50000, N'create_unique_constraint: "options.data_compression" must be NONE, ROW, or PAGE.', 1;
+
+    if @fillfactor <> 0 and (@fillfactor < 1 or @fillfactor > 100)
+        throw 50000, N'create_unique_constraint: "options.fillfactor" must be between 1 and 100, or 0 for the server default.', 1;
+
+    ------------------------------------------------------------------
+    -- 3. Resolve table
+    ------------------------------------------------------------------
+    declare @db sysname, @schema sysname, @tbl sysname, @table_id int;
+
+    select
+        @table_id = p.[object_id],
+        @db       = p.[db],
+        @schema   = p.[schema],
+        @tbl      = p.[table]
+    from mold.parse_table_name(@table) p;
+
+    -- A temp table's object_id is allocated in tempdb; its catalogs must be
+    -- read from there, not from the current database.
+    declare @is_temp bit = case when @db = N'tempdb' then 1 else 0 end;
+
+    if @db is null set @db = db_name();
+    if @schema is null set @schema = N'dbo';
+
+    if @table_id is null
+        throw 50001, N'create_unique_constraint: target table does not exist.', 1;
+
+    declare @full_table nvarchar(1000) =
+        case
+            when @is_temp = 1
+                then N'tempdb.' + quotename(@schema) + N'.' + quotename(@tbl)
+            else quotename(@schema) + N'.' + quotename(@tbl)
+        end;
+
+    ------------------------------------------------------------------
+    -- 4. Parse and validate the key columns
+    ------------------------------------------------------------------
+    declare @key_cols table (ord int, name sysname, is_desc bit);
+
+    -- Validate sort order before parsing (the helper cannot raise).
+    if exists
+    (
+        select 1
+        from openjson(@spec, N'$.definition') k
+        cross apply mold._index_column_info(k.[value]) ci
+        where ci.sort_order_valid = 0
+    )
+        throw 50000, N'create_unique_constraint: a key column has an invalid sort order (expected "asc" or "desc").', 1;
+
+    insert @key_cols (ord, name, is_desc)
+    select
+        ord     = convert(int, k.[key]) + 1,
+        name    = c.name,
+        is_desc = case when ci.sort_order = N'DESC' then 1 else 0 end
+    from openjson(@spec, N'$.definition') k
+    cross apply mold._index_column_info(k.[value]) ci
+    inner join sys.columns c
+        on c.object_id = @table_id
+       and c.name = ci.[name];
+
+    if (select count(*) from @key_cols) <> (select count(*) from openjson(@spec, N'$.definition'))
+        throw 50000, N'create_unique_constraint: one or more key columns do not exist on the table.', 1;
+
+    if (select count(*) from @key_cols) = 0
+        throw 50000, N'create_unique_constraint: "definition" must be a non-empty array.', 1;
+
+    if exists (select 1 from @key_cols group by name having count(*) > 1)
+        throw 50000, N'create_unique_constraint: a key column is listed more than once.', 1;
+
+    ------------------------------------------------------------------
+    -- 5. Build the column list + default name
+    ------------------------------------------------------------------
+    declare @key_list nvarchar(max);
+
+    select @key_list = string_agg(
+               convert(nvarchar(max), quotename(name) + case when is_desc = 1 then N' DESC' else N'' end),
+               N', ') within group (order by ord)
+    from @key_cols;
+
+    if @name is null
+    begin
+        declare @base nvarchar(500);
+
+        select @base = N'UQ_' + @tbl + N'_' + string_agg(name, N'X') within group (order by ord)
+        from @key_cols;
+
+        if len(@base) <= 128
+            set @name = @base;
+        else
+            set @name = left(@base, 119) + N'_'
+                      + right(convert(varchar(64), hashbytes('SHA2_256', @base), 2), 8);
+    end;
+
+    ------------------------------------------------------------------
+    -- 6. Build the with clause (only non-default options are emitted)
+    ------------------------------------------------------------------
+    declare @with_base nvarchar(max) = N'';
+
+    if @fillfactor > 0
+        set @with_base += N'FILLFACTOR = ' + convert(nvarchar(10), @fillfactor) + N', ';
+    if @pad_index = 1
+        set @with_base += N'PAD_INDEX = on, ';
+    if @stats_norecompute = 1
+        set @with_base += N'STATISTICS_NORECOMPUTE = on, ';
+    if @sort_tempdb = 1
+        set @with_base += N'SORT_IN_TEMPDB = on, ';
+    if @ignore_dup_key = 1
+        set @with_base += N'IGNORE_DUP_KEY = on, ';
+    if @online = 1
+        set @with_base += N'ONLINE = on, ';
+    if @allow_row_locks = 0
+        set @with_base += N'ALLOW_ROW_LOCKS = off, ';
+    if @allow_page_locks = 0
+        set @with_base += N'ALLOW_PAGE_LOCKS = off, ';
+    if @opt_seq_key = 1 and mold._is_minimum_supported_server() = 1
+        set @with_base += N'OPTIMIZE_FOR_SEQUENTIAL_KEY = on, ';
+
+    -- DATA_COMPRESSION is only emitted for ROW / PAGE. NONE is the default
+    -- and means "no compression, do not specify it", so it is omitted.
+    if upper(@data_compression) in (N'ROW', N'PAGE')
+        set @with_base += N'DATA_COMPRESSION = ' + upper(@data_compression) + N', ';
+
+    if @with_base <> N''
+        set @with_base = left(@with_base, len(@with_base) - 2);
+
+    ------------------------------------------------------------------
+    -- 7. Build the DDL
+    ------------------------------------------------------------------
+    declare @head nvarchar(max) =
+        N'alter table ' + @full_table
+        + N' add constraint ' + quotename(@name)
+        + N' unique ' + case when @clustered = 1 then N'clustered' else N'nonclustered' end
+        + N' (' + @key_list + N')';
+
+    declare @ddl nvarchar(max) =
+        @head
+        + case when @with_base <> N'' then N' with (' + @with_base + N')' else N'' end
+        + case when @filegroup is not null then N' on ' + quotename(@filegroup) else N'' end + N';';
+
+    declare @ddl_rebuild nvarchar(max) =
+        @head
+        + N' with (' + case when @with_base <> N'' then @with_base + N', ' else N'' end + N'DROP_EXISTING = on)'
+        + case when @filegroup is not null then N' on ' + quotename(@filegroup) else N'' end + N';';
+
+    ------------------------------------------------------------------
+    -- 8. Applock + transaction
+    ------------------------------------------------------------------
+    declare @lock_resource nvarchar(255) =
+        N'create_unique_constraint:' + quotename(@db) + N'.' + quotename(@schema) + N'.' + quotename(@tbl);
+
+    declare @lock_rc int,
+            @started_transaction bit = 0,
+            @savepoint_created bit = 0;
+
+    begin try
+        if @@trancount = 0
+        begin
+            begin transaction;
+            set @started_transaction = 1;
+        end
+        else
+        begin
+            if xact_state() <> 1
+                throw 50020, N'create_unique_constraint: the caller transaction is not committable.', 1;
+
+            save transaction cuc_savepoint;
+            set @savepoint_created = 1;
+        end;
+
+        exec @lock_rc = sp_getapplock
+            @Resource    = @lock_resource,
+            @LockMode    = N'Exclusive',
+            @LockOwner   = N'Transaction',
+            @LockTimeout = @timeout;
+
+        if @lock_rc < 0
+            throw 50003, N'create_unique_constraint: could not acquire lock within timeout.', 1;
+
+        ------------------------------------------------------------------
+        -- 9. Read the existing state (ONE query, under the lock)
+        ------------------------------------------------------------------
+        if object_id(N'tempdb..#create_unique_constraint_existing') is not null
+            drop table if exists #create_unique_constraint_existing
+        
+        create table #create_unique_constraint_existing
+        (
+            is_key_constraint              bit,
+            is_unique_constraint           bit,
+            is_disabled                    bit,
+            [type]                         tinyint,
+            fill_factor                    tinyint,
+            is_padded                      bit,
+            ignore_dup_key                 bit,
+            allow_row_locks                bit,
+            allow_page_locks               bit,
+            optimize_for_sequential_key    bit,
+            no_recompute                   bit,
+            data_space_id                  int,
+            data_space_name                sysname,
+            data_compression               tinyint,
+            key_columns                    nvarchar(max)
+        );
+
+        declare @create_unique_constraint_existing_query nvarchar(max);
+
+        set @create_unique_constraint_existing_query = N'
+        insert #create_unique_constraint_existing
+        select
+            is_key_constraint           = case when kc.[object_id] is null then 0 else 1 end,
+            is_unique_constraint        = isnull(i.is_unique_constraint, 0),
+            is_disabled                 = isnull(i.is_disabled, 0),
+            [type]                      = i.[type],
+            fill_factor                 = i.fill_factor,
+            is_padded                   = i.is_padded,
+            ignore_dup_key              = i.ignore_dup_key,
+            allow_row_locks             = i.allow_row_locks,
+            allow_page_locks            = i.allow_page_locks,
+            optimize_for_sequential_key = ' + (case when mold._is_minimum_supported_server() = 1 then N'i.[optimize_for_sequential_key],' else N'0,' end) + N'
+            no_recompute                = s.no_recompute,
+            data_space_id               = i.data_space_id,
+            data_space_name             = ds.[name],';
+        set @create_unique_constraint_existing_query += N'
+            data_compression            = case
+                                              when i.index_id is null then null
+                                              else
+                                              (
+                                                  select convert(tinyint, max(p.data_compression))
+                                                  from sys.partitions p
+                                                  where p.object_id = i.object_id
+                                                    and p.index_id = i.index_id
+                                              )
+                                          end,
+            key_columns                 = case
+                                              when i.index_id is null then null
+                                              else
+                                              (
+                                                  select
+                                                      string_agg(
+                                                          convert(nvarchar(max), quotename(c.[name])
+                                                              + case when ic.is_descending_key = 1 then N'' DESC'' else N'''' end),
+                                                          N'', '') within group (order by ic.key_ordinal)
+                                                  from sys.index_columns ic
+                                                    inner join sys.columns c
+                                                        on c.object_id = ic.object_id
+                                                       and c.column_id = ic.column_id
+                                                  where ic.object_id = i.object_id
+                                                    and ic.index_id = i.index_id
+                                                    and ic.key_ordinal > 0
+                                              )
+                                          end';
+        set @create_unique_constraint_existing_query += N'
+        from sys.key_constraints kc
+          left join sys.indexes i
+              on i.object_id = kc.parent_object_id
+             and i.index_id = kc.unique_index_id
+             and i.is_unique_constraint = 1
+          left join sys.stats s
+              on s.object_id = i.object_id
+             and s.stats_id = i.index_id
+          left join sys.data_spaces ds
+              on ds.data_space_id = i.data_space_id
+        where kc.parent_object_id = @table_id
+          and kc.name = @name;';
+
+        exec sp_executesql @create_unique_constraint_existing_query,
+                N'@table_id int, @name sysname',
+                @table_id = @table_id,
+                @name = @name;
+        
+        -- An object with the same name that is not a UNIQUE constraint on
+        -- this table (PK, plain index, default, check, ...).
+        declare @collision_count int =
+        (
+            select count(*)
+            from sys.objects o
+            where o.parent_object_id = @table_id
+              and o.name = @name
+        );
+
+        ------------------------------------------------------------------
+        -- 10. create path
+        ------------------------------------------------------------------
+        if not exists (select 1 from #create_unique_constraint_existing)
+        begin
+            if @collision_count > 0
+                throw 50010, N'create_unique_constraint: an object with that name already exists on the table; drop it manually first.', 1;
+
+            if @clustered = 1
+                and exists
+                (
+                    select 1
+                    from sys.indexes i
+                    where i.object_id = @table_id
+                      and i.type = 1
+                      and i.is_hypothetical = 0
+                )
+                throw 50011, N'create_unique_constraint: the table already has a clustered index.', 1;
+
+            if @dry_run = 1
+            begin
+                if @started_transaction = 1
+                    commit transaction;
+
+                select status = N'DRY RUN', detail = @ddl;
+                return;
+            end;
+
+            exec sp_executesql @ddl;
+
+            if @started_transaction = 1
+                commit transaction;
+
+            select status = N'CREATED', detail = N'unique constraint created';
+            return;
+        end;
+
+        ------------------------------------------------------------------
+        -- 11. Converge path
+        ------------------------------------------------------------------
+        declare
+            @ex_is_key_constraint bit,
+            @ex_is_uq             bit,
+            @ex_is_disabled       bit,
+            @ex_type              tinyint,
+            @ex_fillfactor        tinyint,
+            @ex_is_padded         bit,
+            @ex_ignore_dup        bit,
+            @ex_allow_row         bit,
+            @ex_allow_page        bit,
+            @ex_opt_seq           bit,
+            @ex_norecompute       bit,
+            @ex_data_space_id     int,
+            @ex_space             sysname,
+            @ex_compression       tinyint,
+            @ex_keys              nvarchar(max);
+
+        select
+            @ex_is_key_constraint = is_key_constraint,
+            @ex_is_uq             = is_unique_constraint,
+            @ex_is_disabled       = is_disabled,
+            @ex_type              = [type],
+            @ex_fillfactor        = fill_factor,
+            @ex_is_padded         = is_padded,
+            @ex_ignore_dup        = ignore_dup_key,
+            @ex_allow_row         = allow_row_locks,
+            @ex_allow_page        = allow_page_locks,
+            @ex_opt_seq           = optimize_for_sequential_key,
+            @ex_norecompute       = no_recompute,
+            @ex_data_space_id     = data_space_id,
+            @ex_space             = data_space_name,
+            @ex_compression       = data_compression,
+            @ex_keys              = key_columns
+        from #create_unique_constraint_existing;
+
+        if @ex_is_key_constraint = 0
+            throw 50010, N'create_unique_constraint: the name is already used by a primary key or another constraint type; drop it manually first.', 1;
+
+        if @ex_is_uq = 0 or @ex_type not in (1, 2)
+            throw 50010, N'create_unique_constraint: the name is already used by a plain index; drop it manually first.', 1;
+
+        if (@ex_type = 1 and @clustered = 0) or (@ex_type = 2 and @clustered = 1)
+            throw 50010, N'create_unique_constraint: cannot change a constraint between clustered and nonclustered; drop it manually first.', 1;
+
+        if @filegroup is not null and upper(isnull(@ex_space, @filegroup)) <> upper(@filegroup)
+            throw 50010, N'create_unique_constraint: the constraint is on a different filegroup; drop it manually before moving it.', 1;
+
+        declare @spec_compression tinyint =
+            case upper(@data_compression)
+                when N'ROW'  then 1
+                when N'PAGE' then 2
+                else null
+            end;
+
+        declare @diff bit = 0;
+
+        if lower(isnull(@ex_keys, N'')) <> lower(@key_list)
+            or (@fillfactor > 0 and case when @ex_fillfactor = 0 then 100 else @ex_fillfactor end <> @fillfactor)
+            or @ex_is_padded <> @pad_index
+            or @ex_ignore_dup <> @ignore_dup_key
+            or @ex_allow_row <> @allow_row_locks
+            or @ex_allow_page <> @allow_page_locks
+            or @ex_opt_seq <> @opt_seq_key
+            or @ex_norecompute <> @stats_norecompute
+            or (@spec_compression is not null and (@ex_compression is null or @ex_compression <> @spec_compression))
+            or @ex_is_disabled = 1
+            set @diff = 1;
+
+        if @rebuild = 0 and @diff = 0
+        begin
+            if @started_transaction = 1
+                commit transaction;
+
+            select status = N'NO CHANGE', detail = N'unique constraint already matches spec';
+            return;
+        end;
+
+        if @dry_run = 1
+        begin
+            if @started_transaction = 1
+                commit transaction;
+
+            select status = N'DRY RUN', detail = @ddl_rebuild;
+            return;
+        end;
+
+        exec sp_executesql @ddl_rebuild;
+
+        if @started_transaction = 1
+            commit transaction;
+
+        select
+            status = N'ALTERED',
+            detail = case when @diff = 1 then N'unique constraint updated' else N'unique constraint rebuilt' end;
+    end try
+    begin catch
+        if @started_transaction = 1
+        begin
+            if xact_state() <> 0
+                rollback transaction;
+        end
+        else if @savepoint_created = 1 and xact_state() = 1
+        begin
+            rollback transaction cuc_savepoint;
+        end;
+
+        throw;
+    end catch;
+end;
+go
+
+
+-- ---------------------------------------------
 -- mold/procedures/drop_index.sql
 -- ---------------------------------------------
 -- =============================================
@@ -7879,6 +8708,310 @@ begin
             commit transaction;
 
         select status = N'DROPPED', detail = N'index dropped';
+    end try
+    begin catch
+        if @started_transaction = 1
+        begin
+            if xact_state() <> 0
+                rollback transaction;
+        end;
+
+        throw;
+    end catch;
+end;
+go
+
+
+-- ---------------------------------------------
+-- mold/procedures/drop_unique_constraint.sql
+-- ---------------------------------------------
+-- =============================================
+-- mold.drop_unique_constraint
+-- =============================================
+-- Drops a unique constraint from a JSON specification. Idempotent: a missing
+-- table, missing constraint (or no match) is a silent no-op.
+--
+-- Input (@spec nvarchar(max)):
+--   {
+--     "name":       "UQ_products_code", -- optional (constraint name)
+--     "table":      "products",         -- optional (required with "definition")
+--     "definition": [ "code",           -- optional (alternative to "name");
+--                     { "name": "price", "sort": "desc" } ],  -- exact key columns
+--     "dryRun":     false,              -- optional
+--     "timeout":    10000               -- optional; accepted for consistency
+--                                       -- (no app-lock is taken)
+--   }
+--
+--   "table" accepts 'Table', 'Schema.Table', or 'Db.Schema.Table'.
+--   "definition" entries are a plain name (ascending) or an object
+--   {"name": ..., "sort": "asc"|"desc"}, and must match in order, including
+--   the asc/desc direction.
+--
+--   Only UNIQUE CONSTRAINTS (sys.key_constraints.type = 'UQ') are candidates.
+--   Plain unique indexes are never touched.
+--
+-- Resolution:
+--   - "definition" + "table": drops the single unique constraint on that table
+--     whose key columns equal the definition exactly (order + direction).
+--   - "name" + "table": drops that unique constraint if it exists; otherwise a
+--     silent no-op.
+--   - "name" only: searches the whole database for that constraint name.
+--     0 matches -> no-op; 1 match -> drop; 2+ matches -> error (specify "table").
+--   - "definition" requires "table"; "name" and "definition" are mutually
+--     exclusive.
+--
+-- Result: one row (status, detail).
+--   status  'DROPPED' | 'NO CHANGE' | 'DRY RUN'
+--   detail  human summary, or the SQL for a dry run.
+--
+-- Behavior:
+--   - A missing table, missing constraint, or no match is a silent no-op.
+--   - A "definition" that names a column the table does not have simply matches
+--     nothing (silent no-op).
+--   - A "definition" matching more than one unique constraint -> error
+--     (specify "name").
+--   - DDL: alter table <Schema>.<Tbl> drop constraint <Name>;
+--     (a unique constraint has no "drop ... if exists" form).
+--   - Uses a transaction; no application lock (the drop takes a Sch-M lock).
+--   - Temp tables ("table": "#t") are supported: their catalogs are read from
+--     tempdb and the DDL targets "tempdb.dbo.[#t]".
+--
+-- Error states:
+--   50000  invalid JSON specification
+--   50000  neither "name" nor "definition" given
+--   50000  "name" and "definition" are both given
+--   50000  "definition" without "table"
+--   50000  a definition key column has an invalid sort order
+--   50000  "definition" matches more than one unique constraint
+--   50000  "name" matches more than one unique constraint
+--
+-- Examples:
+--   exec mold.drop_unique_constraint @spec = N'{
+--     "name": "UQ_products_code", "table": "products" }';
+--
+--   exec mold.drop_unique_constraint @spec = N'{
+--     "table": "products",
+--     "definition": [ "code", { "name": "price", "sort": "desc" } ] }';
+--
+-- Depends on:
+--      mold.is_empty
+--      mold.parse_table_name
+--      mold._index_column_info
+-- =============================================
+create or alter procedure mold.drop_unique_constraint
+    @spec nvarchar(max)
+as
+begin
+    set nocount on;
+    set xact_abort off;
+
+    declare
+        @name    sysname,
+        @table   nvarchar(1000),
+        @dry_run bit = 0,
+        @timeout int = 10000;
+
+    if @spec is null or ISJSON(@spec) <> 1
+        throw 50000, N'drop_unique_constraint: invalid JSON specification.', 1;
+
+    select
+        @name    = j.[name],
+        @table   = j.[table],
+        @dry_run = isnull(TRY_CAST(json_value(@spec, N'$.dryRun')  as bit), 0),
+        @timeout = isnull(TRY_CAST(json_value(@spec, N'$.timeout') as int), 10000)
+    from openjson(@spec)
+    with
+    (
+        [name]  sysname        N'$.name',
+        [table] nvarchar(1000) N'$.table'
+    ) j;
+
+    declare @has_name bit =
+        case when @name is null or mold.is_empty(@name) = 1 then 0 else 1 end;
+    declare @has_table bit =
+        case when @table is null or mold.is_empty(@table) = 1 then 0 else 1 end;
+    declare @has_definition bit =
+        case when exists (select 1 from openjson(@spec, N'$.definition')) then 1 else 0 end;
+
+    if @has_name = 0 and @has_definition = 0
+        throw 50000, N'drop_unique_constraint: either "name" or "definition" is required.', 1;
+
+    if @has_name = 1 and @has_definition = 1
+        throw 50000, N'drop_unique_constraint: "name" and "definition" are mutually exclusive.', 1;
+
+    if @has_definition = 1 and @has_table = 0
+        throw 50000, N'drop_unique_constraint: "definition" requires "table".', 1;
+
+    -- Resolve the table once when provided.
+    declare @table_id int, @db sysname, @schema sysname, @tbl sysname;
+
+    if @has_table = 1
+    begin
+        select
+            @table_id = p.[object_id],
+            @db       = p.[db],
+            @schema   = p.[schema],
+            @tbl      = p.[table]
+        from mold.parse_table_name(@table) p;
+
+        if @schema is null set @schema = N'dbo';
+    end;
+
+    declare @matched table
+    (
+        constraint_schema sysname,
+        table_name        sysname,
+        constraint_name   sysname
+    );
+
+    if @has_definition = 1
+    begin
+        -- Missing table -> silent no-op.
+        if @table_id is null
+        begin
+            select status = N'NO CHANGE', detail = N'unique constraint does not exist';
+            return;
+        end;
+
+        -- Validate sort order (the helper cannot raise).
+        if exists
+        (
+            select 1
+            from openjson(@spec, N'$.definition') k
+            cross apply mold._index_column_info(k.[value]) ci
+            where ci.sort_order_valid = 0
+        )
+            throw 50000, N'drop_unique_constraint: a key column has an invalid sort order (expected "asc" or "desc").', 1;
+
+        -- Expected key list, built exactly like create_index does.
+        declare @expected nvarchar(max) =
+        (
+            select string_agg(quotename(ci.[name]) + case when ci.sort_order = N'DESC' then N' DESC' else N'' end, N', ')
+                   within group (order by cast(k.[key] as int))
+            from openjson(@spec, N'$.definition') k
+            cross apply mold._index_column_info(k.[value]) ci
+        );
+
+        -- Actual key list of each unique constraint on the table.
+        declare @actual table
+        (
+            constraint_name sysname,
+            columns_list    nvarchar(max)
+        );
+
+        insert @actual (constraint_name, columns_list)
+        select
+            kc.name,
+            string_agg(quotename(c.name) + case when ic.is_descending_key = 1 then N' DESC' else N'' end, N', ')
+                   within group (order by ic.key_ordinal)
+        from       sys.key_constraints kc
+          inner join sys.tables        t  on  t.object_id  = kc.parent_object_id
+          inner join sys.schemas       s  on  s.schema_id  = t.schema_id
+          inner join sys.index_columns ic on  ic.object_id = kc.parent_object_id
+                                            and ic.index_id  = kc.unique_index_id
+          inner join sys.columns       c  on  c.object_id  = ic.object_id
+                                            and c.column_id  = ic.column_id
+        where kc.type = N'UQ'
+          and t.object_id = @table_id
+          and ic.key_ordinal > 0
+          and ic.is_included_column = 0
+        group by kc.name;
+
+        insert @matched (constraint_schema, table_name, constraint_name)
+        select @schema, @tbl, a.constraint_name
+        from @actual a
+        where a.columns_list = @expected;
+    end
+    else if @has_table = 1
+    begin
+        if @table_id is null
+        begin
+            select status = N'NO CHANGE', detail = N'unique constraint does not exist';
+            return;
+        end;
+
+        insert @matched (constraint_schema, table_name, constraint_name)
+        select s.name, t.name, kc.name
+        from       sys.key_constraints kc
+          inner join sys.tables        t on t.object_id = kc.parent_object_id
+          inner join sys.schemas       s on s.schema_id = t.schema_id
+        where kc.type = N'UQ'
+          and t.object_id = @table_id
+          and kc.name = @name;
+    end
+    else -- name only: search the whole database
+    begin
+        insert @matched (constraint_schema, table_name, constraint_name)
+        select s.name, t.name, kc.name
+        from       sys.key_constraints kc
+          inner join sys.tables         t on t.object_id = kc.parent_object_id
+          inner join sys.schemas        s on s.schema_id = t.schema_id
+        where kc.type = N'UQ'
+          and kc.name = @name;
+    end;
+
+    -- Evaluate matches.
+    if not exists (select 1 from @matched)
+    begin
+        select status = N'NO CHANGE', detail = N'unique constraint does not exist';
+        return;
+    end;
+
+    if (select count(*) from @matched) > 1
+    begin
+        if @has_definition = 1
+            throw 50000, N'drop_unique_constraint: the definition matches more than one unique constraint; specify "name".', 1;
+        else
+            throw 50000, N'drop_unique_constraint: the name matches more than one unique constraint; specify "table".', 1;
+    end;
+
+    declare
+        @target_schema     sysname,
+        @target_table      sysname,
+        @target_constraint sysname;
+
+    select
+        @target_schema     = constraint_schema,
+        @target_table      = table_name,
+        @target_constraint = constraint_name
+    from @matched;
+
+    -- A temp table's constraint lives in tempdb, where a bare two-part name
+    -- does not resolve; target it with a tempdb-qualified name so collation
+    -- and server defaults (delimiter, quoted identifier) do not change the
+    -- meaning of the DDL.
+    declare @target_full nvarchar(1000) =
+        case
+            when left(@target_table, 1) = N'#'
+                then N'tempdb.' + quotename(@target_schema) + N'.' + quotename(@target_table)
+            else quotename(@target_schema) + N'.' + quotename(@target_table)
+        end;
+
+    declare @ddl nvarchar(max) =
+        N'alter table ' + @target_full
+        + N' drop constraint ' + quotename(@target_constraint) + N';';
+
+    if @dry_run = 1
+    begin
+        select status = N'DRY RUN', detail = @ddl;
+        return;
+    end;
+
+    declare @started_transaction bit = 0;
+
+    begin try
+        if @@trancount = 0
+        begin
+            begin transaction;
+            set @started_transaction = 1;
+        end;
+
+        exec sp_executesql @ddl;
+
+        if @started_transaction = 1
+            commit transaction;
+
+        select status = N'DROPPED', detail = N'unique constraint dropped';
     end try
     begin catch
         if @started_transaction = 1

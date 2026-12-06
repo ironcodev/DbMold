@@ -201,6 +201,7 @@ Naming of schema management procedures/functions follows a simple rule:
 | `create_default`           | Creates/Updates a default constraint.              |
 | `create_foreign_key`       | Creates/Updates a foreign key.                     |
 | `create_index`             | Creates/Updates an index.                          |
+| `create_unique_constraint` | Creates/Updates a unique constraint.               |
 
 #### Drop
 | Name                       | Purpose                                           |
@@ -210,6 +211,7 @@ Naming of schema management procedures/functions follows a simple rule:
 | `drop_default`             | Drops a column's default constraint if it exists.  |
 | `drop_foreign_key`         | Drops a foreign key if it exists.                  |
 | `drop_index`               | Drops an index if it exists.                        |
+| `drop_unique_constraint`    | Drops a unique constraint if it exists.            |
 
 ### Functions
 #### Existence check
@@ -221,6 +223,7 @@ Naming of schema management procedures/functions follows a simple rule:
 | `index_exists`       | `bit`   | Does the given index exist?    |
 | `foreign_key_exists` | `bit`   | Does the given foreign key exist?    |
 | `primary_key_exists` | `bit`   | Does the given primary key exist?    |
+| `unique_constraint_exists` | `bit` | Does the given unique constraint exist? |
 | `record_exists`      | `bit`   | Does the given record exist?    |
 
 #### Getting information

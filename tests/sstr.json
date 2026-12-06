@@ -69,8 +69,14 @@
     "create_index": {
       "skip": true
     },
+    "create_unique_constraint": {
+      "skip": true
+    },
     "index_exists": {
       "skip": true
+    },
+    "unique_constraint_exists": {
+      "skip": false
     },
     "index_info": {
       "skip": true
@@ -121,6 +127,9 @@
       "skip": true
     },
     "drop_index": {
+      "skip": true
+    },
+    "drop_unique_constraint": {
       "skip": true
     },
     "drop_table": {
