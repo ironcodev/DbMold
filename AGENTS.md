@@ -26,14 +26,11 @@ inline first (that discussion is short), then hand off.
 ## Prompt template — implement a procedure / pair
 
 ```
-You are adding to DbMold (C:\source\DbMold), a T-SQL idempotent
-schema-molding library for SQL Server 2019+.
+You are adding to DbMold (D:\source\DbMold), a T-SQL idempotent
+schema-molding library for SQL Server 2017+.
 
 Read ONLY these files first:
-- skills/dbmold-contribution/SKILL.md                                   (conventions + recipe)
-- src/mold/procedures/create_index.sql             (gold-standard "create" pattern)
-- src/mold/procedures/drop_index.sql               (gold-standard "drop" pattern)
-- src/mold/functions/index_info.sql                (introspection getter pattern)
+- skills/dbmold-contribution/SKILL.md   (conventions + recipe)
 
 Task: implement <OBJECT(S)> following skills/dbmold-contribution/SKILL.md exactly.
 
@@ -47,34 +44,41 @@ Deliverables:
 5. docs/api/mold/<object>.md page.
 6. README API-table row(s).
 
-Rules: do NOT run npm build or sstr; do NOT read unrelated files; use grep +
-targeted read; use targeted edit not full-file rewrite; use Assert.MaxEquals for
-nvarchar(max); final message = bullet list of files changed, ≤ 15 lines.
-do not pass expressions to assertion procedures. declare local variables first,
-set expressions into them and pass variables to assertion procedures.
+Rules:
+- run `npm run build` to build a fresh install script.
+- run `sstr run -c sstr.config.m.json` for unit testing.
+- evaluate `sstr run` output to see if any tests fails.
+- try to fix failed unit tests and make them pass.
+- do NOT read unrelated files;
+- use grep + targeted read;
+- use targeted edit not full-file rewrite;
+- final message = bullet list of files changed, ≤ 15 lines.
 ```
 
 ## Prompt template — write tests for an existing object
 
 ```
-You are adding sstr tests to DbMold (C:\source\DbMold).
+You are adding sstr tests to DbMold (D:\source\DbMold).
 
 Read ONLY:
-- skills/dbmold-contribution/SKILL.md        (test rules)
-- tests/mold/procedures/drop_index.test.sql  (test style + Assert patterns)
-- src/mold/procedures/<OBJECT>.sql           (the object under test)
+- skills/dbmold-contribution/SKILL.md          (test rules)
+- tests/mold/procedures/drop_default.test.sql  (test style + Assert patterns)
+- src/mold/procedures/<OBJECT>.sql             (the object under test)
 
 Task: write tests/mold/procedures/<OBJECT>.test.sql covering create/alter/no-change/
 dry-run, idempotency, validation errors, and any force/edge flags.
 
 Rules: every test asserts; Assert.MaxEquals for nvarchar(max); add a
-tests/sstr.json entry with "skip": false; do NOT run sstr; final message ≤ 10 lines.
+tests/sstr.json entry with "skip": false; run sstr for unit testing;
+evaluate output of sstr run to check any tests fail; fix failed tests by
+fixing unit tests (if error results from them) or the created sp/udf helpers;
+final message ≤ 10 lines.
 ```
 
 ## Prompt template — write docs for an existing object
 
 ```
-You are writing docs for DbMold (C:\source\DbMold).
+You are writing docs for DbMold (D:\source\DbMold).
 
 Read ONLY:
 - docs/api/mold/create_index.md          (format to mirror)
@@ -90,7 +94,11 @@ idempotency, related links. Stay factual to the header comment. Final message �
 each src/mold/*/*.sql file.
 - Each test file, contains a setup/teardown pair sprocs.
 - Each test file contains one or more unit test procedures in `sstr` schema.
-- all assertion procedures are described in docs/assertions.md.
+- All assertion procedures are described in docs/assertions.md.
+- Use assertion procedures explained in docs/assertions.md for asserting in unit tests.
+- Use `Max` version of assertions to work pass varchar(max), nvarchar(max) variable to assertion procedures.
+e.g., use Assert.MaxEquals for nvarchar(max);
+- Do not pass expressions to assertion procedures. declare local variables first, set expressions into them and pass variables to assertion procedures.
 
 ## After delegation
 
@@ -139,7 +147,6 @@ each src/mold/*/*.sql file.
 | sys.indexes | i |
 | sys.foreign_key_columns | fkc |
 | sys.foreign_keys | fk |
-
 
 Example:
 ```sql
