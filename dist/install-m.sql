@@ -1490,7 +1490,7 @@ begin
 		set @page = @page_count
 
 	set @from_row = (@page - 1) * @page_size + 1
-	set @to_row = @from_page + @page_size - 1
+	set @to_row = @from_row + @page_size - 1
 
 	set @from_page = @page
 	set @to_page = @page + @pages_length
