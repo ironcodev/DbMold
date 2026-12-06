@@ -192,7 +192,9 @@ begin
             + N', IGNORE_DUP_KEY = ' + case when @pk_ignore_dup_key = 1 then N'on' else N'off' end
             + N', ALLOW_ROW_LOCKS = ' + case when @pk_allow_row_locks = 1 then N'on' else N'off' end
             + N', ALLOW_PAGE_LOCKS = ' + case when @pk_allow_page_locks = 1 then N'on' else N'off' end
-            + N', OPTIMIZE_FOR_SEQUENTIAL_KEY = ' + case when @pk_optimize_for_sequential_key = 1 then N'on' else N'off' end
+            + case when $(SchemaName)._is_minimum_supported_server() = 1 then
+            N', OPTIMIZE_FOR_SEQUENTIAL_KEY = ' + case when @pk_optimize_for_sequential_key = 1 then N'on' else N'off' end
+            else '' end
             + N', STATISTICS_NORECOMPUTE = ' + case when @pk_statistics_norecompute = 1 then N'on' else N'off' end
             + N')'
             + case when @pk_clustered = 0 then N' on ' + quotename(isnull(@pk_filegroup, N'primary')) else N'' end;

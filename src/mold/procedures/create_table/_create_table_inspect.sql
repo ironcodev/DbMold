@@ -163,41 +163,40 @@ begin
         return;
     end;
 
+    declare @create_table_existing_primary_key_query nvarchar(max)
+
+    set @create_table_existing_primary_key_query = N'
     insert into #create_table_existing_primary_key
-    (
-        [is_defined],
-        [name],
-        [clustered],
-        [pad_index],
-        [ignore_dup_key],
-        [allow_row_locks],
-        [allow_page_locks],
-        [optimize_for_sequential_key],
-        [statistics_norecompute],
-        [filegroup]
-    )
-    select
-        1,
-        kc.[name],
-        case when i.[type] = 1 then 1 else 0 end,
-        i.[is_padded],
-        i.[ignore_dup_key],
-        i.[allow_row_locks],
-        i.[allow_page_locks],
-        i.[optimize_for_sequential_key],
-        coalesce(s.[no_recompute], 0),
-        case when ds.[type] = N'FG' then ds.[name] end
-    from sys.key_constraints kc
-        inner join sys.indexes i
-            on i.[object_id] = kc.[parent_object_id]
-            and i.[index_id] = kc.[unique_index_id]
-        left join sys.stats s
-            on s.[object_id] = i.[object_id]
-            and s.[stats_id] = i.[index_id]
-        left join sys.data_spaces ds
-            on ds.[data_space_id] = i.[data_space_id]
-    where kc.[parent_object_id] = @object_id
-        and kc.[type] = N'PK';
+        (
+            [is_defined],
+            [name],
+            [clustered],
+            [pad_index],
+            [ignore_dup_key],
+            [allow_row_locks],
+            [allow_page_locks],
+            [optimize_for_sequential_key],
+            [statistics_norecompute],
+            [filegroup]
+        )
+        select
+            1,
+            kc.[name],
+            case when i.[type] = 1 then 1 else 0 end,
+            i.[is_padded],
+            i.[ignore_dup_key],
+            i.[allow_row_locks],
+            i.[allow_page_locks],
+            ' + (case when $(SchemaName)._is_minimum_supported_server() = 1 then N'i.[optimize_for_sequential_key],' else N'0,' end) + N'
+            coalesce(s.[no_recompute], 0),
+            case when ds.[type] = N''FG'' then ds.[name] end
+        from            sys.key_constraints kc
+            inner join  sys.indexes         i   on i.[object_id] = kc.[parent_object_id] and i.[index_id] = kc.[unique_index_id]
+            left  join  sys.stats           s   on s.[object_id] = i.[object_id] and s.[stats_id] = i.[index_id]
+            left  join  sys.data_spaces     ds  on ds.[data_space_id] = i.[data_space_id]
+        where kc.[parent_object_id] = @object_id and kc.[type] = N''PK''';
+
+    exec sp_executesql @create_table_existing_primary_key_query, N'@object_id int', @object_id = @object_id;
 
     insert into #create_table_existing_primary_key_columns
     (

@@ -40,25 +40,25 @@ begin
 
     create table #create_table_primary_key
     (
-        [is_defined]                    bit            not null,
-        [name]                          sysname        null,
-        [name_supplied]                 bit            not null,
-        [clustered]                     bit            not null,
-        [clustered_supplied]            bit            not null,
-        [filegroup]                     sysname        null,
-        [filegroup_supplied]            bit            not null,
-        [pad_index]                     bit            not null,
-        [pad_index_supplied]            bit            not null,
-        [ignore_dup_key]                bit            not null,
-        [ignore_dup_key_supplied]       bit            not null,
-        [allow_row_locks]               bit            not null,
-        [allow_row_locks_supplied]      bit            not null,
-        [allow_page_locks]              bit            not null,
-        [allow_page_locks_supplied]     bit            not null,
-        [optimize_for_sequential_key]   bit            not null,
-        [optimize_for_sequential_key_supplied] bit     not null,
-        [statistics_norecompute]        bit            not null,
-        [statistics_norecompute_supplied] bit         not null
+        [is_defined]                            bit     not null,
+        [name]                                  sysname null,
+        [name_supplied]                         bit     not null,
+        [clustered]                             bit     not null,
+        [clustered_supplied]                    bit     not null,
+        [filegroup]                             sysname null,
+        [filegroup_supplied]                    bit     not null,
+        [pad_index]                             bit     not null,
+        [pad_index_supplied]                    bit     not null,
+        [ignore_dup_key]                        bit     not null,
+        [ignore_dup_key_supplied]               bit     not null,
+        [allow_row_locks]                       bit     not null,
+        [allow_row_locks_supplied]              bit     not null,
+        [allow_page_locks]                      bit     not null,
+        [allow_page_locks_supplied]             bit     not null,
+        [optimize_for_sequential_key]           bit     not null,
+        [optimize_for_sequential_key_supplied]  bit     not null,
+        [statistics_norecompute]                bit     not null,
+        [statistics_norecompute_supplied]       bit     not null
     );
 
     create table #create_table_primary_key_columns
@@ -210,8 +210,11 @@ begin
     end;
     else if @scenario = N'pk_optimize_for_sequential_key'
     begin
-        update #create_table_primary_key
-        set [optimize_for_sequential_key] = 1, [optimize_for_sequential_key_supplied] = 1;
+        if $(SchemaName)._is_minimum_supported_server() = 1
+            update #create_table_primary_key
+            set [optimize_for_sequential_key] = 1, [optimize_for_sequential_key_supplied] = 1;
+        else
+            throw 50000, N'_create_table_validate_existing: primary-key optimize_for_sequential_key option does not match the existing primary key.', 1;
     end;
     else if @scenario = N'pk_statistics_norecompute'
     begin

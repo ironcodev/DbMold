@@ -334,32 +334,32 @@ begin
                 )
                     throw 50000, N'_create_table_validate_primary_key: primaryKey option values must be the strings "on" or "off".', 1;
 
-                select @pad_index = case when lower([property_value]) = N'on' then 1 else 0 end,
+                select @pad_index = case when lower([property_value]) in (N'on', N'true', N'1') then 1 else 0 end,
                     @pad_index_supplied = 1
                 from #create_table_primary_key_options
                 where [property_name] collate Latin1_General_100_BIN2 = N'pad_index';
 
-                select @ignore_dup_key = case when lower([property_value]) = N'on' then 1 else 0 end,
+                select @ignore_dup_key = case when lower([property_value]) in (N'on', N'true', N'1') then 1 else 0 end,
                     @ignore_dup_key_supplied = 1
                 from #create_table_primary_key_options
                 where [property_name] collate Latin1_General_100_BIN2 = N'ignore_dup_key';
 
-                select @allow_row_locks = case when lower([property_value]) = N'on' then 1 else 0 end,
+                select @allow_row_locks = case when lower([property_value]) in (N'on', N'true', N'1') then 1 else 0 end,
                     @allow_row_locks_supplied = 1
                 from #create_table_primary_key_options
                 where [property_name] collate Latin1_General_100_BIN2 = N'allow_row_locks';
 
-                select @allow_page_locks = case when lower([property_value]) = N'on' then 1 else 0 end,
+                select @allow_page_locks = case when lower([property_value]) in (N'on', N'true', N'1') then 1 else 0 end,
                     @allow_page_locks_supplied = 1
                 from #create_table_primary_key_options
                 where [property_name] collate Latin1_General_100_BIN2 = N'allow_page_locks';
 
-                select @optimize_for_sequential_key = case when lower([property_value]) = N'on' then 1 else 0 end,
+                select @optimize_for_sequential_key = case when lower([property_value]) in (N'on', N'true', N'1') then 1 else 0 end,
                     @optimize_for_sequential_key_supplied = 1
                 from #create_table_primary_key_options
                 where [property_name] collate Latin1_General_100_BIN2 = N'optimize_for_sequential_key';
 
-                select @statistics_norecompute = case when lower([property_value]) = N'on' then 1 else 0 end,
+                select @statistics_norecompute = case when lower([property_value]) in (N'on', N'true', N'1') then 1 else 0 end,
                     @statistics_norecompute_supplied = 1
                 from #create_table_primary_key_options
                 where [property_name] collate Latin1_General_100_BIN2 = N'statistics_norecompute';

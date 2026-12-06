@@ -1,5 +1,5 @@
 if exists (select 1 from sys.all_objects where name = 'server_version' and schema_id = schema_id('$(SchemaName)'))
-	drop function dbo.server_version
+	drop function $(SchemaName).server_version
 go
 -- =============================================
 -- $(SchemaName).server_version

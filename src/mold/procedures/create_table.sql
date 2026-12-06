@@ -77,25 +77,25 @@ begin
 
     create table #create_table_primary_key
     (
-        [is_defined]                    bit            not null,
-        [name]                          sysname        null,
-        [name_supplied]                 bit            not null,
-        [clustered]                     bit            not null,
-        [clustered_supplied]            bit            not null,
-        [filegroup]                     sysname        null,
-        [filegroup_supplied]            bit            not null,
-        [pad_index]                     bit            not null,
-        [pad_index_supplied]            bit            not null,
-        [ignore_dup_key]                bit            not null,
-        [ignore_dup_key_supplied]       bit            not null,
-        [allow_row_locks]               bit            not null,
-        [allow_row_locks_supplied]      bit            not null,
-        [allow_page_locks]              bit            not null,
-        [allow_page_locks_supplied]     bit            not null,
-        [optimize_for_sequential_key]   bit            not null,
-        [optimize_for_sequential_key_supplied] bit     not null,
-        [statistics_norecompute]        bit            not null,
-        [statistics_norecompute_supplied] bit         not null
+        [is_defined]                            bit         not null,
+        [name]                                  sysname     null,
+        [name_supplied]                         bit         not null,
+        [clustered]                             bit         not null,
+        [clustered_supplied]                    bit         not null,
+        [filegroup]                             sysname     null,
+        [filegroup_supplied]                    bit         not null,
+        [pad_index]                             bit         not null,
+        [pad_index_supplied]                    bit         not null,
+        [ignore_dup_key]                        bit         not null,
+        [ignore_dup_key_supplied]               bit         not null,
+        [allow_row_locks]                       bit         not null,
+        [allow_row_locks_supplied]              bit         not null,
+        [allow_page_locks]                      bit         not null,
+        [allow_page_locks_supplied]             bit         not null,
+        [optimize_for_sequential_key]           bit         not null,
+        [optimize_for_sequential_key_supplied]  bit         not null,
+        [statistics_norecompute]                bit         not null,
+        [statistics_norecompute_supplied]       bit         not null
     );
 
     create table #create_table_primary_key_columns

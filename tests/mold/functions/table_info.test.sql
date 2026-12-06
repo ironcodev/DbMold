@@ -4,7 +4,8 @@ go
 set quoted_identifier on
 go
 -- =============================================
--- Tests for $(SchemaName).table_columns_info
+-- Tests for $(SchemaName).column_info
+-- (using in table mode)
 -- =============================================
 
 create or alter procedure dbo.table_info_setup
@@ -38,7 +39,7 @@ begin
 
     declare @count int;
 
-    set @count = (select count(*) from $(SchemaName).table_columns_info('dbo.__sstr_ti_tbl1'));
+    set @count = (select count(*) from $(SchemaName).column_info('dbo.__sstr_ti_tbl1'));
 
     exec Assert.Equals @count, 2;
 

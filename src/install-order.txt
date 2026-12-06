@@ -39,6 +39,8 @@ helpers/functions/pagination_info.sql
 
 helpers/procedures/str_compare.sql
 
+mold/functions/_minimum_supported_server.sql
+mold/functions/_is_minimum_supported_server.sql
 mold/functions/_normalize_default.sql
 mold/functions/_index_column_info.sql
 mold/functions/string_length.sql

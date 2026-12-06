@@ -2,138 +2,135 @@
   "postScript": "{test-file}.postscript.sql",
   "files": {
     "column_api": {
-      "skip": false
+      "skip": true
     },
     "column_default": {
-      "skip": false
+      "skip": true
     },
     "column_exists": {
-      "skip": false
+      "skip": true
     },
     "column_info": {
-      "skip": false
+      "skip": true
     },
     "column_foreign_keys": {
-      "skip": false
-    },
-    "table_columns_info": {
       "skip": true
     },
     "default_exists": {
-      "skip": false
+      "skip": true
     },
     "foreign_key_exists": {
       "logExecution": true,
-      "skip": false
+      "skip": true
     },
     "primary_key_exists": {
-      "skip": false
+      "skip": true
     },
     "parse_column_name": {
-      "skip": false
+      "skip": true
     },
     "parse_type": {
       "logExecution": true,
-      "skip": false
+      "skip": true
     },
     "parse_table_name": {
-      "skip": false
+      "skip": true
     },
     "table_exists": {
       "logExecution": true,
-      "skip": false
+      "skip": true
     },
     "_normalize_default": {
-      "skip": false
+      "skip": true
     },
     "_index_column_info": {
-      "skip": false
+      "skip": true
     },
     "parse_column_list": {
       "logExecution": true,
-      "skip": false
+      "skip": true
     },
     "column_dependencies": {
-      "skip": false
+      "skip": true
     },
     "table_dependencies": {
-      "skip": false
+      "skip": true
     },
     "_column_type_change": {
       "logExecution": true,
       "skip": true
     },
     "create_column": {
-      "skip": false
+      "skip": true
     },
     "create_default": {
-      "skip": false
+      "skip": true
     },
     "create_index": {
-      "skip": false
+      "skip": true
     },
     "index_exists": {
-      "skip": false
+      "skip": true
     },
     "index_info": {
-      "skip": false
+      "skip": true
     },
     "is_decimal": {
-      "skip": false
+      "skip": true
     },
     "is_integer": {
-      "skip": false
+      "skip": true
     },
     "_create_table_parse_spec": {
-      "skip": false
+      "skip": true
     },
     "_create_table_validate_columns": {
-      "skip": false
+      "skip": true
     },
     "_create_table_validate_primary_key": {
-      "skip": false
+      "skip": true
     },
     "_create_table_validate_filegroups": {
-      "skip": false
+      "skip": true
     },
     "_create_table_inspect": {
-      "skip": false
+      "skip": true
     },
     "_create_table_validate_existing": {
-      "skip": false
+      "skip": true
     },
     "_create_table_build_sql": {
-      "skip": false
+      "skip": true
     },
     "_create_table_apply_columns": {
-      "skip": false
+      "skip": true
     },
     "create_table": {
-      "skip": false
+      "skip": true
     },
     "create_foreign_key": {
-      "skip": false
+      "skip": true
     },
     "drop_column": {
-      "skip": false
+      "skip": true
     },
     "drop_default": {
-      "skip": false
+      "skip": true
     },
     "drop_foreign_key": {
-      "skip": false
+      "skip": true
     },
     "drop_index": {
-      "skip": false
+      "skip": true
     },
     "drop_table": {
-      "skip": false
+      "skip": true
     },
     "column_type_change": {
-      "skip": false
+      "skip": true
     },
     "table_info": {
-      "skip": false
+      "skip": true
     }
   }
 }

@@ -287,7 +287,7 @@ begin
         set @with_base += N'ALLOW_ROW_LOCKS = off, ';
     if @allow_page_locks = 0
         set @with_base += N'ALLOW_PAGE_LOCKS = off, ';
-    if @opt_seq_key = 1
+    if @opt_seq_key = 1 and $(SchemaName)._is_minimum_supported_server() = 1
         set @with_base += N'OPTIMIZE_FOR_SEQUENTIAL_KEY = on, ';
 
     -- DATA_COMPRESSION is only emitted for ROW / PAGE. NONE is the default

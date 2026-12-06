@@ -1112,7 +1112,7 @@ go
 -- helpers/functions/server_version.sql
 -- ---------------------------------------------
 if exists (select 1 from sys.all_objects where name = 'server_version' and schema_id = schema_id('m'))
-	drop function dbo.server_version
+	drop function m.server_version
 go
 -- =============================================
 -- m.server_version
@@ -1578,6 +1578,32 @@ begin
         @a = @a,
         @b = @b,
         @result = @result output;
+end
+go
+
+
+-- ---------------------------------------------
+-- mold/functions/_minimum_supported_server.sql
+-- ---------------------------------------------
+create or alter function m._minimum_supported_server()
+returns int
+as
+begin
+    return isnull((select [version] from m.server_version()), 2017)
+end
+go
+
+
+-- ---------------------------------------------
+-- mold/functions/_is_minimum_supported_server.sql
+-- ---------------------------------------------
+create or alter function m._is_minimum_supported_server()
+returns bit
+as
+begin
+    return (
+        case when m._minimum_supported_server() > 2017 then 1 else 0 end
+    )
 end
 go
 
@@ -5240,7 +5266,7 @@ go
 --   is_unique, is_primary_key, is_unique_constraint, is_disabled,
 --   has_filter, filter_definition,
 --   fill_factor, is_padded, ignore_dup_key,
---   allow_row_locks, allow_page_locks, optimize_for_sequential_key,
+--   allow_row_locks, allow_page_locks, optimize_for_sequential_key (works in SQL Server 2019+),
 --   no_recompute, data_space_name, data_compression,
 --   key_columns, include_columns
 --
@@ -5260,7 +5286,9 @@ go
 --      m.parse_table_name
 --      m._index_column_info
 -- =============================================
-create or alter function m.index_info
+declare @_index_info_query nvarchar(max)
+
+set @_index_info_query = N'create or alter function m.index_info
 (
     @table      m.object_name,
     @columns    nvarchar(max) = null,
@@ -5268,106 +5296,111 @@ create or alter function m.index_info
 )
 returns table
 as
-return
-(
-    with
-    parsed as
+    return
     (
-        select
-            p.[object_id],
-            p.[db],
-            p.[schema],
-            p.[table]
-        from m.parse_table_name(@table) p
-        where p.[db] = db_name()
-          and p.[table] is not null
-    ),
-    spec as
-    (
-        select key_columns = string_agg(
-                   quotename(ci.[name]) + case when ci.sort_order = N'DESC' then N' DESC' else N'' end,
-                   N', ') within group (order by convert(int, k.[key]))
-        from openjson(@columns) k
-        cross apply m._index_column_info(k.[value]) ci
-    )
-    select
-        [object_id]                     = p.[object_id],
-        [db]                            = p.[db],
-        [schema_name]                   = p.[schema],
-        [table_name]                    = p.[table],
-
-        [index_id]                      = i.index_id,
-        [index_name]                    = i.name,
-        [type]                          = i.[type],
-        [type_desc]                     = i.type_desc,
-
-        [is_unique]                     = i.is_unique,
-        [is_primary_key]                = i.is_primary_key,
-        [is_unique_constraint]          = i.is_unique_constraint,
-        [is_disabled]                   = i.is_disabled,
-
-        [has_filter]                    = i.has_filter,
-        [filter_definition]             = i.filter_definition,
-
-        [fill_factor]                   = i.fill_factor,
-        [is_padded]                     = i.is_padded,
-        [ignore_dup_key]                = i.ignore_dup_key,
-        [allow_row_locks]               = i.allow_row_locks,
-        [allow_page_locks]              = i.allow_page_locks,
-        [optimize_for_sequential_key]   = i.optimize_for_sequential_key,
-
-        [no_recompute]                  = st.no_recompute,
-        [data_space_name]               = ds.name,
-        [data_compression]              = cmp.data_compression,
-
-        [key_columns]                   = kc.key_columns,
-        [include_columns]               = inc.include_columns
-    from            parsed          p
-        inner join  sys.indexes     i   on i.object_id = p.[object_id]
-        left join   sys.stats       st  on st.object_id = i.object_id
-                                            and st.stats_id = i.index_id
-        left join   sys.data_spaces ds  on ds.data_space_id = i.data_space_id
-        outer apply
+        with
+        parsed as
         (
-            select data_compression = max(pd.data_compression)
-            from sys.partitions pd
-            where pd.object_id = i.object_id
-              and pd.index_id  = i.index_id
-            having count(distinct pd.data_compression) = 1
-        ) cmp
-        outer apply
+            select
+                p.[object_id],
+                p.[db],
+                p.[schema],
+                p.[table]
+            from m.parse_table_name(@table) p
+            where p.[db] = db_name()
+            and p.[table] is not null
+        ),
+        spec as
         (
             select key_columns = string_agg(
-                       quotename(c.name)
-                       + case when ic.is_descending_key = 1 then N' DESC' else N'' end,
-                       N', ') within group (order by ic.key_ordinal)
-            from            sys.index_columns ic
-                inner join  sys.columns      c
-                    on c.object_id = ic.object_id
-                   and c.column_id = ic.column_id
-            where ic.object_id = i.object_id
-              and ic.index_id  = i.index_id
-              and ic.is_included_column = 0
-              and ic.key_ordinal > 0
-        ) kc
-        outer apply
-        (
-            select include_columns = string_agg(quotename(c.name), N', ')
-                                         within group (order by ic.index_column_id)
-            from            sys.index_columns ic
-                inner join  sys.columns      c
-                    on c.object_id = ic.object_id
-                   and c.column_id = ic.column_id
-            where ic.object_id = i.object_id
-              and ic.index_id  = i.index_id
-              and ic.is_included_column = 1
-        ) inc
-        cross join spec
-    where i.index_id > 0
-      and i.is_hypothetical = 0
-      and (@index_name is null or i.name = @index_name)
-      and (@columns is null or lower(kc.key_columns) = lower(spec.key_columns))
-);
+                    quotename(ci.[name]) + case when ci.sort_order = N''DESC'' then N'' DESC'' else N'''' end,
+                    N'', '') within group (order by convert(int, k.[key]))
+            from openjson(@columns) k
+            cross apply m._index_column_info(k.[value]) ci
+        )'
+set @_index_info_query = @_index_info_query + N'
+        select
+            [object_id]                     = p.[object_id],
+            [db]                            = p.[db],
+            [schema_name]                   = p.[schema],
+            [table_name]                    = p.[table],
+
+            [index_id]                      = i.index_id,
+            [index_name]                    = i.name,
+            [type]                          = i.[type],
+            [type_desc]                     = i.type_desc,
+
+            [is_unique]                     = i.is_unique,
+            [is_primary_key]                = i.is_primary_key,
+            [is_unique_constraint]          = i.is_unique_constraint,
+            [is_disabled]                   = i.is_disabled,
+
+            [has_filter]                    = i.has_filter,
+            [filter_definition]             = i.filter_definition,
+
+            [fill_factor]                   = i.fill_factor,
+            [is_padded]                     = i.is_padded,
+            [ignore_dup_key]                = i.ignore_dup_key,
+            [allow_row_locks]               = i.allow_row_locks,
+            [allow_page_locks]              = i.allow_page_locks,
+            [optimize_for_sequential_key]   = ' + (case when m._is_minimum_supported_server() = 1 then N'i.optimize_for_sequential_key' else '0' end) + N',
+
+            [no_recompute]                  = st.no_recompute,
+            [data_space_name]               = ds.name,
+            [data_compression]              = cmp.data_compression,
+
+            [key_columns]                   = kc.key_columns,
+            [include_columns]               = inc.include_columns'
+set @_index_info_query = @_index_info_query + N'
+        from            parsed          p
+            inner join  sys.indexes     i   on i.object_id = p.[object_id]
+            left join   sys.stats       st  on st.object_id = i.object_id
+                                                and st.stats_id = i.index_id
+            left join   sys.data_spaces ds  on ds.data_space_id = i.data_space_id
+            outer apply
+            (
+                select data_compression = max(pd.data_compression)
+                from sys.partitions pd
+                where pd.object_id = i.object_id
+                and pd.index_id  = i.index_id
+                having count(distinct pd.data_compression) = 1
+            ) cmp
+            outer apply
+            (
+                select key_columns = string_agg(
+                        quotename(c.name)
+                        + case when ic.is_descending_key = 1 then N'' DESC'' else N'''' end,
+                        N'', '') within group (order by ic.key_ordinal)
+                from            sys.index_columns ic
+                    inner join  sys.columns      c
+                        on c.object_id = ic.object_id
+                    and c.column_id = ic.column_id
+                where ic.object_id = i.object_id
+                and ic.index_id  = i.index_id
+                and ic.is_included_column = 0
+                and ic.key_ordinal > 0
+            ) kc
+            outer apply
+            (
+                select include_columns = string_agg(quotename(c.name), N'', '')
+                                            within group (order by ic.index_column_id)
+                from            sys.index_columns ic
+                    inner join  sys.columns      c
+                        on c.object_id = ic.object_id
+                    and c.column_id = ic.column_id
+                where ic.object_id = i.object_id
+                and ic.index_id  = i.index_id
+                and ic.is_included_column = 1
+            ) inc
+            cross join spec
+        where i.index_id > 0
+        and i.is_hypothetical = 0
+        and (@index_name is null or i.name = @index_name)
+        and (@columns is null or lower(kc.key_columns) = lower(spec.key_columns))
+    );'
+
+exec(@_index_info_query);
+
 go
 
 
@@ -7342,7 +7375,7 @@ begin
         set @with_base += N'ALLOW_ROW_LOCKS = off, ';
     if @allow_page_locks = 0
         set @with_base += N'ALLOW_PAGE_LOCKS = off, ';
-    if @opt_seq_key = 1
+    if @opt_seq_key = 1 and m._is_minimum_supported_server() = 1
         set @with_base += N'OPTIMIZE_FOR_SEQUENTIAL_KEY = on, ';
 
     -- DATA_COMPRESSION is only emitted for ROW / PAGE. NONE is the default
@@ -9812,32 +9845,32 @@ begin
                 )
                     throw 50000, N'_create_table_validate_primary_key: primaryKey option values must be the strings "on" or "off".', 1;
 
-                select @pad_index = case when lower([property_value]) = N'on' then 1 else 0 end,
+                select @pad_index = case when lower([property_value]) in (N'on', N'true', N'1') then 1 else 0 end,
                     @pad_index_supplied = 1
                 from #create_table_primary_key_options
                 where [property_name] collate Latin1_General_100_BIN2 = N'pad_index';
 
-                select @ignore_dup_key = case when lower([property_value]) = N'on' then 1 else 0 end,
+                select @ignore_dup_key = case when lower([property_value]) in (N'on', N'true', N'1') then 1 else 0 end,
                     @ignore_dup_key_supplied = 1
                 from #create_table_primary_key_options
                 where [property_name] collate Latin1_General_100_BIN2 = N'ignore_dup_key';
 
-                select @allow_row_locks = case when lower([property_value]) = N'on' then 1 else 0 end,
+                select @allow_row_locks = case when lower([property_value]) in (N'on', N'true', N'1') then 1 else 0 end,
                     @allow_row_locks_supplied = 1
                 from #create_table_primary_key_options
                 where [property_name] collate Latin1_General_100_BIN2 = N'allow_row_locks';
 
-                select @allow_page_locks = case when lower([property_value]) = N'on' then 1 else 0 end,
+                select @allow_page_locks = case when lower([property_value]) in (N'on', N'true', N'1') then 1 else 0 end,
                     @allow_page_locks_supplied = 1
                 from #create_table_primary_key_options
                 where [property_name] collate Latin1_General_100_BIN2 = N'allow_page_locks';
 
-                select @optimize_for_sequential_key = case when lower([property_value]) = N'on' then 1 else 0 end,
+                select @optimize_for_sequential_key = case when lower([property_value]) in (N'on', N'true', N'1') then 1 else 0 end,
                     @optimize_for_sequential_key_supplied = 1
                 from #create_table_primary_key_options
                 where [property_name] collate Latin1_General_100_BIN2 = N'optimize_for_sequential_key';
 
-                select @statistics_norecompute = case when lower([property_value]) = N'on' then 1 else 0 end,
+                select @statistics_norecompute = case when lower([property_value]) in (N'on', N'true', N'1') then 1 else 0 end,
                     @statistics_norecompute_supplied = 1
                 from #create_table_primary_key_options
                 where [property_name] collate Latin1_General_100_BIN2 = N'statistics_norecompute';
@@ -10296,41 +10329,40 @@ begin
         return;
     end;
 
+    declare @create_table_existing_primary_key_query nvarchar(max)
+
+    set @create_table_existing_primary_key_query = N'
     insert into #create_table_existing_primary_key
-    (
-        [is_defined],
-        [name],
-        [clustered],
-        [pad_index],
-        [ignore_dup_key],
-        [allow_row_locks],
-        [allow_page_locks],
-        [optimize_for_sequential_key],
-        [statistics_norecompute],
-        [filegroup]
-    )
-    select
-        1,
-        kc.[name],
-        case when i.[type] = 1 then 1 else 0 end,
-        i.[is_padded],
-        i.[ignore_dup_key],
-        i.[allow_row_locks],
-        i.[allow_page_locks],
-        i.[optimize_for_sequential_key],
-        coalesce(s.[no_recompute], 0),
-        case when ds.[type] = N'FG' then ds.[name] end
-    from sys.key_constraints kc
-        inner join sys.indexes i
-            on i.[object_id] = kc.[parent_object_id]
-            and i.[index_id] = kc.[unique_index_id]
-        left join sys.stats s
-            on s.[object_id] = i.[object_id]
-            and s.[stats_id] = i.[index_id]
-        left join sys.data_spaces ds
-            on ds.[data_space_id] = i.[data_space_id]
-    where kc.[parent_object_id] = @object_id
-        and kc.[type] = N'PK';
+        (
+            [is_defined],
+            [name],
+            [clustered],
+            [pad_index],
+            [ignore_dup_key],
+            [allow_row_locks],
+            [allow_page_locks],
+            [optimize_for_sequential_key],
+            [statistics_norecompute],
+            [filegroup]
+        )
+        select
+            1,
+            kc.[name],
+            case when i.[type] = 1 then 1 else 0 end,
+            i.[is_padded],
+            i.[ignore_dup_key],
+            i.[allow_row_locks],
+            i.[allow_page_locks],
+            ' + (case when m._is_minimum_supported_server() = 1 then N'i.[optimize_for_sequential_key],' else N'0,' end) + N'
+            coalesce(s.[no_recompute], 0),
+            case when ds.[type] = N''FG'' then ds.[name] end
+        from            sys.key_constraints kc
+            inner join  sys.indexes         i   on i.[object_id] = kc.[parent_object_id] and i.[index_id] = kc.[unique_index_id]
+            left  join  sys.stats           s   on s.[object_id] = i.[object_id] and s.[stats_id] = i.[index_id]
+            left  join  sys.data_spaces     ds  on ds.[data_space_id] = i.[data_space_id]
+        where kc.[parent_object_id] = @object_id and kc.[type] = N''PK''';
+
+    exec sp_executesql @create_table_existing_primary_key_query, N'@object_id int', @object_id = @object_id;
 
     insert into #create_table_existing_primary_key_columns
     (
@@ -10778,7 +10810,9 @@ begin
             + N', IGNORE_DUP_KEY = ' + case when @pk_ignore_dup_key = 1 then N'on' else N'off' end
             + N', ALLOW_ROW_LOCKS = ' + case when @pk_allow_row_locks = 1 then N'on' else N'off' end
             + N', ALLOW_PAGE_LOCKS = ' + case when @pk_allow_page_locks = 1 then N'on' else N'off' end
-            + N', OPTIMIZE_FOR_SEQUENTIAL_KEY = ' + case when @pk_optimize_for_sequential_key = 1 then N'on' else N'off' end
+            + case when m._is_minimum_supported_server() = 1 then
+            N', OPTIMIZE_FOR_SEQUENTIAL_KEY = ' + case when @pk_optimize_for_sequential_key = 1 then N'on' else N'off' end
+            else '' end
             + N', STATISTICS_NORECOMPUTE = ' + case when @pk_statistics_norecompute = 1 then N'on' else N'off' end
             + N')'
             + case when @pk_clustered = 0 then N' on ' + quotename(isnull(@pk_filegroup, N'primary')) else N'' end;
@@ -11011,25 +11045,25 @@ begin
 
     create table #create_table_primary_key
     (
-        [is_defined]                    bit            not null,
-        [name]                          sysname        null,
-        [name_supplied]                 bit            not null,
-        [clustered]                     bit            not null,
-        [clustered_supplied]            bit            not null,
-        [filegroup]                     sysname        null,
-        [filegroup_supplied]            bit            not null,
-        [pad_index]                     bit            not null,
-        [pad_index_supplied]            bit            not null,
-        [ignore_dup_key]                bit            not null,
-        [ignore_dup_key_supplied]       bit            not null,
-        [allow_row_locks]               bit            not null,
-        [allow_row_locks_supplied]      bit            not null,
-        [allow_page_locks]              bit            not null,
-        [allow_page_locks_supplied]     bit            not null,
-        [optimize_for_sequential_key]   bit            not null,
-        [optimize_for_sequential_key_supplied] bit     not null,
-        [statistics_norecompute]        bit            not null,
-        [statistics_norecompute_supplied] bit         not null
+        [is_defined]                            bit         not null,
+        [name]                                  sysname     null,
+        [name_supplied]                         bit         not null,
+        [clustered]                             bit         not null,
+        [clustered_supplied]                    bit         not null,
+        [filegroup]                             sysname     null,
+        [filegroup_supplied]                    bit         not null,
+        [pad_index]                             bit         not null,
+        [pad_index_supplied]                    bit         not null,
+        [ignore_dup_key]                        bit         not null,
+        [ignore_dup_key_supplied]               bit         not null,
+        [allow_row_locks]                       bit         not null,
+        [allow_row_locks_supplied]              bit         not null,
+        [allow_page_locks]                      bit         not null,
+        [allow_page_locks_supplied]             bit         not null,
+        [optimize_for_sequential_key]           bit         not null,
+        [optimize_for_sequential_key_supplied]  bit         not null,
+        [statistics_norecompute]                bit         not null,
+        [statistics_norecompute_supplied]       bit         not null
     );
 
     create table #create_table_primary_key_columns

@@ -329,7 +329,9 @@ begin
               + N'(' + @nl
               + N'    [Id] int not null,' + @nl
               + N'    [Notes] nvarchar(max) null,' + @nl
-              + N'    constraint [PK_Products] primary key CLUSTERED ([Id]) with (PAD_INDEX = off, IGNORE_DUP_KEY = off, ALLOW_ROW_LOCKS = on, ALLOW_PAGE_LOCKS = on, OPTIMIZE_FOR_SEQUENTIAL_KEY = off, STATISTICS_NORECOMPUTE = off)' + @nl
+              + N'    constraint [PK_Products] primary key CLUSTERED ([Id]) with (PAD_INDEX = off, IGNORE_DUP_KEY = off, ALLOW_ROW_LOCKS = on, ALLOW_PAGE_LOCKS = on'
+              + (case when $(SchemaName)._is_minimum_supported_server() = 1 then N', OPTIMIZE_FOR_SEQUENTIAL_KEY = off' else '' end)
+              + ', STATISTICS_NORECOMPUTE = off)' + @nl
               + N')' + @nl
               + N'on [FG_DATA]' + @nl
               + N'TEXTIMAGE_ON [FG_LOB];'
@@ -339,7 +341,9 @@ begin
               + N'(' + @nl
               + N'    [UserId] int not null,' + @nl
               + N'    [RoleId] int not null,' + @nl
-              + N'    primary key NONCLUSTERED ([UserId], [RoleId]) with (PAD_INDEX = off, IGNORE_DUP_KEY = off, ALLOW_ROW_LOCKS = on, ALLOW_PAGE_LOCKS = on, OPTIMIZE_FOR_SEQUENTIAL_KEY = off, STATISTICS_NORECOMPUTE = off) on [primary]' + @nl
+              + N'    primary key NONCLUSTERED ([UserId], [RoleId]) with (PAD_INDEX = off, IGNORE_DUP_KEY = off, ALLOW_ROW_LOCKS = on, ALLOW_PAGE_LOCKS = on'
+              + (case when $(SchemaName)._is_minimum_supported_server() = 1 then N', OPTIMIZE_FOR_SEQUENTIAL_KEY = off' else '' end)
+              + ', STATISTICS_NORECOMPUTE = off) on [primary]' + @nl
               + N')' + @nl
               + N'on [primary];'
 
