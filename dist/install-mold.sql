@@ -1111,15 +1111,12 @@ go
 -- ---------------------------------------------
 -- helpers/functions/server_version.sql
 -- ---------------------------------------------
-if exists (select 1 from sys.all_objects where name = 'server_version' and schema_id = schema_id('mold'))
-	drop function mold.server_version
-go
 -- =============================================
 -- mold.server_version
 -- =============================================
 -- returns Sql Server version info as a row.
 --
-create function mold.server_version()
+create or alter function mold.server_version()
 returns table
 as
     return
@@ -3031,10 +3028,7 @@ go
 --      mold.quote_name
 --      mold.parse_column_list
 -- =============================================
-drop function if exists mold.foreign_key_info
-go
-
-create function mold.foreign_key_info
+create or alter function mold.foreign_key_info
 (
 	@name mold.object_name
 )
@@ -3325,8 +3319,6 @@ go
 set quoted_identifier on
 go
 
-drop function if exists mold.column_info;
-go
 -- =============================================
 -- mold.column_info
 -- =============================================
@@ -4167,6 +4159,7 @@ go
 --      [persisted]     bit,
 --      [sparse]        bit,
 --      [filestream]    bit,
+--      [xml]           bit,
 --      [default]       bit,
 --      [formula]       nvarchar(max),
 --      [description]   nvarchar(max),
@@ -4203,6 +4196,7 @@ return
         [persisted]     = c.is_persisted,
         [sparse]        = c.is_sparse,
         [filestream]    = c.is_filestream,
+        [xml]           = c.is_xml,
         [default]       = c.default_value,
         [formula]       = c.computed_definition,
         [description]   = c.column_description,
@@ -5234,6 +5228,15 @@ begin
 end;
 go
 
+create or alter function mold.table_summary(@name mold.object_name)
+returns table
+as
+    return
+    (
+        select * from mold.column_summary(@name)
+    );
+go
+
 
 -- ---------------------------------------------
 -- mold/functions/index_info.sql
@@ -5595,12 +5598,12 @@ as
             [disabled]          = u.[is_disabled],
             [fill_factor]       = u.[fill_factor],
             [options] = N'{
-    "is_padded":' + case when u.[is_padded] = 1 then 'true' else 'false' end + N',
-    "ignore_dup_key":' + case when u.[ignore_dup_key] = 1 then 'true' else 'false' end + N',
-    "allow_row_locks":' + case when u.[allow_row_locks] = 1 then 'true' else 'false' end + N',
-    "allow_page_locks":' + case when u.[allow_page_locks] = 1 then 'true' else 'false' end + N',
-    "optimize_for_sequential_key":' + case when u.[optimize_for_sequential_key] = 1 then 'true' else 'false' end + N',
-    "no_recompute":' + case when u.[no_recompute] = 1 then 'true' else 'false' end + N'
+"is_padded":' + case when u.[is_padded] = 1 then 'true' else 'false' end + N',
+"ignore_dup_key":' + case when u.[ignore_dup_key] = 1 then 'true' else 'false' end + N',
+"allow_row_locks":' + case when u.[allow_row_locks] = 1 then 'true' else 'false' end + N',
+"allow_page_locks":' + case when u.[allow_page_locks] = 1 then 'true' else 'false' end + N',
+"optimize_for_sequential_key":' + case when u.[optimize_for_sequential_key] = 1 then 'true' else 'false' end + N',
+"no_recompute":' + case when u.[no_recompute] = 1 then 'true' else 'false' end + N'
 }',
             [filegroup]         = u.[data_space_name],
             [compression]       = u.[data_compression]

@@ -78,3 +78,11 @@ begin
 end;
 go
 
+create or alter function $(SchemaName).table_summary(@name $(SchemaName).object_name)
+returns table
+as
+    return
+    (
+        select * from $(SchemaName).column_summary(@name)
+    );
+go

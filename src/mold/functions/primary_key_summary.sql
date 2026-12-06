@@ -55,12 +55,12 @@ as
             [disabled]          = u.[is_disabled],
             [fill_factor]       = u.[fill_factor],
             [options] = N'{
-    "is_padded":' + case when u.[is_padded] = 1 then 'true' else 'false' end + N',
-    "ignore_dup_key":' + case when u.[ignore_dup_key] = 1 then 'true' else 'false' end + N',
-    "allow_row_locks":' + case when u.[allow_row_locks] = 1 then 'true' else 'false' end + N',
-    "allow_page_locks":' + case when u.[allow_page_locks] = 1 then 'true' else 'false' end + N',
-    "optimize_for_sequential_key":' + case when u.[optimize_for_sequential_key] = 1 then 'true' else 'false' end + N',
-    "no_recompute":' + case when u.[no_recompute] = 1 then 'true' else 'false' end + N'
+"is_padded":' + case when u.[is_padded] = 1 then 'true' else 'false' end + N',
+"ignore_dup_key":' + case when u.[ignore_dup_key] = 1 then 'true' else 'false' end + N',
+"allow_row_locks":' + case when u.[allow_row_locks] = 1 then 'true' else 'false' end + N',
+"allow_page_locks":' + case when u.[allow_page_locks] = 1 then 'true' else 'false' end + N',
+"optimize_for_sequential_key":' + case when u.[optimize_for_sequential_key] = 1 then 'true' else 'false' end + N',
+"no_recompute":' + case when u.[no_recompute] = 1 then 'true' else 'false' end + N'
 }',
             [filegroup]         = u.[data_space_name],
             [compression]       = u.[data_compression]

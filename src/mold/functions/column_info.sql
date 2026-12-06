@@ -4,8 +4,6 @@ go
 set quoted_identifier on
 go
 
-drop function if exists $(SchemaName).column_info;
-go
 -- =============================================
 -- $(SchemaName).column_info
 -- =============================================

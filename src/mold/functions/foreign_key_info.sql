@@ -30,10 +30,7 @@
 --      $(SchemaName).quote_name
 --      $(SchemaName).parse_column_list
 -- =============================================
-drop function if exists $(SchemaName).foreign_key_info
-go
-
-create function $(SchemaName).foreign_key_info
+create or alter function $(SchemaName).foreign_key_info
 (
 	@name $(SchemaName).object_name
 )

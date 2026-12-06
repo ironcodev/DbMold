@@ -1,12 +1,9 @@
-if exists (select 1 from sys.all_objects where name = 'server_version' and schema_id = schema_id('$(SchemaName)'))
-	drop function $(SchemaName).server_version
-go
 -- =============================================
 -- $(SchemaName).server_version
 -- =============================================
 -- returns Sql Server version info as a row.
 --
-create function $(SchemaName).server_version()
+create or alter function $(SchemaName).server_version()
 returns table
 as
     return
