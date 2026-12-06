@@ -46,6 +46,9 @@
     "_index_column_info": {
       "skip": true
     },
+    "_normalize_check_expression": {
+      "skip": true
+    },
     "parse_column_list": {
       "logExecution": true,
       "skip": true
@@ -70,10 +73,13 @@
       "skip": true
     },
     "create_primary_key": {
-      "skip": false
+      "skip": true
     },
     "create_unique_constraint": {
       "skip": true
+    },
+    "create_check_constraint": {
+      "skip": false
     },
     "index_exists": {
       "skip": true
@@ -81,11 +87,14 @@
     "unique_constraint_exists": {
       "skip": true
     },
+    "check_constraint_exists": {
+      "skip": true
+    },
     "index_info": {
       "skip": true
     },
     "primary_key_info": {
-      "skip": false
+      "skip": true
     },
     "is_decimal": {
       "skip": true
@@ -136,9 +145,12 @@
       "skip": true
     },
     "drop_primary_key": {
-      "skip": false
+      "skip": true
     },
     "drop_unique_constraint": {
+      "skip": true
+    },
+    "drop_check_constraint": {
       "skip": true
     },
     "drop_table": {

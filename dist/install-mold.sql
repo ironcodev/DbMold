@@ -1707,6 +1707,68 @@ go
 
 
 -- ---------------------------------------------
+-- mold/functions/_normalize_check_expression.sql
+-- ---------------------------------------------
+-- =============================================
+-- mold._normalize_check_expression
+-- =============================================
+-- Normalizes a CHECK constraint expression for structural comparison.
+-- sys.check_constraints.definition returns SQL Server's normalized form
+-- (bracketed identifiers, redundant parentheses around operands), which never
+-- equals the caller's raw expression text. This helper maps both sides to one
+-- canonical form: lowercase, no whitespace, no bracket / double-quote
+-- identifier quoting, and no parentheses.
+--
+-- Signature:
+--   create or alter function mold._normalize_check_expression
+--   (
+--       @expression nvarchar(max)
+--   )
+--   returns nvarchar(max)
+--
+-- Notes:
+--   - null -> null; the empty string -> N''.
+--   - The comparison is structural, not semantic: expressions that differ only
+--     in whitespace, identifier quoting, parentheses or letter case compare
+--     equal. Grouping parentheses are also collapsed (e.g. "a and (b or c)"
+--     vs "(a and b) or c"), so a caller must accept that edge case.
+--   - Whitespace inside string literals is removed too (N'a b' -> N'ab').
+--
+-- Depends on: nothing.
+-- =============================================
+create or alter function mold._normalize_check_expression
+(
+    @expression nvarchar(max)
+)
+returns nvarchar(max)
+as
+begin
+    if @expression is null
+        return null;
+
+    declare @result nvarchar(max) = lower(@expression);
+
+    -- Whitespace: space, tab, line feed, carriage return.
+    set @result = replace(@result, N' ',      N'');
+    set @result = replace(@result, nchar(9),  N'');
+    set @result = replace(@result, nchar(10), N'');
+    set @result = replace(@result, nchar(13), N'');
+
+    -- Identifier quoting.
+    set @result = replace(@result, N'[', N'');
+    set @result = replace(@result, N']', N'');
+    set @result = replace(@result, N'"', N'');
+
+    -- Parentheses (SQL Server adds redundant pairs when it normalizes).
+    set @result = replace(@result, N'(', N'');
+    set @result = replace(@result, N')', N'');
+
+    return @result;
+end;
+go
+
+
+-- ---------------------------------------------
 -- mold/functions/string_length.sql
 -- ---------------------------------------------
 create or alter function mold._string_length
@@ -5875,6 +5937,161 @@ go
 
 
 -- ---------------------------------------------
+-- mold/functions/check_constraint_exists.sql
+-- ---------------------------------------------
+-- =============================================
+-- mold.check_constraint_exists
+-- =============================================
+-- Returns 1 if the table has a CHECK CONSTRAINT matching the given filters,
+-- 0 otherwise.
+--
+-- Signature:
+--   create or alter function mold.check_constraint_exists
+--   (
+--       @table      mold.object_name,
+--       @definition nvarchar(max) = null,
+--       @name       sysname = null
+--   )
+--   returns bit
+--
+-- @table accepts the same forms as index_info/table_exists:
+--   'Table', 'Schema.Table', 'Db.Schema.Table', '[sales].[My.Table]'.
+--
+-- @definition (optional) is a raw CHECK expression string (not JSON), e.g.
+--   N'Age >= 0' or N'StartDate <= EndDate'. It is compared with
+--   _normalize_check_expression(cc.definition) =
+--   _normalize_check_expression(@definition). An @definition that normalizes
+--   to the empty string (blank / whitespace only) is treated as
+--   "no definition filter".
+-- @name (optional) is a check-constraint name.
+--
+-- Filters:
+--   @definition only  -> 1 if any check constraint on the table has an equal
+--                        normalized definition.
+--   @name only        -> 1 if a check constraint with that name exists.
+--   both              -> 1 if a single check constraint matches BOTH filters.
+--   neither           -> 1 if the table has at least one check constraint.
+--
+--   Input                          Result
+--   @table null/empty              0
+--   table does not exist           0
+--   no check constraint matches    0
+--
+-- Examples:
+--   mold.check_constraint_exists(N'dbo.Users', null, N'CK_Users_Age')
+--   mold.check_constraint_exists(N'dbo.Users', N'Age >= 0', null)
+--   mold.check_constraint_exists(N'sales.Products', N'Price > 0', N'CK_Products_Price')
+--   mold.check_constraint_exists(N'dbo.Users', null, null)
+--
+-- Notes:
+--   - Never raises: any input yields 0 or 1, never an error.
+--   - Current database only: a scalar UDF cannot use dynamic SQL to inspect
+--     another database, so a specification for another database yields 0.
+--     Temp tables (#t) therefore always yield 0.
+--   - The comparison is structural, not semantic: expressions that differ
+--     only in whitespace, identifier quoting, parentheses or letter case
+--     compare equal, and grouping parentheses are collapsed (e.g.
+--     'a and (b or c)' vs '(a and b) or c'). See
+--     _normalize_check_expression for the exact rules.
+--   - Only rows in sys.check_constraints are considered; a DEFAULT or FOREIGN
+--     KEY constraint with the same name never satisfies this predicate.
+--
+-- Depends on:
+--      mold.is_empty
+--      mold.parse_table_name
+--      mold._normalize_check_expression
+-- =============================================
+create or alter function mold.check_constraint_exists
+(
+    @table      mold.object_name,
+    @definition nvarchar(max) = null,
+    @name       sysname = null
+)
+returns bit
+as
+begin
+    if mold.is_empty(@table) = 1
+        return 0;
+
+    declare
+        @object_id             int,
+        @db                    sysname,
+        @schema                sysname,
+        @table_name            sysname,
+        @normalized_definition nvarchar(max),
+        @has_definition        bit = 0,
+        @result                bit = 0;
+
+    declare @table_info table
+    (
+        [object_id] int,
+        [db]        sysname,
+        [schema]    sysname,
+        [table]     sysname
+    );
+
+    insert into @table_info
+    (
+        [object_id],
+        [db],
+        [schema],
+        [table]
+    )
+    select
+        top (1)
+        [object_id],
+        [db],
+        [schema],
+        [table]
+    from mold.parse_table_name(@table);
+
+    select top (1)
+        @object_id  = [object_id],
+        @db         = [db],
+        @schema     = [schema],
+        @table_name = [table]
+    from @table_info;
+
+    if @db is null or @schema is null or @table_name is null
+        return 0;
+
+    -- Scalar UDFs cannot use dynamic SQL to inspect another database.
+    if @db <> db_name()
+        return 0;
+
+    if @object_id is null
+        return 0;
+
+    -- Blank / whitespace-only input normalizes to the empty string and is
+    -- treated as "no definition filter".
+    if @definition is not null
+    begin
+        set @normalized_definition = mold._normalize_check_expression(@definition);
+
+        if @normalized_definition <> N''
+            set @has_definition = 1;
+    end
+
+    set @result = case
+        when exists
+        (
+            select 1
+            from sys.check_constraints cc
+            where cc.parent_object_id = @object_id
+              and (@name is null or cc.name = @name)
+              and (@has_definition = 0
+                   or mold._normalize_check_expression(cc.definition) = @normalized_definition)
+        )
+            then 1
+        else 0
+    end;
+
+    return @result;
+end
+go
+
+
+-- ---------------------------------------------
 -- mold/functions/type_info.sql
 -- ---------------------------------------------
 set ansi_nulls on
@@ -8687,6 +8904,406 @@ go
 
 
 -- ---------------------------------------------
+-- mold/procedures/create_check_constraint.sql
+-- ---------------------------------------------
+-- =============================================
+-- mold.create_check_constraint
+-- =============================================
+-- Creates or converges a CHECK constraint on a table from a JSON
+-- specification. Idempotent: re-running the same @spec is safe.
+--
+-- Input (@spec nvarchar(max)):
+--   {
+--     "name":                "CK_products_price",  -- optional (see default below)
+--     "table":               "products",           -- required: Tbl | Schema.Tbl | Db.Schema.Tbl
+--     "definition":          "[price] > 0",        -- required, non-empty raw CHECK expression
+--     "disabled":            false,                -- optional; create/target a disabled constraint
+--     "not_for_replication": false,                -- optional; emit CHECK NOT FOR REPLICATION
+--     "rebuild":             false,                -- optional; force drop + add
+--     "dryRun":              false,                -- optional
+--     "timeout":             10000                 -- optional, app-lock timeout ms
+--   }
+--
+--   Default name: CK_<table>_<8 hex chars of SHA2_256(
+--   _normalize_check_expression(definition))>. When that base is longer than
+--   128 chars it becomes left(base, 119) + '_' + the 8 hex chars.
+--
+--   Generated DDL:
+--     alter table <full_table> with check add constraint <name>
+--         check [not for replication ](<definition>);
+--   when "disabled": true one more statement follows on the next line:
+--     alter table <full_table> nocheck constraint <name>;
+--   A converge emits "alter table <full_table> drop constraint <name>;"
+--   followed by those create statements.
+--
+-- Result: one row (status, detail).
+--   status  'CREATED' | 'ALTERED' | 'NO CHANGE' | 'DRY RUN'
+--   detail  human summary, or the SQL for a dry run.
+--
+-- Behavior:
+--   - The current state is read in ONE catalog query (sys.check_constraints)
+--     by parent_object_id and name.
+--   - Absent constraint    -> create (CREATED, or DRY RUN with the SQL).
+--   - Present & identical  -> NO CHANGE (unless "rebuild": true).
+--   - Present & different  -> drop constraint + re-add, in the same
+--     transaction (ALTERED, or DRY RUN with the SQL).
+--   - An object already using the name on the table (another constraint or
+--     an index) blocks the create with 50010.
+--   - Temp tables ("table": "#t") are supported: their catalogs are read from
+--     tempdb and the DDL targets "tempdb.<schema>.<table>".
+--
+-- Convergence notes:
+--   - Compared attributes: the definition (after
+--     _normalize_check_expression), "disabled" (is_disabled) and
+--     "not_for_replication" (is_not_for_replication). For an enabled
+--     constraint the constraint must also be trusted (is_not_trusted = 0),
+--     so an enabled but untrusted constraint is re-created as trusted.
+--   - A disabled constraint is untrusted by definition, so is_not_trusted is
+--     ignored when "disabled": true.
+--   - "rebuild": true forces the drop + re-add even when unchanged.
+--
+-- Reserved error states:
+--   50000  invalid @spec (bad JSON, missing/empty "table", supplied but empty
+--          "name", missing/non-string/empty "definition")
+--   50001  target table does not exist
+--   50003  could not acquire the app lock within timeout
+--   50010  an object on the table already uses the name; drop it manually
+--   50020  caller transaction is not committable
+--
+-- Depends on:
+--      mold.is_empty
+--      mold.parse_table_name
+--      mold._normalize_check_expression
+--
+-- Examples:
+--   exec mold.create_check_constraint @spec = N'{
+--       "name": "CK_products_price",
+--       "table": "products",
+--       "definition": "[price] > 0"
+--   }';
+--
+--   exec mold.create_check_constraint @spec = N'{
+--       "table": "sales.Products",
+--       "definition": "([price] > 0 and [price] < 10000)",
+--       "dryRun": true
+--   }';
+-- =============================================
+create or alter procedure mold.create_check_constraint
+    @spec nvarchar(max)
+as
+begin
+    set nocount on;
+    set xact_abort off;
+
+    ------------------------------------------------------------------
+    -- 1. Parse @spec
+    ------------------------------------------------------------------
+    declare
+        @name                sysname,
+        @table               nvarchar(1000),
+        @definition          nvarchar(max),
+        @disabled            bit,
+        @not_for_replication bit,
+        @rebuild             bit,
+        @dry_run             bit,
+        @timeout             int;
+
+    if @spec is null or isjson(@spec) <> 1
+        throw 50000, N'create_check_constraint: invalid JSON specification.', 1;
+
+    -- A scalar-typed OpenJSON column yields null for a JSON array or object,
+    -- which is exactly the "definition must be a string" check.
+    select
+        @name                = j.[name],
+        @table               = j.[table],
+        @definition          = j.[definition],
+        @disabled            = isnull(try_cast(json_value(@spec, N'$.disabled') as bit), 0),
+        @not_for_replication = isnull(try_cast(json_value(@spec, N'$.not_for_replication') as bit), 0),
+        @rebuild             = isnull(try_cast(json_value(@spec, N'$.rebuild') as bit), 0),
+        @dry_run             = isnull(try_cast(json_value(@spec, N'$.dryRun') as bit), 0),
+        @timeout             = isnull(try_cast(json_value(@spec, N'$.timeout') as int), 10000)
+    from openjson(@spec)
+    with
+    (
+        [name]       sysname        N'$.name',
+        [table]      nvarchar(1000) N'$.table',
+        [definition] nvarchar(max)  N'$.definition'
+    ) j;
+
+    if @table is null or mold.is_empty(@table) = 1
+        throw 50000, N'create_check_constraint: "table" is required.', 1;
+
+    if @name is not null and mold.is_empty(@name) = 1
+        throw 50000, N'create_check_constraint: "name" cannot be empty.', 1;
+
+    if @definition is null or mold.is_empty(@definition) = 1
+        throw 50000, N'create_check_constraint: "definition" must be a non-empty string.', 1;
+
+    ------------------------------------------------------------------
+    -- 2. Resolve table
+    ------------------------------------------------------------------
+    declare @db sysname, @schema sysname, @tbl sysname, @table_id int;
+
+    select
+        @table_id = p.[object_id],
+        @db       = p.[db],
+        @schema   = p.[schema],
+        @tbl      = p.[table]
+    from mold.parse_table_name(@table) p;
+
+    -- A temp table's object_id is allocated in tempdb; its catalogs must be
+    -- read from there, not from the current database.
+    declare @is_temp bit = case when @db = N'tempdb' then 1 else 0 end;
+
+    if @db is null set @db = db_name();
+    if @schema is null set @schema = N'dbo';
+
+    if @table_id is null
+        throw 50001, N'create_check_constraint: target table does not exist.', 1;
+
+    declare @full_table nvarchar(1000) =
+        case
+            when @is_temp = 1
+                then N'tempdb.' + quotename(@schema) + N'.' + quotename(@tbl)
+            else quotename(@schema) + N'.' + quotename(@tbl)
+        end;
+
+    declare @catalog_prefix nvarchar(20) =
+        case when @is_temp = 1 then N'tempdb.' else N'' end;
+
+    ------------------------------------------------------------------
+    -- 3. Default name + DDL
+    ------------------------------------------------------------------
+    if @name is null
+    begin
+        declare
+            @hash_suffix varchar(8) = right(
+                convert(varchar(64), hashbytes(
+                    'SHA2_256',
+                    mold._normalize_check_expression(@definition)), 2),
+                8),
+            @name_base   nvarchar(500);
+
+        set @name_base = N'CK_' + @tbl + N'_' + @hash_suffix;
+
+        if len(@name_base) <= 128
+            set @name = @name_base;
+        else
+            set @name = left(@name_base, 119) + N'_' + @hash_suffix;
+    end;
+
+    declare @ddl_create nvarchar(max) =
+        N'alter table ' + @full_table
+        + N' with check add constraint ' + quotename(@name)
+        + N' check '
+        + case when @not_for_replication = 1 then N'not for replication ' else N'' end
+        + N'(' + @definition + N');';
+
+    if @disabled = 1
+        set @ddl_create += char(13) + char(10)
+            + N'alter table ' + @full_table + N' nocheck constraint ' + quotename(@name) + N';';
+
+    -- A constraint is converged by dropping and re-adding it inside the same
+    -- transaction, so a failed re-add rolls back to the original constraint.
+    declare @ddl_converge nvarchar(max) =
+        N'alter table ' + @full_table + N' drop constraint ' + quotename(@name) + N';'
+        + char(13) + char(10) + @ddl_create;
+
+    ------------------------------------------------------------------
+    -- 4. Applock + transaction
+    ------------------------------------------------------------------
+    declare @lock_resource nvarchar(255) =
+        N'create_check_constraint:' + quotename(@db) + N'.' + quotename(@schema) + N'.' + quotename(@tbl);
+
+    declare @lock_rc int,
+            @started_transaction bit = 0,
+            @savepoint_created bit = 0;
+
+    begin try
+        if @@trancount = 0
+        begin
+            begin transaction;
+            set @started_transaction = 1;
+        end
+        else
+        begin
+            if xact_state() <> 1
+                throw 50020, N'create_check_constraint: the caller transaction is not committable.', 1;
+
+            save transaction cck_savepoint;
+            set @savepoint_created = 1;
+        end;
+
+        exec @lock_rc = sp_getapplock
+            @Resource    = @lock_resource,
+            @LockMode    = N'Exclusive',
+            @LockOwner   = N'Transaction',
+            @LockTimeout = @timeout;
+
+        if @lock_rc < 0
+            throw 50003, N'create_check_constraint: could not acquire lock within timeout.', 1;
+
+        ------------------------------------------------------------------
+        -- 5. Read the existing state (ONE query, under the lock)
+        ------------------------------------------------------------------
+        if object_id(N'tempdb..#create_check_constraint_existing') is not null
+            drop table #create_check_constraint_existing;
+
+        create table #create_check_constraint_existing
+        (
+            is_disabled            bit,
+            is_not_trusted         bit,
+            is_not_for_replication bit,
+            [definition]           nvarchar(max)
+        );
+
+        declare @existing_query nvarchar(max) =
+            N'insert #create_check_constraint_existing
+            select
+                is_disabled            = c.is_disabled,
+                is_not_trusted         = c.is_not_trusted,
+                is_not_for_replication = c.is_not_for_replication,
+                [definition]           = c.[definition]
+            from ' + @catalog_prefix + N'sys.check_constraints c
+            where c.parent_object_id = @table_id
+              and c.name = @name;';
+
+        exec sp_executesql @existing_query,
+                N'@table_id int, @name sysname',
+                @table_id = @table_id,
+                @name = @name;
+
+        -- Any object on the table (constraint, or a plain index -- indexes
+        -- are not rows in sys.objects) already using the name blocks a create.
+        declare @collision_query nvarchar(max) =
+            N'select @collision_count =
+            (
+                select count(*)
+                from ' + @catalog_prefix + N'sys.objects o
+                where o.parent_object_id = @table_id
+                  and o.name = @name
+            )
+            + (
+                select count(*)
+                from ' + @catalog_prefix + N'sys.indexes i
+                where i.object_id = @table_id
+                  and i.name = @name
+                  and i.index_id > 0
+            );';
+
+        declare @collision_count int;
+
+        exec sp_executesql @collision_query,
+                N'@table_id int, @name sysname, @collision_count int output',
+                @table_id = @table_id,
+                @name = @name,
+                @collision_count = @collision_count output;
+
+        ------------------------------------------------------------------
+        -- 6. Create path
+        ------------------------------------------------------------------
+        if not exists (select 1 from #create_check_constraint_existing)
+        begin
+            if @collision_count > 0
+                throw 50010, N'create_check_constraint: an object with that name already exists on the table; drop it manually first.', 1;
+
+            if @dry_run = 1
+            begin
+                if @started_transaction = 1
+                    commit transaction;
+
+                select status = N'DRY RUN', detail = @ddl_create;
+                return;
+            end;
+
+            exec sp_executesql @ddl_create;
+
+            if @started_transaction = 1
+                commit transaction;
+
+            select status = N'CREATED', detail = N'check constraint created';
+            return;
+        end;
+
+        ------------------------------------------------------------------
+        -- 7. Converge path
+        ------------------------------------------------------------------
+        declare
+            @ex_is_disabled            bit,
+            @ex_is_not_trusted         bit,
+            @ex_is_not_for_replication bit,
+            @ex_definition             nvarchar(max),
+            @ex_normalized             nvarchar(max),
+            @spec_normalized           nvarchar(max),
+            @diff                      bit = 0;
+
+        select
+            @ex_is_disabled            = is_disabled,
+            @ex_is_not_trusted         = is_not_trusted,
+            @ex_is_not_for_replication = is_not_for_replication,
+            @ex_definition             = [definition]
+        from #create_check_constraint_existing;
+
+        set @ex_normalized = mold._normalize_check_expression(@ex_definition);
+        set @spec_normalized = mold._normalize_check_expression(@definition);
+
+        if isnull(@ex_normalized, N'') <> isnull(@spec_normalized, N'')
+            set @diff = 1;
+
+        if isnull(@ex_is_disabled, 0) <> @disabled
+            or isnull(@ex_is_not_for_replication, 0) <> @not_for_replication
+            set @diff = 1;
+
+        -- An enabled constraint must be trusted; a disabled one is untrusted
+        -- by definition, so is_not_trusted is ignored when disabled = 1.
+        if @disabled = 0 and isnull(@ex_is_not_trusted, 0) = 1
+            set @diff = 1;
+
+        if @rebuild = 0 and @diff = 0
+        begin
+            if @started_transaction = 1
+                commit transaction;
+
+            select status = N'NO CHANGE', detail = N'check constraint already matches spec';
+            return;
+        end;
+
+        if @dry_run = 1
+        begin
+            if @started_transaction = 1
+                commit transaction;
+
+            select status = N'DRY RUN', detail = @ddl_converge;
+            return;
+        end;
+
+        exec sp_executesql @ddl_converge;
+
+        if @started_transaction = 1
+            commit transaction;
+
+        select
+            status = N'ALTERED',
+            detail = case when @diff = 1 then N'check constraint updated' else N'check constraint rebuilt' end;
+    end try
+    begin catch
+        if @started_transaction = 1
+        begin
+            if xact_state() <> 0
+                rollback transaction;
+        end
+        else if @savepoint_created = 1 and xact_state() = 1
+        begin
+            rollback transaction cck_savepoint;
+        end;
+
+        throw;
+    end catch;
+end;
+go
+
+
+-- ---------------------------------------------
 -- mold/procedures/create_primary_key.sql
 -- ---------------------------------------------
 -- =============================================
@@ -9837,6 +10454,282 @@ begin
             commit transaction;
 
         select status = N'DROPPED', detail = N'unique constraint dropped';
+    end try
+    begin catch
+        if @started_transaction = 1
+        begin
+            if xact_state() <> 0
+                rollback transaction;
+        end;
+
+        throw;
+    end catch;
+end;
+go
+
+
+-- ---------------------------------------------
+-- mold/procedures/drop_check_constraint.sql
+-- ---------------------------------------------
+-- =============================================
+-- mold.drop_check_constraint
+-- =============================================
+-- Drops a check constraint from a JSON specification. Idempotent: a missing
+-- table, missing constraint (or no match) is a silent no-op.
+--
+-- Input (@spec nvarchar(max)):
+--   {
+--     "name":       "CK_products_price", -- optional (constraint name)
+--     "table":      "products",          -- optional; required with "definition"
+--     "definition": "[price] > 0",       -- optional alternative to "name";
+--                                        -- raw check expression
+--     "dryRun":     false,               -- optional
+--     "timeout":    10000                -- optional; accepted for consistency
+--                                        -- (no app-lock is taken)
+--   }
+--
+--   "table" accepts 'Table', 'Schema.Table', or 'Db.Schema.Table'.
+--   "definition" is the raw check expression (the text after CHECK); it is
+--   compared after mold._normalize_check_expression, i.e. ignoring
+--   letter case, whitespace, identifier quoting and parentheses.
+--   An empty "definition" is treated as absent; a non-string "definition"
+--   (array / object) yields null and is treated as absent as well.
+--
+--   Only CHECK CONSTRAINTS (sys.check_constraints) are candidates. Defaults,
+--   foreign keys and indexes are never touched.
+--
+-- Resolution:
+--   - "definition" + "table": drops the single check constraint on that table
+--     whose normalized definition equals the normalized "definition".
+--     0 matches -> silent no-op; 2+ matches -> error (specify "name").
+--   - "name" + "table": drops that check constraint if it exists; otherwise a
+--     silent no-op.
+--   - "name" only: searches the whole database for that constraint name.
+--     0 matches -> no-op; 1 match -> drop; 2+ matches -> error (specify "table").
+--   - "definition" requires "table"; "name" and "definition" are mutually
+--     exclusive; neither -> error.
+--
+-- Result: one row (status, detail).
+--   status  'DROPPED' | 'NO CHANGE' | 'DRY RUN'
+--   detail  human summary, or the SQL for a dry run.
+--
+-- Behavior:
+--   - A missing table, missing constraint, or no match is a silent no-op.
+--     A "definition" for a missing table is a no-op too ("check constraint
+--     does not exist").
+--   - DDL: alter table <Schema>.<Tbl> drop constraint <Name>;
+--     (a check constraint has no "drop ... if exists" form).
+--   - Uses a transaction; no application lock (the drop takes a Sch-M lock).
+--   - Temp tables ("table": "#t") are supported: their catalogs are read from
+--     tempdb and the DDL targets "tempdb.<schema>.<#t>". A temp table must be
+--     named with "table"; a "name"-only search covers the current database.
+--
+-- Error states:
+--   50000  invalid JSON specification
+--   50000  neither "name" nor "definition" given
+--   50000  "name" and "definition" are both given
+--   50000  "definition" without "table"
+--   50000  "definition" matches more than one check constraint
+--   50000  "name" matches more than one check constraint
+--
+-- Examples:
+--   exec mold.drop_check_constraint @spec = N'{
+--     "name": "CK_products_price", "table": "products" }';
+--
+--   exec mold.drop_check_constraint @spec = N'{
+--     "table": "products", "definition": "[price] > 0" }';
+--
+-- Depends on:
+--      mold.is_empty
+--      mold.parse_table_name
+--      mold._normalize_check_expression
+-- =============================================
+create or alter procedure mold.drop_check_constraint
+    @spec nvarchar(max)
+as
+begin
+    set nocount on;
+    set xact_abort off;
+
+    if @spec is null or ISJSON(@spec) <> 1
+        throw 50000, N'drop_check_constraint: invalid JSON specification.', 1;
+
+    declare
+        @name       sysname        = json_value(@spec, N'$.name'),
+        @table      nvarchar(1000) = json_value(@spec, N'$.table'),
+        @definition nvarchar(max)  = json_value(@spec, N'$.definition'),
+        @dry_run    bit            = isnull(try_cast(json_value(@spec, N'$.dryRun')  as bit), 0),
+        @timeout    int            = isnull(try_cast(json_value(@spec, N'$.timeout') as int), 10000);
+
+    declare @has_name bit =
+        case when @name is null or mold.is_empty(@name) = 1 then 0 else 1 end;
+    declare @has_table bit =
+        case when @table is null or mold.is_empty(@table) = 1 then 0 else 1 end;
+    declare @has_definition bit =
+        case when @definition is null or mold.is_empty(@definition) = 1 then 0 else 1 end;
+
+    if @has_name = 0 and @has_definition = 0
+        throw 50000, N'drop_check_constraint: either "name" or "definition" is required.', 1;
+
+    if @has_name = 1 and @has_definition = 1
+        throw 50000, N'drop_check_constraint: "name" and "definition" are mutually exclusive.', 1;
+
+    if @has_definition = 1 and @has_table = 0
+        throw 50000, N'drop_check_constraint: "definition" requires "table".', 1;
+
+    -- Resolve the table once when provided.
+    declare
+        @table_id int,
+        @db       sysname,
+        @schema   sysname,
+        @tbl      sysname,
+        @is_temp  bit = 0;
+
+    if @has_table = 1
+    begin
+        select
+            @table_id = p.[object_id],
+            @db       = p.[db],
+            @schema   = p.[schema],
+            @tbl      = p.[table]
+        from mold.parse_table_name(@table) p;
+
+        if @schema is null set @schema = N'dbo';
+        if left(@tbl, 1) = N'#' set @is_temp = 1;
+    end;
+
+    -- Candidate check constraints: on the target table, or (for a "name"-only
+    -- search) anywhere in the current database. A temp table's catalog lives
+    -- in tempdb, so it is read from tempdb.sys.
+    declare @cand table
+    (
+        constraint_schema sysname,
+        table_name        sysname,
+        constraint_name   sysname,
+        expression        nvarchar(max)
+    );
+
+    -- A missing table is a silent no-op (both "name" and "definition" forms).
+    if @has_table = 1 and @table_id is null
+    begin
+        select status = N'NO CHANGE', detail = N'check constraint does not exist';
+        return;
+    end;
+
+    if @has_table = 1 and @is_temp = 0
+    begin
+        insert @cand (constraint_schema, table_name, constraint_name, expression)
+        select s.name, t.name, cc.name, cc.definition
+        from       sys.check_constraints cc
+          inner join sys.tables            t on t.object_id = cc.parent_object_id
+          inner join sys.schemas           s on s.schema_id = t.schema_id
+        where t.object_id = @table_id;
+    end
+    else if @has_table = 1
+    begin
+        insert @cand (constraint_schema, table_name, constraint_name, expression)
+        select s.name, t.name, cc.name, cc.definition
+        from       tempdb.sys.check_constraints cc
+          inner join tempdb.sys.tables            t on t.object_id = cc.parent_object_id
+          inner join tempdb.sys.schemas           s on s.schema_id = t.schema_id
+        where t.object_id = @table_id;
+    end
+    else -- name only: search the whole database
+    begin
+        insert @cand (constraint_schema, table_name, constraint_name, expression)
+        select s.name, t.name, cc.name, cc.definition
+        from       sys.check_constraints cc
+          inner join sys.tables            t on t.object_id = cc.parent_object_id
+          inner join sys.schemas           s on s.schema_id = t.schema_id
+        where cc.name = @name;
+    end;
+
+    declare @matched table
+    (
+        constraint_schema sysname,
+        table_name        sysname,
+        constraint_name   sysname
+    );
+
+    if @has_definition = 1
+    begin
+        -- Compare structural normalized forms (case, quoting, parentheses and
+        -- whitespace are irrelevant).
+        declare @expected nvarchar(max) = mold._normalize_check_expression(@definition);
+
+        insert @matched (constraint_schema, table_name, constraint_name)
+        select c.constraint_schema, c.table_name, c.constraint_name
+        from @cand c
+        where mold._normalize_check_expression(c.expression) = @expected;
+    end
+    else
+    begin
+        insert @matched (constraint_schema, table_name, constraint_name)
+        select c.constraint_schema, c.table_name, c.constraint_name
+        from @cand c
+        where c.constraint_name = @name;
+    end;
+
+    -- Evaluate matches.
+    if not exists (select 1 from @matched)
+    begin
+        select status = N'NO CHANGE', detail = N'check constraint does not exist';
+        return;
+    end;
+
+    if (select count(*) from @matched) > 1
+    begin
+        if @has_definition = 1
+            throw 50000, N'drop_check_constraint: the definition matches more than one check constraint; specify "name".', 1;
+        else
+            throw 50000, N'drop_check_constraint: the name matches more than one check constraint; specify "table".', 1;
+    end;
+
+    declare
+        @target_schema     sysname,
+        @target_table      sysname,
+        @target_constraint sysname;
+
+    select
+        @target_schema     = constraint_schema,
+        @target_table      = table_name,
+        @target_constraint = constraint_name
+    from @matched;
+
+    -- A temp table's constraint lives in tempdb, where a bare two-part name
+    -- does not resolve; target it with a tempdb-qualified name.
+    declare @target_full nvarchar(1000) =
+        case
+            when left(@target_table, 1) = N'#'
+                then N'tempdb.' + quotename(@target_schema) + N'.' + quotename(@target_table)
+            else quotename(@target_schema) + N'.' + quotename(@target_table)
+        end;
+
+    declare @ddl nvarchar(max) =
+        N'alter table ' + @target_full
+        + N' drop constraint ' + quotename(@target_constraint) + N';';
+
+    if @dry_run = 1
+    begin
+        select status = N'DRY RUN', detail = @ddl;
+        return;
+    end;
+
+    declare @started_transaction bit = 0;
+
+    begin try
+        if @@trancount = 0
+        begin
+            begin transaction;
+            set @started_transaction = 1;
+        end;
+
+        exec sp_executesql @ddl;
+
+        if @started_transaction = 1
+            commit transaction;
+
+        select status = N'DROPPED', detail = N'check constraint dropped';
     end try
     begin catch
         if @started_transaction = 1
