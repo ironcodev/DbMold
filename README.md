@@ -202,6 +202,7 @@ Naming of schema management procedures/functions follows a simple rule:
 | `create_foreign_key`       | Creates/Updates a foreign key.                     |
 | `create_index`             | Creates/Updates an index.                          |
 | `create_unique_constraint` | Creates/Updates a unique constraint.               |
+| `create_primary_key`       | Creates/Updates a primary key.                     |
 
 #### Drop
 | Name                       | Purpose                                           |
@@ -212,6 +213,7 @@ Naming of schema management procedures/functions follows a simple rule:
 | `drop_foreign_key`         | Drops a foreign key if it exists.                  |
 | `drop_index`               | Drops an index if it exists.                        |
 | `drop_unique_constraint`    | Drops a unique constraint if it exists.            |
+| `drop_primary_key`          | Drops a primary key if it exists.                  |
 
 ### Functions
 #### Existence check
@@ -234,6 +236,7 @@ Naming of schema management procedures/functions follows a simple rule:
 | *`column_type_info`      | `table` | returns type information of a column.   |
 | *`column_xml_info`       | `table` | returns xml information of a column if its type is `xml`.   |
 | `index_info`            | `table` | returns definition and options of an index.      |
+| `primary_key_info`      | `table` | returns definition and options of a table's primary key. |
 | `type_info`             | `table` | returns detailed information of a given type, e.g. `varchar(100)`, `int`, `decimal(10, 3)` , `time(2)`, etc..   |
 
 * can work on all columns of a table if receives a table name.

@@ -73,6 +73,7 @@ mold/functions/_column_type_change.sql
 mold/functions/table_exists.sql
 mold/functions/table_api.sql
 mold/functions/index_info.sql
+mold/functions/primary_key_info.sql
 mold/functions/index_exists.sql
 mold/functions/unique_constraint_exists.sql
 mold/functions/type_info.sql
@@ -84,8 +85,10 @@ mold/procedures/create_column.sql
 mold/procedures/create_foreign_key.sql
 mold/procedures/create_index.sql
 mold/procedures/create_unique_constraint.sql
+mold/procedures/create_primary_key.sql
 mold/procedures/drop_index.sql
 mold/procedures/drop_unique_constraint.sql
+mold/procedures/drop_primary_key.sql
 mold/procedures/drop_column.sql
 mold/procedures/drop_foreign_key.sql
 mold/procedures/drop_table.sql

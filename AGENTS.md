@@ -47,7 +47,7 @@ Deliverables:
 Rules:
 - run `npm run build` to build a fresh install script.
 - run `sstr run -c sstr.config.m.json` for unit testing.
-- evaluate `sstr run` output to see if any tests fails.
+- evaluate `sstr run` output to see if any tests fail.
 - try to fix failed unit tests and make them pass.
 - do NOT read unrelated files;
 - use grep + targeted read;
@@ -62,10 +62,12 @@ You are adding sstr tests to DbMold (D:\source\DbMold).
 
 Read ONLY:
 - skills/dbmold-contribution/SKILL.md          (test rules)
-- tests/mold/procedures/drop_default.test.sql  (test style + Assert patterns)
+- tests/mold/procedures/drop_unique_constraint.test.sql  (test style + Assert patterns)
+- tests/mold/functions/index_info.test.sql  (test style + Assert patterns)
+- tests/mold/functions/unique_constraint_exists.test.sql  (test style + Assert patterns)
 - src/mold/procedures/<OBJECT>.sql             (the object under test)
 
-Task: write tests/mold/procedures/<OBJECT>.test.sql covering create/alter/no-change/
+Task: write tests/mold/procedures/<OBJECT>.test.sql or tests/mold/functions/<OBJECT>.test.sql covering create/alter/no-change/
 dry-run, idempotency, validation errors, and any force/edge flags.
 
 Rules: every test asserts; Assert.MaxEquals for nvarchar(max); add a

@@ -69,6 +69,9 @@
     "create_index": {
       "skip": true
     },
+    "create_primary_key": {
+      "skip": false
+    },
     "create_unique_constraint": {
       "skip": true
     },
@@ -80,6 +83,9 @@
     },
     "index_info": {
       "skip": true
+    },
+    "primary_key_info": {
+      "skip": false
     },
     "is_decimal": {
       "skip": true
@@ -128,6 +134,9 @@
     },
     "drop_index": {
       "skip": true
+    },
+    "drop_primary_key": {
+      "skip": false
     },
     "drop_unique_constraint": {
       "skip": true
