@@ -205,7 +205,8 @@ begin
 end
 go
 
--- 6. A clustered/nonclustered change is refused (DROP_EXISTING cannot do it).
+-- 6. A clustered/nonclustered change is refused (a re-add would decide the
+--    table's clustering, so the caller must drop the constraint manually).
 create or alter procedure dbo.create_unique_constraint_cluster_change_internal
 as
 begin
@@ -251,6 +252,28 @@ begin
         "table": "dbo.__sstr_cuq_tbl",
         "definition": [ "Code" ]
     }';
+
+    -- Prove the converge DDL carries the option before trusting the catalog.
+    create table #r (status nvarchar(20), detail nvarchar(max));
+    insert #r exec $(SchemaName).create_unique_constraint @spec = N'{
+        "name": "UQ_cuq_code",
+        "table": "dbo.__sstr_cuq_tbl",
+        "definition": [ "Code" ],
+        "options": { "fillfactor": 80 },
+        "dryRun": true
+    }';
+
+    declare @ddl nvarchar(max) = (select detail from #r);
+    declare @expected_ddl nvarchar(max)
+    -- Compare line-ending-agnostically: the procedure joins the two
+    -- statements with CRLF, which must not depend on how this file is saved.
+    set @ddl = replace(replace(@ddl, char(13), N''), char(10), N' ');
+    set @expected_ddl = N'alter table [dbo].[__sstr_cuq_tbl] drop constraint [UQ_cuq_code]; '
+        + N'alter table [dbo].[__sstr_cuq_tbl] add constraint [UQ_cuq_code] unique nonclustered ([Code]) with (FILLFACTOR = 80);';
+
+    exec Assert.MaxEquals @ddl, @expected_ddl;
+        
+    drop table #r;
 
     exec $(SchemaName).create_unique_constraint @spec = N'{
         "name": "UQ_cuq_code",

@@ -70,13 +70,13 @@
       "skip": true
     },
     "create_unique_constraint": {
-      "skip": true
+      "skip": false
     },
     "index_exists": {
       "skip": true
     },
     "unique_constraint_exists": {
-      "skip": false
+      "skip": true
     },
     "index_info": {
       "skip": true

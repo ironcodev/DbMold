@@ -63,7 +63,7 @@ On error, no row is returned; the procedure `throw`s instead.
 | `definition` | array     | yes      | —       | Non-empty key columns; each is `"name"` or `{"name":"…","sort":"asc"/"desc"}`. |
 | `clustered`  | boolean   | no       | `false` | `true` creates a clustered unique constraint. |
 | `filegroup`  | string    | no       | —       | Omit to inherit the table's filegroup.       |
-| `rebuild`    | boolean   | no       | `false` | Force the `DROP_EXISTING` rebuild even when unchanged. |
+| `rebuild`    | boolean   | no       | `false` | Force the drop + re-add even when unchanged. |
 | `dryRun`     | boolean   | no       | `false` | Generate SQL without executing it.           |
 | `timeout`    | integer   | no       | `10000` | App-lock timeout in milliseconds.            |
 
@@ -102,15 +102,15 @@ On error, no row is returned; the procedure `throw`s instead.
   clustered-ness, `fillfactor`, `pad_index`, `ignore_dup_key`,
   `allow_row_locks`, `allow_page_locks`, `optimize_for_sequential_key`,
   `statistics_norecompute` and `data_compression` → `NO CHANGE`.
-- Present and different, `rebuild: true`, or a disabled constraint → a single
-  `alter table … add constraint <same name> … with (…, DROP_EXISTING = on)`
-  → `ALTERED`.
+- Present and different, `rebuild: true`, or a disabled constraint →
+  `alter table … drop constraint <name>;` followed by the add statement, in the
+  same transaction → `ALTERED`.
 - `sort_in_tempdb` and `online` are build-time only and never trigger a
   rebuild. `data_compression: "NONE"` is the default and never participates;
   it never emits a clause.
-- A clustered ↔ nonclustered or filegroup mismatch cannot be done via
-  `DROP_EXISTING`, so it is refused with `50010`; drop the constraint
-  manually instead.
+- A clustered ↔ nonclustered mismatch is refused with `50010`: the re-add
+  would silently decide the table's clustering, so drop the constraint
+  manually instead. A `filegroup` mismatch is converged like any other option.
 
 ---
 
@@ -121,7 +121,7 @@ On error, no row is returned; the procedure `throw`s instead.
 | `50000` | Invalid `@spec`: bad JSON, missing `table`, `definition` not a non-empty array, invalid sort order, unknown or duplicate column, bad option value or enum. |
 | `50001` | Target table does not exist.                                   |
 | `50003` | Could not acquire the app lock within `timeout`.               |
-| `50010` | Existing object cannot be converged: the name is a primary key, a plain index or another constraint type, or the clustered-ness / filegroup differs. |
+| `50010` | Existing object cannot be converged: the name is a primary key, a plain index or another constraint type, or the clustered-ness differs. |
 | `50011` | The table already has a clustered index (clustered constraint requested and no such constraint exists). |
 | `50020` | The caller transaction is not committable.                     |
 
@@ -176,7 +176,8 @@ exec m.create_unique_constraint @spec = N'{
 ## Idempotency
 
 Convergent. Re-running the same spec returns `NO CHANGE` and changes nothing;
-a changed spec is applied atomically via `DROP_EXISTING = on`.
+a changed spec is applied atomically (drop + re-add in one transaction), so a
+failed re-add restores the original constraint.
 
 ---
 

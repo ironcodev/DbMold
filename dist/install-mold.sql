@@ -7898,7 +7898,8 @@ go
 --   Generated DDL:
 --     alter table <Schema>.<Tbl> add constraint <name> unique [clustered|
 --     nonclustered] (<key list>) with (<options>) on <filegroup>;
---   with DROP_EXISTING = on appended to the option list on a converge.
+--   A converge emits "alter table ... drop constraint <name>;" followed by
+--   that same add statement (DROP_EXISTING is not a valid alter-table option).
 --
 -- Result: one row (status, detail).
 --   status  'CREATED' | 'ALTERED' | 'NO CHANGE' | 'DRY RUN'
@@ -7909,13 +7910,12 @@ go
 --     left joined to sys.indexes on the UNIQUE constraint's unique_index_id).
 --   - Absent constraint    -> create (CREATED, or DRY RUN with the SQL).
 --   - Present & identical  -> NO CHANGE (unless "rebuild": true).
---   - Present & different  -> a single
---     `alter table ... add constraint <same name> ... with (...
---     DROP_EXISTING = on)` (ALTERED, or DRY RUN with the SQL).
+--   - Present & different  -> drop constraint + add constraint, in the same
+--     transaction (ALTERED, or DRY RUN with the SQL).
 --   - The constraint converges by the NAME in the spec (explicit, or the
 --     derived default); a differently named UNIQUE constraint on the same
 --     columns is not matched.
---   - A disabled constraint is re-enabled via DROP_EXISTING (ALTERED).
+--   - A disabled constraint is re-enabled by the converge (ALTERED).
 --   - Temp tables ("table": "#t") are supported: their catalogs are read from
 --     tempdb and the DDL targets "tempdb.dbo.[#t]".
 --
@@ -7930,10 +7930,11 @@ go
 --   - "data_compression": "NONE" is the default and means "no compression,
 --     do not specify it"; it does not participate in convergence. ROW and
 --     PAGE are compared and applied on create/rebuild.
---   - "filegroup" is compared only when supplied. A clustered-ness mismatch
---     and a filegroup mismatch cannot be done via DROP_EXISTING, so they are
---     refused (50010) rather than silently ignored.
---   - "rebuild": true forces the DROP_EXISTING path even when unchanged.
+--   - A clustered-ness mismatch is refused (50010) rather than converged: a
+--     drop + re-add would silently decide the table's clustering, so the
+--     caller drops the constraint manually instead. A filegroup mismatch is
+--     converged like any other option (the re-add targets the new filegroup).
+--   - "rebuild": true forces the drop + re-add even when unchanged.
 --
 -- Reserved error states:
 --   50000  invalid @spec (missing table/definition, bad option, bad enum,
@@ -7942,7 +7943,7 @@ go
 --   50003  could not acquire app lock within timeout
 --   50010  existing object cannot be converged: the name is a primary key, a
 --          plain index or a different constraint type, or the constraint's
---          clustered-ness / filegroup differ -- drop it manually
+--          clustered-ness differs -- drop it manually
 --   50011  the table already has a clustered index (clustered constraint asked
 --          for and no such unique constraint exists)
 --   50020  caller transaction is not committable
@@ -8132,51 +8133,55 @@ begin
     ------------------------------------------------------------------
     declare @with_base nvarchar(max) = N'';
 
+    -- Terms are collected without trailing separators, then joined, so the
+    -- value can never be truncated by trimming a separator off the end.
+    declare @with_terms table (ord int identity(1, 1), term nvarchar(200));
+
     if @fillfactor > 0
-        set @with_base += N'FILLFACTOR = ' + convert(nvarchar(10), @fillfactor) + N', ';
+        insert @with_terms (term) values (N'FILLFACTOR = ' + convert(nvarchar(10), @fillfactor));
     if @pad_index = 1
-        set @with_base += N'PAD_INDEX = on, ';
+        insert @with_terms (term) values (N'PAD_INDEX = on');
     if @stats_norecompute = 1
-        set @with_base += N'STATISTICS_NORECOMPUTE = on, ';
+        insert @with_terms (term) values (N'STATISTICS_NORECOMPUTE = on');
     if @sort_tempdb = 1
-        set @with_base += N'SORT_IN_TEMPDB = on, ';
+        insert @with_terms (term) values (N'SORT_IN_TEMPDB = on');
     if @ignore_dup_key = 1
-        set @with_base += N'IGNORE_DUP_KEY = on, ';
+        insert @with_terms (term) values (N'IGNORE_DUP_KEY = on');
     if @online = 1
-        set @with_base += N'ONLINE = on, ';
+        insert @with_terms (term) values (N'ONLINE = on');
     if @allow_row_locks = 0
-        set @with_base += N'ALLOW_ROW_LOCKS = off, ';
+        insert @with_terms (term) values (N'ALLOW_ROW_LOCKS = off');
     if @allow_page_locks = 0
-        set @with_base += N'ALLOW_PAGE_LOCKS = off, ';
+        insert @with_terms (term) values (N'ALLOW_PAGE_LOCKS = off');
     if @opt_seq_key = 1 and mold._is_minimum_supported_server() = 1
-        set @with_base += N'OPTIMIZE_FOR_SEQUENTIAL_KEY = on, ';
+        insert @with_terms (term) values (N'OPTIMIZE_FOR_SEQUENTIAL_KEY = on');
 
     -- DATA_COMPRESSION is only emitted for ROW / PAGE. NONE is the default
     -- and means "no compression, do not specify it", so it is omitted.
     if upper(@data_compression) in (N'ROW', N'PAGE')
-        set @with_base += N'DATA_COMPRESSION = ' + upper(@data_compression) + N', ';
+        insert @with_terms (term) values (N'DATA_COMPRESSION = ' + upper(@data_compression));
 
-    if @with_base <> N''
-        set @with_base = left(@with_base, len(@with_base) - 2);
+    select @with_base = string_agg(convert(nvarchar(max), term), N', ') within group (order by ord)
+    from @with_terms;
 
     ------------------------------------------------------------------
     -- 7. Build the DDL
     ------------------------------------------------------------------
-    declare @head nvarchar(max) =
+    declare @ddl nvarchar(max) =
         N'alter table ' + @full_table
         + N' add constraint ' + quotename(@name)
         + N' unique ' + case when @clustered = 1 then N'clustered' else N'nonclustered' end
-        + N' (' + @key_list + N')';
-
-    declare @ddl nvarchar(max) =
-        @head
+        + N' (' + @key_list + N')'
         + case when @with_base <> N'' then N' with (' + @with_base + N')' else N'' end
         + case when @filegroup is not null then N' on ' + quotename(@filegroup) else N'' end + N';';
 
+    -- DROP_EXISTING is an index-only option and is rejected on
+    -- "alter table ... add constraint", so a constraint is converged by
+    -- dropping and re-adding it inside the same transaction (atomic: a
+    -- failed re-add rolls back to the original constraint).
     declare @ddl_rebuild nvarchar(max) =
-        @head
-        + N' with (' + case when @with_base <> N'' then @with_base + N', ' else N'' end + N'DROP_EXISTING = on)'
-        + case when @filegroup is not null then N' on ' + quotename(@filegroup) else N'' end + N';';
+        N'alter table ' + @full_table + N' drop constraint ' + quotename(@name) + N';'
+        + char(13) + char(10) + @ddl;
 
     ------------------------------------------------------------------
     -- 8. Applock + transaction
@@ -8303,14 +8308,23 @@ begin
                 @table_id = @table_id,
                 @name = @name;
         
-        -- An object with the same name that is not a UNIQUE constraint on
-        -- this table (PK, plain index, default, check, ...).
+        -- An object with the same name that is not this UNIQUE constraint:
+        -- a PK / default / check / FK constraint (sys.objects), or a plain
+        -- index (sys.indexes -- indexes are NOT rows in sys.objects).
         declare @collision_count int =
         (
             select count(*)
             from sys.objects o
             where o.parent_object_id = @table_id
               and o.name = @name
+        )
+        + (
+            select count(*)
+            from sys.indexes i
+            where i.object_id = @table_id
+              and i.name = @name
+              and i.is_unique_constraint = 0
+              and i.index_id > 0
         );
 
         ------------------------------------------------------------------
@@ -8368,7 +8382,8 @@ begin
             @ex_data_space_id     int,
             @ex_space             sysname,
             @ex_compression       tinyint,
-            @ex_keys              nvarchar(max);
+            @ex_keys              nvarchar(max),
+            @diff                 bit = 0;
 
         select
             @ex_is_key_constraint = is_key_constraint,
@@ -8398,7 +8413,7 @@ begin
             throw 50010, N'create_unique_constraint: cannot change a constraint between clustered and nonclustered; drop it manually first.', 1;
 
         if @filegroup is not null and upper(isnull(@ex_space, @filegroup)) <> upper(@filegroup)
-            throw 50010, N'create_unique_constraint: the constraint is on a different filegroup; drop it manually before moving it.', 1;
+            set @diff = 1;
 
         declare @spec_compression tinyint =
             case upper(@data_compression)
@@ -8406,8 +8421,6 @@ begin
                 when N'PAGE' then 2
                 else null
             end;
-
-        declare @diff bit = 0;
 
         if lower(isnull(@ex_keys, N'')) <> lower(@key_list)
             or (@fillfactor > 0 and case when @ex_fillfactor = 0 then 100 else @ex_fillfactor end <> @fillfactor)
