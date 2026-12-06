@@ -5580,13 +5580,6 @@ begin
     if @object_id is null
         return 0;
 
-    /*
-        Temp-table object ids are allocated in tempdb, so the current database
-        catalogs can never match them. (parse_table_name would also have kept
-        @db = 'tempdb', but the "@db <> db_name()" gate above returns 0 first.)
-    */
-    declare @is_temp bit = case when @db = N'tempdb' then 1 else 0 end;
-
     -- An unparsable @definition yields 0; the empty string is treated as
     -- "no definition filter".
     if @definition is not null and ltrim(rtrim(@definition)) <> N''
@@ -5601,7 +5594,8 @@ begin
             [sort_order]
         )
         select
-            cast(j.[key] as int),
+            -- openjson keys are 0-based; key_ordinal is 1-based.
+            cast(j.[key] as int) + 1,
             c.[name],
             c.sort_order
         from openjson(@definition) j
@@ -5634,7 +5628,6 @@ begin
             where kc.parent_object_id = @object_id
               and kc.type = N'UQ'
               and (@name is null or kc.name = @name)
-              and @is_temp = 0
               and (@column_count is null
                    or
                    (
