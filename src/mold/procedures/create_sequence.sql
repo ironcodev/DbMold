@@ -8,10 +8,10 @@
 --   {
 --     "name":         "order_numbers",  -- required: Seq | Schema.Seq | Db.Schema.Seq
 --     "type":         "bigint",         -- optional, default "bigint"
---     "start_with":   1,                -- optional (see default below)
---     "increment_by": 1,                -- optional, default 1
---     "min_value":    null,             -- optional, default = type minimum
---     "max_value":    null,             -- optional, default = type maximum
+--     "start":        1,                -- optional (see default below)
+--     "increment":    1,                -- optional, default 1
+--     "min":          null,             -- optional, default = type minimum
+--     "max":          null,             -- optional, default = type maximum
 --     "cycle":        false,            -- optional, default false
 --     "cache":        true,             -- optional, default true
 --     "cache_size":   null,             -- optional; requires "cache": true
@@ -24,10 +24,10 @@
 --   integer types and scale-zero decimal types are supported:
 --     tinyint, smallint, int, bigint, decimal(p,0), numeric(p,0).
 --
---   When "min_value" / "max_value" are omitted they default to the range of
+--   When "min" / "max" are omitted they default to the range of
 --   "type" (e.g. bigint: -9223372036854775808 .. 9223372036854775807).
---   When "start_with" is omitted it defaults to the minimum value for an
---   ascending sequence (increment_by > 0) and to the maximum value for a
+--   When "start" is omitted it defaults to the minimum value for an
+--   ascending sequence (increment > 0) and to the maximum value for a
 --   descending sequence.
 --
 --   "cache_size" is only applied when "cache" is true. When "cache_size" is
@@ -50,15 +50,15 @@
 --   - Present & identical    -> NO CHANGE.
 --   - Present & different    -> alter sequence (ALTERED), preserving the
 --     current value where SQL Server allows it.
---   - "start_with" differ, or the current value falls outside the new
---     min/max range -> alter sequence ... restart with <start>, which types
---     reset the current value. No separate error is raised.
+--   - "start" differ, or the current value falls outside the new
+--     min/max range -> alter sequence ... restart with <start>, which resets
+--     the current value. No separate error is raised.
 --   - "type" differ, or "rebuild": true -> drop sequence + create sequence in
 --     the same transaction. This resets the current value and fails if the
 --     sequence has dependents (e.g. a default constraint using it).
 --   - Omitted options are resolved to their defaults before convergence.
 --     Because "type" defaults to bigint, a partial spec such as
---     {"name":"s","increment_by":2} converges an existing int sequence to a
+--     {"name":"s","increment":2} converges an existing int sequence to a
 --     bigint one (drop + create). Include "type" in every spec that should
 --     keep an existing non-bigint type.
 --   - An object of another type already using the name blocks a create with
@@ -68,10 +68,10 @@
 --
 -- Reserved error states:
 --   50000  invalid @spec (bad JSON, missing/empty/invalid name, missing
---          schema, cross-database name, non-integer value, increment 0,
---          min > max, increment magnitude greater than max - min, start
---          outside min/max, value outside the type range, cache_size
---          without cache)
+--          schema, cross-database name, legacy property name, non-integer
+--          value, increment 0, min > max, increment magnitude greater than
+--          max - min, start outside min/max, value outside the type range,
+--          cache_size without cache)
 --   50002  invalid or unsupported "type"
 --   50003  could not acquire the app lock within timeout
 --   50010  another object already uses the name
@@ -87,15 +87,15 @@
 --   exec $(SchemaName).create_sequence @spec = N'{
 --       "name": "order_numbers",
 --       "type": "bigint",
---       "start_with": 1000,
---       "increment_by": 1
+--       "start": 1000,
+--       "increment": 1
 --   }';
 --
 --   exec $(SchemaName).create_sequence @spec = N'{
 --       "name": "sales.invoice_numbers",
 --       "type": "int",
---       "min_value": 1,
---       "max_value": 999999,
+--       "min": 1,
+--       "max": 999999,
 --       "cycle": true,
 --       "cache": false
 --   }';
@@ -137,15 +137,23 @@ begin
     )
         throw 50000, N'create_sequence: "name" and "type" must be strings.', 1;
 
+    if exists
+    (
+        select 1
+        from openjson(@spec)
+        where [key] in (N'start_with', N'increment_by', N'min_value', N'max_value')
+    )
+        throw 50000, N'create_sequence: "start_with", "increment_by", "min_value", and "max_value" were renamed to "start", "increment", "min", and "max".', 1;
+
     select
         @name              = j.[name],
         @type              = j.[type],
         @cycle             = isnull(try_cast(json_value(@spec, N'$.cycle') as bit), 0),
         @cache             = isnull(try_cast(json_value(@spec, N'$.cache') as bit), 1),
-        @start_with_text   = json_value(@spec, N'$.start_with'),
-        @increment_by_text = json_value(@spec, N'$.increment_by'),
-        @min_value_text    = json_value(@spec, N'$.min_value'),
-        @max_value_text    = json_value(@spec, N'$.max_value'),
+        @start_with_text   = json_value(@spec, N'$.start'),
+        @increment_by_text = json_value(@spec, N'$.increment'),
+        @min_value_text    = json_value(@spec, N'$.min'),
+        @max_value_text    = json_value(@spec, N'$.max'),
         @cache_size_text   = json_value(@spec, N'$.cache_size'),
         @rebuild           = isnull(try_cast(json_value(@spec, N'$.rebuild') as bit), 0),
         @dry_run           = isnull(try_cast(json_value(@spec, N'$.dryRun')  as bit), 0),
@@ -277,10 +285,10 @@ begin
 
     insert into @numbers ([property], [text], [supplied])
     values
-        (N'start_with',   @start_with_text,   case when @start_with_text   is null then 0 else 1 end),
-        (N'increment_by', @increment_by_text, case when @increment_by_text is null then 0 else 1 end),
-        (N'min_value',    @min_value_text,    case when @min_value_text    is null then 0 else 1 end),
-        (N'max_value',    @max_value_text,    case when @max_value_text    is null then 0 else 1 end);
+        (N'start',     @start_with_text,   case when @start_with_text   is null then 0 else 1 end),
+        (N'increment', @increment_by_text, case when @increment_by_text is null then 0 else 1 end),
+        (N'min',       @min_value_text,    case when @min_value_text    is null then 0 else 1 end),
+        (N'max',       @max_value_text,    case when @max_value_text    is null then 0 else 1 end);
 
     update @numbers
     set [value] = try_cast([text] as decimal(38,0));
@@ -307,16 +315,16 @@ begin
     end;
 
     declare
-        @has_start_with   bit = (select [supplied] from @numbers where [property] = N'start_with'),
-        @has_increment_by bit = (select [supplied] from @numbers where [property] = N'increment_by'),
-        @has_min_value    bit = (select [supplied] from @numbers where [property] = N'min_value'),
-        @has_max_value    bit = (select [supplied] from @numbers where [property] = N'max_value');
+        @has_start_with   bit = (select [supplied] from @numbers where [property] = N'start'),
+        @has_increment_by bit = (select [supplied] from @numbers where [property] = N'increment'),
+        @has_min_value    bit = (select [supplied] from @numbers where [property] = N'min'),
+        @has_max_value    bit = (select [supplied] from @numbers where [property] = N'max');
 
     declare
-        @start_with   decimal(38,0) = (select [value] from @numbers where [property] = N'start_with'),
-        @increment_by decimal(38,0) = (select [value] from @numbers where [property] = N'increment_by'),
-        @min_value    decimal(38,0) = (select [value] from @numbers where [property] = N'min_value'),
-        @max_value    decimal(38,0) = (select [value] from @numbers where [property] = N'max_value');
+        @start_with   decimal(38,0) = (select [value] from @numbers where [property] = N'start'),
+        @increment_by decimal(38,0) = (select [value] from @numbers where [property] = N'increment'),
+        @min_value    decimal(38,0) = (select [value] from @numbers where [property] = N'min'),
+        @max_value    decimal(38,0) = (select [value] from @numbers where [property] = N'max');
 
     declare @cache_size int;
 
@@ -373,21 +381,21 @@ begin
             case when @increment_by > 0 then @min_value else @max_value end;
 
     if @increment_by = 0
-        throw 50000, N'create_sequence: "increment_by" cannot be zero.', 1;
+        throw 50000, N'create_sequence: "increment" cannot be zero.', 1;
 
     if @min_value < @type_min or @min_value > @type_max
-        throw 50000, N'create_sequence: "min_value" is outside the range of "type".', 1;
+        throw 50000, N'create_sequence: "min" is outside the range of "type".', 1;
 
     if @max_value < @type_min or @max_value > @type_max
-        throw 50000, N'create_sequence: "max_value" is outside the range of "type".', 1;
+        throw 50000, N'create_sequence: "max" is outside the range of "type".', 1;
 
     if @increment_by < @type_min or @increment_by > @type_max
-        throw 50000, N'create_sequence: "increment_by" is outside the range of "type".', 1;
+        throw 50000, N'create_sequence: "increment" is outside the range of "type".', 1;
 
     if @min_value > @max_value
-        throw 50000, N'create_sequence: "min_value" cannot be greater than "max_value".', 1;
+        throw 50000, N'create_sequence: "min" cannot be greater than "max".', 1;
 
-    -- max_value - min_value can exceed decimal(38, 0) for a decimal(38, 0)
+    -- max - min can exceed decimal(38, 0) for a decimal(38, 0)
     -- sequence that spans both signs. When that happens the span is larger
     -- than the type maximum, so no increment can exceed it.
     declare @span_fits bit =
@@ -400,10 +408,10 @@ begin
         end;
 
     if @span_fits = 1 and abs(@increment_by) > @max_value - @min_value
-        throw 50000, N'create_sequence: the absolute value of "increment_by" cannot exceed the difference between "min_value" and "max_value".', 1;
+        throw 50000, N'create_sequence: the absolute value of "increment" cannot exceed the difference between "min" and "max".', 1;
 
     if @start_with < @min_value or @start_with > @max_value
-        throw 50000, N'create_sequence: "start_with" must be between "min_value" and "max_value".', 1;
+        throw 50000, N'create_sequence: "start" must be between "min" and "max".', 1;
 
     ------------------------------------------------------------------
     -- 6. Build the DDL

@@ -100,7 +100,7 @@
       "skip": false
     },
     "sequence_exists": {
-      "skip": true
+      "skip": false
     },
     "primary_key_info": {
       "skip": true
@@ -163,7 +163,7 @@
       "skip": true
     },
     "drop_sequence": {
-      "skip": true
+      "skip": false
     },
     "drop_table": {
       "skip": true

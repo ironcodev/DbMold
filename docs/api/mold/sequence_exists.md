@@ -85,7 +85,7 @@ if m.sequence_exists(N'sales.invoice_numbers') = 0
     exec m.create_sequence @spec = N'{
       "name": "sales.invoice_numbers",
       "type": "int",
-      "start_with": 1
+      "start": 1
     }';
 ```
 

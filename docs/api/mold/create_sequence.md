@@ -35,10 +35,10 @@ On error, no row is returned; the procedure `throw`s instead.
 {
   "name":         "sales.invoice_numbers",
   "type":         "int",
-  "start_with":   1,
-  "increment_by": 1,
-  "min_value":    1,
-  "max_value":    999999,
+  "start":        1,
+  "increment":    1,
+  "min":          1,
+  "max":          999999,
   "cycle":        false,
   "cache":        true,
   "cache_size":   50,
@@ -52,10 +52,10 @@ On error, no row is returned; the procedure `throw`s instead.
 |----------------|---------|----------|---------|----------------------------------------------------------|
 | `name`         | string  | yes      | —       | Sequence: `Seq`, `Schema.Seq`, or `Db.Schema.Seq`. The schema must exist. |
 | `type`         | string  | no       | `"bigint"` | Sequence data type. See "Supported types".             |
-| `start_with`   | integer | no       | type-dependent | Start value. Defaults to the minimum value for an ascending sequence and to the maximum value for a descending one. |
-| `increment_by` | integer | no       | `1`     | Increment step. Cannot be `0`.                            |
-| `min_value`    | integer | no       | type minimum | Minimum value.                                      |
-| `max_value`    | integer | no       | type maximum | Maximum value.                                      |
+| `start`        | integer | no       | type-dependent | Start value. Defaults to the minimum value for an ascending sequence and to the maximum value for a descending one. |
+| `increment`    | integer | no       | `1`     | Increment step. Cannot be `0`.                            |
+| `min`          | integer | no       | type minimum | Minimum value.                                      |
+| `max`          | integer | no       | type maximum | Maximum value.                                      |
 | `cycle`        | boolean | no       | `false` | Restart at the opposite bound when the sequence is exhausted. |
 | `cache`        | boolean | no       | `true`  | Enable or disable caching (`CACHE` / `NO CACHE`).          |
 | `cache_size`   | integer | no       | `null` (engine default) | Explicit cache size. Requires `"cache": true`. |
@@ -64,8 +64,12 @@ On error, no row is returned; the procedure `throw`s instead.
 | `timeout`      | integer | no       | `10000` | App-lock timeout in milliseconds.                         |
 
 Every numeric option must resolve to an integer value. Fractional values and
-values outside the range of `type` are rejected. `start_with`, `increment_by`,
-`min_value`, and `max_value` are validated against the range of `type`.
+values outside the range of `type` are rejected. `start`, `increment`,
+`min`, and `max` are validated against the range of `type`.
+
+> The previous property names `start_with`, `increment_by`, `min_value`, and
+> `max_value` are rejected with a rename hint. Use `start`, `increment`, `min`,
+> and `max` instead.
 
 ### Supported types
 
@@ -89,12 +93,12 @@ type are rejected.
 Omitted options are resolved to their defaults **before** convergence:
 
 - `type` → `bigint`
-- `min_value` → the minimum value of `type` (for example,
+- `min` → the minimum value of `type` (for example,
   `-9223372036854775808` for `bigint`)
-- `max_value` → the maximum value of `type` (for example,
+- `max` → the maximum value of `type` (for example,
   `9223372036854775807` for `bigint`)
-- `increment_by` → `1`
-- `start_with` → `min_value` when `increment_by > 0`, otherwise `max_value`
+- `increment` → `1`
+- `start` → `min` when `increment > 0`, otherwise `max`
 - `cycle` → `false`
 - `cache` → `true`; when `cache_size` is omitted, the engine-default cache
   size is used on create
@@ -103,7 +107,7 @@ Omitted options are resolved to their defaults **before** convergence:
 - `timeout` → `10000`
 
 > Because `type` defaults to `bigint`, a partial spec such as
-> `{"name":"s","increment_by":2}` converges an existing `int` sequence to a
+> `{"name":"s","increment":2}` converges an existing `int` sequence to a
 > `bigint` one (drop + create). Include `type` in every spec that should keep
 > an existing non-`bigint` type.
 
@@ -129,8 +133,8 @@ Omitted options are resolved to their defaults **before** convergence:
 - `dryRun: true` returns the SQL instead of executing it.
 - Present and identical → `NO CHANGE`.
 - Present and different → `ALTERED`.
-- A `start_with` change, or a current value outside the new `min_value` /
-  `max_value` range, produces `alter sequence … restart with <start>`. This
+- A `start` change, or a current value outside the new `min` /
+  `max` range, produces `alter sequence … restart with <start>`. This
   resets `current_value`.
 - A `type` change or `rebuild: true` drops and recreates the sequence in the
   same transaction. This resets `current_value` and fails if the sequence has
@@ -145,13 +149,13 @@ Omitted options are resolved to their defaults **before** convergence:
 ## Convergence
 
 - Keyed by sequence **name** (the resolved `schema.name`).
-- Compared attributes: type, `start_with`, `increment_by`, `min_value`,
-  `max_value`, `cycle`, cache mode, and an explicit `cache_size` when one is
+- Compared attributes: type, `start`, `increment`, `min`,
+  `max`, `cycle`, cache mode, and an explicit `cache_size` when one is
   supplied.
 - Present and identical → `NO CHANGE`.
 - Present and different → an `ALTER SEQUENCE` that preserves the current
   value where SQL Server allows it.
-- A changed `start_with`, a changed type, or `rebuild: true` resets
+- A changed `start`, a changed type, or `rebuild: true` resets
   `current_value`.
 - A failed recreate rolls back, restoring the original sequence.
 
@@ -161,7 +165,7 @@ Omitted options are resolved to their defaults **before** convergence:
 
 | Number  | Meaning                                                        |
 |---------|----------------------------------------------------------------|
-| `50000` | Invalid `@spec`: bad JSON, missing/empty/invalid `name`, cross-database name, target schema that does not exist, non-integer numeric option, `increment_by = 0`, `min_value > max_value`, an increment magnitude greater than `max_value - min_value`, `start_with` outside the bounds, value outside the type range, `cache_size` without `cache`, or empty/nullable type. |
+| `50000` | Invalid `@spec`: bad JSON, missing/empty/invalid `name`, cross-database name, target schema that does not exist, a legacy (`start_with`/`increment_by`/`min_value`/`max_value`) property, non-integer numeric option, `increment = 0`, `min > max`, an increment magnitude greater than `max - min`, `start` outside the bounds, value outside the type range, `cache_size` without `cache`, or empty/nullable type. |
 | `50002` | Invalid or unsupported `type`, including a user-defined type or a non-zero scale. |
 | `50003` | Could not acquire the app lock within `timeout`.               |
 | `50010` | Another object already uses the resolved name; drop it manually first. |
@@ -177,8 +181,8 @@ Omitted options are resolved to their defaults **before** convergence:
 exec m.create_sequence @spec = N'{
   "name": "order_numbers",
   "type": "bigint",
-  "start_with": 1000,
-  "increment_by": 1
+  "start": 1000,
+  "increment": 1
 }';
 ```
 
@@ -188,8 +192,8 @@ exec m.create_sequence @spec = N'{
 exec m.create_sequence @spec = N'{
   "name": "sales.invoice_numbers",
   "type": "int",
-  "min_value": 1,
-  "max_value": 999999,
+  "min": 1,
+  "max": 999999,
   "cycle": true,
   "cache": false
 }';
@@ -201,7 +205,7 @@ exec m.create_sequence @spec = N'{
 exec m.create_sequence @spec = N'{
   "name": "sales.invoice_numbers",
   "type": "int",
-  "start_with": 1,
+  "start": 1,
   "cache": true,
   "cache_size": 50
 }';
@@ -213,7 +217,7 @@ exec m.create_sequence @spec = N'{
 exec m.create_sequence @spec = N'{
   "name": "sales.invoice_numbers",
   "type": "int",
-  "start_with": 1,
+  "start": 1,
   "dryRun": true
 }';
 ```
@@ -224,7 +228,7 @@ exec m.create_sequence @spec = N'{
 exec m.create_sequence @spec = N'{
   "name": "sales.invoice_numbers",
   "type": "int",
-  "start_with": 1,
+  "start": 1,
   "rebuild": true
 }';
 ```
@@ -236,7 +240,7 @@ exec m.create_sequence @spec = N'{
 Convergent. Re-running the same spec returns `NO CHANGE` and changes nothing.
 A changed spec is applied atomically; a failed recreate restores the original
 sequence. A plain alter preserves the current value where SQL Server allows,
-but a `start_with` change, a `type` change, or `rebuild: true` resets
+but a `start` change, a `type` change, or `rebuild: true` resets
 `current_value`.
 
 ---

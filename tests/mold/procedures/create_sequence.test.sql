@@ -106,10 +106,10 @@ begin
     exec $(SchemaName).create_sequence @spec = N'{
         "name": "__sstr_seq_basic",
         "type": "int",
-        "start_with": 100,
-        "increment_by": 10,
-        "min_value": 50,
-        "max_value": 1000,
+        "start": 100,
+        "increment": 10,
+        "min": 50,
+        "max": 1000,
         "cycle": true,
         "cache": false
     }';
@@ -150,7 +150,7 @@ begin
 end
 go
 
--- 3. Defaults start_with to min_value for an ascending sequence.
+-- 3. Defaults start to min for an ascending sequence.
 create or alter procedure sstr.create_sequence_should_default_start_to_min_when_ascending
 as
 begin
@@ -159,9 +159,9 @@ begin
     exec $(SchemaName).create_sequence @spec = N'{
         "name": "__sstr_seq_basic",
         "type": "int",
-        "increment_by": 2,
-        "min_value": 10,
-        "max_value": 20
+        "increment": 2,
+        "min": 10,
+        "max": 20
     }';
 
     declare @start_value decimal(38, 0) =
@@ -176,7 +176,7 @@ begin
 end
 go
 
--- 4. Defaults start_with to max_value for a descending sequence.
+-- 4. Defaults start to max for a descending sequence.
 create or alter procedure sstr.create_sequence_should_default_start_to_max_when_descending
 as
 begin
@@ -185,9 +185,9 @@ begin
     exec $(SchemaName).create_sequence @spec = N'{
         "name": "__sstr_seq_basic",
         "type": "int",
-        "increment_by": -1,
-        "min_value": 1,
-        "max_value": 10
+        "increment": -1,
+        "min": 1,
+        "max": 10
     }';
 
     declare @start_value decimal(38, 0) =
@@ -305,8 +305,8 @@ begin
     declare @spec nvarchar(max) = N'{
         "name": "__sstr_seq_basic",
         "type": "int",
-        "start_with": 42,
-        "increment_by": 3,
+        "start": 42,
+        "increment": 3,
         "cache": false
     }';
 
@@ -336,7 +336,7 @@ begin
 end
 go
 
--- 9. Converges increment_by with ALTER SEQUENCE, preserving the current value.
+-- 9. Converges increment with ALTER SEQUENCE, preserving the current value.
 create or alter procedure sstr.create_sequence_should_alter_increment
 as
 begin
@@ -345,8 +345,8 @@ begin
     exec $(SchemaName).create_sequence @spec = N'{
         "name": "__sstr_seq_basic",
         "type": "int",
-        "start_with": 1,
-        "increment_by": 1,
+        "start": 1,
+        "increment": 1,
         "cache": false
     }';
 
@@ -354,8 +354,8 @@ begin
     insert #r exec $(SchemaName).create_sequence @spec = N'{
         "name": "__sstr_seq_basic",
         "type": "int",
-        "start_with": 1,
-        "increment_by": 2,
+        "start": 1,
+        "increment": 2,
         "cache": false
     }';
 
@@ -384,7 +384,7 @@ begin
     exec $(SchemaName).create_sequence @spec = N'{
         "name": "__sstr_seq_basic",
         "type": "bigint",
-        "start_with": 1,
+        "start": 1,
         "cache": true
     }';
 
@@ -392,7 +392,7 @@ begin
     insert #r exec $(SchemaName).create_sequence @spec = N'{
         "name": "__sstr_seq_basic",
         "type": "bigint",
-        "start_with": 1,
+        "start": 1,
         "cycle": true,
         "cache": false
     }';
@@ -413,7 +413,7 @@ begin
 end
 go
 
--- 11. A start_with change restarts the sequence at the requested value.
+-- 11. A start change restarts the sequence at the requested value.
 create or alter procedure sstr.create_sequence_should_reset_current_on_start_change
 as
 begin
@@ -422,7 +422,7 @@ begin
     exec $(SchemaName).create_sequence @spec = N'{
         "name": "__sstr_seq_basic",
         "type": "bigint",
-        "start_with": 1,
+        "start": 1,
         "cache": false
     }';
 
@@ -434,7 +434,7 @@ begin
     insert #r exec $(SchemaName).create_sequence @spec = N'{
         "name": "__sstr_seq_basic",
         "type": "bigint",
-        "start_with": 100,
+        "start": 100,
         "cache": false
     }';
 
@@ -463,7 +463,7 @@ begin
     exec $(SchemaName).create_sequence @spec = N'{
         "name": "__sstr_seq_basic",
         "type": "int",
-        "start_with": 1,
+        "start": 1,
         "cache": false
     }';
 
@@ -473,7 +473,7 @@ begin
     insert #r exec $(SchemaName).create_sequence @spec = N'{
         "name": "__sstr_seq_basic",
         "type": "bigint",
-        "start_with": 1,
+        "start": 1,
         "cache": false
     }';
 
@@ -507,7 +507,7 @@ begin
     declare @spec nvarchar(max) = N'{
         "name": "__sstr_seq_basic",
         "type": "bigint",
-        "start_with": 1,
+        "start": 1,
         "cache": false
     }';
 
@@ -519,7 +519,7 @@ begin
     insert #r exec $(SchemaName).create_sequence @spec = N'{
         "name": "__sstr_seq_basic",
         "type": "bigint",
-        "start_with": 1,
+        "start": 1,
         "cache": false,
         "rebuild": true
     }';
@@ -551,8 +551,8 @@ begin
     insert #r exec $(SchemaName).create_sequence @spec = N'{
         "name": "__sstr_seq_basic",
         "type": "bigint",
-        "start_with": 5,
-        "increment_by": 2,
+        "start": 5,
+        "increment": 2,
         "dryRun": true
     }';
 
@@ -582,7 +582,7 @@ begin
     exec $(SchemaName).create_sequence @spec = N'{
         "name": "__sstr_seq_basic",
         "type": "int",
-        "start_with": 1,
+        "start": 1,
         "cache": false
     }';
 
@@ -590,7 +590,7 @@ begin
     insert #r exec $(SchemaName).create_sequence @spec = N'{
         "name": "__sstr_seq_basic",
         "type": "bigint",
-        "start_with": 1,
+        "start": 1,
         "cache": false,
         "dryRun": true
     }';
@@ -628,7 +628,7 @@ begin
     exec $(SchemaName).create_sequence @spec = N'{
         "name": "__sstr_seq_basic",
         "type": "int",
-        "start_with": 1,
+        "start": 1,
         "cache": false
     }';
 
@@ -637,7 +637,7 @@ begin
     create table #r (status nvarchar(20), detail nvarchar(max));
     insert #r exec $(SchemaName).create_sequence @spec = N'{
         "name": "__sstr_seq_basic",
-        "start_with": 1,
+        "start": 1,
         "cache": false
     }';
 
@@ -802,7 +802,7 @@ as
 begin
     exec $(SchemaName).create_sequence @spec = N'{
         "name": "__sstr_seq_basic",
-        "start_with": 1.5
+        "start": 1.5
     }';
 end
 go
@@ -824,7 +824,7 @@ as
 begin
     exec $(SchemaName).create_sequence @spec = N'{
         "name": "__sstr_seq_basic",
-        "increment_by": 0
+        "increment": 0
     }';
 end
 go
@@ -840,14 +840,14 @@ begin
 end
 go
 
--- 26. min_value > max_value -> error 50000.
+-- 26. min > max -> error 50000.
 create or alter procedure dbo.create_sequence_min_gt_max_internal
 as
 begin
     exec $(SchemaName).create_sequence @spec = N'{
         "name": "__sstr_seq_basic",
-        "min_value": 10,
-        "max_value": 5
+        "min": 10,
+        "max": 5
     }';
 end
 go
@@ -863,14 +863,14 @@ begin
 end
 go
 
--- 27. start_with outside min/max -> error 50000.
+-- 27. start outside min/max -> error 50000.
 create or alter procedure dbo.create_sequence_start_outside_range_internal
 as
 begin
     exec $(SchemaName).create_sequence @spec = N'{
         "name": "__sstr_seq_basic",
-        "start_with": 100,
-        "max_value": 5
+        "start": 100,
+        "max": 5
     }';
 end
 go
@@ -893,7 +893,7 @@ begin
     exec $(SchemaName).create_sequence @spec = N'{
         "name": "__sstr_seq_basic",
         "type": "tinyint",
-        "min_value": 300
+        "min": 300
     }';
 end
 go
@@ -1019,10 +1019,10 @@ begin
     exec $(SchemaName).create_sequence @spec = N'{
         "name": "__sstr_seq_basic",
         "type": "int",
-        "start_with": 1,
-        "increment_by": 5,
-        "min_value": 1,
-        "max_value": 100,
+        "start": 1,
+        "increment": 5,
+        "min": 1,
+        "max": 100,
         "cache": false
     }';
 
@@ -1042,10 +1042,10 @@ begin
     insert #r exec $(SchemaName).create_sequence @spec = N'{
         "name": "__sstr_seq_basic",
         "type": "int",
-        "start_with": 1,
-        "increment_by": 5,
-        "min_value": 1,
-        "max_value": 10,
+        "start": 1,
+        "increment": 5,
+        "min": 1,
+        "max": 10,
         "cache": false
     }';
 
@@ -1154,9 +1154,9 @@ begin
     exec $(SchemaName).create_sequence @spec = N'{
         "name": "__sstr_seq_basic",
         "type": "int",
-        "min_value": 1,
-        "max_value": 10,
-        "increment_by": 20
+        "min": 1,
+        "max": 10,
+        "increment": 20
     }';
 end
 go
@@ -1201,6 +1201,31 @@ begin
     declare @maximum_value decimal(38, 0) =
         (select maximum_value from $(SchemaName).sequence_info(N'dbo.__sstr_seq_basic'));
     exec Assert.Equals @maximum_value, @type_max;
+
+    exec dbo.create_sequence_teardown;
+end
+go
+
+-- 39. The old property names are rejected with a rename hint.
+create or alter procedure dbo.create_sequence_legacy_property_internal
+as
+begin
+    exec $(SchemaName).create_sequence @spec = N'{
+        "name": "__sstr_seq_basic",
+        "start_with": 1,
+        "increment_by": 1,
+        "min_value": 1,
+        "max_value": 10
+    }';
+end
+go
+
+create or alter procedure sstr.create_sequence_should_error_for_legacy_property_name
+as
+begin
+    exec dbo.create_sequence_setup;
+
+    exec Assert.Raises 'dbo.create_sequence_legacy_property_internal', 50000;
 
     exec dbo.create_sequence_teardown;
 end
