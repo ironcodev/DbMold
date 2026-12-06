@@ -50,6 +50,8 @@ Deliverables:
 Rules: do NOT run npm build or sstr; do NOT read unrelated files; use grep +
 targeted read; use targeted edit not full-file rewrite; use Assert.MaxEquals for
 nvarchar(max); final message = bullet list of files changed, ≤ 15 lines.
+do not pass expressions to assertion procedures. declare local variables first,
+set expressions into them and pass variables to assertion procedures.
 ```
 
 ## Prompt template — write tests for an existing object

@@ -133,6 +133,8 @@ lenient.
   `Assert.IsTrue` (`bit`). Every test asserts at least once.
 - Assert side effects (catalog state); avoid capturing the result row.
 - Error paths: use `Assert.Raises` and a *_internal sp. Explanation can be found at docs/assertions.md.
+- do not pass expressions to assertion procedures. declare local variables first,
+set expressions into them and pass variables to assertion procedures.
 
 ## Efficiency rules (self-enforced)
 
