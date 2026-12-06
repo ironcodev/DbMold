@@ -204,6 +204,7 @@ Naming of schema management procedures/functions follows a simple rule:
 | `create_unique_constraint` | Creates/Updates a unique constraint.               |
 | `create_check_constraint`  | Creates/Updates a check constraint.                |
 | `create_primary_key`       | Creates/Updates a primary key.                     |
+| `create_sequence`          | Creates/Updates a sequence.                        |
 
 #### Drop
 | Name                       | Purpose                                           |
@@ -216,6 +217,7 @@ Naming of schema management procedures/functions follows a simple rule:
 | `drop_unique_constraint`    | Drops a unique constraint if it exists.            |
 | `drop_check_constraint`     | Drops a check constraint if it exists.             |
 | `drop_primary_key`          | Drops a primary key if it exists.                  |
+| `drop_sequence`            | Drops a sequence if it exists.                     |
 
 ### Functions
 #### Existence check
@@ -229,6 +231,7 @@ Naming of schema management procedures/functions follows a simple rule:
 | `primary_key_exists` | `bit`   | Does the given primary key exist?    |
 | `unique_constraint_exists` | `bit` | Does the given unique constraint exist? |
 | `check_constraint_exists` | `bit` | Does the given check constraint exist? |
+| `sequence_exists`    | `bit`   | Does the given sequence exist?              |
 | `record_exists`      | `bit`   | Does the given record exist?    |
 
 #### Getting information
@@ -240,6 +243,7 @@ Naming of schema management procedures/functions follows a simple rule:
 | *`column_xml_info`       | `table` | returns xml information of a column if its type is `xml`.   |
 | `index_info`            | `table` | returns definition and options of an index.      |
 | `primary_key_info`      | `table` | returns definition and options of a table's primary key. |
+| `sequence_info`         | `table` | returns definition and options of a sequence.    |
 | `type_info`             | `table` | returns detailed information of a given type, e.g. `varchar(100)`, `int`, `decimal(10, 3)` , `time(2)`, etc..   |
 
 * can work on all columns of a table if receives a table name.
@@ -307,6 +311,8 @@ Naming of schema management procedures/functions follows a simple rule:
 Detailed references live in [`docs/`](docs/): [`create_table`](docs/api/mold/create_table.md),
 [`create_column`](docs/api/mold/create_column.md), [`create_foreign_key`](docs/api/mold/create_foreign_key.md),
 [`drop_column`](docs/api/mold/drop_column.md), [`drop_foreign_key`](docs/api/mold/drop_foreign_key.md),
+[`create_sequence`](docs/api/mold/create_sequence.md), [`drop_sequence`](docs/api/mold/drop_sequence.md),
+[`sequence_exists`](docs/api/mold/sequence_exists.md), [`sequence_info`](docs/api/mold/sequence_info.md),
 [`table_exists`](docs/api/mold/table_exists.md), [`column_exists`](docs/api/mold/column_exists.md).
 
 ---

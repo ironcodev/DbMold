@@ -81,6 +81,8 @@ mold/functions/unique_constraint_exists.sql
 mold/functions/check_constraint_exists.sql
 mold/functions/type_info.sql
 mold/functions/record_exists.sql
+mold/functions/sequence_info.sql
+mold/functions/sequence_exists.sql
 
 mold/procedures/create_default.sql
 mold/procedures/drop_default.sql
@@ -90,10 +92,12 @@ mold/procedures/create_index.sql
 mold/procedures/create_unique_constraint.sql
 mold/procedures/create_check_constraint.sql
 mold/procedures/create_primary_key.sql
+mold/procedures/create_sequence.sql
 mold/procedures/drop_index.sql
 mold/procedures/drop_unique_constraint.sql
 mold/procedures/drop_check_constraint.sql
 mold/procedures/drop_primary_key.sql
+mold/procedures/drop_sequence.sql
 mold/procedures/drop_column.sql
 mold/procedures/drop_foreign_key.sql
 mold/procedures/drop_table.sql

@@ -6178,6 +6178,148 @@ go
 
 
 -- ---------------------------------------------
+-- mold/functions/sequence_info.sql
+-- ---------------------------------------------
+-- =============================================
+-- m.sequence_info
+-- =============================================
+-- Returns information about a SEQUENCE object in the current database, one
+-- row per sequence (0 or 1 row).
+--
+-- Input formats for @name:
+--   'Sequence'              -> dbo.Sequence (or the caller's default schema)
+--   'Schema.Sequence'       -> Schema.Sequence
+--   'Db.Schema.Sequence'    -> Db.Schema.Sequence
+--   '[sales].[My.Sequence]' -> sales.[My.Sequence]
+--
+-- Returns (one row per sequence):
+--   object_id, db, schema_name, sequence_name,
+--   type_name, type_schema_name, system_type_id, user_type_id,
+--   precision, scale,
+--   start_value, increment, minimum_value, maximum_value, current_value,
+--   is_cycling, is_cached, cache_size, is_exhausted,
+--   create_date, modify_date
+--
+-- Notes:
+--   - Every numeric sequence value (start_value, increment, minimum_value,
+--     maximum_value, current_value) is returned as decimal(38, 0), which can
+--     represent the full range of every SQL Server sequence data type.
+--   - current_value is the value the next NEXT VALUE FOR call would return.
+--     It changes as the sequence is used; start_value is the value the
+--     sequence is configured to start/restart with.
+--   - cache_size is null when the sequence uses the engine-default cache size
+--     (that is, it was created/altered with CACHE and no explicit size).
+--   - Returns 0 rows when the sequence is absent, the schema is absent, the
+--     name is invalid, or the specification targets another database.
+--   - Catalog metadata is read from the current database only. Sequences are
+--     schema-scoped objects; temp sequences are not supported.
+--
+-- Depends on:
+--      m.parse_table_name
+-- =============================================
+create or alter function m.sequence_info
+(
+    @name m.object_name
+)
+returns table
+as
+return
+(
+    with
+    parsed as
+    (
+        select
+            [db]       = p.[db],
+            [schema]   = p.[schema],
+            [sequence] = p.[table]
+        from m.parse_table_name(@name) p
+        where p.[db] = db_name()
+          and p.[schema] is not null
+          and p.[table] is not null
+          and p.[column] is null
+    )
+    select
+        [object_id]                     = s.[object_id],
+        [db]                            = p.[db],
+        [schema_name]                   = sch.[name],
+        [sequence_name]                 = s.[name],
+
+        [type_name]                     = type_name(s.[user_type_id]),
+        [type_schema_name]              = schema_name(ty.[schema_id]),
+        [system_type_id]                = s.[system_type_id],
+        [user_type_id]                  = s.[user_type_id],
+
+        [precision]                     = s.[precision],
+        [scale]                         = s.[scale],
+
+        [start_value]                   = convert(decimal(38, 0), s.[start_value]),
+        [increment]                     = convert(decimal(38, 0), s.[increment]),
+        [minimum_value]                 = convert(decimal(38, 0), s.[minimum_value]),
+        [maximum_value]                 = convert(decimal(38, 0), s.[maximum_value]),
+        [current_value]                 = convert(decimal(38, 0), s.[current_value]),
+
+        [is_cycling]                    = s.[is_cycling],
+        [is_cached]                     = s.[is_cached],
+        [cache_size]                    = s.[cache_size],
+        [is_exhausted]                  = s.[is_exhausted],
+
+        [create_date]                   = s.[create_date],
+        [modify_date]                   = s.[modify_date]
+    from            parsed          p
+        inner join  sys.sequences   s   on  s.[name] = p.[sequence]
+        inner join  sys.schemas     sch on  sch.[schema_id] = s.[schema_id]
+                                         and sch.[name] = p.[schema]
+        left join   sys.types       ty  on  ty.[user_type_id] = s.[user_type_id]
+);
+go
+
+
+-- ---------------------------------------------
+-- mold/functions/sequence_exists.sql
+-- ---------------------------------------------
+-- =============================================
+-- m.sequence_exists
+-- =============================================
+-- Returns 1 if the specified SEQUENCE object exists in the current database,
+-- 0 otherwise.
+--
+-- Input formats:
+--   'Sequence'              -> dbo.Sequence (or the caller's default schema)
+--   'Schema.Sequence'       -> Schema.Sequence
+--   'Db.Schema.Sequence'    -> Db.Schema.Sequence
+--   '[sales].[My.Sequence]' -> sales.[My.Sequence]
+--
+-- Notes:
+--   - Never raises: an invalid, empty, temp, or other-database name yields 0.
+--   - Only schema-scoped sequence objects are recognized. A table, view, or
+--     stored procedure with the same name does not satisfy this predicate.
+--   - Current database only. Sequences cannot be temporary objects, so a name
+--     starting with '#' yields 0.
+--
+-- Depends on:
+--      m.is_empty
+--      m.sequence_info
+-- =============================================
+create or alter function m.sequence_exists
+(
+    @name m.object_name
+)
+returns bit
+as
+begin
+    if m.is_empty(@name) = 1
+        return 0;
+
+    return case
+        when exists (select 1 from m.sequence_info(@name))
+            then 1
+        else 0
+    end;
+end;
+go
+
+
+-- ---------------------------------------------
 -- mold/procedures/create_default.sql
 -- ---------------------------------------------
 -- =============================================
@@ -9915,6 +10057,757 @@ go
 
 
 -- ---------------------------------------------
+-- mold/procedures/create_sequence.sql
+-- ---------------------------------------------
+-- =============================================
+-- m.create_sequence
+-- =============================================
+-- Creates or converges a SEQUENCE object from a JSON specification.
+-- Idempotent: re-running the same @spec is safe.
+--
+-- Input (@spec nvarchar(max)):
+--   {
+--     "name":         "order_numbers",  -- required: Seq | Schema.Seq | Db.Schema.Seq
+--     "type":         "bigint",         -- optional, default "bigint"
+--     "start_with":   1,                -- optional (see default below)
+--     "increment_by": 1,                -- optional, default 1
+--     "min_value":    null,             -- optional, default = type minimum
+--     "max_value":    null,             -- optional, default = type maximum
+--     "cycle":        false,            -- optional, default false
+--     "cache":        true,             -- optional, default true
+--     "cache_size":   null,             -- optional; requires "cache": true
+--     "rebuild":      false,            -- optional; force drop + create
+--     "dryRun":       false,            -- optional
+--     "timeout":      10000             -- optional, app-lock timeout ms
+--   }
+--
+--   "type" follows T-SQL declaration syntax and is parsed by parse_type. Only
+--   integer types and scale-zero decimal types are supported:
+--     tinyint, smallint, int, bigint, decimal(p,0), numeric(p,0).
+--
+--   When "min_value" / "max_value" are omitted they default to the range of
+--   "type" (e.g. bigint: -9223372036854775808 .. 9223372036854775807).
+--   When "start_with" is omitted it defaults to the minimum value for an
+--   ascending sequence (increment_by > 0) and to the maximum value for a
+--   descending sequence.
+--
+--   "cache_size" is only applied when "cache" is true. When "cache_size" is
+--   omitted, an existing explicit cache size is preserved; only the CACHE /
+--   NO CACHE mode is converged.
+--
+-- Generated DDL:
+--   create sequence [schema].[name]
+--       as <type> start with <start> increment by <increment>
+--       minvalue <min> maxvalue <max> <cycle> <cache>;
+--
+-- Result: one row (status, detail).
+--   status  'CREATED' | 'ALTERED' | 'NO CHANGE' | 'DRY RUN'
+--   detail  human summary, or the SQL for a dry run.
+--
+-- Behavior:
+--   - The current state is read from m.sequence_info under an
+--     exclusive application lock.
+--   - Absent sequence        -> create (CREATED, or DRY RUN with the SQL).
+--   - Present & identical    -> NO CHANGE.
+--   - Present & different    -> alter sequence (ALTERED), preserving the
+--     current value where SQL Server allows it.
+--   - "start_with" differ, or the current value falls outside the new
+--     min/max range -> alter sequence ... restart with <start>, which types
+--     reset the current value. No separate error is raised.
+--   - "type" differ, or "rebuild": true -> drop sequence + create sequence in
+--     the same transaction. This resets the current value and fails if the
+--     sequence has dependents (e.g. a default constraint using it).
+--   - Omitted options are resolved to their defaults before convergence.
+--     Because "type" defaults to bigint, a partial spec such as
+--     {"name":"s","increment_by":2} converges an existing int sequence to a
+--     bigint one (drop + create). Include "type" in every spec that should
+--     keep an existing non-bigint type.
+--   - An object of another type already using the name blocks a create with
+--     50010.
+--   - Current database only. Sequences are schema-scoped objects; temp
+--     sequences are not supported.
+--
+-- Reserved error states:
+--   50000  invalid @spec (bad JSON, missing/empty/invalid name, missing
+--          schema, cross-database name, non-integer value, increment 0,
+--          min > max, start outside min/max, value outside the type range,
+--          cache_size without cache)
+--   50002  invalid or unsupported "type"
+--   50003  could not acquire the app lock within timeout
+--   50010  another object already uses the name
+--   50020  caller transaction is not committable
+--
+-- Depends on:
+--      m.is_empty
+--      m.parse_table_name
+--      m.parse_type
+--      m.sequence_info
+--
+-- Examples:
+--   exec m.create_sequence @spec = N'{
+--       "name": "order_numbers",
+--       "type": "bigint",
+--       "start_with": 1000,
+--       "increment_by": 1
+--   }';
+--
+--   exec m.create_sequence @spec = N'{
+--       "name": "sales.invoice_numbers",
+--       "type": "int",
+--       "min_value": 1,
+--       "max_value": 999999,
+--       "cycle": true,
+--       "cache": false
+--   }';
+-- =============================================
+create or alter procedure m.create_sequence
+    @spec nvarchar(max)
+as
+begin
+    set nocount on;
+    set xact_abort off;
+
+    ------------------------------------------------------------------
+    -- 1. Parse @spec
+    ------------------------------------------------------------------
+    declare
+        @name              nvarchar(1000),
+        @type              nvarchar(4000),
+        @cycle             bit,
+        @cache             bit,
+        @start_with_text   nvarchar(100),
+        @increment_by_text nvarchar(100),
+        @min_value_text    nvarchar(100),
+        @max_value_text    nvarchar(100),
+        @cache_size_text   nvarchar(100),
+        @rebuild           bit,
+        @dry_run           bit,
+        @timeout           int,
+        @msg               nvarchar(2048);
+
+    if @spec is null or isjson(@spec) <> 1
+        throw 50000, N'create_sequence: invalid JSON specification.', 1;
+
+    if exists
+    (
+        select 1
+        from openjson(@spec)
+        where [key] in (N'name', N'type')
+          and [type] not in (0, 1)
+    )
+        throw 50000, N'create_sequence: "name" and "type" must be strings.', 1;
+
+    select
+        @name              = j.[name],
+        @type              = j.[type],
+        @cycle             = isnull(try_cast(json_value(@spec, N'$.cycle') as bit), 0),
+        @cache             = isnull(try_cast(json_value(@spec, N'$.cache') as bit), 1),
+        @start_with_text   = json_value(@spec, N'$.start_with'),
+        @increment_by_text = json_value(@spec, N'$.increment_by'),
+        @min_value_text    = json_value(@spec, N'$.min_value'),
+        @max_value_text    = json_value(@spec, N'$.max_value'),
+        @cache_size_text   = json_value(@spec, N'$.cache_size'),
+        @rebuild           = isnull(try_cast(json_value(@spec, N'$.rebuild') as bit), 0),
+        @dry_run           = isnull(try_cast(json_value(@spec, N'$.dryRun')  as bit), 0),
+        @timeout           = isnull(try_cast(json_value(@spec, N'$.timeout') as int), 10000)
+    from openjson(@spec)
+    with
+    (
+        [name] nvarchar(1000) N'$.name',
+        [type] nvarchar(4000) N'$.type'
+    ) j;
+
+    if @name is null or m.is_empty(@name) = 1
+        throw 50000, N'create_sequence: "name" is required.', 1;
+
+    ------------------------------------------------------------------
+    -- 2. Resolve the sequence name
+    ------------------------------------------------------------------
+    declare
+        @db          sysname,
+        @schema      sysname,
+        @sequence    sysname,
+        @column      sysname,
+        @quoted_name nvarchar(1000);
+
+    select
+        @db       = p.[db],
+        @schema   = p.[schema],
+        @sequence = p.[table],
+        @column   = p.[column]
+    from m.parse_table_name(@name) p;
+
+    if @sequence is null or @schema is null or @column is not null
+        throw 50000, N'create_sequence: invalid "name".', 1;
+
+    if @db is null
+        set @db = db_name();
+
+    if @db <> db_name()
+        throw 50000, N'create_sequence: cross-database operation is not supported.', 1;
+
+    if left(@sequence, 1) = N'#'
+        throw 50000, N'create_sequence: sequences cannot be temporary objects.', 1;
+
+    if schema_id(@schema) is null
+        throw 50000, N'create_sequence: target schema does not exist.', 1;
+
+    set @quoted_name = quotename(@schema) + N'.' + quotename(@sequence);
+
+    ------------------------------------------------------------------
+    -- 3. Validate the data type
+    ------------------------------------------------------------------
+    if @type is null
+        set @type = N'bigint';
+    else if m.is_empty(@type) = 1
+        throw 50000, N'create_sequence: "type" cannot be empty.', 1;
+
+    declare @parsed_type table
+    (
+        [type_name]       sysname,
+        [normalized_type] nvarchar(4000),
+        [system_type_id]  int,
+        [precision]       tinyint,
+        [scale]           tinyint,
+        [is_user_defined] bit,
+        [is_valid]        bit,
+        [validation_error] nvarchar(max),
+        [is_nullable]     bit
+    );
+
+    insert into @parsed_type
+    (
+        [type_name],
+        [normalized_type],
+        [system_type_id],
+        [precision],
+        [scale],
+        [is_user_defined],
+        [is_valid],
+        [validation_error],
+        [is_nullable]
+    )
+    select
+        [type_name],
+        [normalized_type],
+        [system_type_id],
+        [precision],
+        [scale],
+        [is_user_defined],
+        [is_valid],
+        [validation_error],
+        [is_nullable]
+    from m.parse_type(@type);
+
+    if (select [is_valid] from @parsed_type) = 0
+    begin
+        set @msg = N'create_sequence: '
+                 + isnull((select [validation_error] from @parsed_type), N'invalid type.');
+        throw 50002, @msg, 1;
+    end;
+
+    if (select [is_nullable] from @parsed_type) = 1
+        throw 50000, N'create_sequence: "type" cannot be nullable.', 1;
+
+    if (select [is_user_defined] from @parsed_type) = 1
+        throw 50002, N'create_sequence: user-defined types are not supported.', 1;
+
+    if (select [system_type_id] from @parsed_type) not in (48, 52, 56, 127, 106, 108)
+        throw 50002, N'create_sequence: only integer and scale-zero decimal types are supported.', 1;
+
+    if (select [scale] from @parsed_type) <> 0
+        throw 50002, N'create_sequence: the sequence type must have scale 0.', 1;
+
+    declare
+        @system_type_id  int       = (select [system_type_id]  from @parsed_type),
+        @precision       tinyint   = (select [precision]       from @parsed_type),
+        @scale           tinyint   = (select [scale]           from @parsed_type),
+        @normalized_type nvarchar(4000) = (select [normalized_type] from @parsed_type);
+
+    ------------------------------------------------------------------
+    -- 4. Parse and validate the numeric options
+    ------------------------------------------------------------------
+    declare @numbers table
+    (
+        [property] sysname       not null,
+        [text]     nvarchar(100) null,
+        [value]    decimal(38,0) null,
+        [supplied] bit           not null
+    );
+
+    insert into @numbers ([property], [text], [supplied])
+    values
+        (N'start_with',   @start_with_text,   case when @start_with_text   is null then 0 else 1 end),
+        (N'increment_by', @increment_by_text, case when @increment_by_text is null then 0 else 1 end),
+        (N'min_value',    @min_value_text,    case when @min_value_text    is null then 0 else 1 end),
+        (N'max_value',    @max_value_text,    case when @max_value_text    is null then 0 else 1 end);
+
+    update @numbers
+    set [value] = try_cast([text] as decimal(38,0));
+
+    declare @bad_property sysname;
+
+    select top (1)
+        @bad_property = n.[property]
+    from @numbers n
+    where n.[supplied] = 1
+      and
+      (
+          n.[value] is null
+          or (try_cast(n.[text] as decimal(38,10)) is not null
+              and n.[value] <> try_cast(n.[text] as decimal(38,10)))
+          or (try_cast(n.[text] as decimal(38,10)) is null
+              and (charindex(N'.', n.[text]) > 0 or charindex(N'e', lower(n.[text])) > 0))
+      );
+
+    if @bad_property is not null
+    begin
+        set @msg = N'create_sequence: "' + @bad_property + N'" must be an integer.';
+        throw 50000, @msg, 1;
+    end;
+
+    declare
+        @has_start_with   bit = (select [supplied] from @numbers where [property] = N'start_with'),
+        @has_increment_by bit = (select [supplied] from @numbers where [property] = N'increment_by'),
+        @has_min_value    bit = (select [supplied] from @numbers where [property] = N'min_value'),
+        @has_max_value    bit = (select [supplied] from @numbers where [property] = N'max_value');
+
+    declare
+        @start_with   decimal(38,0) = (select [value] from @numbers where [property] = N'start_with'),
+        @increment_by decimal(38,0) = (select [value] from @numbers where [property] = N'increment_by'),
+        @min_value    decimal(38,0) = (select [value] from @numbers where [property] = N'min_value'),
+        @max_value    decimal(38,0) = (select [value] from @numbers where [property] = N'max_value');
+
+    declare @cache_size int;
+
+    if @cache_size_text is not null
+    begin
+        set @cache_size = try_cast(@cache_size_text as int);
+
+        if @cache_size is null
+           or @cache_size < 1
+           or charindex(N'.', @cache_size_text) > 0
+           or charindex(N'e', lower(@cache_size_text)) > 0
+            throw 50000, N'create_sequence: "cache_size" must be a positive integer.', 1;
+
+        if @cache = 0
+            throw 50000, N'create_sequence: "cache_size" requires "cache": true.', 1;
+    end;
+
+    ------------------------------------------------------------------
+    -- 5. Resolve type bounds and defaults
+    ------------------------------------------------------------------
+    declare
+        @type_max decimal(38,0),
+        @type_min decimal(38,0);
+
+    set @type_max =
+        case @system_type_id
+            when 48  then cast(255                     as decimal(38,0))
+            when 52  then cast(32767                   as decimal(38,0))
+            when 56  then cast(2147483647              as decimal(38,0))
+            when 127 then cast(9223372036854775807     as decimal(38,0))
+            else cast(replicate('9', @precision)       as decimal(38,0))
+        end;
+
+    set @type_min =
+        case @system_type_id
+            when 48  then cast(0                      as decimal(38,0))
+            when 52  then cast(-32768                 as decimal(38,0))
+            when 56  then cast(-2147483648            as decimal(38,0))
+            when 127 then cast(-9223372036854775808   as decimal(38,0))
+            else -@type_max
+        end;
+
+    if @has_min_value = 0
+        set @min_value = @type_min;
+
+    if @has_max_value = 0
+        set @max_value = @type_max;
+
+    if @has_increment_by = 0
+        set @increment_by = 1;
+
+    if @has_start_with = 0
+        set @start_with =
+            case when @increment_by > 0 then @min_value else @max_value end;
+
+    if @increment_by = 0
+        throw 50000, N'create_sequence: "increment_by" cannot be zero.', 1;
+
+    if @min_value < @type_min or @min_value > @type_max
+        throw 50000, N'create_sequence: "min_value" is outside the range of "type".', 1;
+
+    if @max_value < @type_min or @max_value > @type_max
+        throw 50000, N'create_sequence: "max_value" is outside the range of "type".', 1;
+
+    if @increment_by < @type_min or @increment_by > @type_max
+        throw 50000, N'create_sequence: "increment_by" is outside the range of "type".', 1;
+
+    if @min_value > @max_value
+        throw 50000, N'create_sequence: "min_value" cannot be greater than "max_value".', 1;
+
+    if @start_with < @min_value or @start_with > @max_value
+        throw 50000, N'create_sequence: "start_with" must be between "min_value" and "max_value".', 1;
+
+    ------------------------------------------------------------------
+    -- 6. Build the DDL
+    ------------------------------------------------------------------
+    declare
+        @start_text   nvarchar(50) = convert(nvarchar(50), @start_with),
+        @increment_text nvarchar(50) = convert(nvarchar(50), @increment_by),
+        @min_text     nvarchar(50) = convert(nvarchar(50), @min_value),
+        @max_text     nvarchar(50) = convert(nvarchar(50), @max_value);
+
+    declare @cycle_clause nvarchar(20) =
+        case when @cycle = 1 then N'cycle' else N'no cycle' end;
+
+    declare @cache_clause nvarchar(100) =
+        case
+            when @cache = 0 then N'no cache'
+            when @cache_size is not null then N'cache ' + cast(@cache_size as nvarchar(20))
+            else N'cache'
+        end;
+
+    declare @ddl_create nvarchar(max) =
+        N'create sequence ' + @quoted_name
+        + N' as ' + @normalized_type
+        + N' start with ' + @start_text
+        + N' increment by ' + @increment_text
+        + N' minvalue ' + @min_text
+        + N' maxvalue ' + @max_text
+        + N' ' + @cycle_clause
+        + N' ' + @cache_clause + N';';
+
+    declare @ddl_drop nvarchar(max) =
+        N'drop sequence if exists ' + @quoted_name + N';';
+
+    declare @ddl_recreate nvarchar(max) =
+        @ddl_drop + char(13) + char(10) + @ddl_create;
+
+    ------------------------------------------------------------------
+    -- 7. Applock + transaction
+    ------------------------------------------------------------------
+    declare @lock_resource nvarchar(255) =
+        N'create_sequence:'
+        + quotename(@db) + N'.' + quotename(@schema) + N'.' + quotename(@sequence);
+
+    declare
+        @lock_rc           int,
+        @started_transaction bit = 0,
+        @savepoint_created bit = 0;
+
+    begin try
+        if @@trancount = 0
+        begin
+            begin transaction;
+            set @started_transaction = 1;
+        end
+        else
+        begin
+            if xact_state() <> 1
+                throw 50020, N'create_sequence: the caller transaction is not committable.', 1;
+
+            save transaction cs_savepoint;
+            set @savepoint_created = 1;
+        end;
+
+        exec @lock_rc = sp_getapplock
+            @Resource    = @lock_resource,
+            @LockMode    = N'Exclusive',
+            @LockOwner   = N'Transaction',
+            @LockTimeout = @timeout;
+
+        if @lock_rc < 0
+            throw 50003, N'create_sequence: could not acquire lock within timeout.', 1;
+
+        ------------------------------------------------------------------
+        -- 8. Read the existing state (under the lock)
+        ------------------------------------------------------------------
+        declare @existing table
+        (
+            [object_id]       int,
+            [db]              sysname,
+            [schema_name]     sysname,
+            [sequence_name]   sysname,
+            [type_name]       sysname,
+            [type_schema_name] sysname,
+            [system_type_id]  int,
+            [user_type_id]    int,
+            [precision]       tinyint,
+            [scale]           tinyint,
+            [start_value]     decimal(38,0),
+            [increment]       decimal(38,0),
+            [minimum_value]   decimal(38,0),
+            [maximum_value]   decimal(38,0),
+            [current_value]   decimal(38,0),
+            [is_cycling]      bit,
+            [is_cached]       bit,
+            [cache_size]      int,
+            [is_exhausted]    bit,
+            [create_date]     datetime,
+            [modify_date]     datetime
+        );
+
+        insert into @existing
+        (
+            [object_id],
+            [db],
+            [schema_name],
+            [sequence_name],
+            [type_name],
+            [type_schema_name],
+            [system_type_id],
+            [user_type_id],
+            [precision],
+            [scale],
+            [start_value],
+            [increment],
+            [minimum_value],
+            [maximum_value],
+            [current_value],
+            [is_cycling],
+            [is_cached],
+            [cache_size],
+            [is_exhausted],
+            [create_date],
+            [modify_date]
+        )
+        select
+            [object_id],
+            [db],
+            [schema_name],
+            [sequence_name],
+            [type_name],
+            [type_schema_name],
+            [system_type_id],
+            [user_type_id],
+            [precision],
+            [scale],
+            [start_value],
+            [increment],
+            [minimum_value],
+            [maximum_value],
+            [current_value],
+            [is_cycling],
+            [is_cached],
+            [cache_size],
+            [is_exhausted],
+            [create_date],
+            [modify_date]
+        from m.sequence_info(@quoted_name);
+
+        ------------------------------------------------------------------
+        -- 9. Create path
+        ------------------------------------------------------------------
+        if not exists (select 1 from @existing)
+        begin
+            if object_id(quotename(@schema) + N'.' + quotename(@sequence)) is not null
+                throw 50010, N'create_sequence: an object with that name already exists; drop it manually first.', 1;
+
+            if @dry_run = 1
+            begin
+                if @started_transaction = 1
+                    commit transaction;
+
+                select status = N'DRY RUN', detail = @ddl_create;
+                return;
+            end;
+
+            exec sp_executesql @ddl_create;
+
+            if @started_transaction = 1
+                commit transaction;
+
+            select status = N'CREATED', detail = N'sequence created';
+            return;
+        end;
+
+        ------------------------------------------------------------------
+        -- 10. Converge path
+        ------------------------------------------------------------------
+        declare
+            @ex_system_type_id int,
+            @ex_precision      tinyint,
+            @ex_scale          tinyint,
+            @ex_start_value    decimal(38,0),
+            @ex_increment      decimal(38,0),
+            @ex_minimum_value  decimal(38,0),
+            @ex_maximum_value  decimal(38,0),
+            @ex_current_value  decimal(38,0),
+            @ex_is_cycling     bit,
+            @ex_is_cached      bit,
+            @ex_cache_size     int;
+
+        select
+            @ex_system_type_id = [system_type_id],
+            @ex_precision      = [precision],
+            @ex_scale          = [scale],
+            @ex_start_value    = [start_value],
+            @ex_increment      = [increment],
+            @ex_minimum_value  = [minimum_value],
+            @ex_maximum_value  = [maximum_value],
+            @ex_current_value  = [current_value],
+            @ex_is_cycling     = [is_cycling],
+            @ex_is_cached      = [is_cached],
+            @ex_cache_size     = [cache_size]
+        from @existing;
+
+        declare
+            @spec_type_group int =
+                case when @system_type_id in (106, 108) then 106 else @system_type_id end,
+            @ex_type_group   int =
+                case when @ex_system_type_id in (106, 108) then 106 else @ex_system_type_id end;
+
+        declare @type_diff bit = 0;
+
+        if @spec_type_group <> @ex_type_group
+           or @precision <> @ex_precision
+           or @scale <> @ex_scale
+            set @type_diff = 1;
+
+        declare
+            @start_diff      bit = case when @start_with   <> @ex_start_value   then 1 else 0 end,
+            @increment_diff  bit = case when @increment_by <> @ex_increment     then 1 else 0 end,
+            @min_diff        bit = case when @min_value    <> @ex_minimum_value then 1 else 0 end,
+            @max_diff        bit = case when @max_value    <> @ex_maximum_value then 1 else 0 end,
+            @cycle_diff      bit = case when @cycle        <> @ex_is_cycling    then 1 else 0 end,
+            @cache_diff      bit = case when @cache        <> @ex_is_cached     then 1 else 0 end,
+            @cache_size_diff bit = 0;
+
+        if @cache_size is not null
+           and @cache = 1
+           and @cache_size <> isnull(@ex_cache_size, -1)
+            set @cache_size_diff = 1;
+
+        declare @diff bit =
+            case
+                when @start_diff = 1
+                  or @increment_diff = 1
+                  or @min_diff = 1
+                  or @max_diff = 1
+                  or @cycle_diff = 1
+                  or @cache_diff = 1
+                  or @cache_size_diff = 1
+                    then 1
+                else 0
+            end;
+
+        -- ALTER SEQUENCE fails when the current value is outside the new
+        -- range, so restart into the range when that is the case.
+        declare @reset_current bit =
+            case
+                when @ex_current_value < @min_value
+                  or @ex_current_value > @max_value
+                    then 1
+                else 0
+            end;
+
+        ------------------------------------------------------------------
+        -- 11. Recreate path (type change or forced rebuild)
+        ------------------------------------------------------------------
+        if @type_diff = 1 or @rebuild = 1
+        begin
+            if @dry_run = 1
+            begin
+                if @started_transaction = 1
+                    commit transaction;
+
+                select status = N'DRY RUN', detail = @ddl_recreate;
+                return;
+            end;
+
+            exec sp_executesql @ddl_recreate;
+
+            if @started_transaction = 1
+                commit transaction;
+
+            select
+                status = N'ALTERED',
+                detail = case
+                             when @type_diff = 1 then N'sequence recreated'
+                             else N'sequence rebuilt'
+                         end;
+            return;
+        end;
+
+        ------------------------------------------------------------------
+        -- 12. No-change path
+        ------------------------------------------------------------------
+        if @diff = 0 and @reset_current = 0
+        begin
+            if @started_transaction = 1
+                commit transaction;
+
+            select status = N'NO CHANGE', detail = N'sequence already matches spec';
+            return;
+        end;
+
+        ------------------------------------------------------------------
+        -- 13. Alter path
+        ------------------------------------------------------------------
+        declare @alter_clauses nvarchar(max) = N'';
+
+        if @start_diff = 1 or @reset_current = 1
+            set @alter_clauses += N' restart with ' + @start_text;
+
+        if @increment_diff = 1
+            set @alter_clauses += N' increment by ' + @increment_text;
+
+        if @min_diff = 1
+            set @alter_clauses += N' minvalue ' + @min_text;
+
+        if @max_diff = 1
+            set @alter_clauses += N' maxvalue ' + @max_text;
+
+        if @cycle_diff = 1
+            set @alter_clauses += N' ' + @cycle_clause;
+
+        if @cache_diff = 1 or @cache_size_diff = 1
+            set @alter_clauses += N' ' + @cache_clause;
+
+        declare @ddl_alter nvarchar(max) =
+            N'alter sequence ' + @quoted_name + @alter_clauses + N';';
+
+        if @dry_run = 1
+        begin
+            if @started_transaction = 1
+                commit transaction;
+
+            select status = N'DRY RUN', detail = @ddl_alter;
+            return;
+        end;
+
+        exec sp_executesql @ddl_alter;
+
+        if @started_transaction = 1
+            commit transaction;
+
+        select
+            status = N'ALTERED',
+            detail = case
+                         when @reset_current = 1 then N'sequence altered (current value reset)'
+                         else N'sequence altered'
+                     end;
+    end try
+    begin catch
+        if @started_transaction = 1
+        begin
+            if xact_state() <> 0
+                rollback transaction;
+        end
+        else if @savepoint_created = 1 and xact_state() = 1
+        begin
+            rollback transaction cs_savepoint;
+        end;
+
+        throw;
+    end catch;
+end;
+go
+
+
+-- ---------------------------------------------
 -- mold/procedures/drop_index.sql
 -- ---------------------------------------------
 -- =============================================
@@ -10906,6 +11799,148 @@ begin
             commit transaction;
 
         select status = N'DROPPED', detail = N'primary key dropped';
+    end try
+    begin catch
+        if @started_transaction = 1
+        begin
+            if xact_state() <> 0
+                rollback transaction;
+        end;
+
+        throw;
+    end catch;
+end;
+go
+
+
+-- ---------------------------------------------
+-- mold/procedures/drop_sequence.sql
+-- ---------------------------------------------
+-- =============================================
+-- m.drop_sequence
+-- =============================================
+-- Drops a SEQUENCE object from a JSON specification. Idempotent: a missing
+-- sequence is a silent no-op.
+--
+-- Input (@spec nvarchar(max)):
+--   {
+--     "name":    "order_numbers", -- required: Seq | Schema.Seq | Db.Schema.Seq
+--     "dryRun":  false,           -- optional
+--     "timeout": 10000            -- optional; accepted for consistency
+--                                 -- (no app-lock is taken)
+--   }
+--
+--   "name" accepts the same forms as sequence_info/sequence_exists.
+--
+-- Result: one row (status, detail).
+--   status  'DROPPED' | 'NO CHANGE' | 'DRY RUN'
+--   detail  human summary, or the SQL for a dry run.
+--
+-- Behavior:
+--   - A missing sequence (or a missing schema) is a silent no-op.
+--   - DDL: drop sequence if exists [schema].[name];
+--   - Uses a transaction; no application lock (DROP SEQUENCE takes a Sch-M
+--     lock). Dependencies (for example a default constraint that uses
+--     NEXT VALUE FOR the sequence) block the drop; the native SQL Server
+--     error is rethrown and the transaction is rolled back.
+--   - Current database only. Sequences are schema-scoped objects; temp
+--     sequences are not supported.
+--
+-- Reserved error states:
+--   50000  invalid @spec (bad JSON, missing/empty/invalid name,
+--          cross-database name)
+--
+-- Depends on:
+--      m.is_empty
+--      m.parse_table_name
+--      m.sequence_exists
+--
+-- Examples:
+--   exec m.drop_sequence @spec = N'{ "name": "order_numbers" }';
+--
+--   exec m.drop_sequence @spec = N'{
+--       "name": "sales.invoice_numbers",
+--       "dryRun": true
+--   }';
+-- =============================================
+create or alter procedure m.drop_sequence
+    @spec nvarchar(max)
+as
+begin
+    set nocount on;
+    set xact_abort off;
+
+    if @spec is null or isjson(@spec) <> 1
+        throw 50000, N'drop_sequence: invalid JSON specification.', 1;
+
+    declare
+        @name    nvarchar(1000) = json_value(@spec, N'$.name'),
+        @dry_run bit = isnull(try_cast(json_value(@spec, N'$.dryRun')  as bit), 0),
+        @timeout int = isnull(try_cast(json_value(@spec, N'$.timeout') as int), 10000);
+
+    if @name is null or m.is_empty(@name) = 1
+        throw 50000, N'drop_sequence: "name" is required.', 1;
+
+    declare
+        @db       sysname,
+        @schema   sysname,
+        @sequence sysname,
+        @column   sysname;
+
+    select
+        @db       = p.[db],
+        @schema   = p.[schema],
+        @sequence = p.[table],
+        @column   = p.[column]
+    from m.parse_table_name(@name) p;
+
+    if @sequence is null or @schema is null or @column is not null
+        throw 50000, N'drop_sequence: invalid "name".', 1;
+
+    if @db is null
+        set @db = db_name();
+
+    if @db <> db_name()
+        throw 50000, N'drop_sequence: cross-database operation is not supported.', 1;
+
+    if left(@sequence, 1) = N'#'
+        throw 50000, N'drop_sequence: sequences cannot be temporary objects.', 1;
+
+    -- A missing schema means the sequence cannot exist: silent no-op.
+    if schema_id(@schema) is null
+       or m.sequence_exists(@name) = 0
+    begin
+        select status = N'NO CHANGE', detail = N'sequence does not exist';
+        return;
+    end;
+
+    declare @quoted_name nvarchar(1000) =
+        quotename(@schema) + N'.' + quotename(@sequence);
+
+    declare @ddl nvarchar(max) =
+        N'drop sequence if exists ' + @quoted_name + N';';
+
+    if @dry_run = 1
+    begin
+        select status = N'DRY RUN', detail = @ddl;
+        return;
+    end;
+
+    declare @started_transaction bit = 0;
+
+    begin try
+        if @@trancount = 0
+        begin
+            begin transaction;
+            set @started_transaction = 1;
+        end;
+
+        exec sp_executesql @ddl;
+
+        if @started_transaction = 1
+            commit transaction;
+
+        select status = N'DROPPED', detail = N'sequence dropped';
     end try
     begin catch
         if @started_transaction = 1

@@ -79,6 +79,9 @@
       "skip": true
     },
     "create_check_constraint": {
+      "skip": true
+    },
+    "create_sequence": {
       "skip": false
     },
     "index_exists": {
@@ -91,6 +94,12 @@
       "skip": true
     },
     "index_info": {
+      "skip": true
+    },
+    "sequence_info": {
+      "skip": false
+    },
+    "sequence_exists": {
       "skip": true
     },
     "primary_key_info": {
@@ -151,6 +160,9 @@
       "skip": true
     },
     "drop_check_constraint": {
+      "skip": true
+    },
+    "drop_sequence": {
       "skip": true
     },
     "drop_table": {

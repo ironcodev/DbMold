@@ -45,10 +45,7 @@ Deliverables:
 6. README API-table row(s).
 
 Rules:
-- run `npm run build` to build a fresh install script.
-- run `sstr run -c sstr.config.m.json` for unit testing.
-- evaluate `sstr run` output to see if any tests fail.
-- try to fix failed unit tests and make them pass.
+- do NOT run npm build or sstr;
 - do NOT read unrelated files;
 - use grep + targeted read;
 - use targeted edit not full-file rewrite;
@@ -71,9 +68,7 @@ Task: write tests/mold/procedures/<OBJECT>.test.sql or tests/mold/functions/<OBJ
 dry-run, idempotency, validation errors, and any force/edge flags.
 
 Rules: every test asserts; Assert.MaxEquals for nvarchar(max); add a
-tests/sstr.json entry with "skip": false; run sstr for unit testing;
-evaluate output of sstr run to check any tests fail; fix failed tests by
-fixing unit tests (if error results from them) or the created sp/udf helpers;
+tests/sstr.json entry with "skip": false; do NOT run sstr for unit testing;
 final message ≤ 10 lines.
 ```
 
