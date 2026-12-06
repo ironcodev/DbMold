@@ -10,6 +10,13 @@ begin
     if object_id('dbo.__sstr_duq_tbl1', 'U') is not null
         drop table dbo.__sstr_duq_tbl1;
 
+    -- Constraint names are unique PER SCHEMA, so a genuinely ambiguous name
+    -- needs two schemas: dbo.UQ_duq_shared and __sstr_duq.UQ_duq_shared.
+    if object_id('__sstr_duq.__sstr_duq_tbl_other', 'U') is not null
+        drop table __sstr_duq.__sstr_duq_tbl_other;
+    if schema_id('__sstr_duq') is null
+        exec(N'create schema __sstr_duq');
+
     create table dbo.__sstr_duq_tbl1
     (
         Id    int          not null constraint PK___sstr_duq_tbl1 primary key,
@@ -28,16 +35,29 @@ begin
 
     -- A plain unique index (never a candidate for drop_unique_constraint).
     create UNIQUE NONCLUSTERED index UX_duq_code on dbo.__sstr_duq_tbl2 (Code desc);
+
+    -- The same constraint name in another schema: makes "name only" ambiguous.
+    create table __sstr_duq.__sstr_duq_tbl_other
+    (
+        Id    int          not null,
+        Code  nvarchar(50) null,
+        constraint UQ_duq_shared unique (Code)
+    );
 end
 go
 
 create or alter procedure dbo.drop_unique_constraint_teardown
 as
 begin
+    if object_id('__sstr_duq.__sstr_duq_tbl_other', 'U') is not null
+        drop table __sstr_duq.__sstr_duq_tbl_other;
     if object_id('dbo.__sstr_duq_tbl2', 'U') is not null
         drop table dbo.__sstr_duq_tbl2;
     if object_id('dbo.__sstr_duq_tbl1', 'U') is not null
         drop table dbo.__sstr_duq_tbl1;
+
+    if schema_id('__sstr_duq') is not null
+        exec(N'drop schema __sstr_duq');
 end
 go
 
@@ -192,14 +212,8 @@ go
 create or alter procedure sstr.drop_unique_constraint_should_error_when_name_only_is_ambiguous
 as
 begin
+    -- The setup provides dbo.UQ_duq_shared and __sstr_duq.UQ_duq_shared.
     exec dbo.drop_unique_constraint_setup;
-
-    create table dbo.__sstr_duq_tbl2_copy
-    (
-        Id   int          not null,
-        Code nvarchar(50) null,
-        constraint UQ_duq_shared unique (Code)
-    );
 
     exec Assert.Raises 'dbo.drop_unique_constraint_ambiguous_internal', 50000;
 
@@ -213,7 +227,6 @@ begin
     ) then 1 else 0 end;
     exec Assert.Equals @still_there, 1;
 
-    drop table dbo.__sstr_duq_tbl2_copy;
     exec dbo.drop_unique_constraint_teardown;
 end
 go
@@ -307,14 +320,8 @@ go
 create or alter procedure sstr.drop_unique_constraint_should_disambiguate_with_table
 as
 begin
+    -- The setup provides dbo.UQ_duq_shared and __sstr_duq.UQ_duq_shared.
     exec dbo.drop_unique_constraint_setup;
-
-    create table dbo.__sstr_duq_tbl2_copy
-    (
-        Id   int          not null,
-        Code nvarchar(50) null,
-        constraint UQ_duq_shared unique (Code)
-    );
 
     exec $(SchemaName).drop_unique_constraint @spec = N'{
         "name": "UQ_duq_shared",
@@ -331,17 +338,19 @@ begin
     ) then 1 else 0 end;
     exec Assert.Equals @dropped, 0;
 
+    -- The same-named constraint in the other schema is untouched.
     declare @kept bit = case when exists
     (
         select 1
         from       sys.key_constraints kc
           inner join sys.tables         t on t.object_id = kc.parent_object_id
+          inner join sys.schemas        s on s.schema_id = t.schema_id
         where kc.name = N'UQ_duq_shared'
-          and t.name = N'__sstr_duq_tbl2_copy'
+          and s.name = N'__sstr_duq'
+          and t.name = N'__sstr_duq_tbl_other'
     ) then 1 else 0 end;
     exec Assert.Equals @kept, 1;
 
-    drop table dbo.__sstr_duq_tbl2_copy;
     exec dbo.drop_unique_constraint_teardown;
 end
 go
