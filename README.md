@@ -217,7 +217,7 @@ Naming of schema management procedures/functions follows a simple rule:
 | `drop_unique_constraint`    | Drops a unique constraint if it exists.            |
 | `drop_check_constraint`     | Drops a check constraint if it exists.             |
 | `drop_primary_key`          | Drops a primary key if it exists.                  |
-| `drop_sequence`            | Drops a sequence if it exists.                     |
+| `drop_sequence`             | Drops a sequence if it exists.                     |
 
 ### Functions
 #### Existence check

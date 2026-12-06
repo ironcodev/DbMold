@@ -6204,9 +6204,13 @@ go
 --   - Every numeric sequence value (start_value, increment, minimum_value,
 --     maximum_value, current_value) is returned as decimal(38, 0), which can
 --     represent the full range of every SQL Server sequence data type.
---   - current_value is the value the next NEXT VALUE FOR call would return.
---     It changes as the sequence is used; start_value is the value the
---     sequence is configured to start/restart with.
+--   - current_value is the last value obligated by the sequence: the value
+--     returned by the most recent NEXT VALUE FOR call, or start_value when the
+--     sequence has never been used. It is not necessarily the value the next
+--     NEXT VALUE FOR call will return. For a cached sequence it can move in
+--     cache-sized steps.
+--   - start_value is the value the sequence is configured to start/restart
+--     with.
 --   - cache_size is null when the sequence uses the engine-default cache size
 --     (that is, it was created/altered with CACHE and no explicit size).
 --   - Returns 0 rows when the sequence is absent, the schema is absent, the
@@ -10130,8 +10134,9 @@ go
 -- Reserved error states:
 --   50000  invalid @spec (bad JSON, missing/empty/invalid name, missing
 --          schema, cross-database name, non-integer value, increment 0,
---          min > max, start outside min/max, value outside the type range,
---          cache_size without cache)
+--          min > max, increment magnitude greater than max - min, start
+--          outside min/max, value outside the type range, cache_size
+--          without cache)
 --   50002  invalid or unsupported "type"
 --   50003  could not acquire the app lock within timeout
 --   50010  another object already uses the name
@@ -10264,7 +10269,7 @@ begin
 
     declare @parsed_type table
     (
-        [type_name]       sysname,
+        [type_name]       nvarchar(128) null,
         [normalized_type] nvarchar(4000),
         [system_type_id]  int,
         [precision]       tinyint,
@@ -10446,6 +10451,21 @@ begin
 
     if @min_value > @max_value
         throw 50000, N'create_sequence: "min_value" cannot be greater than "max_value".', 1;
+
+    -- max_value - min_value can exceed decimal(38, 0) for a decimal(38, 0)
+    -- sequence that spans both signs. When that happens the span is larger
+    -- than the type maximum, so no increment can exceed it.
+    declare @span_fits bit =
+        case
+            when @max_value > 0
+              and @min_value < 0
+              and @max_value > @type_max - abs(@min_value)
+                then 0
+            else 1
+        end;
+
+    if @span_fits = 1 and abs(@increment_by) > @max_value - @min_value
+        throw 50000, N'create_sequence: the absolute value of "increment_by" cannot exceed the difference between "min_value" and "max_value".', 1;
 
     if @start_with < @min_value or @start_with > @max_value
         throw 50000, N'create_sequence: "start_with" must be between "min_value" and "max_value".', 1;

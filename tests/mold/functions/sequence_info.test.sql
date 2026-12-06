@@ -304,8 +304,8 @@ begin
 end
 go
 
--- 7. current_value is the value the next NEXT VALUE FOR call would return.
-create or alter procedure sstr.sequence_info_should_report_current_value_as_next_value
+-- 7. current_value is the last value obligated, not the next value.
+create or alter procedure sstr.sequence_info_should_report_last_obligated_value
 as
 begin
     exec dbo.sequence_info_setup;
@@ -318,9 +318,17 @@ begin
     select @next = next value for dbo.__sstr_seq_basic;
     exec Assert.Equals @next, 1;
 
-    declare @current_after decimal(38, 0) =
+    -- The first value was 1; current_value records the value just obligated.
+    declare @current_after_first decimal(38, 0) =
         (select current_value from $(SchemaName).sequence_info(N'dbo.__sstr_seq_basic'));
-    exec Assert.Equals @current_after, 2;
+    exec Assert.Equals @current_after_first, 1;
+
+    select @next = next value for dbo.__sstr_seq_basic;
+    exec Assert.Equals @next, 2;
+
+    declare @current_after_second decimal(38, 0) =
+        (select current_value from $(SchemaName).sequence_info(N'dbo.__sstr_seq_basic'));
+    exec Assert.Equals @current_after_second, 2;
 
     exec dbo.sequence_info_teardown;
 end

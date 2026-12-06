@@ -22,9 +22,13 @@
 --   - Every numeric sequence value (start_value, increment, minimum_value,
 --     maximum_value, current_value) is returned as decimal(38, 0), which can
 --     represent the full range of every SQL Server sequence data type.
---   - current_value is the value the next NEXT VALUE FOR call would return.
---     It changes as the sequence is used; start_value is the value the
---     sequence is configured to start/restart with.
+--   - current_value is the last value obligated by the sequence: the value
+--     returned by the most recent NEXT VALUE FOR call, or start_value when the
+--     sequence has never been used. It is not necessarily the value the next
+--     NEXT VALUE FOR call will return. For a cached sequence it can move in
+--     cache-sized steps.
+--   - start_value is the value the sequence is configured to start/restart
+--     with.
 --   - cache_size is null when the sequence uses the engine-default cache size
 --     (that is, it was created/altered with CACHE and no explicit size).
 --   - Returns 0 rows when the sequence is absent, the schema is absent, the

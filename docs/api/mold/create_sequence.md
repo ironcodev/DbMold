@@ -161,7 +161,7 @@ Omitted options are resolved to their defaults **before** convergence:
 
 | Number  | Meaning                                                        |
 |---------|----------------------------------------------------------------|
-| `50000` | Invalid `@spec`: bad JSON, missing/empty/invalid `name`, cross-database name, target schema that does not exist, non-integer numeric option, `increment_by = 0`, `min_value > max_value`, `start_with` outside the bounds, value outside the type range, `cache_size` without `cache`, or empty/nullable type. |
+| `50000` | Invalid `@spec`: bad JSON, missing/empty/invalid `name`, cross-database name, target schema that does not exist, non-integer numeric option, `increment_by = 0`, `min_value > max_value`, an increment magnitude greater than `max_value - min_value`, `start_with` outside the bounds, value outside the type range, `cache_size` without `cache`, or empty/nullable type. |
 | `50002` | Invalid or unsupported `type`, including a user-defined type or a non-zero scale. |
 | `50003` | Could not acquire the app lock within `timeout`.               |
 | `50010` | Another object already uses the resolved name; drop it manually first. |

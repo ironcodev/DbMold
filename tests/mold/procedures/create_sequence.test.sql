@@ -1020,7 +1020,7 @@ begin
         "name": "__sstr_seq_basic",
         "type": "int",
         "start_with": 1,
-        "increment_by": 10,
+        "increment_by": 5,
         "min_value": 1,
         "max_value": 100,
         "cache": false
@@ -1030,12 +1030,20 @@ begin
     select @first = next value for dbo.__sstr_seq_basic;
     exec Assert.Equals @first, 1;
 
+    declare @second bigint;
+    select @second = next value for dbo.__sstr_seq_basic;
+    exec Assert.Equals @second, 6;
+
+    declare @third bigint;
+    select @third = next value for dbo.__sstr_seq_basic;
+    exec Assert.Equals @third, 11;
+
     create table #r (status nvarchar(20), detail nvarchar(max));
     insert #r exec $(SchemaName).create_sequence @spec = N'{
         "name": "__sstr_seq_basic",
         "type": "int",
         "start_with": 1,
-        "increment_by": 10,
+        "increment_by": 5,
         "min_value": 1,
         "max_value": 10,
         "cache": false
@@ -1045,7 +1053,8 @@ begin
     exec Assert.Equals @status, N'ALTERED';
     drop table #r;
 
-    -- Current was 11, above the new maximum of 10: reset to the start value.
+    -- The last obligated value was 11, above the new maximum of 10:
+    -- restart at the start value.
     declare @current_value decimal(38, 0) =
         (select current_value from $(SchemaName).sequence_info(N'dbo.__sstr_seq_basic'));
     exec Assert.Equals @current_value, 1;
@@ -1133,6 +1142,65 @@ begin
     exec dbo.create_sequence_setup;
 
     exec Assert.Raises 'dbo.create_sequence_nonzero_scale_internal', 50002;
+
+    exec dbo.create_sequence_teardown;
+end
+go
+
+-- 37. An increment larger than the min/max span -> error 50000.
+create or alter procedure dbo.create_sequence_increment_larger_than_span_internal
+as
+begin
+    exec $(SchemaName).create_sequence @spec = N'{
+        "name": "__sstr_seq_basic",
+        "type": "int",
+        "min_value": 1,
+        "max_value": 10,
+        "increment_by": 20
+    }';
+end
+go
+
+create or alter procedure sstr.create_sequence_should_error_for_increment_larger_than_span
+as
+begin
+    exec dbo.create_sequence_setup;
+
+    exec Assert.Raises 'dbo.create_sequence_increment_larger_than_span_internal', 50000;
+
+    exec dbo.create_sequence_teardown;
+end
+go
+
+-- 38. Supports decimal(38, 0) with its full, very wide default range.
+create or alter procedure sstr.create_sequence_should_support_decimal_38
+as
+begin
+    exec dbo.create_sequence_setup;
+
+    exec $(SchemaName).create_sequence @spec = N'{
+        "name": "__sstr_seq_basic",
+        "type": "decimal(38,0)"
+    }';
+
+    declare @type_name sysname =
+        (select type_name from $(SchemaName).sequence_info(N'dbo.__sstr_seq_basic'));
+    exec Assert.Equals @type_name, N'decimal';
+
+    declare @precision tinyint =
+        (select [precision] from $(SchemaName).sequence_info(N'dbo.__sstr_seq_basic'));
+    exec Assert.Equals @precision, 38;
+
+    declare @type_max decimal(38, 0) = cast(replicate('9', 38) as decimal(38, 0));
+    declare @type_min decimal(38, 0) = -@type_max;
+
+    declare @start_value decimal(38, 0) =
+        (select start_value from $(SchemaName).sequence_info(N'dbo.__sstr_seq_basic'));
+    exec Assert.Equals @start_value, @type_min;
+
+    declare @maximum_value decimal(38, 0) =
+        (select maximum_value from $(SchemaName).sequence_info(N'dbo.__sstr_seq_basic'));
+    exec Assert.Equals @maximum_value, @type_max;
 
     exec dbo.create_sequence_teardown;
 end
