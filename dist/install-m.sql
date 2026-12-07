@@ -6106,7 +6106,7 @@ select dbo.type_info('int')
 -- Depends on:
 --      m.parse_type
 */
-create or alter function dbo.type_info
+create or alter function m.type_info
 (
 	@type nvarchar(4000)
 )

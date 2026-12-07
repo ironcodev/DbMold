@@ -10,16 +10,15 @@ select dbo.type_info('int')
 -- Depends on:
 --      $(SchemaName).parse_type
 */
-create or alter function dbo.type_info
+create or alter function $(SchemaName).type_info
 (
-	@type nvarchar(4000)
+	@type nvarchar(150)
 )
 returns table
 as
 return
 (
-    select pt.*
-    from $(SchemaName).parse_type(@type) as pt
+    select u.* from $(SchemaName).parse_type(@type) as u
 );
 
 go
