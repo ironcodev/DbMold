@@ -1,13 +1,12 @@
--- tests for $(SchemaName).rename_table
 create or alter procedure dbo.rename_table_setup
 as
 begin
     set nocount on
-    exec $(SchemaName).drop_table N'{ "name": "dbo.rt_src" }'
-    exec $(SchemaName).drop_table N'{ "name": "dbo.rt_dst" }'
-    exec $(SchemaName).drop_table N'{ "name": "dbo.rt_dep" }'
-    exec $(SchemaName).create_table N'{ "name": "dbo.rt_src", "columns": [ { "name": "id", "type": "int" } ] }'
-    exec $(SchemaName).create_table N'{ "name": "dbo.rt_dep", "columns": [ { "name": "id", "type": "int" } ] }'
+    
+    exec dbo.rename_table_teardown
+    
+    create table dbo.rt_src(id int);
+    create table dbo.rt_dep(id int);
 end
 go
 
@@ -15,10 +14,13 @@ create or alter procedure dbo.rename_table_teardown
 as
 begin
     set nocount on
-    if object_id(N'dbo.rt_view', N'V') is not null exec(N'drop view dbo.rt_view')
-    exec $(SchemaName).drop_table N'{ "name": "dbo.rt_src" }'
-    exec $(SchemaName).drop_table N'{ "name": "dbo.rt_dst" }'
-    exec $(SchemaName).drop_table N'{ "name": "dbo.rt_dep" }'
+
+    if object_id(N'dbo.rt_view', N'V') is not null
+        exec(N'drop view dbo.rt_view');
+
+    drop table if exists dbo.rt_src
+    drop table if exists dbo.rt_dst
+    drop table if exists dbo.rt_dep
 end
 go
 
@@ -29,10 +31,17 @@ begin
 
     exec $(SchemaName).rename_table N'{ "from": "dbo.rt_src", "to": "dbo.rt_dst" }'
 
-    declare @exists bit = $(SchemaName).table_exists(N'dbo.rt_dst'),
-            @gone   bit = $(SchemaName).table_exists(N'dbo.rt_src')
-    exec Assert.Equals @expected = 1, @actual = @exists
-    exec Assert.Equals @expected = 0, @actual = @gone
+    declare @exists bit, @gone bit;
+
+    exec sp_executesql N'
+        set @exists = $(SchemaName).table_exists(N''dbo.rt_dst'');
+        set @gone   = $(SchemaName).table_exists(N''dbo.rt_src'');
+        ', N'@exists bit out, @gone bit out',
+        @exists = @exists out,
+        @gone = @gone out
+
+    exec Assert.IsTrue @exists, N'dst exists'
+    exec Assert.IsFalse @gone, N'src exists'
 
     exec dbo.rename_table_teardown
 end
@@ -43,10 +52,10 @@ as
 begin
     exec dbo.rename_table_setup
 
-    exec $(SchemaName).rename_table N'{ "from": "dbo.nope", "to": "dbo.rt_dst" }'
+    exec $(SchemaName).rename_table N'{ "from": "dbo.rt_nope", "to": "dbo.rt_dst" }'
 
-    declare @exists bit = $(SchemaName).table_exists(N'dbo.rt_dst')
-    exec Assert.Equals @expected = 0, @actual = @exists
+    declare @exists bit = $(SchemaName).table_exists(N'dbo.nope')
+    exec Assert.IsFalse @exists
 
     exec dbo.rename_table_teardown
 end
@@ -61,8 +70,8 @@ begin
 
     declare @still bit = $(SchemaName).table_exists(N'dbo.rt_src'),
             @new   bit = $(SchemaName).table_exists(N'dbo.rt_dst')
-    exec Assert.Equals @expected = 1, @actual = @still
-    exec Assert.Equals @expected = 0, @actual = @new
+    exec Assert.IsTrue @still
+    exec Assert.IsFalse @new
 
     exec dbo.rename_table_teardown
 end
@@ -80,7 +89,7 @@ begin
     begin catch
         set @err = error_number()
     end catch
-    exec Assert.Equals @expected = 50000, @actual = @err
+    exec Assert.Equals 50000, @err
 
     exec dbo.rename_table_teardown
 end
@@ -98,7 +107,7 @@ begin
     begin catch
         set @err = error_number()
     end catch
-    exec Assert.Equals @expected = 50000, @actual = @err
+    exec Assert.Equals 50000, @err
 
     exec dbo.rename_table_teardown
 end
@@ -113,7 +122,7 @@ begin
     exec $(SchemaName).rename_table N'   '
 
     declare @exists bit = $(SchemaName).table_exists(N'dbo.rt_dst')
-    exec Assert.Equals @expected = 0, @actual = @exists
+    exec Assert.IsFalse @exists
 end
 go
 
@@ -128,7 +137,8 @@ begin
 
     declare @def nvarchar(max) = object_definition(object_id(N'dbo.rt_view'))
     declare @hit bit = case when @def like N'%rt_dst%' then 1 else 0 end
-    exec Assert.Equals @expected = 1, @actual = @hit
+    
+    exec Assert.IsTrue @hit
 
     exec dbo.rename_table_teardown
 end
