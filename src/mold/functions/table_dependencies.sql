@@ -24,6 +24,14 @@
 --   direction          nvarchar(16)   -- incoming | outgoing | both |
 --                                     -- attached | references
 --   is_schema_bound    bit            -- schema-bound SQL reference
+--   object_id                int      -- dependent's object_id (null for constraints/indexes)
+--   type_desc                sysname  -- sys.objects.type_desc, when available
+--   is_dml_trigger_on_target bit      -- 1 for triggers attached to the target table
+--   references_old_name      bit          -- null when the dependent has no
+--                                         -- SQL body; otherwise 1 if the body
+--                                         -- contains the table name as a
+--                                         -- substring (case-insensitive,
+--                                         -- conservative: may over-report)
 --
 -- Dependency types:
 --   foreign key, default, check, primary key, unique,
@@ -68,8 +76,8 @@
 -- =============================================
 create or alter function $(SchemaName).table_dependencies
 (
-    @table $(SchemaName).object_name,
-    @dependency_type varchar(10)
+    @table              $(SchemaName).object_name,
+    @dependency_type    varchar(10) = null
 )
 returns table
 as
@@ -102,7 +110,10 @@ return
                                       then N'incoming'
                                   else N'outgoing'
                               end,
-            is_schema_bound = cast(0 as bit)
+            is_schema_bound = cast(0 as bit),
+            object_id       = cast(null as int),
+            type_desc       = cast(null as sysname),
+            is_dml_trigger_on_target = cast(0 as bit)
         from            parsed              p
             inner join  sys.foreign_keys    fk
                 on fk.referenced_object_id = p.object_id
@@ -118,7 +129,10 @@ return
             type            = N'default',
             dependency_type = N'structural',
             direction       = N'attached',
-            is_schema_bound = cast(0 as bit)
+            is_schema_bound = cast(0 as bit),
+            object_id       = cast(null as int),
+            type_desc       = cast(null as sysname),
+            is_dml_trigger_on_target = cast(0 as bit)
         from            parsed                  p
             inner join  sys.default_constraints dc
                 on dc.parent_object_id = p.object_id
@@ -133,7 +147,10 @@ return
             type            = N'check',
             dependency_type = N'structural',
             direction       = N'attached',
-            is_schema_bound = cast(0 as bit)
+            is_schema_bound = cast(0 as bit),
+            object_id       = cast(null as int),
+            type_desc       = cast(null as sysname),
+            is_dml_trigger_on_target = cast(0 as bit)
         from            parsed              p
             inner join  sys.check_constraints cc
                 on cc.parent_object_id = p.object_id
@@ -151,7 +168,10 @@ return
                               end,
             dependency_type = N'structural',
             direction       = N'attached',
-            is_schema_bound = cast(0 as bit)
+            is_schema_bound = cast(0 as bit),
+            object_id       = cast(null as int),
+            type_desc       = cast(null as sysname),
+            is_dml_trigger_on_target = cast(0 as bit)
         from            parsed                  p
             inner join  sys.key_constraints    kc
                 on kc.parent_object_id = p.object_id
@@ -166,7 +186,10 @@ return
             type            = N'index',
             dependency_type = N'structural',
             direction       = N'attached',
-            is_schema_bound = cast(0 as bit)
+            is_schema_bound = cast(0 as bit),
+            object_id       = cast(null as int),
+            type_desc       = cast(null as sysname),
+            is_dml_trigger_on_target = cast(0 as bit)
         from            parsed          p
             inner join  sys.indexes     i
                 on i.object_id = p.object_id
@@ -182,13 +205,18 @@ return
             dependency = quotename(OBJECT_SCHEMA_NAME(tr.parent_id))
                        + N'.' + quotename(object_name(tr.parent_id))
                        + N'.' + quotename(tr.name),
+            object_id       = tr.object_id,
             type            = N'trigger',
+            type_desc       = o.type_desc,
             dependency_type = N'structural',
             direction       = N'attached',
-            is_schema_bound = cast(0 as bit)
+            is_schema_bound = cast(0 as bit),
+            is_dml_trigger_on_target = cast(1 as bit)
         from            parsed          p
             inner join  sys.triggers    tr
                 on tr.parent_id = p.object_id
+            inner join  sys.objects     o
+                on o.object_id = tr.object_id
     ),
     -- Security policies with predicates targeting the table.
     security_policies as
@@ -199,7 +227,10 @@ return
             type            = N'security policy',
             dependency_type = N'structural',
             direction       = N'attached',
-            is_schema_bound = cast(0 as bit)
+            is_schema_bound = cast(0 as bit),
+            object_id       = cast(null as int),
+            type_desc       = cast(null as sysname),
+            is_dml_trigger_on_target = cast(0 as bit)
         from            parsed                  p
             inner join  sys.security_predicates pred
                 on pred.target_object_id = p.object_id
@@ -207,23 +238,35 @@ return
                 on sp.object_id = pred.object_id
     ),
     -- Views and other SQL modules referencing the target table.
+        -- Views and other SQL modules referencing the target table.
     modules as
     (
         select distinct
             dependency = quotename(OBJECT_SCHEMA_NAME(d.referencing_id))
                        + N'.' + quotename(object_name(d.referencing_id)),
+            object_id       = d.referencing_id,
             type            = case o.type
                                   when N'V' then N'view'
                                   when N'TR' then N'trigger'
                                   when N'TA' then N'trigger'
                                   else N'module'
                               end,
+            type_desc       = o.type_desc,
             dependency_type = case d.is_schema_bound_reference
                                   when 1 then N'structural'
                                   else N'logical'
                               end,
             direction       = N'references',
-            is_schema_bound = d.is_schema_bound_reference
+            is_schema_bound = d.is_schema_bound_reference,
+            is_dml_trigger_on_target =
+                case when exists
+                     (
+                         select 1
+                         from sys.triggers tr
+                         where tr.object_id = d.referencing_id
+                           and tr.parent_id = p.object_id
+                     )
+                     then 1 else 0 end
         from            parsed                           p
             inner join  sys.sql_expression_dependencies d
                 on d.referenced_id = p.object_id
@@ -254,57 +297,87 @@ return
     ),
     all_deps as
     (
-        select dependency, type, dependency_type, direction, is_schema_bound
+        select dependency, object_id, type, type_desc,
+               dependency_type, direction, is_schema_bound,
+               is_dml_trigger_on_target
         from foreign_keys
 
         union all
 
-        select dependency, type, dependency_type, direction, is_schema_bound
+        select dependency, object_id, type, type_desc,
+               dependency_type, direction, is_schema_bound,
+               is_dml_trigger_on_target
         from defaults
 
         union all
 
-        select dependency, type, dependency_type, direction, is_schema_bound
+        select dependency, object_id, type, type_desc,
+               dependency_type, direction, is_schema_bound,
+               is_dml_trigger_on_target
         from checks
 
         union all
 
-        select dependency, type, dependency_type, direction, is_schema_bound
+        select dependency, object_id, type, type_desc,
+               dependency_type, direction, is_schema_bound,
+               is_dml_trigger_on_target
         from key_constraints
 
         union all
 
-        select dependency, type, dependency_type, direction, is_schema_bound
+        select dependency, object_id, type, type_desc,
+               dependency_type, direction, is_schema_bound,
+               is_dml_trigger_on_target
         from indexes
 
         union all
 
-        select dependency, type, dependency_type, direction, is_schema_bound
+        select dependency, object_id, type, type_desc,
+               dependency_type, direction, is_schema_bound,
+               is_dml_trigger_on_target
         from triggers
 
         union all
 
-        select dependency, type, dependency_type, direction, is_schema_bound
+        select dependency, object_id, type, type_desc,
+               dependency_type, direction, is_schema_bound,
+               is_dml_trigger_on_target
         from security_policies
 
         union all
 
-        select dependency, type, dependency_type, direction, is_schema_bound
+        select dependency, object_id, type, type_desc,
+               dependency_type, direction, is_schema_bound,
+               is_dml_trigger_on_target
         from modules
     )
     select
-        dependency      = cast(dependency as nvarchar(1000)),
-        type            = cast(type as nvarchar(64)),
-        dependency_type = cast(dependency_type as nvarchar(10)),
-        direction       = cast(direction as nvarchar(16)),
-        is_schema_bound
-    from all_deps
-    where dependency is not null
+        dependency               = cast(d.dependency as nvarchar(1000)),
+        object_id                = d.object_id,
+        type                     = cast(d.type as nvarchar(64)),
+        type_desc                = cast(d.type_desc as sysname),
+        dependency_type          = cast(d.dependency_type as nvarchar(10)),
+        direction                = cast(d.direction as nvarchar(16)),
+        is_schema_bound          = d.is_schema_bound,
+        is_dml_trigger_on_target = d.is_dml_trigger_on_target,
+        references_old_name      =
+            case
+                when m.definition is null then null
+                when m.definition collate Latin1_General_CI_AS
+                     like N'%' + p.[table] + N'%' collate Latin1_General_CI_AS
+                    then cast(1 as bit)
+                else cast(0 as bit)
+            end
+    from            all_deps        d
+        cross join  parsed          p
+        left join   sys.sql_modules m
+            on m.object_id = d.object_id
+    where d.dependency is not null
       and
       (
-          @dependency_type is null
+             @dependency_type is null
           or @dependency_type = ''
-          or dependency_type = @dependency_type
+          or d.dependency_type = @dependency_type
       )
 );
 go

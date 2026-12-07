@@ -126,20 +126,41 @@ begin
 end
 go
 
-create or alter procedure sstr.test_rename_table_refreshes_view
+create or alter procedure sstr.test_rename_table_blocks_when_view_depends
 as
 begin
-    exec dbo.rename_table_setup
+    exec dbo.rename_table_setup;
 
-    exec(N'create view dbo.rt_view as select id from dbo.rt_src')
+    exec(N'create view dbo.rt_view as select id from dbo.rt_src');
 
-    exec $(SchemaName).rename_table N'{ "from": "dbo.rt_src", "to": "dbo.rt_dst" }'
+    -- 1. rename_table must refuse: expect error 50010.
+    declare @err int = null;
 
-    declare @def nvarchar(max) = object_definition(object_id(N'dbo.rt_view'))
-    declare @hit bit = case when @def like N'%rt_dst%' then 1 else 0 end
-    
-    exec Assert.IsTrue @hit
+    begin try
+        exec $(SchemaName).rename_table
+            N'{ "from": "dbo.rt_src", "to": "dbo.rt_dst" }';
+    end try
+    begin catch
+        set @err = error_number();
+    end catch;
 
-    exec dbo.rename_table_teardown
+    exec Assert.Equals 50010, @err, 'rename_table should raise 50010';
+
+    -- 2. The source table must still exist (rename was refused).
+    declare @src_exists bit =
+        case when object_id(N'dbo.rt_src', N'U') is not null then 1 else 0 end;
+    exec Assert.IsTrue @src_exists, 'dbo.rt_src must still exist';
+
+    -- 3. The target table must NOT exist.
+    declare @dst_exists bit =
+        case when object_id(N'dbo.rt_dst', N'U') is not null then 1 else 0 end;
+    exec Assert.IsFalse @dst_exists, 'dbo.rt_dst must not exist';
+
+    -- 4. The view must still name the old table (definition untouched).
+    declare @def nvarchar(max) = object_definition(object_id(N'dbo.rt_view'));
+    declare @hit bit = case when @def like N'%rt_src%' then 1 else 0 end;
+    exec Assert.IsTrue @hit, 'view definition must still name rt_src';
+
+    exec dbo.rename_table_teardown;
 end
 go
