@@ -99,7 +99,6 @@ begin
 end
 go
 
-/*
 -- 1. Renames the column.
 create or alter procedure sstr.rename_column_renames_column
 as
@@ -501,7 +500,6 @@ begin
     exec dbo.rename_column_teardown;
 end
 go
-*/
 
 -- 15. Invalid JSON raises 50000.
 create or alter procedure dbo.rename_column_invalid_json_internal
@@ -517,7 +515,7 @@ begin
     exec Assert.Raises 'dbo.rename_column_invalid_json_internal', 50000;
 end
 go
-/*
+
 -- 16. Missing "from" raises 50000.
 create or alter procedure dbo.rename_column_missing_from_internal
 as
@@ -623,4 +621,3 @@ begin
     exec dbo.rename_column_teardown;
 end
 go
-*/

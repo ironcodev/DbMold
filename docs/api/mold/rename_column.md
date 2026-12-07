@@ -62,6 +62,9 @@ On error, no row is returned; the procedure `throw`s instead.
   `is_persisted`), dropped, and re-created after the rename with the new column
   name substituted in their definition. Persisted computed columns stay
   persisted.
+- Check constraints that reference the renamed column are dropped and
+  re-created (preserving their trusted/disabled state) because SQL Server
+  otherwise refuses the rename with error `15336`.
 - Related `default`, `check`, `foreign key`, `primary key`, `unique` and
   `index` names are renamed only when all of the following hold:
   - the object is related to the column,

@@ -6476,7 +6476,7 @@ begin
 
     if @spec is null or len(@validated_spec) = 0
     begin
-        print isnull(@owner + N': ', '') + 'no json specified.'
+        print isnull(@owner + N': ', '') + 'no json spec specified.'
         return 0;
     end
 
@@ -6486,7 +6486,7 @@ begin
         set @msg = N'_validate_json_spec: invalid @type';
     else
     if isjson(@spec) = 0
-        set @msg = isnull(@owner + N': ', '') + N'invalid JSON value.';
+        set @msg = isnull(@owner + N': ', '') + N'invalid JSON spec.';
     else
     begin
         if @type = 'array' and left(@validated_spec, 1) <> N'['
@@ -7646,6 +7646,10 @@ go
 --   - Computed columns that depend on the column are saved (definition and
 --     is_persisted), dropped, and re-created after the rename with the new
 --     column name substituted in their definition.
+--   - Check constraints that reference the column are saved (definition,
+--     is_not_trusted, is_disabled, is_not_for_replication), dropped, and
+--     re-created after the rename. SQL Server blocks renaming a column that a
+--     check constraint references (error 15336), so this step is required.
 --   - Related default, check, foreign-key, primary-key, unique-constraint and
 --     index names are renamed when the old column name appears as an
 --     underscore-delimited token in the object name and the object is not
@@ -7660,6 +7664,7 @@ go
 --   50020 caller transaction is not committable
 --
 -- Depends on:
+--      m._validate_json_spec
 --      m.is_empty
 --      m.parse_column_name
 --      m.column_dependencies
@@ -8022,6 +8027,57 @@ begin
         -- ---------------------------------------------------------
         -- 4. Collect related objects whose names contain the column name.
         -- ---------------------------------------------------------
+
+        -- Check constraints that reference the column (column-level or
+        -- table-level). They are enforced dependencies: SQL Server refuses to
+        -- rename a column they reference, so they must be dropped and
+        -- re-created around the rename like computed columns.
+        declare @checks table
+        (
+            [object_id]              int          not null primary key,
+            [name]                   sysname      not null,
+            [definition]             nvarchar(max) null,
+            [is_system_named]        bit          not null,
+            [is_disabled]            bit          not null,
+            [is_not_trusted]         bit          not null,
+            [is_not_for_replication] bit          not null,
+            [new_name]               sysname      null,
+            [new_definition]         nvarchar(max) null
+        );
+
+        insert into @checks
+        (
+            [object_id],
+            [name],
+            [definition],
+            [is_system_named],
+            [is_disabled],
+            [is_not_trusted],
+            [is_not_for_replication]
+        )
+        select
+            cc.[object_id],
+            cc.[name],
+            cc.[definition],
+            cc.[is_system_named],
+            cc.[is_disabled],
+            cc.[is_not_trusted],
+            cc.[is_not_for_replication]
+        from sys.check_constraints cc
+        where cc.[parent_object_id] = @table_id
+          and (
+                  cc.[parent_column_id] = @column_id
+                  or exists
+                     (
+                         select 1
+                         from sys.sql_expression_dependencies d
+                         where d.[referencing_id]       = cc.[object_id]
+                           and d.[referenced_id]        = @table_id
+                           and d.[referenced_minor_id]  = @column_id
+                     )
+                  or charindex(quotename(@col), cc.[definition]) > 0
+              );
+
         declare @renames table
         (
             [id]              int identity(1, 1) primary key,
@@ -8030,6 +8086,7 @@ begin
             [table_name]      sysname      not null,
             [object_name]     sysname      not null,
             [is_system_named] bit          not null,
+            [object_id]       int          null,
             [new_name]        sysname      null
         );
 
@@ -8052,36 +8109,24 @@ begin
         where dc.[parent_object_id] = @table_id
           and dc.[parent_column_id] = @column_id;
 
-        -- Check constraints that reference the column (column-level or
-        -- table-level).
+        -- Check constraints collected above (also used for the name rename).
         insert into @renames
         (
             [object_type],
             [schema_name],
             [table_name],
             [object_name],
-            [is_system_named]
+            [is_system_named],
+            [object_id]
         )
-        select distinct
+        select
             N'OBJECT',
-            object_schema_name(cc.[parent_object_id]),
-            object_name(cc.[parent_object_id]),
-            cc.[name],
-            cc.[is_system_named]
-        from sys.check_constraints cc
-        where cc.[parent_object_id] = @table_id
-          and (
-                  cc.[parent_column_id] = @column_id
-                  or exists
-                     (
-                         select 1
-                         from sys.sql_expression_dependencies d
-                         where d.[referencing_id]       = cc.[object_id]
-                           and d.[referenced_id]        = @table_id
-                           and d.[referenced_minor_id]  = @column_id
-                     )
-                  or charindex(quotename(@col), cc.[definition]) > 0
-              );
+            @schema,
+            @table,
+            c.[name],
+            c.[is_system_named],
+            c.[object_id]
+        from @checks c;
 
         -- Primary-key and unique constraints whose backing index uses the
         -- column. PK_Table names do not contain the column and are skipped
@@ -8214,6 +8259,54 @@ begin
         close rename_cursor;
         deallocate rename_cursor;
 
+        -- Carry the renamed check names across and substitute the column in
+        -- their definitions. Check definitions are stored with bracketed
+        -- identifiers, like computed columns.
+        update c
+        set [new_name] = r.[new_name]
+        from @checks c
+            inner join @renames r
+                on  r.[object_id] = c.[object_id]
+                and r.[object_type] = N'OBJECT';
+
+        declare
+            @chk_id  int,
+            @chk_def nvarchar(max),
+            @chk_new nvarchar(max);
+
+        declare check_cursor cursor local fast_forward for
+        select
+            [object_id],
+            [definition]
+        from @checks;
+
+        open check_cursor;
+
+        fetch next from check_cursor into @chk_id, @chk_def;
+
+        while @@fetch_status = 0
+        begin
+            set @chk_new = replace(@chk_def, quotename(@col), quotename(@to));
+            set @chk_new = replace(@chk_new, N'"' + @col + N'"', N'"' + @to + N'"');
+
+            update @checks
+            set [new_definition] = @chk_new
+            where [object_id] = @chk_id;
+
+            fetch next from check_cursor into @chk_id, @chk_def;
+        end;
+
+        close check_cursor;
+        deallocate check_cursor;
+
+        if exists
+        (
+            select 1
+            from @checks
+            where [definition] is null or [new_definition] is null
+        )
+            throw 50010, N'rename_column: could not build a related check constraint definition.', 1;
+
         -- A rename must not collide with an existing object.
         if exists
         (
@@ -8255,8 +8348,12 @@ begin
         declare
             @computed_drop nvarchar(max),
             @computed_add  nvarchar(max),
+            @check_drop    nvarchar(max),
+            @check_add     nvarchar(max),
             @rename_column_sql nvarchar(max),
             @rename_sql    nvarchar(max),
+            @pre_sql       nvarchar(max),
+            @post_sql      nvarchar(max),
             @sql           nvarchar(max);
 
         select @computed_drop = string_agg(
@@ -8272,6 +8369,29 @@ begin
                ) within group (order by [column_id])
         from @computed;
 
+        select @check_drop = string_agg(
+                   convert(nvarchar(max), N'alter table ' + @full_table + N' drop constraint ' + quotename([name]) + N';'),
+                   char(13) + char(10)
+               ) within group (order by [object_id])
+        from @checks;
+
+        select @check_add = string_agg(
+                   convert(nvarchar(max),
+                       N'alter table ' + @full_table
+                       + case when [is_not_trusted] = 1 or [is_disabled] = 1 then N' with nocheck' else N'' end
+                       + N' add constraint ' + quotename(isnull([new_name], [name]))
+                       + N' check '
+                       + case when [is_not_for_replication] = 1 then N'not for replication ' else N'' end
+                       + [new_definition] + N';'
+                       + case when [is_disabled] = 1
+                              then char(13) + char(10)
+                                   + N'alter table ' + @full_table
+                                   + N' nocheck constraint ' + quotename(isnull([new_name], [name])) + N';'
+                              else N'' end),
+                   char(13) + char(10)
+               ) within group (order by [object_id])
+        from @checks;
+
         select @rename_sql = string_agg(
                    convert(nvarchar(max), N'exec sp_rename @objname = N'''
                    + replace(
@@ -8285,7 +8405,8 @@ begin
                    char(13) + char(10)
                ) within group (order by [id])
         from @renames
-        where [new_name] is not null;
+        where [new_name] is not null
+          and [object_id] is null; -- check constraints are re-created in @post_sql
 
         set @rename_column_sql =
             N'exec sp_rename @objname = N'''
@@ -8293,10 +8414,18 @@ begin
             + N''', @newname = N''' + replace(@to, N'''', N'''''')
             + N''', @objtype = N''COLUMN'';';
 
-        set @sql = isnull(@computed_drop + char(13) + char(10), N'')
-                 + @rename_column_sql + char(13) + char(10)
-                 + isnull(@rename_sql + char(13) + char(10), N'')
-                 + isnull(@computed_add, N'');
+        -- Drop everything that blocks the rename, rename the column and the
+        -- related object names, then add the dependent objects back in a
+        -- separate batch (the replaced names must already exist at that point).
+        set @pre_sql = isnull(@computed_drop + char(13) + char(10), N'')
+                     + isnull(@check_drop + char(13) + char(10), N'')
+                     + @rename_column_sql + char(13) + char(10)
+                     + isnull(@rename_sql + char(13) + char(10), N'');
+
+        set @post_sql = isnull(@computed_add + char(13) + char(10), N'')
+                      + isnull(@check_add, N'');
+
+        set @sql = @pre_sql + char(13) + char(10) + @post_sql;
 
         if @dry_run = 1
         begin
@@ -8308,20 +8437,14 @@ begin
         end;
 
         -- ---------------------------------------------------------
-        -- 6. Execute in separate batches so each sees the schema left by
-        --    the previous one (the dropped computed columns must be gone
-        --    before the same names are added back).
+        -- 6. Execute the drop + rename sequence as one batch. The dependent
+        --    objects are re-created in a second batch because their names
+        --    must be free before SQL Server compiles the ALTER TABLE ADDs.
         -- ---------------------------------------------------------
-        if @computed_drop is not null
-            exec sp_executesql @computed_drop;
+        exec sp_executesql @pre_sql;
 
-        exec sp_executesql @rename_column_sql;
-
-        if @rename_sql is not null
-            exec sp_executesql @rename_sql;
-
-        if @computed_add is not null
-            exec sp_executesql @computed_add;
+        if @post_sql is not null and @post_sql <> N''
+            exec sp_executesql @post_sql;
 
         if @started_transaction = 1
             commit transaction;
