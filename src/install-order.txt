@@ -117,3 +117,4 @@ mold/procedures/create_table/_create_table_build_sql.sql
 mold/procedures/create_table/_create_table_apply_columns.sql
 mold/procedures/create_table.sql
 mold/procedures/set_column_desc.sql
+mold/procedures/rename_table.sql
