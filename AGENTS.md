@@ -31,7 +31,6 @@ schema-molding library for SQL Server 2017+.
 
 Read ONLY these files first:
 - skills/dbmold-contribution/SKILL.md   (conventions + recipe)
-- skills/nodejs-cli-developer/SKILL.md   (conventions + recipe)
 - skills/sql-server-developer/SKILL.md   (conventions + recipe)
 
 Task: implement <OBJECT(S)> following skills/dbmold-contribution/SKILL.md exactly.
