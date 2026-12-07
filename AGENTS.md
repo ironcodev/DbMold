@@ -31,6 +31,8 @@ schema-molding library for SQL Server 2017+.
 
 Read ONLY these files first:
 - skills/dbmold-contribution/SKILL.md   (conventions + recipe)
+- skills/nodejs-cli-developer/SKILL.md   (conventions + recipe)
+- skills/sql-server-developer/SKILL.md   (conventions + recipe)
 
 Task: implement <OBJECT(S)> following skills/dbmold-contribution/SKILL.md exactly.
 
@@ -86,17 +88,6 @@ Task: write docs/api/mold/<OBJECT>.md — signature, spec table, behavior, examp
 idempotency, related links. Stay factual to the header comment. Final message ≤ 5 lines.
 ```
 
-## Writing unit tests
-- There should be an equivalent tests/mold/*/*.test.sql test file for
-each src/mold/*/*.sql file.
-- Each test file, contains a setup/teardown pair sprocs.
-- Each test file contains one or more unit test procedures in `sstr` schema.
-- All assertion procedures are described in docs/assertions.md.
-- Use assertion procedures explained in docs/assertions.md for asserting in unit tests.
-- Use `Max` version of assertions to work pass varchar(max), nvarchar(max) variable to assertion procedures.
-e.g., use Assert.MaxEquals for nvarchar(max);
-- Do not pass expressions to assertion procedures. declare local variables first, set expressions into them and pass variables to assertion procedures.
-
 ## After delegation
 
 1. Read the diff.
@@ -110,50 +101,3 @@ e.g., use Assert.MaxEquals for nvarchar(max);
 - Ask sub-agents for terse output.
 - Review output; never re-do the work inline.
 
-## source-code formatting rules
-1. Use `snake-case` for naming.
-2. Use `lowercase` for T-SQL reserved words.
-3. use `inner join` instead of `join`
-4. put each join in one line.
-5. make joins vertically aligned.
-6. make first table after `from` clause vertically aligned with next table in next line that uses `inner join`, `left join` etc.
-7. make second word of `inner join`, `left join` vertically aligned.
-8. indent `inner join`, `left join` one tab after `from` clause. 
-9. prefer single letter alias for tables, sub-queries or at most, 3 letters alias (use first letter of words as an acronym for a multi-part table name).
-10. do not use `as` when using an alias for tables or columns or sub-queries.
-11. make table names and their alias in joins vertically aligned.
-12. make `on` part vertically aligned.
-13. put `on` clauses for multi-column joins in multiple rows, but indent the rest and/or parts so that the rest on parts be almost vertically aligned with the first on.
-14. make alias columns vertically aligned if possible.
-15. make last comma at the end of the lines vertically aligned if possible.
-
-### Alias examples
-
-| table | alias |
-|-------|-------|
-| sys.objects | o |
-| sys.tables | t |
-| sys.columns | c |
-| sys.schemas | s, sch |
-| sys.types | t, ty |
-| sys.xml_schema_collections | xsc |
-| sys.default_constraints | dc |
-| sys.computed_columns | cc |
-| sys.extended_properties | ep |
-| sys.index_columns | ic |
-| sys.indexes | i |
-| sys.foreign_key_columns | fkc |
-| sys.foreign_keys | fk |
-
-Example:
-```sql
-select
-    c.name      column_name ,
-    c.column_id column_id   ,
-    t.name      type_name   ,
-    s.name      schema_name
-from          sys.columns c
-  inner join  sys.types   t   on  t.user_type_id = c.user_type_id
-  inner join sys.objects  o   on  o.object_id = c.object_id
-  inner join sys.schemas  s   on  s.schema_id = o.schema_id;
-```
