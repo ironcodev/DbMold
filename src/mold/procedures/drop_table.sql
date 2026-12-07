@@ -45,24 +45,28 @@ begin
     set xact_abort off;
 
     declare
-        @table_ref nvarchar(1035),
-        @drop_fk bit = 1,
-        @drop_data bit = 0,
+        @table_ref  nvarchar(1035),
+        @drop_fk    bit = 1,
+        @drop_data  bit = 0,
         @allow_logical_dependencies bit = 0,
-        @dry_run bit = 0,
-        @timeout int = 10000;
+        @dry_run    bit = 0,
+        @timeout    int = 10000,
+        @vjr        int,
+        @_spec      nvarchar(max);
 
-    if @spec is null or isjson(@spec) <> 1
-        throw 50000, N'drop_table: invalid JSON specification.', 1;
+    exec @vjr = $(SchemaName)._validate_json_spec N'drop_table', N'object', @spec, @_spec out;
+
+    if @vjr = 0
+        return;
 
     select
         @table_ref = j.[name],
-        @drop_fk = isnull(try_cast(json_value(@spec, N'$.dropFk') as bit), 1),
-        @drop_data = isnull(try_cast(json_value(@spec, N'$.dropData') as bit), 0),
-        @allow_logical_dependencies = isnull(try_cast(json_value(@spec, N'$.allowLogicalDependencies') as bit), 0),
-        @dry_run = isnull(try_cast(json_value(@spec, N'$.dryRun') as bit), 0),
-        @timeout = isnull(try_cast(json_value(@spec, N'$.timeout') as int), 10000)
-    from openjson(@spec)
+        @drop_fk = isnull(try_cast(json_value(@_spec, N'$.dropFk') as bit), 1),
+        @drop_data = isnull(try_cast(json_value(@_spec, N'$.dropData') as bit), 0),
+        @allow_logical_dependencies = isnull(try_cast(json_value(@_spec, N'$.allowLogicalDependencies') as bit), 0),
+        @dry_run = isnull(try_cast(json_value(@_spec, N'$.dryRun') as bit), 0),
+        @timeout = isnull(try_cast(json_value(@_spec, N'$.timeout') as int), 10000)
+    from openjson(@_spec)
     with
     (
         [name] nvarchar(1035) N'$.name'

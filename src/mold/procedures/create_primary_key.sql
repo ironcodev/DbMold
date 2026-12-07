@@ -114,29 +114,33 @@ begin
         @name_supplied bit;
 
     declare
-        @fillfactor        int,
-        @pad_index         bit,
-        @stats_norecompute bit,
-        @sort_tempdb       bit,
-        @ignore_dup_key    bit,
-        @online            bit,
-        @allow_row_locks   bit,
-        @allow_page_locks  bit,
-        @opt_seq_key       bit,
-        @data_compression  nvarchar(10);
+        @fillfactor         int,
+        @pad_index          bit,
+        @stats_norecompute  bit,
+        @sort_tempdb        bit,
+        @ignore_dup_key     bit,
+        @online             bit,
+        @allow_row_locks    bit,
+        @allow_page_locks   bit,
+        @opt_seq_key        bit,
+        @data_compression   nvarchar(10),
+        @vjr                int,
+        @_spec              nvarchar(max);
 
-    if @spec is null or isjson(@spec) <> 1
-        throw 50000, N'create_primary_key: invalid JSON specification.', 1;
+    exec @vjr = $(SchemaName)._validate_json_spec N'create_primary_key', N'object', @spec, @_spec out;
+
+    if @vjr = 0
+        return;
 
     select
         @name      = j.[name],
         @table     = j.[table],
         @clustered = isnull(j.[clustered], 1),
         @filegroup = j.[filegroup],
-        @rebuild   = isnull(try_cast(json_value(@spec, N'$.rebuild') as bit), 0),
-        @dry_run   = isnull(try_cast(json_value(@spec, N'$.dryRun')  as bit), 0),
-        @timeout   = isnull(try_cast(json_value(@spec, N'$.timeout') as int), 10000)
-    from openjson(@spec)
+        @rebuild   = isnull(try_cast(json_value(@_spec, N'$.rebuild') as bit), 0),
+        @dry_run   = isnull(try_cast(json_value(@_spec, N'$.dryRun')  as bit), 0),
+        @timeout   = isnull(try_cast(json_value(@_spec, N'$.timeout') as int), 10000)
+    from openjson(@_spec)
     with
     (
         [name]      sysname        N'$.name',
@@ -148,16 +152,16 @@ begin
     set @name_supplied = case when @name is null then 0 else 1 end;
 
     select
-        @fillfactor        = isnull(try_cast(json_value(@spec, N'$.options.fillfactor') as int), 0),
-        @pad_index         = isnull(try_cast(json_value(@spec, N'$.options.pad_index') as bit), 0),
-        @stats_norecompute = isnull(try_cast(json_value(@spec, N'$.options.statistics_norecompute') as bit), 0),
-        @sort_tempdb       = isnull(try_cast(json_value(@spec, N'$.options.sort_in_tempdb') as bit), 0),
-        @ignore_dup_key    = isnull(try_cast(json_value(@spec, N'$.options.ignore_dup_key') as bit), 0),
-        @online            = isnull(try_cast(json_value(@spec, N'$.options.online') as bit), 0),
-        @allow_row_locks   = isnull(try_cast(json_value(@spec, N'$.options.allow_row_locks') as bit), 1),
-        @allow_page_locks  = isnull(try_cast(json_value(@spec, N'$.options.allow_page_locks') as bit), 1),
-        @opt_seq_key       = isnull(try_cast(json_value(@spec, N'$.options.optimize_for_sequential_key') as bit), 0),
-        @data_compression  = isnull(json_value(@spec, N'$.options.data_compression'), N'NONE');
+        @fillfactor        = isnull(try_cast(json_value(@_spec, N'$.options.fillfactor') as int), 0),
+        @pad_index         = isnull(try_cast(json_value(@_spec, N'$.options.pad_index') as bit), 0),
+        @stats_norecompute = isnull(try_cast(json_value(@_spec, N'$.options.statistics_norecompute') as bit), 0),
+        @sort_tempdb       = isnull(try_cast(json_value(@_spec, N'$.options.sort_in_tempdb') as bit), 0),
+        @ignore_dup_key    = isnull(try_cast(json_value(@_spec, N'$.options.ignore_dup_key') as bit), 0),
+        @online            = isnull(try_cast(json_value(@_spec, N'$.options.online') as bit), 0),
+        @allow_row_locks   = isnull(try_cast(json_value(@_spec, N'$.options.allow_row_locks') as bit), 1),
+        @allow_page_locks  = isnull(try_cast(json_value(@_spec, N'$.options.allow_page_locks') as bit), 1),
+        @opt_seq_key       = isnull(try_cast(json_value(@_spec, N'$.options.optimize_for_sequential_key') as bit), 0),
+        @data_compression  = isnull(json_value(@_spec, N'$.options.data_compression'), N'NONE');
 
     if @table is null or $(SchemaName).is_empty(@table) = 1
         throw 50000, N'create_primary_key: "table" is required.', 1;
@@ -166,11 +170,11 @@ begin
         throw 50000, N'create_primary_key: "name" cannot be empty.', 1;
 
     -- "columns" must be a (non-empty) JSON array; a plain string is not.
-    if json_query(@spec, N'$.columns') is null
-        or left(ltrim(json_query(@spec, N'$.columns')), 1) <> N'['
+    if json_query(@_spec, N'$.columns') is null
+        or left(ltrim(json_query(@_spec, N'$.columns')), 1) <> N'['
         throw 50000, N'create_primary_key: "columns" must be a non-empty array.', 1;
 
-    if not exists (select 1 from openjson(@spec, N'$.columns'))
+    if not exists (select 1 from openjson(@_spec, N'$.columns'))
         throw 50000, N'create_primary_key: "columns" must be a non-empty array.', 1;
 
     ------------------------------------------------------------------
@@ -211,7 +215,7 @@ begin
     if exists
     (
         select 1
-        from openjson(@spec, N'$.columns') k
+        from openjson(@_spec, N'$.columns') k
         cross apply $(SchemaName)._index_column_info(k.[value]) ci
         where ci.sort_order_valid = 0
     )
@@ -223,13 +227,13 @@ begin
         name        = c.name,
         is_desc     = case when ci.sort_order = N'DESC' then 1 else 0 end,
         is_nullable = c.is_nullable
-    from openjson(@spec, N'$.columns') k
+    from openjson(@_spec, N'$.columns') k
     cross apply $(SchemaName)._index_column_info(k.[value]) ci
     inner join sys.columns c
         on c.object_id = @table_id
        and c.name = ci.[name];
 
-    if (select count(*) from @key_cols) <> (select count(*) from openjson(@spec, N'$.columns'))
+    if (select count(*) from @key_cols) <> (select count(*) from openjson(@_spec, N'$.columns'))
         throw 50000, N'create_primary_key: one or more key columns do not exist on the table.', 1;
 
     if (select count(*) from @key_cols) = 0

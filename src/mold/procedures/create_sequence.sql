@@ -123,15 +123,19 @@ begin
         @rebuild           bit,
         @dry_run           bit,
         @timeout           int,
-        @msg               nvarchar(2048);
+        @msg               nvarchar(2048),
+        @vjr                int,
+        @_spec              nvarchar(max);
 
-    if @spec is null or isjson(@spec) <> 1
-        throw 50000, N'create_sequence: invalid JSON specification.', 1;
+    exec @vjr = $(SchemaName)._validate_json_spec N'create_sequence', N'object', @spec, @_spec out;
+
+    if @vjr = 0
+        return;
 
     if exists
     (
         select 1
-        from openjson(@spec)
+        from openjson(@_spec)
         where [key] in (N'name', N'type')
           and [type] not in (0, 1)
     )
@@ -140,7 +144,7 @@ begin
     if exists
     (
         select 1
-        from openjson(@spec)
+        from openjson(@_spec)
         where [key] in (N'start_with', N'increment_by', N'min_value', N'max_value')
     )
         throw 50000, N'create_sequence: "start_with", "increment_by", "min_value", and "max_value" were renamed to "start", "increment", "min", and "max".', 1;
@@ -148,17 +152,17 @@ begin
     select
         @name              = j.[name],
         @type              = j.[type],
-        @cycle             = isnull(try_cast(json_value(@spec, N'$.cycle') as bit), 0),
-        @cache             = isnull(try_cast(json_value(@spec, N'$.cache') as bit), 1),
-        @start_with_text   = json_value(@spec, N'$.start'),
-        @increment_by_text = json_value(@spec, N'$.increment'),
-        @min_value_text    = json_value(@spec, N'$.min'),
-        @max_value_text    = json_value(@spec, N'$.max'),
-        @cache_size_text   = json_value(@spec, N'$.cache_size'),
-        @rebuild           = isnull(try_cast(json_value(@spec, N'$.rebuild') as bit), 0),
-        @dry_run           = isnull(try_cast(json_value(@spec, N'$.dryRun')  as bit), 0),
-        @timeout           = isnull(try_cast(json_value(@spec, N'$.timeout') as int), 10000)
-    from openjson(@spec)
+        @cycle             = isnull(try_cast(json_value(@_spec, N'$.cycle') as bit), 0),
+        @cache             = isnull(try_cast(json_value(@_spec, N'$.cache') as bit), 1),
+        @start_with_text   = json_value(@_spec, N'$.start'),
+        @increment_by_text = json_value(@_spec, N'$.increment'),
+        @min_value_text    = json_value(@_spec, N'$.min'),
+        @max_value_text    = json_value(@_spec, N'$.max'),
+        @cache_size_text   = json_value(@_spec, N'$.cache_size'),
+        @rebuild           = isnull(try_cast(json_value(@_spec, N'$.rebuild') as bit), 0),
+        @dry_run           = isnull(try_cast(json_value(@_spec, N'$.dryRun')  as bit), 0),
+        @timeout           = isnull(try_cast(json_value(@_spec, N'$.timeout') as int), 10000)
+    from openjson(@_spec)
     with
     (
         [name] nvarchar(1000) N'$.name',

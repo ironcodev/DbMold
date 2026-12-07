@@ -45,16 +45,20 @@ begin
     set xact_abort off;
 
     declare
-        @name sysname,
-        @child nvarchar(2000),
-        @parent nvarchar(2000),
-        @delete_rule nvarchar(20) = N'noaction',
-        @update_rule nvarchar(20) = N'noaction',
-        @dry_run bit = 0,
-        @timeout int = 10000;
+        @name           sysname,
+        @child          nvarchar(2000),
+        @parent         nvarchar(2000),
+        @delete_rule    nvarchar(20) = N'noaction',
+        @update_rule    nvarchar(20) = N'noaction',
+        @dry_run        bit = 0,
+        @timeout        int = 10000,
+        @vjr            int,
+        @_spec          nvarchar(max);
 
-    if @spec is null or isjson(@spec) <> 1
-        throw 50000, N'create_foreign_key: invalid JSON specification.', 1;
+    exec @vjr = $(SchemaName)._validate_json_spec N'create_foreign_key', N'object', @spec, @_spec out;
+
+    if @vjr = 0
+        return;
 
     select
         @name = j.[name],
@@ -62,9 +66,9 @@ begin
         @parent = j.[parent],
         @delete_rule = lower(isnull(j.[onDelete], N'noaction')),
         @update_rule = lower(isnull(j.[onUpdate], N'noaction')),
-        @dry_run = isnull(try_cast(json_value(@spec, N'$.dryRun') as bit), 0),
-        @timeout = isnull(try_cast(json_value(@spec, N'$.timeout') as int), 10000)
-    from openjson(@spec)
+        @dry_run = isnull(try_cast(json_value(@_spec, N'$.dryRun') as bit), 0),
+        @timeout = isnull(try_cast(json_value(@_spec, N'$.timeout') as int), 10000)
+    from openjson(@_spec)
     with
     (
         [name]       sysname        N'$.name',

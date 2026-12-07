@@ -59,13 +59,19 @@ begin
     set nocount on;
     set xact_abort off;
 
-    if @spec is null or isjson(@spec) <> 1
-        throw 50000, N'drop_type: invalid JSON specification.', 1;
+    declare
+        @vjr        int,
+        @_spec      nvarchar(max);
+
+    exec @vjr = $(SchemaName)._validate_json_spec N'drop_type', N'object', @spec, @_spec out;
+
+    if @vjr = 0
+        return;
 
     declare
-        @name    nvarchar(1000) = json_value(@spec, N'$.name'),
-        @dry_run bit = isnull(try_cast(json_value(@spec, N'$.dryRun')  as bit), 0),
-        @timeout int = isnull(try_cast(json_value(@spec, N'$.timeout') as int), 10000);
+        @name    nvarchar(1000) = json_value(@_spec, N'$.name'),
+        @dry_run bit = isnull(try_cast(json_value(@_spec, N'$.dryRun')  as bit), 0),
+        @timeout int = isnull(try_cast(json_value(@_spec, N'$.timeout') as int), 10000);
 
     if @name is null or $(SchemaName).is_empty(@name) = 1
         throw 50000, N'drop_type: "name" is required.', 1;

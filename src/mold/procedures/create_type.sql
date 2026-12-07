@@ -146,26 +146,30 @@ begin
     -- 1. Parse @spec
     ------------------------------------------------------------------
     declare
-        @name              nvarchar(1000),
-        @base_type         nvarchar(4000),
-        @columns_json      nvarchar(max),
+        @name               nvarchar(1000),
+        @base_type          nvarchar(4000),
+        @columns_json       nvarchar(max),
         @base_type_supplied bit,
-        @columns_supplied  bit,
-        @nullable_text     nvarchar(100),
-        @nullable_supplied bit,
-        @rebuild           bit,
-        @dry_run           bit,
-        @timeout           int,
-        @kind              varchar(5),
-        @msg               nvarchar(2048);
+        @columns_supplied   bit,
+        @nullable_text      nvarchar(100),
+        @nullable_supplied  bit,
+        @rebuild            bit,
+        @dry_run            bit,
+        @timeout            int,
+        @kind               varchar(5),
+        @msg                nvarchar(2048),
+        @vjr                int,
+        @_spec              nvarchar(max);
 
-    if @spec is null or isjson(@spec) <> 1
-        throw 50000, N'create_type: invalid JSON specification.', 1;
+    exec @vjr = $(SchemaName)._validate_json_spec N'create_type', N'object', @spec, @_spec out;
+
+    if @vjr = 0
+        return;
 
     if exists
     (
         select 1
-        from openjson(@spec)
+        from openjson(@_spec)
         where [key] = N'type'
     )
         throw 50000, N'create_type: "type" was renamed to "base_type".', 1;
@@ -173,7 +177,7 @@ begin
     if exists
     (
         select 1
-        from openjson(@spec)
+        from openjson(@_spec)
         where [key] in (N'name', N'base_type')
           and [type] not in (0, 1)
     )
@@ -182,11 +186,11 @@ begin
     select
         @name          = j.[name],
         @base_type     = j.[base_type],
-        @nullable_text = json_value(@spec, N'$.nullable'),
-        @rebuild       = isnull(try_cast(json_value(@spec, N'$.rebuild') as bit), 0),
-        @dry_run       = isnull(try_cast(json_value(@spec, N'$.dryRun')  as bit), 0),
-        @timeout       = isnull(try_cast(json_value(@spec, N'$.timeout') as int), 10000)
-    from openjson(@spec)
+        @nullable_text = json_value(@_spec, N'$.nullable'),
+        @rebuild       = isnull(try_cast(json_value(@_spec, N'$.rebuild') as bit), 0),
+        @dry_run       = isnull(try_cast(json_value(@_spec, N'$.dryRun')  as bit), 0),
+        @timeout       = isnull(try_cast(json_value(@_spec, N'$.timeout') as int), 10000)
+    from openjson(@_spec)
     with
     (
         [name]      nvarchar(1000) N'$.name',
@@ -194,13 +198,13 @@ begin
     ) j;
 
     set @base_type_supplied =
-        case when exists (select 1 from openjson(@spec) where [key] = N'base_type') then 1 else 0 end;
+        case when exists (select 1 from openjson(@_spec) where [key] = N'base_type') then 1 else 0 end;
 
     set @columns_supplied =
-        case when exists (select 1 from openjson(@spec) where [key] = N'columns') then 1 else 0 end;
+        case when exists (select 1 from openjson(@_spec) where [key] = N'columns') then 1 else 0 end;
 
     set @nullable_supplied =
-        case when exists (select 1 from openjson(@spec) where [key] = N'nullable') then 1 else 0 end;
+        case when exists (select 1 from openjson(@_spec) where [key] = N'nullable') then 1 else 0 end;
 
     if @name is null or $(SchemaName).is_empty(@name) = 1
         throw 50000, N'create_type: "name" is required.', 1;
@@ -225,14 +229,14 @@ begin
     begin
         set @kind = 'table';
 
-        set @columns_json = json_query(@spec, N'$.columns');
+        set @columns_json = json_query(@_spec, N'$.columns');
 
         if @columns_json is null
            or isjson(@columns_json) <> 1
            or exists
               (
                   select 1
-                  from openjson(@spec)
+                  from openjson(@_spec)
                   where [key] = N'columns'
                     and [type] <> 4
               )

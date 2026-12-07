@@ -5801,7 +5801,8 @@ begin
         @schema        sysname,
         @table_name    sysname,
         @column_count  int,
-        @result        bit = 0;
+        @result        bit = 0,
+        @_definition   nvarchar(max) = @definition;
 
     declare @table_info table
     (
@@ -5850,11 +5851,11 @@ begin
     if @object_id is null
         return 0;
 
-    -- An unparsable @definition yields 0; the empty string is treated as
+    -- An unparsable @_definition yields 0; the empty string is treated as
     -- "no definition filter".
-    if @definition is not null and ltrim(rtrim(@definition)) <> N''
+    if @_definition is not null and ltrim(rtrim(@_definition)) <> N''
     begin
-        if isjson(@definition) = 0
+        if isjson(@_definition) = 0
             return 0;
 
         insert into @columns
@@ -5868,14 +5869,14 @@ begin
             cast(j.[key] as int) + 1,
             c.[name],
             c.sort_order
-        from openjson(@definition) j
+        from openjson(@_definition) j
         cross apply mold._index_column_info(j.[value]) c;
 
         select @column_count = count(*) from @columns;
     end
 
     -- An empty definition array cannot match any constraint.
-    if @definition is not null and ltrim(rtrim(@definition)) <> N'' and isnull(@column_count, 0) = 0
+    if @_definition is not null and ltrim(rtrim(@_definition)) <> N'' and isnull(@column_count, 0) = 0
         return 0;
 
     /*
@@ -6444,6 +6445,62 @@ begin
         else 0
     end;
 end;
+go
+
+
+-- ---------------------------------------------
+-- mold/procedures/_validate_json_spec.sql
+-- ---------------------------------------------
+-- =============================================
+-- mold._validate_json_spec
+-- =============================================
+-- validates a json string, throws an error if it is not valid.
+-- returns
+--  0: if spec is null or empty or whitespac string
+--  1: if spec is a valid json string
+-- =============================================
+create or alter procedure mold._validate_json_spec
+(
+    @owner              sysname,
+    @type               varchar(6),  -- object, array, any
+    @spec               nvarchar(max),
+    @validated_spec     nvarchar(max) out
+)
+as
+begin
+    set nocount on;
+
+    declare @msg nvarchar(200)
+
+    set @validated_spec = trim(@spec)
+
+    if @spec is null or len(@validated_spec) = 0
+    begin
+        print isnull(@owner + N': ', '') + 'no json specified.'
+        return 0;
+    end
+
+    set @type = trim(isnull(@type, 'any'))
+
+    if @type not in ('object', 'array', 'any')
+        set @msg = N'_validate_json_spec: invalid @type';
+    else
+    if isjson(@spec) = 0
+        set @msg = isnull(@owner + N': ', '') + N'invalid JSON value.';
+    else
+    begin
+        if @type = 'array' and left(@validated_spec, 1) <> N'['
+            set @msg = isnull(@owner + N': ', '') + N'json array expected.';
+        else
+        if @type = 'object' and left(@validated_spec, 1) <> N'{'
+            set @msg = isnull(@owner + N': ', '') + N'json object expected.';
+    end
+
+    if @msg is null
+        return 1;
+
+    throw 50000, @msg, 1;
+end
 go
 
 
@@ -7559,6 +7616,738 @@ go
 
 
 -- ---------------------------------------------
+-- mold/procedures/rename_column.sql
+-- ---------------------------------------------
+-- =============================================
+-- mold.rename_column
+-- =============================================
+-- Renames a column from a JSON specification. Dependent computed columns are
+-- saved, dropped and re-created with the new name; related constraint and
+-- index names that contain the old column name are renamed too.
+--
+-- Input (@spec nvarchar(1000)):
+--   {
+--     "from":    "sales.Products.Price",  -- required, full column reference
+--     "to":      "RealPrice",             -- required, new column name
+--     "dryRun":  false,                   -- optional, default false
+--     "timeout": 10000                    -- optional, lock timeout ms
+--   }
+--
+--   "from" accepts 'Table.Column', 'Schema.Table.Column',
+--   'Db.Schema.Table.Column', or '[sales].[My.Table].[My.Column]'.
+--
+-- Result: one row (status, detail).
+--   status  'RENAMED' | 'NO CHANGE' | 'DRY RUN'
+--   detail  human summary, or the SQL for a dry run.
+--
+-- Behavior:
+--   - A missing table or column prints a warning and is a no-op
+--     ('NO CHANGE'); it does not raise.
+--   - Computed columns that depend on the column are saved (definition and
+--     is_persisted), dropped, and re-created after the rename with the new
+--     column name substituted in their definition.
+--   - Related default, check, foreign-key, primary-key, unique-constraint and
+--     index names are renamed when the old column name appears as an
+--     underscore-delimited token in the object name and the object is not
+--     system-named. Only the column token changes, so the project naming
+--     contract is preserved (e.g. DF_Orders_Price -> DF_Orders_RealPrice).
+--   - Owns a transaction and an application lock on the table.
+--
+-- Error states:
+--   50000 invalid spec / invalid column reference / target column exists
+--   50003 app-lock timeout
+--   50010 dependency block (indexed computed column, name collision)
+--   50020 caller transaction is not committable
+--
+-- Depends on:
+--      mold.is_empty
+--      mold.parse_column_name
+--      mold.column_dependencies
+-- =============================================
+create or alter procedure mold.rename_column
+    @spec nvarchar(1000)
+as
+begin
+    set nocount on;
+    set xact_abort off;
+
+    -- ---------------------------------------------------------
+    -- 1. Parse and validate the spec.
+    -- ---------------------------------------------------------
+    declare
+        @from_ref   nvarchar(1035),
+        @to         nvarchar(256),
+        @dry_run    bit = 0,
+        @timeout    int = 10000,
+        @vjr        int,
+        @_spec      nvarchar(max);
+
+    exec @vjr = mold._validate_json_spec N'rename_column', N'object', @spec, @_spec out;
+
+    if @vjr = 0
+        return;
+
+    select
+        @from_ref = j.[from],
+        @to       = j.[to],
+        @dry_run  = isnull(try_cast(json_value(@_spec, N'$.dryRun') as bit), 0),
+        @timeout  = isnull(try_cast(json_value(@_spec, N'$.timeout') as int), 10000)
+    from openjson(@_spec)
+    with
+    (
+        [from] nvarchar(1035) N'$.from',
+        [to]   nvarchar(256)  N'$.to'
+    ) j;
+
+    if @from_ref is null or mold.is_empty(@from_ref) = 1
+        throw 50000, N'rename_column: "from" is required.', 1;
+
+    if @to is null or mold.is_empty(@to) = 1
+        throw 50000, N'rename_column: "to" is required.', 1;
+
+    if len(@to) > 128
+        throw 50000, N'rename_column: "to" exceeds 128 characters.', 1;
+
+    declare
+        @db       sysname,
+        @schema   sysname,
+        @table    sysname,
+        @col      sysname,
+        @table_id int;
+
+    select
+        @table_id = p.[object_id],
+        @db       = p.[db],
+        @schema   = p.[schema],
+        @table    = p.[table],
+        @col      = p.[column]
+    from mold.parse_column_name(@from_ref) p;
+
+    if @col is null or @schema is null or @table is null
+        throw 50000, N'rename_column: invalid column reference.', 1;
+
+    if @db <> db_name()
+        throw 50000, N'rename_column: cross-database column references are not supported.', 1;
+
+    -- Missing table (hence missing column): warning, not an error.
+    if @table_id is null
+    begin
+        print N'rename_column: column "' + @from_ref + N'" does not exist; nothing to do.';
+
+        select status = N'NO CHANGE', detail = N'column does not exist';
+        return;
+    end;
+
+    declare @column_id int;
+
+    select @column_id = [column_id]
+    from sys.columns
+    where [object_id] = @table_id
+      and [name] = @col;
+
+    -- Missing column: warning, not an error.
+    if @column_id is null
+    begin
+        print N'rename_column: column "' + @from_ref + N'" does not exist; nothing to do.';
+
+        select status = N'NO CHANGE', detail = N'column does not exist';
+        return;
+    end;
+
+    -- Same name (under the database collation): nothing to do.
+    if @to = @col
+    begin
+        select status = N'NO CHANGE', detail = N'column already has the requested name';
+        return;
+    end;
+
+    if exists
+    (
+        select 1
+        from sys.columns
+        where [object_id] = @table_id
+          and [name] = @to
+    )
+        throw 50000, N'rename_column: the target column already exists.', 1;
+
+    declare
+        @full_table      nvarchar(1000) = quotename(@schema) + N'.' + quotename(@table),
+        @quoted_source   nvarchar(1035) = quotename(@schema) + N'.' + quotename(@table) + N'.' + quotename(@col),
+        @lock_resource   nvarchar(255)  = N'rename_column:' + quotename(@db) + N'.' + quotename(@schema) + N'.' + quotename(@table),
+        @lock_rc         int,
+        @started_transaction bit = 0,
+        @savepoint_created   bit = 0;
+
+    begin try
+        -- ---------------------------------------------------------
+        -- 2. Transaction and application lock.
+        -- ---------------------------------------------------------
+        if @@trancount = 0
+        begin
+            begin transaction;
+            set @started_transaction = 1;
+        end
+        else
+        begin
+            if xact_state() <> 1
+                throw 50020, N'rename_column: the caller transaction is not committable.', 1;
+
+            save transaction rename_column_savepoint;
+            set @savepoint_created = 1;
+        end;
+
+        exec @lock_rc = sp_getapplock
+            @Resource    = @lock_resource,
+            @LockMode    = N'Exclusive',
+            @LockOwner   = N'Transaction',
+            @LockTimeout = @timeout;
+
+        if @lock_rc < 0
+            throw 50003, N'rename_column: could not acquire lock within timeout.', 1;
+
+        -- Re-read under the lock in case a concurrent call changed things.
+        select @column_id = [column_id]
+        from sys.columns
+        where [object_id] = @table_id
+          and [name] = @col;
+
+        if @column_id is null
+        begin
+            if @started_transaction = 1
+                commit transaction;
+
+            print N'rename_column: column "' + @from_ref + N'" does not exist; nothing to do.';
+
+            select status = N'NO CHANGE', detail = N'column does not exist';
+            return;
+        end;
+
+        if exists
+        (
+            select 1
+            from sys.columns
+            where [object_id] = @table_id
+              and [name] = @to
+        )
+            throw 50000, N'rename_column: the target column already exists.', 1;
+
+        -- ---------------------------------------------------------
+        -- 3. Find computed columns that depend on the column.
+        -- ---------------------------------------------------------
+        declare @computed table
+        (
+            [column_id]       int          not null primary key,
+            [name]            sysname      not null,
+            [definition]      nvarchar(max) null,
+            [new_definition]  nvarchar(max) null,
+            [is_persisted]    bit          not null
+        );
+
+        -- Project API first: column_dependencies reports every computed
+        -- column that references this column.
+        insert into @computed
+        (
+            [column_id],
+            [name],
+            [definition],
+            [is_persisted]
+        )
+        select distinct
+            c.[column_id],
+            c.[name],
+            cc.[definition],
+            cc.[is_persisted]
+        from            mold.column_dependencies(@from_ref) d
+            cross apply mold.parse_column_name(d.[dependency]) p
+            inner join  sys.columns c
+                on  c.[object_id] = p.[object_id]
+                and c.[name]      = p.[column]
+            inner join  sys.computed_columns cc
+                on  cc.[object_id] = c.[object_id]
+                and cc.[column_id] = c.[column_id]
+        where d.[type] = N'computed column'
+          and p.[column] is not null
+          and c.[object_id] = @table_id;
+
+        -- Fallback for computed columns whose dependencies are not tracked in
+        -- sys.sql_expression_dependencies (non-persisted columns). SQL Server
+        -- stores the substituted identifiers bracketed, so an exact token
+        -- search is safe here.
+        insert into @computed
+        (
+            [column_id],
+            [name],
+            [definition],
+            [is_persisted]
+        )
+        select
+            cc.[column_id],
+            cc.[name],
+            cc.[definition],
+            cc.[is_persisted]
+        from sys.computed_columns cc
+        where cc.[object_id] = @table_id
+          and not exists
+          (
+              select 1
+              from @computed x
+              where x.[column_id] = cc.[column_id]
+          )
+          and (
+                  charindex(quotename(@col), cc.[definition]) > 0
+                  or charindex(N'"' + @col + N'"', cc.[definition]) > 0
+              );
+
+        if exists (select 1 from @computed where [definition] is null)
+            throw 50010, N'rename_column: cannot read a dependent computed column definition; check permissions.', 1;
+
+        -- A computed column that backs an index cannot be dropped.
+        if exists
+        (
+            select 1
+            from            @computed c
+                inner join  sys.index_columns ic
+                    on  ic.[object_id] = @table_id
+                    and ic.[column_id] = c.[column_id]
+            where ic.[index_id] > 0
+        )
+            throw 50010, N'rename_column: a computed column that depends on this column is indexed; drop the index first.', 1;
+
+        -- A check constraint on a computed column blocks the drop too.
+        if exists
+        (
+            select 1
+            from            @computed c
+                inner join  sys.check_constraints cc
+                    on  cc.[parent_object_id] = @table_id
+            where charindex(quotename(c.[name]), cc.[definition]) > 0
+        )
+            throw 50010, N'rename_column: a check constraint references a dependent computed column; drop the constraint first.', 1;
+
+        -- Another computed column that depends on one of the columns being
+        -- dropped must be handled by the caller first.
+        if exists
+        (
+            select 1
+            from            @computed c
+                inner join  sys.sql_expression_dependencies d
+                    on  d.[referenced_id]       = @table_id
+                    and d.[referenced_minor_id] = c.[column_id]
+                inner join  sys.computed_columns cc
+                    on  cc.[object_id] = d.[referencing_id]
+                    and cc.[column_id] = d.[referencing_minor_id]
+            where not exists
+            (
+                select 1
+                from @computed x
+                where x.[column_id] = cc.[column_id]
+            )
+        )
+            throw 50010, N'rename_column: another computed column depends on a computed column being recreated; drop it first.', 1;
+
+        -- Substitute the new column name in each computed definition.
+        declare
+            @cid      int,
+            @cname    sysname,
+            @cdef     nvarchar(max),
+            @cpersist bit,
+            @newdef   nvarchar(max),
+            @pos      int,
+            @before   nchar(1),
+            @after    nchar(1);
+
+        declare computed_cursor cursor local fast_forward for
+        select
+            [column_id],
+            [name],
+            [definition],
+            [is_persisted]
+        from @computed
+        order by [column_id];
+
+        open computed_cursor;
+
+        fetch next from computed_cursor into @cid, @cname, @cdef, @cpersist;
+
+        while @@fetch_status = 0
+        begin
+            set @newdef = @cdef;
+
+            -- SQL Server stores identifiers bracketed; quotename also escapes
+            -- embedded ] characters.
+            set @newdef = replace(@newdef, quotename(@col), quotename(@to));
+            set @newdef = replace(@newdef, N'"' + @col + N'"', N'"' + @to + N'"');
+
+            -- Safety net for a definition that was not normalized with
+            -- brackets. Only run when there is no bracketed identifier at all,
+            -- so numeric literals are not mistaken for the column.
+            if charindex(N'[', @newdef) = 0 and @col not like N'[0-9]%'
+            begin
+                set @pos = 1;
+
+                while 1 = 1
+                begin
+                    set @pos = charindex(@col, @newdef, @pos);
+
+                    if @pos = 0
+                        break;
+
+                    set @before = case when @pos > 1 then substring(@newdef, @pos - 1, 1) end;
+                    set @after  = case when @pos + len(@col) <= len(@newdef) then substring(@newdef, @pos + len(@col), 1) end;
+
+                    if (@before is null or @before not like N'[A-Za-z0-9_@#$]')
+                       and (@after is null or @after not like N'[A-Za-z0-9_@#$]')
+                    begin
+                        set @newdef = stuff(@newdef, @pos, len(@col), @to);
+                        set @pos = @pos + len(@to);
+                    end
+                    else
+                        set @pos = @pos + 1;
+                end;
+            end;
+
+            update @computed
+            set [new_definition] = @newdef
+            where [column_id] = @cid;
+
+            fetch next from computed_cursor into @cid, @cname, @cdef, @cpersist;
+        end;
+
+        close computed_cursor;
+        deallocate computed_cursor;
+
+        if exists (select 1 from @computed where [new_definition] is null)
+            throw 50010, N'rename_column: could not build a dependent computed column definition.', 1;
+
+        -- ---------------------------------------------------------
+        -- 4. Collect related objects whose names contain the column name.
+        -- ---------------------------------------------------------
+        declare @renames table
+        (
+            [id]              int identity(1, 1) primary key,
+            [object_type]     nvarchar(10) not null, -- OBJECT | INDEX
+            [schema_name]     sysname      not null,
+            [table_name]      sysname      not null,
+            [object_name]     sysname      not null,
+            [is_system_named] bit          not null,
+            [new_name]        sysname      null
+        );
+
+        -- Default constraints on the column.
+        insert into @renames
+        (
+            [object_type],
+            [schema_name],
+            [table_name],
+            [object_name],
+            [is_system_named]
+        )
+        select
+            N'OBJECT',
+            @schema,
+            @table,
+            dc.[name],
+            dc.[is_system_named]
+        from sys.default_constraints dc
+        where dc.[parent_object_id] = @table_id
+          and dc.[parent_column_id] = @column_id;
+
+        -- Check constraints that reference the column (column-level or
+        -- table-level).
+        insert into @renames
+        (
+            [object_type],
+            [schema_name],
+            [table_name],
+            [object_name],
+            [is_system_named]
+        )
+        select distinct
+            N'OBJECT',
+            object_schema_name(cc.[parent_object_id]),
+            object_name(cc.[parent_object_id]),
+            cc.[name],
+            cc.[is_system_named]
+        from sys.check_constraints cc
+        where cc.[parent_object_id] = @table_id
+          and (
+                  cc.[parent_column_id] = @column_id
+                  or exists
+                     (
+                         select 1
+                         from sys.sql_expression_dependencies d
+                         where d.[referencing_id]       = cc.[object_id]
+                           and d.[referenced_id]        = @table_id
+                           and d.[referenced_minor_id]  = @column_id
+                     )
+                  or charindex(quotename(@col), cc.[definition]) > 0
+              );
+
+        -- Primary-key and unique constraints whose backing index uses the
+        -- column. PK_Table names do not contain the column and are skipped
+        -- later by the token check.
+        insert into @renames
+        (
+            [object_type],
+            [schema_name],
+            [table_name],
+            [object_name],
+            [is_system_named]
+        )
+        select distinct
+            N'OBJECT',
+            object_schema_name(kc.[parent_object_id]),
+            object_name(kc.[parent_object_id]),
+            kc.[name],
+            kc.[is_system_named]
+        from            sys.key_constraints kc
+            inner join  sys.index_columns ic
+                on  ic.[object_id] = kc.[parent_object_id]
+                and ic.[index_id]  = kc.[unique_index_id]
+        where kc.[parent_object_id] = @table_id
+          and ic.[column_id] = @column_id;
+
+        -- Ordinary indexes that use the column (key or included).
+        insert into @renames
+        (
+            [object_type],
+            [schema_name],
+            [table_name],
+            [object_name],
+            [is_system_named]
+        )
+        select distinct
+            N'INDEX',
+            @schema,
+            @table,
+            i.[name],
+            0
+        from            sys.indexes i
+            inner join  sys.index_columns ic
+                on  ic.[object_id] = i.[object_id]
+                and ic.[index_id]  = i.[index_id]
+        where i.[object_id] = @table_id
+          and i.[index_id] > 0
+          and i.[is_primary_key] = 0
+          and i.[is_unique_constraint] = 0
+          and i.[is_hypothetical] = 0
+          and ic.[column_id] = @column_id;
+
+        -- Foreign keys on either side of the relationship.
+        insert into @renames
+        (
+            [object_type],
+            [schema_name],
+            [table_name],
+            [object_name],
+            [is_system_named]
+        )
+        select distinct
+            N'OBJECT',
+            object_schema_name(fk.[parent_object_id]),
+            object_name(fk.[parent_object_id]),
+            fk.[name],
+            fk.[is_system_named]
+        from            sys.foreign_key_columns fkc
+            inner join  sys.foreign_keys fk
+                on fk.[object_id] = fkc.[constraint_object_id]
+        where (fkc.[parent_object_id] = @table_id and fkc.[parent_column_id] = @column_id)
+           or (fkc.[referenced_object_id] = @table_id and fkc.[referenced_column_id] = @column_id);
+
+        -- Rename only non-system names in which the old column name is a
+        -- complete underscore-delimited token. The comparison is binary so a
+        -- table token that differs only by case is not touched. The column
+        -- name itself may contain underscores, so the delimiters are matched
+        -- around the whole name rather than by splitting on every underscore.
+        declare
+            @rid     int,
+            @rname   sysname,
+            @rresult nvarchar(4000);
+
+        declare rename_cursor cursor local fast_forward for
+        select
+            [id],
+            [object_name]
+        from @renames
+        where [is_system_named] = 0;
+
+        open rename_cursor;
+
+        fetch next from rename_cursor into @rid, @rname;
+
+        while @@fetch_status = 0
+        begin
+            set @rresult = @rname;
+
+            if @rname = @col collate Latin1_General_100_BIN2
+                set @rresult = @to;
+            else
+            begin
+                set @rresult = replace(
+                    cast(@rname as nvarchar(4000)) collate Latin1_General_100_BIN2,
+                    (N'_' + @col + N'_') collate Latin1_General_100_BIN2,
+                    N'_' + @to + N'_'
+                );
+
+                if left(@rresult, len(@col) + 1) collate Latin1_General_100_BIN2
+                       = (@col + N'_') collate Latin1_General_100_BIN2
+                    set @rresult = @to + substring(@rresult, len(@col) + 1, len(@rresult));
+
+                if right(@rresult, len(@col) + 1) collate Latin1_General_100_BIN2
+                       = (N'_' + @col) collate Latin1_General_100_BIN2
+                    set @rresult = left(@rresult, len(@rresult) - len(@col)) + @to;
+            end;
+
+            if @rresult collate Latin1_General_100_BIN2 <> @rname collate Latin1_General_100_BIN2
+            begin
+                if len(@rresult) > 128
+                    throw 50010, N'rename_column: a renamed object name exceeds 128 characters.', 1;
+
+                update @renames
+                set [new_name] = @rresult
+                where [id] = @rid;
+            end;
+
+            fetch next from rename_cursor into @rid, @rname;
+        end;
+
+        close rename_cursor;
+        deallocate rename_cursor;
+
+        -- A rename must not collide with an existing object.
+        if exists
+        (
+            select 1
+            from @renames r
+            where r.[new_name] is not null
+              and r.[new_name] collate Latin1_General_100_BIN2 <> r.[object_name] collate Latin1_General_100_BIN2
+              and (
+                      (
+                          r.[object_type] = N'OBJECT'
+                          and exists
+                              (
+                                  select 1
+                                  from sys.objects o
+                                  where o.[schema_id] = schema_id(r.[schema_name])
+                                    and o.[name] = r.[new_name]
+                                    and o.[name] collate Latin1_General_100_BIN2 <> r.[object_name] collate Latin1_General_100_BIN2
+                              )
+                      )
+                      or
+                      (
+                          r.[object_type] = N'INDEX'
+                          and exists
+                              (
+                                  select 1
+                                  from sys.indexes i
+                                  where i.[object_id] = @table_id
+                                    and i.[name] = r.[new_name]
+                                    and i.[name] collate Latin1_General_100_BIN2 <> r.[object_name] collate Latin1_General_100_BIN2
+                              )
+                      )
+                  )
+        )
+            throw 50010, N'rename_column: a related object with the target name already exists; rename or drop it first.', 1;
+
+        -- ---------------------------------------------------------
+        -- 5. Build the DDL script.
+        -- ---------------------------------------------------------
+        declare
+            @computed_drop nvarchar(max),
+            @computed_add  nvarchar(max),
+            @rename_column_sql nvarchar(max),
+            @rename_sql    nvarchar(max),
+            @sql           nvarchar(max);
+
+        select @computed_drop = string_agg(
+                   convert(nvarchar(max), N'alter table ' + @full_table + N' drop column ' + quotename([name]) + N';'),
+                   char(13) + char(10)
+               ) within group (order by [column_id] desc)
+        from @computed;
+
+        select @computed_add = string_agg(
+                   convert(nvarchar(max), N'alter table ' + @full_table + N' add ' + quotename([name]) + N' as ' + [new_definition]
+                   + case when [is_persisted] = 1 then N' persisted' else N'' end + N';'),
+                   char(13) + char(10)
+               ) within group (order by [column_id])
+        from @computed;
+
+        select @rename_sql = string_agg(
+                   convert(nvarchar(max), N'exec sp_rename @objname = N'''
+                   + replace(
+                         case when [object_type] = N'OBJECT'
+                              then quotename([schema_name]) + N'.' + quotename([object_name])
+                              else quotename([schema_name]) + N'.' + quotename([table_name]) + N'.' + quotename([object_name])
+                         end,
+                         N'''', N'''''')
+                   + N''', @newname = N''' + replace([new_name], N'''', N'''''')
+                   + N''', @objtype = N''' + [object_type] + N''';'),
+                   char(13) + char(10)
+               ) within group (order by [id])
+        from @renames
+        where [new_name] is not null;
+
+        set @rename_column_sql =
+            N'exec sp_rename @objname = N'''
+            + replace(@quoted_source, N'''', N'''''')
+            + N''', @newname = N''' + replace(@to, N'''', N'''''')
+            + N''', @objtype = N''COLUMN'';';
+
+        set @sql = isnull(@computed_drop + char(13) + char(10), N'')
+                 + @rename_column_sql + char(13) + char(10)
+                 + isnull(@rename_sql + char(13) + char(10), N'')
+                 + isnull(@computed_add, N'');
+
+        if @dry_run = 1
+        begin
+            if @started_transaction = 1
+                commit transaction;
+
+            select status = N'DRY RUN', detail = @sql;
+            return;
+        end;
+
+        -- ---------------------------------------------------------
+        -- 6. Execute in separate batches so each sees the schema left by
+        --    the previous one (the dropped computed columns must be gone
+        --    before the same names are added back).
+        -- ---------------------------------------------------------
+        if @computed_drop is not null
+            exec sp_executesql @computed_drop;
+
+        exec sp_executesql @rename_column_sql;
+
+        if @rename_sql is not null
+            exec sp_executesql @rename_sql;
+
+        if @computed_add is not null
+            exec sp_executesql @computed_add;
+
+        if @started_transaction = 1
+            commit transaction;
+
+        select
+            status = N'RENAMED',
+            detail = N'column renamed from ' + quotename(@col) + N' to ' + quotename(@to);
+    end try
+    begin catch
+        if @started_transaction = 1
+        begin
+            if xact_state() <> 0
+                rollback transaction;
+        end
+        else if @savepoint_created = 1 and xact_state() = 1
+        begin
+            rollback transaction rename_column_savepoint;
+        end;
+
+        throw;
+    end catch;
+end;
+go
+
+
+-- ---------------------------------------------
 -- mold/procedures/create_foreign_key.sql
 -- ---------------------------------------------
 -- =============================================
@@ -7608,16 +8397,20 @@ begin
     set xact_abort off;
 
     declare
-        @name sysname,
-        @child nvarchar(2000),
-        @parent nvarchar(2000),
-        @delete_rule nvarchar(20) = N'noaction',
-        @update_rule nvarchar(20) = N'noaction',
-        @dry_run bit = 0,
-        @timeout int = 10000;
+        @name           sysname,
+        @child          nvarchar(2000),
+        @parent         nvarchar(2000),
+        @delete_rule    nvarchar(20) = N'noaction',
+        @update_rule    nvarchar(20) = N'noaction',
+        @dry_run        bit = 0,
+        @timeout        int = 10000,
+        @vjr            int,
+        @_spec          nvarchar(max);
 
-    if @spec is null or isjson(@spec) <> 1
-        throw 50000, N'create_foreign_key: invalid JSON specification.', 1;
+    exec @vjr = mold._validate_json_spec N'create_foreign_key', N'object', @spec, @_spec out;
+
+    if @vjr = 0
+        return;
 
     select
         @name = j.[name],
@@ -7625,9 +8418,9 @@ begin
         @parent = j.[parent],
         @delete_rule = lower(isnull(j.[onDelete], N'noaction')),
         @update_rule = lower(isnull(j.[onUpdate], N'noaction')),
-        @dry_run = isnull(try_cast(json_value(@spec, N'$.dryRun') as bit), 0),
-        @timeout = isnull(try_cast(json_value(@spec, N'$.timeout') as int), 10000)
-    from openjson(@spec)
+        @dry_run = isnull(try_cast(json_value(@_spec, N'$.dryRun') as bit), 0),
+        @timeout = isnull(try_cast(json_value(@_spec, N'$.timeout') as int), 10000)
+    from openjson(@_spec)
     with
     (
         [name]       sysname        N'$.name',
@@ -8669,29 +9462,33 @@ begin
         @timeout    int;
 
     declare
-        @fillfactor       int,
-        @pad_index        bit,
-        @stats_norecompute bit,
-        @sort_tempdb      bit,
-        @ignore_dup_key   bit,
-        @online           bit,
-        @allow_row_locks  bit,
-        @allow_page_locks bit,
-        @opt_seq_key      bit,
-        @data_compression nvarchar(10);
+        @fillfactor         int,
+        @pad_index          bit,
+        @stats_norecompute  bit,
+        @sort_tempdb        bit,
+        @ignore_dup_key     bit,
+        @online             bit,
+        @allow_row_locks    bit,
+        @allow_page_locks   bit,
+        @opt_seq_key        bit,
+        @data_compression   nvarchar(10),
+        @vjr                int,
+        @_spec              nvarchar(max);
 
-    if @spec is null or isjson(@spec) <> 1
-        throw 50000, N'create_unique_constraint: invalid JSON specification.', 1;
+    exec @vjr = mold._validate_json_spec N'create_unique_constraint', N'object', @spec, @_spec out;
+
+    if @vjr = 0
+        return;
 
     select
         @name      = j.[name],
         @table     = j.[table],
         @clustered = isnull(j.[clustered], 0),
         @filegroup = j.[filegroup],
-        @rebuild   = isnull(try_cast(json_value(@spec, N'$.rebuild') as bit), 0),
-        @dry_run   = isnull(try_cast(json_value(@spec, N'$.dryRun')  as bit), 0),
-        @timeout   = isnull(try_cast(json_value(@spec, N'$.timeout') as int), 10000)
-    from openjson(@spec)
+        @rebuild   = isnull(try_cast(json_value(@_spec, N'$.rebuild') as bit), 0),
+        @dry_run   = isnull(try_cast(json_value(@_spec, N'$.dryRun')  as bit), 0),
+        @timeout   = isnull(try_cast(json_value(@_spec, N'$.timeout') as int), 10000)
+    from openjson(@_spec)
     with
     (
         [name]      sysname        N'$.name',
@@ -8701,16 +9498,16 @@ begin
     ) j;
 
     select
-        @fillfactor        = isnull(try_cast(json_value(@spec, N'$.options.fillfactor') as int), 0),
-        @pad_index         = isnull(try_cast(json_value(@spec, N'$.options.pad_index') as bit), 0),
-        @stats_norecompute = isnull(try_cast(json_value(@spec, N'$.options.statistics_norecompute') as bit), 0),
-        @sort_tempdb       = isnull(try_cast(json_value(@spec, N'$.options.sort_in_tempdb') as bit), 0),
-        @ignore_dup_key    = isnull(try_cast(json_value(@spec, N'$.options.ignore_dup_key') as bit), 0),
-        @online            = isnull(try_cast(json_value(@spec, N'$.options.online') as bit), 0),
-        @allow_row_locks   = isnull(try_cast(json_value(@spec, N'$.options.allow_row_locks') as bit), 1),
-        @allow_page_locks  = isnull(try_cast(json_value(@spec, N'$.options.allow_page_locks') as bit), 1),
-        @opt_seq_key       = isnull(try_cast(json_value(@spec, N'$.options.optimize_for_sequential_key') as bit), 0),
-        @data_compression  = isnull(json_value(@spec, N'$.options.data_compression'), N'NONE');
+        @fillfactor        = isnull(try_cast(json_value(@_spec, N'$.options.fillfactor') as int), 0),
+        @pad_index         = isnull(try_cast(json_value(@_spec, N'$.options.pad_index') as bit), 0),
+        @stats_norecompute = isnull(try_cast(json_value(@_spec, N'$.options.statistics_norecompute') as bit), 0),
+        @sort_tempdb       = isnull(try_cast(json_value(@_spec, N'$.options.sort_in_tempdb') as bit), 0),
+        @ignore_dup_key    = isnull(try_cast(json_value(@_spec, N'$.options.ignore_dup_key') as bit), 0),
+        @online            = isnull(try_cast(json_value(@_spec, N'$.options.online') as bit), 0),
+        @allow_row_locks   = isnull(try_cast(json_value(@_spec, N'$.options.allow_row_locks') as bit), 1),
+        @allow_page_locks  = isnull(try_cast(json_value(@_spec, N'$.options.allow_page_locks') as bit), 1),
+        @opt_seq_key       = isnull(try_cast(json_value(@_spec, N'$.options.optimize_for_sequential_key') as bit), 0),
+        @data_compression  = isnull(json_value(@_spec, N'$.options.data_compression'), N'NONE');
 
     if @table is null or mold.is_empty(@table) = 1
         throw 50000, N'create_unique_constraint: "table" is required.', 1;
@@ -8719,11 +9516,11 @@ begin
         throw 50000, N'create_unique_constraint: "name" cannot be empty.', 1;
 
     -- "definition" must be a (non-empty) JSON array; a plain string is not.
-    if json_query(@spec, N'$.definition') is null
-        or left(ltrim(json_query(@spec, N'$.definition')), 1) <> N'['
+    if json_query(@_spec, N'$.definition') is null
+        or left(ltrim(json_query(@_spec, N'$.definition')), 1) <> N'['
         throw 50000, N'create_unique_constraint: "definition" must be a non-empty array.', 1;
 
-    if not exists (select 1 from openjson(@spec, N'$.definition'))
+    if not exists (select 1 from openjson(@_spec, N'$.definition'))
         throw 50000, N'create_unique_constraint: "definition" must be a non-empty array.', 1;
 
     ------------------------------------------------------------------
@@ -8773,7 +9570,7 @@ begin
     if exists
     (
         select 1
-        from openjson(@spec, N'$.definition') k
+        from openjson(@_spec, N'$.definition') k
         cross apply mold._index_column_info(k.[value]) ci
         where ci.sort_order_valid = 0
     )
@@ -8784,13 +9581,13 @@ begin
         ord     = convert(int, k.[key]) + 1,
         name    = c.name,
         is_desc = case when ci.sort_order = N'DESC' then 1 else 0 end
-    from openjson(@spec, N'$.definition') k
+    from openjson(@_spec, N'$.definition') k
     cross apply mold._index_column_info(k.[value]) ci
     inner join sys.columns c
         on c.object_id = @table_id
        and c.name = ci.[name];
 
-    if (select count(*) from @key_cols) <> (select count(*) from openjson(@spec, N'$.definition'))
+    if (select count(*) from @key_cols) <> (select count(*) from openjson(@_spec, N'$.definition'))
         throw 50000, N'create_unique_constraint: one or more key columns do not exist on the table.', 1;
 
     if (select count(*) from @key_cols) = 0
@@ -9276,10 +10073,14 @@ begin
         @not_for_replication bit,
         @rebuild             bit,
         @dry_run             bit,
-        @timeout             int;
+        @timeout             int,
+        @vjr                 int,
+        @_spec               nvarchar(max);
 
-    if @spec is null or isjson(@spec) <> 1
-        throw 50000, N'create_check_constraint: invalid JSON specification.', 1;
+    exec @vjr = mold._validate_json_spec N'create_check_constraint', N'object', @spec, @_spec out;
+
+    if @vjr = 0
+        return;
 
     -- A scalar-typed OpenJSON column yields null for a JSON array or object,
     -- which is exactly the "definition must be a string" check.
@@ -9287,12 +10088,12 @@ begin
         @name                = j.[name],
         @table               = j.[table],
         @definition          = j.[definition],
-        @disabled            = isnull(try_cast(json_value(@spec, N'$.disabled') as bit), 0),
-        @not_for_replication = isnull(try_cast(json_value(@spec, N'$.not_for_replication') as bit), 0),
-        @rebuild             = isnull(try_cast(json_value(@spec, N'$.rebuild') as bit), 0),
-        @dry_run             = isnull(try_cast(json_value(@spec, N'$.dryRun') as bit), 0),
-        @timeout             = isnull(try_cast(json_value(@spec, N'$.timeout') as int), 10000)
-    from openjson(@spec)
+        @disabled            = isnull(try_cast(json_value(@_spec, N'$.disabled') as bit), 0),
+        @not_for_replication = isnull(try_cast(json_value(@_spec, N'$.not_for_replication') as bit), 0),
+        @rebuild             = isnull(try_cast(json_value(@_spec, N'$.rebuild') as bit), 0),
+        @dry_run             = isnull(try_cast(json_value(@_spec, N'$.dryRun') as bit), 0),
+        @timeout             = isnull(try_cast(json_value(@_spec, N'$.timeout') as int), 10000)
+    from openjson(@_spec)
     with
     (
         [name]       sysname        N'$.name',
@@ -9692,29 +10493,33 @@ begin
         @name_supplied bit;
 
     declare
-        @fillfactor        int,
-        @pad_index         bit,
-        @stats_norecompute bit,
-        @sort_tempdb       bit,
-        @ignore_dup_key    bit,
-        @online            bit,
-        @allow_row_locks   bit,
-        @allow_page_locks  bit,
-        @opt_seq_key       bit,
-        @data_compression  nvarchar(10);
+        @fillfactor         int,
+        @pad_index          bit,
+        @stats_norecompute  bit,
+        @sort_tempdb        bit,
+        @ignore_dup_key     bit,
+        @online             bit,
+        @allow_row_locks    bit,
+        @allow_page_locks   bit,
+        @opt_seq_key        bit,
+        @data_compression   nvarchar(10),
+        @vjr                int,
+        @_spec              nvarchar(max);
 
-    if @spec is null or isjson(@spec) <> 1
-        throw 50000, N'create_primary_key: invalid JSON specification.', 1;
+    exec @vjr = mold._validate_json_spec N'create_primary_key', N'object', @spec, @_spec out;
+
+    if @vjr = 0
+        return;
 
     select
         @name      = j.[name],
         @table     = j.[table],
         @clustered = isnull(j.[clustered], 1),
         @filegroup = j.[filegroup],
-        @rebuild   = isnull(try_cast(json_value(@spec, N'$.rebuild') as bit), 0),
-        @dry_run   = isnull(try_cast(json_value(@spec, N'$.dryRun')  as bit), 0),
-        @timeout   = isnull(try_cast(json_value(@spec, N'$.timeout') as int), 10000)
-    from openjson(@spec)
+        @rebuild   = isnull(try_cast(json_value(@_spec, N'$.rebuild') as bit), 0),
+        @dry_run   = isnull(try_cast(json_value(@_spec, N'$.dryRun')  as bit), 0),
+        @timeout   = isnull(try_cast(json_value(@_spec, N'$.timeout') as int), 10000)
+    from openjson(@_spec)
     with
     (
         [name]      sysname        N'$.name',
@@ -9726,16 +10531,16 @@ begin
     set @name_supplied = case when @name is null then 0 else 1 end;
 
     select
-        @fillfactor        = isnull(try_cast(json_value(@spec, N'$.options.fillfactor') as int), 0),
-        @pad_index         = isnull(try_cast(json_value(@spec, N'$.options.pad_index') as bit), 0),
-        @stats_norecompute = isnull(try_cast(json_value(@spec, N'$.options.statistics_norecompute') as bit), 0),
-        @sort_tempdb       = isnull(try_cast(json_value(@spec, N'$.options.sort_in_tempdb') as bit), 0),
-        @ignore_dup_key    = isnull(try_cast(json_value(@spec, N'$.options.ignore_dup_key') as bit), 0),
-        @online            = isnull(try_cast(json_value(@spec, N'$.options.online') as bit), 0),
-        @allow_row_locks   = isnull(try_cast(json_value(@spec, N'$.options.allow_row_locks') as bit), 1),
-        @allow_page_locks  = isnull(try_cast(json_value(@spec, N'$.options.allow_page_locks') as bit), 1),
-        @opt_seq_key       = isnull(try_cast(json_value(@spec, N'$.options.optimize_for_sequential_key') as bit), 0),
-        @data_compression  = isnull(json_value(@spec, N'$.options.data_compression'), N'NONE');
+        @fillfactor        = isnull(try_cast(json_value(@_spec, N'$.options.fillfactor') as int), 0),
+        @pad_index         = isnull(try_cast(json_value(@_spec, N'$.options.pad_index') as bit), 0),
+        @stats_norecompute = isnull(try_cast(json_value(@_spec, N'$.options.statistics_norecompute') as bit), 0),
+        @sort_tempdb       = isnull(try_cast(json_value(@_spec, N'$.options.sort_in_tempdb') as bit), 0),
+        @ignore_dup_key    = isnull(try_cast(json_value(@_spec, N'$.options.ignore_dup_key') as bit), 0),
+        @online            = isnull(try_cast(json_value(@_spec, N'$.options.online') as bit), 0),
+        @allow_row_locks   = isnull(try_cast(json_value(@_spec, N'$.options.allow_row_locks') as bit), 1),
+        @allow_page_locks  = isnull(try_cast(json_value(@_spec, N'$.options.allow_page_locks') as bit), 1),
+        @opt_seq_key       = isnull(try_cast(json_value(@_spec, N'$.options.optimize_for_sequential_key') as bit), 0),
+        @data_compression  = isnull(json_value(@_spec, N'$.options.data_compression'), N'NONE');
 
     if @table is null or mold.is_empty(@table) = 1
         throw 50000, N'create_primary_key: "table" is required.', 1;
@@ -9744,11 +10549,11 @@ begin
         throw 50000, N'create_primary_key: "name" cannot be empty.', 1;
 
     -- "columns" must be a (non-empty) JSON array; a plain string is not.
-    if json_query(@spec, N'$.columns') is null
-        or left(ltrim(json_query(@spec, N'$.columns')), 1) <> N'['
+    if json_query(@_spec, N'$.columns') is null
+        or left(ltrim(json_query(@_spec, N'$.columns')), 1) <> N'['
         throw 50000, N'create_primary_key: "columns" must be a non-empty array.', 1;
 
-    if not exists (select 1 from openjson(@spec, N'$.columns'))
+    if not exists (select 1 from openjson(@_spec, N'$.columns'))
         throw 50000, N'create_primary_key: "columns" must be a non-empty array.', 1;
 
     ------------------------------------------------------------------
@@ -9789,7 +10594,7 @@ begin
     if exists
     (
         select 1
-        from openjson(@spec, N'$.columns') k
+        from openjson(@_spec, N'$.columns') k
         cross apply mold._index_column_info(k.[value]) ci
         where ci.sort_order_valid = 0
     )
@@ -9801,13 +10606,13 @@ begin
         name        = c.name,
         is_desc     = case when ci.sort_order = N'DESC' then 1 else 0 end,
         is_nullable = c.is_nullable
-    from openjson(@spec, N'$.columns') k
+    from openjson(@_spec, N'$.columns') k
     cross apply mold._index_column_info(k.[value]) ci
     inner join sys.columns c
         on c.object_id = @table_id
        and c.name = ci.[name];
 
-    if (select count(*) from @key_cols) <> (select count(*) from openjson(@spec, N'$.columns'))
+    if (select count(*) from @key_cols) <> (select count(*) from openjson(@_spec, N'$.columns'))
         throw 50000, N'create_primary_key: one or more key columns do not exist on the table.', 1;
 
     if (select count(*) from @key_cols) = 0
@@ -10312,15 +11117,19 @@ begin
         @rebuild           bit,
         @dry_run           bit,
         @timeout           int,
-        @msg               nvarchar(2048);
+        @msg               nvarchar(2048),
+        @vjr                int,
+        @_spec              nvarchar(max);
 
-    if @spec is null or isjson(@spec) <> 1
-        throw 50000, N'create_sequence: invalid JSON specification.', 1;
+    exec @vjr = mold._validate_json_spec N'create_sequence', N'object', @spec, @_spec out;
+
+    if @vjr = 0
+        return;
 
     if exists
     (
         select 1
-        from openjson(@spec)
+        from openjson(@_spec)
         where [key] in (N'name', N'type')
           and [type] not in (0, 1)
     )
@@ -10329,7 +11138,7 @@ begin
     if exists
     (
         select 1
-        from openjson(@spec)
+        from openjson(@_spec)
         where [key] in (N'start_with', N'increment_by', N'min_value', N'max_value')
     )
         throw 50000, N'create_sequence: "start_with", "increment_by", "min_value", and "max_value" were renamed to "start", "increment", "min", and "max".', 1;
@@ -10337,17 +11146,17 @@ begin
     select
         @name              = j.[name],
         @type              = j.[type],
-        @cycle             = isnull(try_cast(json_value(@spec, N'$.cycle') as bit), 0),
-        @cache             = isnull(try_cast(json_value(@spec, N'$.cache') as bit), 1),
-        @start_with_text   = json_value(@spec, N'$.start'),
-        @increment_by_text = json_value(@spec, N'$.increment'),
-        @min_value_text    = json_value(@spec, N'$.min'),
-        @max_value_text    = json_value(@spec, N'$.max'),
-        @cache_size_text   = json_value(@spec, N'$.cache_size'),
-        @rebuild           = isnull(try_cast(json_value(@spec, N'$.rebuild') as bit), 0),
-        @dry_run           = isnull(try_cast(json_value(@spec, N'$.dryRun')  as bit), 0),
-        @timeout           = isnull(try_cast(json_value(@spec, N'$.timeout') as int), 10000)
-    from openjson(@spec)
+        @cycle             = isnull(try_cast(json_value(@_spec, N'$.cycle') as bit), 0),
+        @cache             = isnull(try_cast(json_value(@_spec, N'$.cache') as bit), 1),
+        @start_with_text   = json_value(@_spec, N'$.start'),
+        @increment_by_text = json_value(@_spec, N'$.increment'),
+        @min_value_text    = json_value(@_spec, N'$.min'),
+        @max_value_text    = json_value(@_spec, N'$.max'),
+        @cache_size_text   = json_value(@_spec, N'$.cache_size'),
+        @rebuild           = isnull(try_cast(json_value(@_spec, N'$.rebuild') as bit), 0),
+        @dry_run           = isnull(try_cast(json_value(@_spec, N'$.dryRun')  as bit), 0),
+        @timeout           = isnull(try_cast(json_value(@_spec, N'$.timeout') as int), 10000)
+    from openjson(@_spec)
     with
     (
         [name] nvarchar(1000) N'$.name',
@@ -11110,26 +11919,30 @@ begin
     -- 1. Parse @spec
     ------------------------------------------------------------------
     declare
-        @name              nvarchar(1000),
-        @base_type         nvarchar(4000),
-        @columns_json      nvarchar(max),
+        @name               nvarchar(1000),
+        @base_type          nvarchar(4000),
+        @columns_json       nvarchar(max),
         @base_type_supplied bit,
-        @columns_supplied  bit,
-        @nullable_text     nvarchar(100),
-        @nullable_supplied bit,
-        @rebuild           bit,
-        @dry_run           bit,
-        @timeout           int,
-        @kind              varchar(5),
-        @msg               nvarchar(2048);
+        @columns_supplied   bit,
+        @nullable_text      nvarchar(100),
+        @nullable_supplied  bit,
+        @rebuild            bit,
+        @dry_run            bit,
+        @timeout            int,
+        @kind               varchar(5),
+        @msg                nvarchar(2048),
+        @vjr                int,
+        @_spec              nvarchar(max);
 
-    if @spec is null or isjson(@spec) <> 1
-        throw 50000, N'create_type: invalid JSON specification.', 1;
+    exec @vjr = mold._validate_json_spec N'create_type', N'object', @spec, @_spec out;
+
+    if @vjr = 0
+        return;
 
     if exists
     (
         select 1
-        from openjson(@spec)
+        from openjson(@_spec)
         where [key] = N'type'
     )
         throw 50000, N'create_type: "type" was renamed to "base_type".', 1;
@@ -11137,7 +11950,7 @@ begin
     if exists
     (
         select 1
-        from openjson(@spec)
+        from openjson(@_spec)
         where [key] in (N'name', N'base_type')
           and [type] not in (0, 1)
     )
@@ -11146,11 +11959,11 @@ begin
     select
         @name          = j.[name],
         @base_type     = j.[base_type],
-        @nullable_text = json_value(@spec, N'$.nullable'),
-        @rebuild       = isnull(try_cast(json_value(@spec, N'$.rebuild') as bit), 0),
-        @dry_run       = isnull(try_cast(json_value(@spec, N'$.dryRun')  as bit), 0),
-        @timeout       = isnull(try_cast(json_value(@spec, N'$.timeout') as int), 10000)
-    from openjson(@spec)
+        @nullable_text = json_value(@_spec, N'$.nullable'),
+        @rebuild       = isnull(try_cast(json_value(@_spec, N'$.rebuild') as bit), 0),
+        @dry_run       = isnull(try_cast(json_value(@_spec, N'$.dryRun')  as bit), 0),
+        @timeout       = isnull(try_cast(json_value(@_spec, N'$.timeout') as int), 10000)
+    from openjson(@_spec)
     with
     (
         [name]      nvarchar(1000) N'$.name',
@@ -11158,13 +11971,13 @@ begin
     ) j;
 
     set @base_type_supplied =
-        case when exists (select 1 from openjson(@spec) where [key] = N'base_type') then 1 else 0 end;
+        case when exists (select 1 from openjson(@_spec) where [key] = N'base_type') then 1 else 0 end;
 
     set @columns_supplied =
-        case when exists (select 1 from openjson(@spec) where [key] = N'columns') then 1 else 0 end;
+        case when exists (select 1 from openjson(@_spec) where [key] = N'columns') then 1 else 0 end;
 
     set @nullable_supplied =
-        case when exists (select 1 from openjson(@spec) where [key] = N'nullable') then 1 else 0 end;
+        case when exists (select 1 from openjson(@_spec) where [key] = N'nullable') then 1 else 0 end;
 
     if @name is null or mold.is_empty(@name) = 1
         throw 50000, N'create_type: "name" is required.', 1;
@@ -11189,14 +12002,14 @@ begin
     begin
         set @kind = 'table';
 
-        set @columns_json = json_query(@spec, N'$.columns');
+        set @columns_json = json_query(@_spec, N'$.columns');
 
         if @columns_json is null
            or isjson(@columns_json) <> 1
            or exists
               (
                   select 1
-                  from openjson(@spec)
+                  from openjson(@_spec)
                   where [key] = N'columns'
                     and [type] <> 4
               )
@@ -11333,7 +12146,7 @@ begin
         -- base_type must be a type SQL Server allows for an alias type
         if (select [system_type_id] from @parsed_type) not in
            (
-               127, 56, 52, 48,                  -- bigint, int, smallint, tinyint
+               127, 56, 52, 48,                 -- bigint, int, smallint, tinyint
                173, 165,                        -- binary, varbinary
                104,                             -- bit
                175, 239, 231, 167,              -- char, nchar, nvarchar, varchar
@@ -13028,13 +13841,19 @@ begin
     set nocount on;
     set xact_abort off;
 
-    if @spec is null or isjson(@spec) <> 1
-        throw 50000, N'drop_sequence: invalid JSON specification.', 1;
+    declare
+        @vjr        int,
+        @_spec      nvarchar(max);
+
+    exec @vjr = mold._validate_json_spec N'drop_sequence', N'object', @spec, @_spec out;
+
+    if @vjr = 0
+        return;
 
     declare
-        @name    nvarchar(1000) = json_value(@spec, N'$.name'),
-        @dry_run bit = isnull(try_cast(json_value(@spec, N'$.dryRun')  as bit), 0),
-        @timeout int = isnull(try_cast(json_value(@spec, N'$.timeout') as int), 10000);
+        @name    nvarchar(1000) = json_value(@_spec, N'$.name'),
+        @dry_run bit = isnull(try_cast(json_value(@_spec, N'$.dryRun')  as bit), 0),
+        @timeout int = isnull(try_cast(json_value(@_spec, N'$.timeout') as int), 10000);
 
     if @name is null or mold.is_empty(@name) = 1
         throw 50000, N'drop_sequence: "name" is required.', 1;
@@ -13177,13 +13996,19 @@ begin
     set nocount on;
     set xact_abort off;
 
-    if @spec is null or isjson(@spec) <> 1
-        throw 50000, N'drop_type: invalid JSON specification.', 1;
+    declare
+        @vjr        int,
+        @_spec      nvarchar(max);
+
+    exec @vjr = mold._validate_json_spec N'drop_type', N'object', @spec, @_spec out;
+
+    if @vjr = 0
+        return;
 
     declare
-        @name    nvarchar(1000) = json_value(@spec, N'$.name'),
-        @dry_run bit = isnull(try_cast(json_value(@spec, N'$.dryRun')  as bit), 0),
-        @timeout int = isnull(try_cast(json_value(@spec, N'$.timeout') as int), 10000);
+        @name    nvarchar(1000) = json_value(@_spec, N'$.name'),
+        @dry_run bit = isnull(try_cast(json_value(@_spec, N'$.dryRun')  as bit), 0),
+        @timeout int = isnull(try_cast(json_value(@_spec, N'$.timeout') as int), 10000);
 
     if @name is null or mold.is_empty(@name) = 1
         throw 50000, N'drop_type: "name" is required.', 1;
@@ -13323,22 +14148,26 @@ begin
     set xact_abort off;
 
     declare
-        @column_ref nvarchar(1035),
-        @drop_fk bit = 1,
-        @drop_data bit = 0,
-        @dry_run bit = 0,
-        @timeout int = 10000;
+        @column_ref         nvarchar(1035),
+        @drop_fk            bit = 1,
+        @drop_data          bit = 0,
+        @dry_run            bit = 0,
+        @timeout            int = 10000,
+        @vjr                int,
+        @_spec              nvarchar(max);
 
-    if @spec is null or isjson(@spec) <> 1
-        throw 50000, N'drop_column: invalid JSON specification.', 1;
+    exec @vjr = mold._validate_json_spec N'drop_column', N'object', @spec, @_spec out;
+
+    if @vjr = 0
+        return;
 
     select
         @column_ref = j.[name],
-        @drop_fk = isnull(try_cast(json_value(@spec, N'$.dropFk') as bit), 1),
-        @drop_data = isnull(try_cast(json_value(@spec, N'$.dropData') as bit), 0),
-        @dry_run = isnull(try_cast(json_value(@spec, N'$.dryRun') as bit), 0),
-        @timeout = isnull(try_cast(json_value(@spec, N'$.timeout') as int), 10000)
-    from openjson(@spec)
+        @drop_fk = isnull(try_cast(json_value(@_spec, N'$.dropFk') as bit), 1),
+        @drop_data = isnull(try_cast(json_value(@_spec, N'$.dropData') as bit), 0),
+        @dry_run = isnull(try_cast(json_value(@_spec, N'$.dryRun') as bit), 0),
+        @timeout = isnull(try_cast(json_value(@_spec, N'$.timeout') as int), 10000)
+    from openjson(@_spec)
     with
     (
         [name] nvarchar(1035) N'$.name'
@@ -13559,20 +14388,24 @@ begin
     set xact_abort off;
 
     declare
-        @name sysname,
-        @column nvarchar(2000),
-        @dry_run bit = 0,
-        @timeout int = 10000;
+        @name       sysname,
+        @column     nvarchar(2000),
+        @dry_run    bit = 0,
+        @timeout    int = 10000,
+        @vjr        int,
+        @_spec      nvarchar(max);
 
-    if @spec is null or isjson(@spec) <> 1
-        throw 50000, N'drop_foreign_key: invalid JSON specification.', 1;
+    exec @vjr = mold._validate_json_spec N'drop_foreign_key', N'object', @spec, @_spec out;
+
+    if @vjr = 0
+        return;
 
     select
         @name = j.[name],
         @column = j.[column],
-        @dry_run = isnull(try_cast(json_value(@spec, N'$.dryRun') as bit), 0),
-        @timeout = isnull(try_cast(json_value(@spec, N'$.timeout') as int), 10000)
-    from openjson(@spec)
+        @dry_run = isnull(try_cast(json_value(@_spec, N'$.dryRun') as bit), 0),
+        @timeout = isnull(try_cast(json_value(@_spec, N'$.timeout') as int), 10000)
+    from openjson(@_spec)
     with
     (
         [name]   sysname        N'$.name',
@@ -13911,24 +14744,28 @@ begin
     set xact_abort off;
 
     declare
-        @table_ref nvarchar(1035),
-        @drop_fk bit = 1,
-        @drop_data bit = 0,
+        @table_ref  nvarchar(1035),
+        @drop_fk    bit = 1,
+        @drop_data  bit = 0,
         @allow_logical_dependencies bit = 0,
-        @dry_run bit = 0,
-        @timeout int = 10000;
+        @dry_run    bit = 0,
+        @timeout    int = 10000,
+        @vjr        int,
+        @_spec      nvarchar(max);
 
-    if @spec is null or isjson(@spec) <> 1
-        throw 50000, N'drop_table: invalid JSON specification.', 1;
+    exec @vjr = mold._validate_json_spec N'drop_table', N'object', @spec, @_spec out;
+
+    if @vjr = 0
+        return;
 
     select
         @table_ref = j.[name],
-        @drop_fk = isnull(try_cast(json_value(@spec, N'$.dropFk') as bit), 1),
-        @drop_data = isnull(try_cast(json_value(@spec, N'$.dropData') as bit), 0),
-        @allow_logical_dependencies = isnull(try_cast(json_value(@spec, N'$.allowLogicalDependencies') as bit), 0),
-        @dry_run = isnull(try_cast(json_value(@spec, N'$.dryRun') as bit), 0),
-        @timeout = isnull(try_cast(json_value(@spec, N'$.timeout') as int), 10000)
-    from openjson(@spec)
+        @drop_fk = isnull(try_cast(json_value(@_spec, N'$.dropFk') as bit), 1),
+        @drop_data = isnull(try_cast(json_value(@_spec, N'$.dropData') as bit), 0),
+        @allow_logical_dependencies = isnull(try_cast(json_value(@_spec, N'$.allowLogicalDependencies') as bit), 0),
+        @dry_run = isnull(try_cast(json_value(@_spec, N'$.dryRun') as bit), 0),
+        @timeout = isnull(try_cast(json_value(@_spec, N'$.timeout') as int), 10000)
+    from openjson(@_spec)
     with
     (
         [name] nvarchar(1035) N'$.name'
@@ -14179,7 +15016,14 @@ begin
         @dry_run                bit = 0,
         @timeout                int = -1,
         @primary_key_supplied   bit = 0,
-        @filegroups_supplied    bit = 0;
+        @filegroups_supplied    bit = 0,
+        @vjr                    int,
+        @_spec                  nvarchar(max);
+
+    exec @vjr = mold._validate_json_spec N'_create_table_parse_spec', N'object', @spec, @_spec out;
+
+    if @vjr = 0
+        return;
 
     declare @properties table
     (
@@ -14188,13 +15032,10 @@ begin
         [type]  int not null
     );
 
-    if @spec is null or isjson(@spec) <> 1
-        throw 50000, N'Invalid JSON specification.', 1;
-
     -- Require a JSON object, not an array or scalar.
-    while @position <= len(@spec)
+    while @position <= len(@_spec)
     begin
-        set @first_char = substring(@spec, @position, 1);
+        set @first_char = substring(@_spec, @position, 1);
 
         if @first_char not in (N' ', nchar(9), nchar(10), nchar(13))
             break;
@@ -14202,7 +15043,7 @@ begin
         set @position += 1;
     end;
 
-    if substring(@spec, @position, 1) <> N'{'
+    if substring(@_spec, @position, 1) <> N'{'
         throw 50000, N'The specification must be a JSON object.', 1;
 
     insert into @properties
@@ -14215,7 +15056,7 @@ begin
         [key],
         [value],
         [type]
-    from openjson(@spec);
+    from openjson(@_spec);
 
     if exists
     (

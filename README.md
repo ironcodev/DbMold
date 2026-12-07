@@ -207,6 +207,11 @@ Naming of schema management procedures/functions follows a simple rule:
 | `create_sequence`          | Creates/Updates a sequence.                        |
 | `create_type`              | Creates/Updates a user-defined alias or table type. |
 
+#### Rename
+| Name                       | Purpose                                           |
+|----------------------------|---------------------------------------------------|
+| `rename_column`            | Renames a column, recreating dependent computed columns and renaming related constraint/index names. |
+
 #### Drop
 | Name                       | Purpose                                           |
 |----------------------------|---------------------------------------------------|
@@ -312,7 +317,8 @@ Naming of schema management procedures/functions follows a simple rule:
 | `string_max_length`   | `int` | returns `max_length` of a string type based on its name and given length. for example  `string_max_length('nvarchar', 10)` returns `20`, since `nvarchar` is unicode. It does reverse of what `string_length` performs. |
 
 Detailed references live in [`docs/`](docs/): [`create_table`](docs/api/mold/create_table.md),
-[`create_column`](docs/api/mold/create_column.md), [`create_foreign_key`](docs/api/mold/create_foreign_key.md),
+[`create_column`](docs/api/mold/create_column.md), [`rename_column`](docs/api/mold/rename_column.md),
+[`create_foreign_key`](docs/api/mold/create_foreign_key.md),
 [`drop_column`](docs/api/mold/drop_column.md), [`drop_foreign_key`](docs/api/mold/drop_foreign_key.md),
 [`create_sequence`](docs/api/mold/create_sequence.md), [`drop_sequence`](docs/api/mold/drop_sequence.md),
 [`sequence_exists`](docs/api/mold/sequence_exists.md), [`sequence_info`](docs/api/mold/sequence_info.md),

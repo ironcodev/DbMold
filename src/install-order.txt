@@ -86,9 +86,11 @@ mold/functions/record_exists.sql
 mold/functions/sequence_info.sql
 mold/functions/sequence_exists.sql
 
+mold/procedures/_validate_json_spec.sql
 mold/procedures/create_default.sql
 mold/procedures/drop_default.sql
 mold/procedures/create_column.sql
+mold/procedures/rename_column.sql
 mold/procedures/create_foreign_key.sql
 mold/procedures/create_index.sql
 mold/procedures/create_unique_constraint.sql

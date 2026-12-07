@@ -74,7 +74,8 @@ begin
         @schema        sysname,
         @table_name    sysname,
         @column_count  int,
-        @result        bit = 0;
+        @result        bit = 0,
+        @_definition   nvarchar(max) = @definition;
 
     declare @table_info table
     (
@@ -123,11 +124,11 @@ begin
     if @object_id is null
         return 0;
 
-    -- An unparsable @definition yields 0; the empty string is treated as
+    -- An unparsable @_definition yields 0; the empty string is treated as
     -- "no definition filter".
-    if @definition is not null and ltrim(rtrim(@definition)) <> N''
+    if @_definition is not null and ltrim(rtrim(@_definition)) <> N''
     begin
-        if isjson(@definition) = 0
+        if isjson(@_definition) = 0
             return 0;
 
         insert into @columns
@@ -141,14 +142,14 @@ begin
             cast(j.[key] as int) + 1,
             c.[name],
             c.sort_order
-        from openjson(@definition) j
+        from openjson(@_definition) j
         cross apply $(SchemaName)._index_column_info(j.[value]) c;
 
         select @column_count = count(*) from @columns;
     end
 
     -- An empty definition array cannot match any constraint.
-    if @definition is not null and ltrim(rtrim(@definition)) <> N'' and isnull(@column_count, 0) = 0
+    if @_definition is not null and ltrim(rtrim(@_definition)) <> N'' and isnull(@column_count, 0) = 0
         return 0;
 
     /*

@@ -21,7 +21,14 @@ begin
         @dry_run                bit = 0,
         @timeout                int = -1,
         @primary_key_supplied   bit = 0,
-        @filegroups_supplied    bit = 0;
+        @filegroups_supplied    bit = 0,
+        @vjr                    int,
+        @_spec                  nvarchar(max);
+
+    exec @vjr = $(SchemaName)._validate_json_spec N'_create_table_parse_spec', N'object', @spec, @_spec out;
+
+    if @vjr = 0
+        return;
 
     declare @properties table
     (
@@ -30,13 +37,10 @@ begin
         [type]  int not null
     );
 
-    if @spec is null or isjson(@spec) <> 1
-        throw 50000, N'Invalid JSON specification.', 1;
-
     -- Require a JSON object, not an array or scalar.
-    while @position <= len(@spec)
+    while @position <= len(@_spec)
     begin
-        set @first_char = substring(@spec, @position, 1);
+        set @first_char = substring(@_spec, @position, 1);
 
         if @first_char not in (N' ', nchar(9), nchar(10), nchar(13))
             break;
@@ -44,7 +48,7 @@ begin
         set @position += 1;
     end;
 
-    if substring(@spec, @position, 1) <> N'{'
+    if substring(@_spec, @position, 1) <> N'{'
         throw 50000, N'The specification must be a JSON object.', 1;
 
     insert into @properties
@@ -57,7 +61,7 @@ begin
         [key],
         [value],
         [type]
-    from openjson(@spec);
+    from openjson(@_spec);
 
     if exists
     (

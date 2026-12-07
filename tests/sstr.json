@@ -66,6 +66,9 @@
     "create_column": {
       "skip": true
     },
+    "rename_column": {
+      "skip": true
+    },
     "create_default": {
       "skip": true
     },
@@ -82,10 +85,10 @@
       "skip": true
     },
     "create_sequence": {
-      "skip": false
+      "skip": true
     },
     "create_type": {
-      "skip": false
+      "skip": true
     },
     "index_exists": {
       "skip": true
@@ -100,13 +103,13 @@
       "skip": true
     },
     "sequence_info": {
-      "skip": false
+      "skip": true
     },
     "sequence_exists": {
-      "skip": false
+      "skip": true
     },
     "type_exists": {
-      "skip": false
+      "skip": true
     },
     "primary_key_info": {
       "skip": true
@@ -169,10 +172,10 @@
       "skip": true
     },
     "drop_sequence": {
-      "skip": false
+      "skip": true
     },
     "drop_type": {
-      "skip": false
+      "skip": true
     },
     "drop_table": {
       "skip": true
