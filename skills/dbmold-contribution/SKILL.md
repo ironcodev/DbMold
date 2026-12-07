@@ -50,6 +50,26 @@ make the whole function creation using a dynamic sql, .e.g. as in src/mold/funct
 in src/helpers/functions, src/helpers/procedures.
 - add every new function/procedure i\to src/install-order.txt, pay attention to
 dependency (a dependent object should be mentioned after its dependency).
+- validate @spec json parameters using _validate_json_spec procedure.
+example:
+
+```sql
+  create or alter procedure $(SchemaName).do_something(@spec nvarchar(max))
+  as
+  begin
+    set nocount on
+
+    declare @vjr int, @_spec nvarchar(max)
+
+    exec @vjr = $(SchemaName)._validate_json_spec N'do_something', 'object', @spec, @_spec
+
+    if @vjr = 0
+      return;
+
+    -- from this section onward, work with @_spec instead of @spec
+    ...
+  end
+```
 
 ## Two object categories (place files correctly)
 
