@@ -6108,14 +6108,40 @@ select dbo.type_info('int')
 */
 create or alter function m.type_info
 (
-	@type nvarchar(4000)
+	@type nvarchar(150)
 )
 returns table
 as
 return
 (
-    select pt.*
-    from m.parse_type(@type) as pt
+    select u.* from m.parse_type(@type) as u
+);
+
+go
+
+
+-- ---------------------------------------------
+-- mold/functions/type_dependencies.sql
+-- ---------------------------------------------
+--
+-- Depends on:
+--      m.parse_type
+create or alter function m.type_dependencies
+(
+	@type nvarchar(150)
+)
+returns table
+as
+return
+(
+    select
+        schema_name = OBJECT_SCHEMA_NAME(sed.referencing_id),
+        entity_name = OBJECT_NAME(sed.referencing_id),
+        type = o.type_desc
+    from            sys.sql_expression_dependencies sed
+        inner join  sys.objects                     o on sed.referencing_id = o.object_id
+        inner join  m.parse_type(@type) u on sed.referenced_entity_name = u.type_name and sed.referenced_schema_name = u.type_schema
+    where sed.referenced_class_desc = 'TYPE'
 );
 
 go

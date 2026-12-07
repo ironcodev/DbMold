@@ -80,6 +80,7 @@ mold/functions/index_exists.sql
 mold/functions/unique_constraint_exists.sql
 mold/functions/check_constraint_exists.sql
 mold/functions/type_info.sql
+mold/functions/type_dependencies.sql
 mold/functions/record_exists.sql
 mold/functions/sequence_info.sql
 mold/functions/sequence_exists.sql
