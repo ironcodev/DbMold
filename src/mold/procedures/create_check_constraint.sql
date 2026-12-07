@@ -126,13 +126,13 @@ begin
         [definition] nvarchar(max)  N'$.definition'
     ) j;
 
-    if @table is null or $(SchemaName).is_empty(@table) = 1
+    if $(SchemaName).is_empty(@table) = 1
         throw 50000, N'create_check_constraint: "table" is required.', 1;
 
     if @name is not null and $(SchemaName).is_empty(@name) = 1
         throw 50000, N'create_check_constraint: "name" cannot be empty.', 1;
 
-    if @definition is null or $(SchemaName).is_empty(@definition) = 1
+    if $(SchemaName).is_empty(@definition) = 1
         throw 50000, N'create_check_constraint: "definition" must be a non-empty string.', 1;
 
     ------------------------------------------------------------------

@@ -80,7 +80,7 @@ begin
     if @name is not null and $(SchemaName).is_empty(@name) = 1
         throw 50000, N'drop_primary_key: "name" must not be empty.', 1;
 
-    if @table is null or $(SchemaName).is_empty(@table) = 1
+    if $(SchemaName).is_empty(@table) = 1
         throw 50000, N'drop_primary_key: "table" is required.', 1;
 
     -- Resolve the table once.

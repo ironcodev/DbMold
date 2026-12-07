@@ -72,7 +72,7 @@ begin
         [name] nvarchar(1035) N'$.name'
     ) j;
 
-    if @table_ref is null or $(SchemaName).is_empty(@table_ref) = 1
+    if $(SchemaName).is_empty(@table_ref) = 1
         throw 50000, N'drop_table: "name" is required.', 1;
 
     declare

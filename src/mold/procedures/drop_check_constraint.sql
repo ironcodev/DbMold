@@ -89,11 +89,11 @@ begin
         @timeout    int            = isnull(try_cast(json_value(@spec, N'$.timeout') as int), 10000);
 
     declare @has_name bit =
-        case when @name is null or $(SchemaName).is_empty(@name) = 1 then 0 else 1 end;
+        case when $(SchemaName).is_empty(@name) = 1 then 0 else 1 end;
     declare @has_table bit =
-        case when @table is null or $(SchemaName).is_empty(@table) = 1 then 0 else 1 end;
+        case when $(SchemaName).is_empty(@table) = 1 then 0 else 1 end;
     declare @has_definition bit =
-        case when @definition is null or $(SchemaName).is_empty(@definition) = 1 then 0 else 1 end;
+        case when $(SchemaName).is_empty(@definition) = 1 then 0 else 1 end;
 
     if @has_name = 0 and @has_definition = 0
         throw 50000, N'drop_check_constraint: either "name" or "definition" is required.', 1;

@@ -75,9 +75,9 @@ begin
     ) j;
 
     declare @has_name bit =
-        case when @name is null or $(SchemaName).is_empty(@name) = 1 then 0 else 1 end;
+        case when $(SchemaName).is_empty(@name) = 1 then 0 else 1 end;
     declare @has_table bit =
-        case when @table is null or $(SchemaName).is_empty(@table) = 1 then 0 else 1 end;
+        case when $(SchemaName).is_empty(@table) = 1 then 0 else 1 end;
     declare @has_columns bit =
         case when exists (select 1 from openjson(@spec, N'$.columns')) then 1 else 0 end;
 

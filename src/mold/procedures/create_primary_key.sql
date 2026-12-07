@@ -163,7 +163,7 @@ begin
         @opt_seq_key       = isnull(try_cast(json_value(@_spec, N'$.options.optimize_for_sequential_key') as bit), 0),
         @data_compression  = isnull(json_value(@_spec, N'$.options.data_compression'), N'NONE');
 
-    if @table is null or $(SchemaName).is_empty(@table) = 1
+    if $(SchemaName).is_empty(@table) = 1
         throw 50000, N'create_primary_key: "table" is required.', 1;
 
     if @name is not null and $(SchemaName).is_empty(@name) = 1

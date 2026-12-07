@@ -84,10 +84,10 @@ begin
         [to]   nvarchar(256)  N'$.to'
     ) j;
 
-    if @from_ref is null or $(SchemaName).is_empty(@from_ref) = 1
+    if $(SchemaName).is_empty(@from_ref) = 1
         throw 50000, N'rename_column: "from" is required.', 1;
 
-    if @to is null or $(SchemaName).is_empty(@to) = 1
+    if $(SchemaName).is_empty(@to) = 1
         throw 50000, N'rename_column: "to" is required.', 1;
 
     if len(@to) > 128

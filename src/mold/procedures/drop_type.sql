@@ -73,7 +73,7 @@ begin
         @dry_run bit = isnull(try_cast(json_value(@_spec, N'$.dryRun')  as bit), 0),
         @timeout int = isnull(try_cast(json_value(@_spec, N'$.timeout') as int), 10000);
 
-    if @name is null or $(SchemaName).is_empty(@name) = 1
+    if $(SchemaName).is_empty(@name) = 1
         throw 50000, N'drop_type: "name" is required.', 1;
 
     declare

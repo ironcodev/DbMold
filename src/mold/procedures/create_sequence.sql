@@ -169,7 +169,7 @@ begin
         [type] nvarchar(4000) N'$.type'
     ) j;
 
-    if @name is null or $(SchemaName).is_empty(@name) = 1
+    if $(SchemaName).is_empty(@name) = 1
         throw 50000, N'create_sequence: "name" is required.', 1;
 
     ------------------------------------------------------------------

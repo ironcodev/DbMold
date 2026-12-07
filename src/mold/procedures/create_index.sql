@@ -143,7 +143,7 @@ begin
         @opt_seq_key      = isnull(TRY_CAST(json_value(@spec, N'$.options.optimize_for_sequential_key') as bit), 0),
         @data_compression = isnull(json_value(@spec, N'$.options.data_compression'), N'NONE');
 
-    if @table is null or $(SchemaName).is_empty(@table) = 1
+    if $(SchemaName).is_empty(@table) = 1
         throw 50000, N'create_index: "table" is required.', 1;
 
     if not exists (select 1 from openjson(@spec, N'$.columns'))

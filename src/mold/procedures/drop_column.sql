@@ -67,7 +67,7 @@ begin
         [name] nvarchar(1035) N'$.name'
     ) j;
 
-    if @column_ref is null or $(SchemaName).is_empty(@column_ref) = 1
+    if $(SchemaName).is_empty(@column_ref) = 1
         throw 50000, N'drop_column: "name" is required.', 1;
 
     declare

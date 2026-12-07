@@ -78,10 +78,10 @@ begin
         [onUpdate] nvarchar(20)   N'$.onUpdate'
     ) j;
 
-    if @child is null or $(SchemaName).is_empty(@child) = 1
+    if $(SchemaName).is_empty(@child) = 1
         throw 50000, N'create_foreign_key: "child" is required.', 1;
 
-    if @parent is null or $(SchemaName).is_empty(@parent) = 1
+    if $(SchemaName).is_empty(@parent) = 1
         throw 50000, N'create_foreign_key: "parent" is required.', 1;
 
     if @delete_rule not in (N'noaction', N'CASCADE', N'setnull', N'setdefault')

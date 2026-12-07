@@ -65,8 +65,7 @@ begin
         [column] nvarchar(2000) N'$.column'
     ) j;
 
-    if (@name is null or $(SchemaName).is_empty(@name) = 1)
-        and (@column is null or $(SchemaName).is_empty(@column) = 1)
+    if $(SchemaName).is_empty(@name) = 1 and $(SchemaName).is_empty(@column) = 1
         throw 50000, N'drop_foreign_key: either "name" or "column" is required.', 1;
 
     declare @exact_fks table
@@ -85,8 +84,8 @@ begin
         [child_table]  sysname  not null
     );
 
-    declare @column_supplied bit = case when @column is null or $(SchemaName).is_empty(@column) = 1 then 0 else 1 end;
-    declare @name_supplied bit = case when @name is null or $(SchemaName).is_empty(@name) = 1 then 0 else 1 end;
+    declare @column_supplied bit = case when $(SchemaName).is_empty(@column) = 1 then 0 else 1 end;
+    declare @name_supplied bit = case when $(SchemaName).is_empty(@name) = 1 then 0 else 1 end;
 
     -- -------------------------------------------------------------
     -- Resolve "column" into exactly-matching foreign keys.

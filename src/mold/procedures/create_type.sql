@@ -206,7 +206,7 @@ begin
     set @nullable_supplied =
         case when exists (select 1 from openjson(@_spec) where [key] = N'nullable') then 1 else 0 end;
 
-    if @name is null or $(SchemaName).is_empty(@name) = 1
+    if $(SchemaName).is_empty(@name) = 1
         throw 50000, N'create_type: "name" is required.', 1;
 
     if @base_type_supplied = 1 and @columns_supplied = 1
@@ -222,7 +222,7 @@ begin
     begin
         set @kind = 'alias';
 
-        if @base_type is null or $(SchemaName).is_empty(@base_type) = 1
+        if $(SchemaName).is_empty(@base_type) = 1
             throw 50000, N'create_type: "base_type" cannot be empty.', 1;
     end
     else
