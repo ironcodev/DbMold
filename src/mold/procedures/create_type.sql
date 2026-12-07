@@ -369,7 +369,7 @@ begin
         -- base_type must be a type SQL Server allows for an alias type
         if (select [system_type_id] from @parsed_type) not in
            (
-               127, 56, 52, 48,                  -- bigint, int, smallint, tinyint
+               127, 56, 52, 48,                 -- bigint, int, smallint, tinyint
                173, 165,                        -- binary, varbinary
                104,                             -- bit
                175, 239, 231, 167,              -- char, nchar, nvarchar, varchar
