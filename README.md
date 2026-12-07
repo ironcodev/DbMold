@@ -205,6 +205,7 @@ Naming of schema management procedures/functions follows a simple rule:
 | `create_check_constraint`  | Creates/Updates a check constraint.                |
 | `create_primary_key`       | Creates/Updates a primary key.                     |
 | `create_sequence`          | Creates/Updates a sequence.                        |
+| `create_type`              | Creates/Updates a user-defined alias or table type. |
 
 #### Drop
 | Name                       | Purpose                                           |
@@ -218,6 +219,7 @@ Naming of schema management procedures/functions follows a simple rule:
 | `drop_check_constraint`     | Drops a check constraint if it exists.             |
 | `drop_primary_key`          | Drops a primary key if it exists.                  |
 | `drop_sequence`             | Drops a sequence if it exists.                     |
+| `drop_type`                 | Drops a user-defined type if it exists.            |
 
 ### Functions
 #### Existence check
@@ -232,6 +234,7 @@ Naming of schema management procedures/functions follows a simple rule:
 | `unique_constraint_exists` | `bit` | Does the given unique constraint exist? |
 | `check_constraint_exists` | `bit` | Does the given check constraint exist? |
 | `sequence_exists`    | `bit`   | Does the given sequence exist?              |
+| `type_exists`        | `bit`   | Does the given user-defined type exist?     |
 | `record_exists`      | `bit`   | Does the given record exist?    |
 
 #### Getting information
@@ -313,6 +316,8 @@ Detailed references live in [`docs/`](docs/): [`create_table`](docs/api/mold/cre
 [`drop_column`](docs/api/mold/drop_column.md), [`drop_foreign_key`](docs/api/mold/drop_foreign_key.md),
 [`create_sequence`](docs/api/mold/create_sequence.md), [`drop_sequence`](docs/api/mold/drop_sequence.md),
 [`sequence_exists`](docs/api/mold/sequence_exists.md), [`sequence_info`](docs/api/mold/sequence_info.md),
+[`create_type`](docs/api/mold/create_type.md), [`drop_type`](docs/api/mold/drop_type.md),
+[`type_exists`](docs/api/mold/type_exists.md),
 [`table_exists`](docs/api/mold/table_exists.md), [`column_exists`](docs/api/mold/column_exists.md).
 
 ---

@@ -84,6 +84,9 @@
     "create_sequence": {
       "skip": false
     },
+    "create_type": {
+      "skip": false
+    },
     "index_exists": {
       "skip": true
     },
@@ -100,6 +103,9 @@
       "skip": false
     },
     "sequence_exists": {
+      "skip": false
+    },
+    "type_exists": {
       "skip": false
     },
     "primary_key_info": {
@@ -163,6 +169,9 @@
       "skip": true
     },
     "drop_sequence": {
+      "skip": false
+    },
+    "drop_type": {
       "skip": false
     },
     "drop_table": {
