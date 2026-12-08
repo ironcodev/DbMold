@@ -39,32 +39,32 @@ helpers/functions/pagination_info.sql
 
 helpers/procedures/str_compare.sql
 
-mold/functions/_minimum_supported_server.sql
-mold/functions/_is_minimum_supported_server.sql
+mold/functions/internals/_minimum_supported_server.sql
+mold/functions/internals/_is_minimum_supported_server.sql
 
-mold/functions/_canon_ident_brackets.sql
-mold/functions/_collapse_ws_outside_literals.sql
-mold/functions/_is_simple_value.sql
-mold/functions/_lower_outside_literals.sql
-mold/functions/_strip_one_outer_paren.sql
-mold/functions/_strip_redundant_parens.sql
+mold/functions/internals/_canon_ident_brackets.sql
+mold/functions/internals/_collapse_ws_outside_literals.sql
+mold/functions/internals/_is_simple_value.sql
+mold/functions/internals/_lower_outside_literals.sql
+mold/functions/internals/_strip_one_outer_paren.sql
+mold/functions/internals/_strip_redundant_parens.sql
 
-mold/functions/_normalize_check_constraint_for_compare.sql
-mold/functions/_normalize_computed_definition_for_compare.sql
-mold/functions/_normalize_index_filter_for_compare.sql
-mold/functions/_normalize_default_for_compare.sql
+mold/functions/internals/_normalize_check_constraint_for_compare.sql
+mold/functions/internals/_normalize_computed_definition_for_compare.sql
+mold/functions/internals/_normalize_index_filter_for_compare.sql
+mold/functions/internals/_normalize_default_for_compare.sql
 mold/functions/check_constraint_equals.sql
 mold/functions/computed_definition_equals.sql
 mold/functions/index_filter_equals.sql
 mold/functions/default_equals.sql
 
-mold/functions/_normalize_check_constraint.sql
-mold/functions/_normalize_default.sql
-mold/functions/_index_column_info.sql
+mold/functions/internals/_normalize_check_constraint.sql
+mold/functions/internals/_normalize_default.sql
+mold/functions/internals/_index_column_info.sql
 mold/functions/string_length.sql
 mold/functions/string_max_length.sql
-mold/functions/_resolve_db.sql
-mold/functions/_resolve_schema.sql
+mold/functions/internals/_resolve_db.sql
+mold/functions/internals/_resolve_schema.sql
 mold/functions/quote_name.sql
 mold/functions/object_id.sql
 mold/functions/parse_table_name.sql
@@ -87,7 +87,7 @@ mold/functions/column_summary.sql
 mold/functions/column_exists.sql
 mold/functions/column_dependencies.sql
 mold/functions/table_dependencies.sql
-mold/functions/_column_type_change.sql
+mold/functions/internals/_column_type_change.sql
 mold/functions/table_exists.sql
 mold/functions/table_api.sql
 mold/functions/index_info.sql
