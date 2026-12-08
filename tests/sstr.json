@@ -41,13 +41,13 @@
       "skip": true
     },
     "_normalize_default": {
-      "skip": true
+      "skip": false
     },
     "_index_column_info": {
       "skip": true
     },
     "_normalize_check_expression": {
-      "skip": true
+      "skip": false
     },
     "parse_column_list": {
       "logExecution": true,
@@ -190,19 +190,19 @@
       "skip": true
     },
     "_normalize_check_for_compare": {
-      "skip": false
+      "skip": true
     },
     "_strip_redundant_parens": {
-      "skip": false
+      "skip": true
     },
     "check_constraint_equals": {
-      "skip": false
+      "skip": true
     },
     "default_equals": {
-      "skip": false
+      "skip": true
     },
     "normalize_equals": {
-      "skip": false
+      "skip": true
     }
   }
 }

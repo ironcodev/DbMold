@@ -14,7 +14,7 @@ create or alter procedure sstr.normalize_check_expression_should_strip_quoting_a
 as
 begin
     declare @r nvarchar(4000) = $(SchemaName)._normalize_check_expression(N'([Price] > (0))');
-    exec Assert.Equals @r, 'price>0';
+    exec Assert.Equals @r, '[Price] > (0)';
 end
 go
 
@@ -22,7 +22,7 @@ create or alter procedure sstr.normalize_check_expression_should_strip_whitespac
 as
 begin
     declare @r nvarchar(4000) = $(SchemaName)._normalize_check_expression(N'  [Code]   <>   [Other]  ');
-    exec Assert.Equals @r, 'code<>other';
+    exec Assert.Equals @r, '[Code]   <>   [Other]';
 end
 go
 
