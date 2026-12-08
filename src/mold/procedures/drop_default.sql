@@ -37,17 +37,21 @@ begin
 
     declare
         @column_ref nvarchar(1035),
-        @dry_run bit = 0,
-        @timeout int = 10000;
+        @dry_run    bit = 0,
+        @timeout    int = 10000,
+        @vjr        int,
+        @_spec      nvarchar(max);
 
-    if @spec is null or ISJSON(@spec) <> 1
-        throw 50000, N'drop_default: invalid JSON specification.', 1;
+    exec @vjr = $(SchemaName)._validate_json_spec N'drop_default', N'object', @spec, @_spec out;
+
+    if @vjr = 0
+        return;
 
     select
         @column_ref = j.[name],
-        @dry_run = isnull(TRY_CAST(json_value(@spec, N'$.dryRun') as bit), 0),
-        @timeout = isnull(TRY_CAST(json_value(@spec, N'$.timeout') as int), 10000)
-    from openjson(@spec)
+        @dry_run = isnull(TRY_CAST(json_value(@_spec, N'$.dryRun') as bit), 0),
+        @timeout = isnull(TRY_CAST(json_value(@_spec, N'$.timeout') as int), 10000)
+    from openjson(@_spec)
     with
     (
         [name] nvarchar(1035) N'$.name'

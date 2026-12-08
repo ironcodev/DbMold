@@ -72,7 +72,7 @@
 --      $(SchemaName).parse_table_name
 --      $(SchemaName)._index_column_info
 --      $(SchemaName).index_info
---      $(SchemaName)._normalize_default
+--      $(SchemaName).index_filter_equals
 -- =============================================
 create or alter procedure $(SchemaName).create_index
     @spec nvarchar(max)
@@ -96,19 +96,23 @@ begin
         @timeout    int;
 
     declare
-        @fillfactor      int,
-        @pad_index       bit,
-        @stats_norecompute bit,
-        @sort_tempdb     bit,
-        @ignore_dup_key  bit,
-        @online          bit,
-        @allow_row_locks bit,
-        @allow_page_locks bit,
-        @opt_seq_key     bit,
-        @data_compression nvarchar(10);
+        @fillfactor         int,
+        @pad_index          bit,
+        @stats_norecompute  bit,
+        @sort_tempdb        bit,
+        @ignore_dup_key     bit,
+        @online             bit,
+        @allow_row_locks    bit,
+        @allow_page_locks   bit,
+        @opt_seq_key        bit,
+        @data_compression   nvarchar(10),
+        @vjr                int,
+        @_spec              nvarchar(max);
 
-    if @spec is null or ISJSON(@spec) <> 1
-        throw 50000, N'create_index: invalid JSON specification.', 1;
+    exec @vjr = $(SchemaName)._validate_json_spec N'create_index', N'object', @spec, @_spec out;
+
+    if @vjr = 0
+        return;
 
     select
         @name       = j.[name],
@@ -117,10 +121,10 @@ begin
         @clustered  = isnull(j.[clustered], 0),
         @filter     = j.[filter],
         @filegroup  = j.[filegroup],
-        @rebuild    = isnull(TRY_CAST(json_value(@spec, N'$.rebuild') as bit), 0),
-        @dry_run    = isnull(TRY_CAST(json_value(@spec, N'$.dryRun')  as bit), 0),
-        @timeout    = isnull(TRY_CAST(json_value(@spec, N'$.timeout') as int), 10000)
-    from openjson(@spec)
+        @rebuild    = isnull(TRY_CAST(json_value(@_spec, N'$.rebuild') as bit), 0),
+        @dry_run    = isnull(TRY_CAST(json_value(@_spec, N'$.dryRun')  as bit), 0),
+        @timeout    = isnull(TRY_CAST(json_value(@_spec, N'$.timeout') as int), 10000)
+    from openjson(@_spec)
     with
     (
         [name]      sysname        N'$.name',
@@ -132,21 +136,21 @@ begin
     ) j;
 
     select
-        @fillfactor       = isnull(TRY_CAST(json_value(@spec, N'$.options.fillfactor') as int), 0),
-        @pad_index        = isnull(TRY_CAST(json_value(@spec, N'$.options.pad_index') as bit), 0),
-        @stats_norecompute= isnull(TRY_CAST(json_value(@spec, N'$.options.statistics_norecompute') as bit), 0),
-        @sort_tempdb      = isnull(TRY_CAST(json_value(@spec, N'$.options.sort_in_tempdb') as bit), 0),
-        @ignore_dup_key   = isnull(TRY_CAST(json_value(@spec, N'$.options.ignore_dup_key') as bit), 0),
-        @online           = isnull(TRY_CAST(json_value(@spec, N'$.options.online') as bit), 0),
-        @allow_row_locks  = isnull(TRY_CAST(json_value(@spec, N'$.options.allow_row_locks') as bit), 1),
-        @allow_page_locks = isnull(TRY_CAST(json_value(@spec, N'$.options.allow_page_locks') as bit), 1),
-        @opt_seq_key      = isnull(TRY_CAST(json_value(@spec, N'$.options.optimize_for_sequential_key') as bit), 0),
-        @data_compression = isnull(json_value(@spec, N'$.options.data_compression'), N'NONE');
+        @fillfactor       = isnull(TRY_CAST(json_value(@_spec, N'$.options.fillfactor') as int), 0),
+        @pad_index        = isnull(TRY_CAST(json_value(@_spec, N'$.options.pad_index') as bit), 0),
+        @stats_norecompute= isnull(TRY_CAST(json_value(@_spec, N'$.options.statistics_norecompute') as bit), 0),
+        @sort_tempdb      = isnull(TRY_CAST(json_value(@_spec, N'$.options.sort_in_tempdb') as bit), 0),
+        @ignore_dup_key   = isnull(TRY_CAST(json_value(@_spec, N'$.options.ignore_dup_key') as bit), 0),
+        @online           = isnull(TRY_CAST(json_value(@_spec, N'$.options.online') as bit), 0),
+        @allow_row_locks  = isnull(TRY_CAST(json_value(@_spec, N'$.options.allow_row_locks') as bit), 1),
+        @allow_page_locks = isnull(TRY_CAST(json_value(@_spec, N'$.options.allow_page_locks') as bit), 1),
+        @opt_seq_key      = isnull(TRY_CAST(json_value(@_spec, N'$.options.optimize_for_sequential_key') as bit), 0),
+        @data_compression = isnull(json_value(@_spec, N'$.options.data_compression'), N'NONE');
 
     if $(SchemaName).is_empty(@table) = 1
         throw 50000, N'create_index: "table" is required.', 1;
 
-    if not exists (select 1 from openjson(@spec, N'$.columns'))
+    if not exists (select 1 from openjson(@_spec, N'$.columns'))
         throw 50000, N'create_index: "columns" must be a non-empty array.', 1;
 
     ------------------------------------------------------------------
@@ -191,7 +195,7 @@ begin
     if exists
     (
         select 1
-        from openjson(@spec, N'$.columns') k
+        from openjson(@_spec, N'$.columns') k
         cross apply $(SchemaName)._index_column_info(k.[value]) ci
         where ci.sort_order_valid = 0
     )
@@ -202,13 +206,13 @@ begin
         ord     = convert(int, k.[key]) + 1,
         name    = c.name,
         is_desc = case when ci.sort_order = N'DESC' then 1 else 0 end
-    from openjson(@spec, N'$.columns') k
+    from openjson(@_spec, N'$.columns') k
     cross apply $(SchemaName)._index_column_info(k.[value]) ci
     inner join sys.columns c
         on c.object_id = @table_id
        and c.name = ci.[name];
 
-    if (select count(*) from @key_cols) <> (select count(*) from openjson(@spec, N'$.columns'))
+    if (select count(*) from @key_cols) <> (select count(*) from openjson(@_spec, N'$.columns'))
         throw 50000, N'create_index: one or more key columns do not exist on the table.', 1;
 
     if (select count(*) from @key_cols) = 0
@@ -217,19 +221,19 @@ begin
     if exists (select 1 from @key_cols group by name having count(*) > 1)
         throw 50000, N'create_index: a key column is listed more than once.', 1;
 
-    if JSON_QUERY(@spec, N'$.include') is not null
+    if JSON_QUERY(@_spec, N'$.include') is not null
     begin
         insert @inc_cols (ord, name)
         select
             ord  = convert(int, k.[key]) + 1,
             name = c.name
-        from openjson(@spec, N'$.include') k
+        from openjson(@_spec, N'$.include') k
         cross apply (select col = ltrim(rtrim(replace(replace(k.[value], N'[', N''), N']', N'')))) e
         inner join sys.columns c
             on c.object_id = @table_id
            and c.name = e.col;
 
-        if (select count(*) from @inc_cols) <> (select count(*) from openjson(@spec, N'$.include'))
+        if (select count(*) from @inc_cols) <> (select count(*) from openjson(@_spec, N'$.include'))
             throw 50000, N'create_index: one or more include columns do not exist on the table.', 1;
     end;
 
@@ -496,8 +500,7 @@ begin
             or lower(isnull(@ex_inc, N'')) <> lower(isnull(@inc_list, N''))
             or @ex_is_unique <> @unique
             or @ex_has_filter <> case when @filter is null then 0 else 1 end
-            or $(SchemaName)._normalize_default(lower(replace(replace(isnull(@ex_filter, N''), N'[', N''), N']', N'')))
-               <> $(SchemaName)._normalize_default(lower(replace(replace(isnull(@filter,  N''), N'[', N''), N']', N'')))
+            or $(SchemaName).index_filter_equals(@ex_filter, @filter) = 0
             or (@fillfactor > 0 and case when @ex_fillfactor = 0 then 100 else @ex_fillfactor end <> @fillfactor)
             or @ex_is_padded <> @pad_index
             or @ex_ignore_dup <> @ignore_dup_key

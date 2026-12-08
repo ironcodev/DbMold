@@ -6,7 +6,7 @@ begin
     --    ((A) OR (B)) -> (A) OR (B)   (stop; do NOT loop)
     --    (Price > 10) -> Price > 10
     --    [price] > 10 -> unchanged (no wrapper)
-        declare @s nvarchar(max) = $(SchemaName)._strip_redundant_parens(@expr);
+    declare @s nvarchar(max) = $(SchemaName)._strip_redundant_parens(@expr);
 
     -- 2. Canonicalize for comparison.
     set @s = $(SchemaName)._collapse_ws_outside_literals(@s);

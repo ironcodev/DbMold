@@ -12,14 +12,14 @@
 --
 -- If @expected_value is null, only the presence of the default is checked.
 -- If @expected_value is provided, the default definition is normalized
--- (via _normalize_default) and compared to the normalized expected value.
+-- (via default_equals) and compared to the normalized expected value.
 --
 -- Notes:
 --   - does not support temp tables.
 --
 -- Depends on:
 --      $(SchemaName).column_default
---      $(SchemaName)._normalize_default
+--      $(SchemaName).default_equals
 -- =============================================
 create or alter function $(SchemaName).default_exists
 (
@@ -40,10 +40,6 @@ begin
     if @expected_value is null
         return 1;
 
-    -- Value check.
-    declare @actual_norm   nvarchar(max) = $(SchemaName)._normalize_default(@existing_default);
-    declare @expected_norm nvarchar(max) = $(SchemaName)._normalize_default(@expected_value);
-
-    return case when @actual_norm = @expected_norm then 1 else 0 end;
+    return $(SchemaName).default_equals(@existing_default, @expected_value);
 end;
 go

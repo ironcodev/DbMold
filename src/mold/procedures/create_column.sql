@@ -125,7 +125,7 @@ go
 --      $(SchemaName).column_exists
 --      $(SchemaName).column_info
 --      $(SchemaName).column_dependencies
---      $(SchemaName)._normalize_default
+--      $(SchemaName).computed_definition_equals
 --      $(SchemaName)._column_type_change
 --      $(SchemaName).default_exists
 --      $(SchemaName).create_default
@@ -502,7 +502,7 @@ begin
             if @computed = 1
             begin
                 declare @cur_expr nvarchar(max) = (select computed_definition from @cur);
-                if $(SchemaName)._normalize_default(@cur_expr) <> $(SchemaName)._normalize_default(@expression)
+                if $(SchemaName).computed_definition_equals(@cur_expr, @expression) = 0
                 begin
                     ;throw 50015, N'create_column: computed expression differs from existing column.', 1;
                 end

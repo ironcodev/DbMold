@@ -23,7 +23,7 @@
 --
 -- Depends on:
 --      $(SchemaName).parse_column_name
---      $(SchemaName)._normalize_default
+--      $(SchemaName).default_equals
 -- =============================================
 create or alter procedure $(SchemaName).create_default
 (
@@ -108,11 +108,8 @@ begin
 
     if @existing_constraint is not null
     begin
-        declare @actual_norm   nvarchar(max) = $(SchemaName)._normalize_default(@existing_definition);
-        declare @expected_norm nvarchar(max) = $(SchemaName)._normalize_default(@value);
-
         -- 4a. Same value: no-op.
-        if @actual_norm = @expected_norm
+        if $(SchemaName).default_equals(@existing_definition, @value) = 1
         begin
             print 'create_default: default already exists; nothing to do.';
             return;

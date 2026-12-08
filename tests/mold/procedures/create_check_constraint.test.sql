@@ -163,9 +163,8 @@ begin
         (select definition from sys.check_constraints
          where parent_object_id = object_id('dbo.__sstr_cck_tbl')
            and name = N'CK_cck_price');
-    declare @actual nvarchar(max) = $(SchemaName)._normalize_check_expression(@stored);
-    declare @expected nvarchar(max) = $(SchemaName)._normalize_check_expression(N'[Price] > 10');
-    exec Assert.MaxEquals @actual, @expected;
+    declare @eq bit = $(SchemaName).check_constraint_equals(@stored, N'[Price] > 10')
+    exec Assert.IsTrue @eq;
 
     exec dbo.create_check_constraint_teardown;
 end

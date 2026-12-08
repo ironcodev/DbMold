@@ -389,7 +389,7 @@ begin
     declare @def nvarchar(max);
     select @def = default_value from @ci;
 
-    declare @ok bit = case when $(SchemaName)._normalize_default(@def) = N'2' then 1 else 0 end;
+    declare @ok bit = $(SchemaName).default_equals(@def, N'2');
     exec Assert.IsTrue @ok;
 end
 go

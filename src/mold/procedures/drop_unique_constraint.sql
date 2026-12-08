@@ -82,17 +82,21 @@ begin
         @name    sysname,
         @table   nvarchar(1000),
         @dry_run bit = 0,
-        @timeout int = 10000;
+        @timeout int = 10000,
+        @vjr     int,
+        @_spec   nvarchar(max);
 
-    if @spec is null or ISJSON(@spec) <> 1
-        throw 50000, N'drop_unique_constraint: invalid JSON specification.', 1;
+    exec @vjr = $(SchemaName)._validate_json_spec N'drop_unique_constraint', N'object', @spec, @_spec out;
+
+    if @vjr = 0
+        return;
 
     select
         @name    = j.[name],
         @table   = j.[table],
-        @dry_run = isnull(TRY_CAST(json_value(@spec, N'$.dryRun')  as bit), 0),
-        @timeout = isnull(TRY_CAST(json_value(@spec, N'$.timeout') as int), 10000)
-    from openjson(@spec)
+        @dry_run = isnull(TRY_CAST(json_value(@_spec, N'$.dryRun')  as bit), 0),
+        @timeout = isnull(TRY_CAST(json_value(@_spec, N'$.timeout') as int), 10000)
+    from openjson(@_spec)
     with
     (
         [name]  sysname        N'$.name',
@@ -104,7 +108,7 @@ begin
     declare @has_table bit =
         case when $(SchemaName).is_empty(@table) = 1 then 0 else 1 end;
     declare @has_definition bit =
-        case when exists (select 1 from openjson(@spec, N'$.definition')) then 1 else 0 end;
+        case when exists (select 1 from openjson(@_spec, N'$.definition')) then 1 else 0 end;
 
     if @has_name = 0 and @has_definition = 0
         throw 50000, N'drop_unique_constraint: either "name" or "definition" is required.', 1;
@@ -150,7 +154,7 @@ begin
         if exists
         (
             select 1
-            from openjson(@spec, N'$.definition') k
+            from openjson(@_spec, N'$.definition') k
             cross apply $(SchemaName)._index_column_info(k.[value]) ci
             where ci.sort_order_valid = 0
         )
@@ -161,7 +165,7 @@ begin
         (
             select string_agg(quotename(ci.[name]) + case when ci.sort_order = N'DESC' then N' DESC' else N'' end, N', ')
                    within group (order by cast(k.[key] as int))
-            from openjson(@spec, N'$.definition') k
+            from openjson(@_spec, N'$.definition') k
             cross apply $(SchemaName)._index_column_info(k.[value]) ci
         );
 

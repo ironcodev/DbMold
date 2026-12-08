@@ -69,7 +69,7 @@
 -- Depends on:
 --      $(SchemaName).is_empty
 --      $(SchemaName).parse_table_name
---      $(SchemaName)._normalize_check_expression
+--      $(SchemaName).check_constraint_equals
 -- =============================================
 create or alter procedure $(SchemaName).drop_check_constraint
     @spec nvarchar(max)
@@ -78,15 +78,21 @@ begin
     set nocount on;
     set xact_abort off;
 
-    if @spec is null or ISJSON(@spec) <> 1
-        throw 50000, N'drop_check_constraint: invalid JSON specification.', 1;
+    declare
+        @vjr     int,
+        @_spec   nvarchar(max);
+
+    exec @vjr = $(SchemaName)._validate_json_spec N'drop_check_constraint', N'object', @spec, @_spec out;
+
+    if @vjr = 0
+        return;
 
     declare
-        @name       sysname        = json_value(@spec, N'$.name'),
-        @table      nvarchar(1000) = json_value(@spec, N'$.table'),
-        @definition nvarchar(max)  = json_value(@spec, N'$.definition'),
-        @dry_run    bit            = isnull(try_cast(json_value(@spec, N'$.dryRun')  as bit), 0),
-        @timeout    int            = isnull(try_cast(json_value(@spec, N'$.timeout') as int), 10000);
+        @name       sysname        = json_value(@_spec, N'$.name'),
+        @table      nvarchar(1000) = json_value(@_spec, N'$.table'),
+        @definition nvarchar(max)  = json_value(@_spec, N'$.definition'),
+        @dry_run    bit            = isnull(try_cast(json_value(@_spec, N'$.dryRun')  as bit), 0),
+        @timeout    int            = isnull(try_cast(json_value(@_spec, N'$.timeout') as int), 10000);
 
     declare @has_name bit =
         case when $(SchemaName).is_empty(@name) = 1 then 0 else 1 end;
@@ -182,12 +188,10 @@ begin
     begin
         -- Compare structural normalized forms (case, quoting, parentheses and
         -- whitespace are irrelevant).
-        declare @expected nvarchar(max) = $(SchemaName)._normalize_check_expression(@definition);
-
         insert @matched (constraint_schema, table_name, constraint_name)
         select c.constraint_schema, c.table_name, c.constraint_name
         from @cand c
-        where $(SchemaName)._normalize_check_expression(c.expression) = @expected;
+        where $(SchemaName).check_constraint_equals(c.expression, @definition) = 1;
     end
     else
     begin

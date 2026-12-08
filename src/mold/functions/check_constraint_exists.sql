@@ -18,8 +18,8 @@
 --
 -- @definition (optional) is a raw CHECK expression string (not JSON), e.g.
 --   N'Age >= 0' or N'StartDate <= EndDate'. It is compared with
---   _normalize_check_expression(cc.definition) =
---   _normalize_check_expression(@definition). An @definition that normalizes
+--   _normalize_check_for_compare(cc.definition) =
+--   _normalize_check_for_compare(@definition). An @definition that normalizes
 --   to the empty string (blank / whitespace only) is treated as
 --   "no definition filter".
 -- @name (optional) is a check-constraint name.
@@ -51,14 +51,14 @@
 --     only in whitespace, identifier quoting, parentheses or letter case
 --     compare equal, and grouping parentheses are collapsed (e.g.
 --     'a and (b or c)' vs '(a and b) or c'). See
---     _normalize_check_expression for the exact rules.
+--     _normalize_check_for_compare for the exact rules.
 --   - Only rows in sys.check_constraints are considered; a DEFAULT or FOREIGN
 --     KEY constraint with the same name never satisfies this predicate.
 --
 -- Depends on:
 --      $(SchemaName).is_empty
 --      $(SchemaName).parse_table_name
---      $(SchemaName)._normalize_check_expression
+--      $(SchemaName)._normalize_check_for_compare
 -- =============================================
 create or alter function $(SchemaName).check_constraint_exists
 (
@@ -125,7 +125,7 @@ begin
     -- treated as "no definition filter".
     if @definition is not null
     begin
-        set @normalized_definition = $(SchemaName)._normalize_check_expression(@definition);
+        set @normalized_definition = $(SchemaName)._normalize_check_for_compare(@definition);
 
         if @normalized_definition <> N''
             set @has_definition = 1;
@@ -139,7 +139,7 @@ begin
             where cc.parent_object_id = @object_id
               and (@name is null or cc.name = @name)
               and (@has_definition = 0
-                   or $(SchemaName)._normalize_check_expression(cc.definition) = @normalized_definition)
+                   or $(SchemaName)._normalize_check_for_compare(cc.definition) = @normalized_definition)
         )
             then 1
         else 0

@@ -56,18 +56,22 @@ begin
         @table      nvarchar(1000),
         @force_drop bit = 0,
         @dry_run    bit = 0,
-        @timeout    int = 10000;
+        @timeout    int = 10000,
+        @vjr        int,
+        @_spec      nvarchar(max);
 
-    if @spec is null or ISJSON(@spec) <> 1
-        throw 50000, N'drop_index: invalid JSON specification.', 1;
+    exec @vjr = $(SchemaName)._validate_json_spec N'drop_index', N'object', @spec, @_spec out;
+
+    if @vjr = 0
+        return;
 
     select
         @name       = j.[name],
         @table      = j.[table],
-        @force_drop = isnull(TRY_CAST(json_value(@spec, N'$.forceDrop') as bit), 0),
-        @dry_run    = isnull(TRY_CAST(json_value(@spec, N'$.dryRun')  as bit), 0),
-        @timeout    = isnull(TRY_CAST(json_value(@spec, N'$.timeout') as int), 10000)
-    from openjson(@spec)
+        @force_drop = isnull(TRY_CAST(json_value(@_spec, N'$.forceDrop') as bit), 0),
+        @dry_run    = isnull(TRY_CAST(json_value(@_spec, N'$.dryRun')  as bit), 0),
+        @timeout    = isnull(TRY_CAST(json_value(@_spec, N'$.timeout') as int), 10000)
+    from openjson(@_spec)
     with
     (
         [name]  sysname        N'$.name',
@@ -79,7 +83,7 @@ begin
     declare @has_table bit =
         case when $(SchemaName).is_empty(@table) = 1 then 0 else 1 end;
     declare @has_columns bit =
-        case when exists (select 1 from openjson(@spec, N'$.columns')) then 1 else 0 end;
+        case when exists (select 1 from openjson(@_spec, N'$.columns')) then 1 else 0 end;
 
     if @has_name = 0 and @has_columns = 0
         throw 50000, N'drop_index: either "name" or "columns" is required.', 1;
@@ -128,7 +132,7 @@ begin
         if exists
         (
             select 1
-            from openjson(@spec, N'$.columns') k
+            from openjson(@_spec, N'$.columns') k
             cross apply $(SchemaName)._index_column_info(k.[value]) ci
             where ci.sort_order_valid = 0
         )
@@ -137,7 +141,7 @@ begin
         -- Delegate key-column matching to index_info.
         insert @matched (schema_name, table_name, index_name, is_primary_key, is_unique_constraint)
         select schema_name, table_name, index_name, is_primary_key, is_unique_constraint
-        from $(SchemaName).index_info(@table, JSON_QUERY(@spec, N'$.columns'), null)
+        from $(SchemaName).index_info(@table, JSON_QUERY(@_spec, N'$.columns'), null)
         where [type] in (1, 2);
     end
     else if @has_name = 1 and @has_table = 1

@@ -65,7 +65,7 @@
 -- Depends on:
 --      $(SchemaName).is_empty
 --      $(SchemaName).parse_table_name
---      $(SchemaName)._normalize_check_expression
+--      $(SchemaName).check_constraint_equals
 --
 -- Examples:
 --   exec $(SchemaName).create_check_constraint @spec = N'{
@@ -329,8 +329,6 @@ begin
             @ex_is_not_trusted         bit,
             @ex_is_not_for_replication bit,
             @ex_definition             nvarchar(max),
-            @ex_normalized             nvarchar(max),
-            @spec_normalized           nvarchar(max),
             @diff                      bit = 0;
 
         select
@@ -340,10 +338,7 @@ begin
             @ex_definition             = [definition]
         from #create_check_constraint_existing;
 
-        set @ex_normalized = $(SchemaName)._normalize_check_expression(@ex_definition);
-        set @spec_normalized = $(SchemaName)._normalize_check_expression(@definition);
-
-        if isnull(@ex_normalized, N'') <> isnull(@spec_normalized, N'')
+        if $(SchemaName).check_constraint_equals(@ex_definition, @definition) = 0
             set @diff = 1;
 
         if isnull(@ex_is_disabled, 0) <> @disabled

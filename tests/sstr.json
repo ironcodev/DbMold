@@ -41,13 +41,13 @@
       "skip": true
     },
     "_normalize_default": {
-      "skip": false
+      "skip": true
     },
     "_index_column_info": {
       "skip": true
     },
     "_normalize_check_expression": {
-      "skip": false
+      "skip": true
     },
     "parse_column_list": {
       "logExecution": true,
@@ -82,7 +82,7 @@
       "skip": true
     },
     "create_check_constraint": {
-      "skip": true
+      "skip": false
     },
     "create_sequence": {
       "skip": true
@@ -163,13 +163,13 @@
       "skip": true
     },
     "drop_primary_key": {
-      "skip": true
+      "skip": false
     },
     "drop_unique_constraint": {
       "skip": true
     },
     "drop_check_constraint": {
-      "skip": true
+      "skip": false
     },
     "drop_sequence": {
       "skip": true
@@ -196,6 +196,12 @@
       "skip": true
     },
     "check_constraint_equals": {
+      "skip": true
+    },
+    "computed_definition_equals": {
+      "skip": true
+    },
+    "index_filter_equals": {
       "skip": true
     },
     "default_equals": {

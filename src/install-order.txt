@@ -50,8 +50,12 @@ mold/functions/_strip_one_outer_paren.sql
 mold/functions/_strip_redundant_parens.sql
 
 mold/functions/_normalize_check_for_compare.sql
+mold/functions/_normalize_computed_definition_for_compare.sql
+mold/functions/_normalize_index_filter_for_compare.sql
 mold/functions/_normalize_default_for_compare.sql
 mold/functions/check_constraint_equals.sql
+mold/functions/computed_definition_equals.sql
+mold/functions/index_filter_equals.sql
 mold/functions/default_equals.sql
 
 mold/functions/_normalize_check_expression.sql

@@ -2000,7 +2000,53 @@ begin
     --    ((A) OR (B)) -> (A) OR (B)   (stop; do NOT loop)
     --    (Price > 10) -> Price > 10
     --    [price] > 10 -> unchanged (no wrapper)
-        declare @s nvarchar(max) = mold._strip_redundant_parens(@expr);
+    declare @s nvarchar(max) = mold._strip_redundant_parens(@expr);
+
+    -- 2. Canonicalize for comparison.
+    set @s = mold._collapse_ws_outside_literals(@s);
+    set @s = mold._lower_outside_literals(@s);
+    set @s = mold._canon_ident_brackets(@s);
+    set @s = mold._collapse_ws_outside_literals(@s);
+    return @s;
+end
+go
+
+
+-- ---------------------------------------------
+-- mold/functions/_normalize_computed_definition_for_compare.sql
+-- ---------------------------------------------
+create or alter function mold._normalize_computed_definition_for_compare(@expr nvarchar(max))
+returns nvarchar(max)
+as
+begin
+    -- 1. Strip exactly one balanced outer wrapper.
+    --    ((A) OR (B)) -> (A) OR (B)   (stop; do NOT loop)
+    --    (Price > 10) -> Price > 10
+    --    [price] > 10 -> unchanged (no wrapper)
+    declare @s nvarchar(max) = mold._strip_redundant_parens(@expr);
+
+    -- 2. Canonicalize for comparison.
+    set @s = mold._collapse_ws_outside_literals(@s);
+    set @s = mold._lower_outside_literals(@s);
+    set @s = mold._canon_ident_brackets(@s);
+    set @s = mold._collapse_ws_outside_literals(@s);
+    return @s;
+end
+go
+
+
+-- ---------------------------------------------
+-- mold/functions/_normalize_index_filter_for_compare.sql
+-- ---------------------------------------------
+create or alter function mold._normalize_index_filter_for_compare(@expr nvarchar(max))
+returns nvarchar(max)
+as
+begin
+    -- 1. Strip exactly one balanced outer wrapper.
+    --    ((A) OR (B)) -> (A) OR (B)   (stop; do NOT loop)
+    --    (Price > 10) -> Price > 10
+    --    [price] > 10 -> unchanged (no wrapper)
+    declare @s nvarchar(max) = mold._strip_redundant_parens(@expr);
 
     -- 2. Canonicalize for comparison.
     set @s = mold._collapse_ws_outside_literals(@s);
@@ -2059,6 +2105,50 @@ begin
 
     declare @na nvarchar(max) = mold._normalize_check_for_compare(@a);
     declare @nb nvarchar(max) = mold._normalize_check_for_compare(@b);
+
+    return case when @na = @nb collate Latin1_General_BIN2 then 1 else 0 end;
+end
+go
+
+
+-- ---------------------------------------------
+-- mold/functions/computed_definition_equals.sql
+-- ---------------------------------------------
+create or alter function mold.computed_definition_equals
+(
+    @a nvarchar(max),
+    @b nvarchar(max)
+)
+returns bit
+as
+begin
+    if @a is null or @b is null
+        return case when @a is null and @b is null then 1 else 0 end;
+
+    declare @na nvarchar(max) = mold._normalize_computed_definition_for_compare(@a);
+    declare @nb nvarchar(max) = mold._normalize_computed_definition_for_compare(@b);
+
+    return case when @na = @nb collate Latin1_General_BIN2 then 1 else 0 end;
+end
+go
+
+
+-- ---------------------------------------------
+-- mold/functions/index_filter_equals.sql
+-- ---------------------------------------------
+create or alter function mold.index_filter_equals
+(
+    @a nvarchar(max),
+    @b nvarchar(max)
+)
+returns bit
+as
+begin
+    if @a is null or @b is null
+        return case when @a is null and @b is null then 1 else 0 end;
+
+    declare @na nvarchar(max) = mold._normalize_index_filter_for_compare(@a);
+    declare @nb nvarchar(max) = mold._normalize_index_filter_for_compare(@b);
 
     return case when @na = @nb collate Latin1_General_BIN2 then 1 else 0 end;
 end
@@ -3374,14 +3464,14 @@ go
 --
 -- If @expected_value is null, only the presence of the default is checked.
 -- If @expected_value is provided, the default definition is normalized
--- (via _normalize_default) and compared to the normalized expected value.
+-- (via default_equals) and compared to the normalized expected value.
 --
 -- Notes:
 --   - does not support temp tables.
 --
 -- Depends on:
 --      mold.column_default
---      mold._normalize_default
+--      mold.default_equals
 -- =============================================
 create or alter function mold.default_exists
 (
@@ -3402,11 +3492,7 @@ begin
     if @expected_value is null
         return 1;
 
-    -- Value check.
-    declare @actual_norm   nvarchar(max) = mold._normalize_default(@existing_default);
-    declare @expected_norm nvarchar(max) = mold._normalize_default(@expected_value);
-
-    return case when @actual_norm = @expected_norm then 1 else 0 end;
+    return mold.default_equals(@existing_default, @expected_value);
 end;
 go
 
@@ -6505,8 +6591,8 @@ go
 --
 -- @definition (optional) is a raw CHECK expression string (not JSON), e.g.
 --   N'Age >= 0' or N'StartDate <= EndDate'. It is compared with
---   _normalize_check_expression(cc.definition) =
---   _normalize_check_expression(@definition). An @definition that normalizes
+--   _normalize_check_for_compare(cc.definition) =
+--   _normalize_check_for_compare(@definition). An @definition that normalizes
 --   to the empty string (blank / whitespace only) is treated as
 --   "no definition filter".
 -- @name (optional) is a check-constraint name.
@@ -6538,14 +6624,14 @@ go
 --     only in whitespace, identifier quoting, parentheses or letter case
 --     compare equal, and grouping parentheses are collapsed (e.g.
 --     'a and (b or c)' vs '(a and b) or c'). See
---     _normalize_check_expression for the exact rules.
+--     _normalize_check_for_compare for the exact rules.
 --   - Only rows in sys.check_constraints are considered; a DEFAULT or FOREIGN
 --     KEY constraint with the same name never satisfies this predicate.
 --
 -- Depends on:
 --      mold.is_empty
 --      mold.parse_table_name
---      mold._normalize_check_expression
+--      mold._normalize_check_for_compare
 -- =============================================
 create or alter function mold.check_constraint_exists
 (
@@ -6612,7 +6698,7 @@ begin
     -- treated as "no definition filter".
     if @definition is not null
     begin
-        set @normalized_definition = mold._normalize_check_expression(@definition);
+        set @normalized_definition = mold._normalize_check_for_compare(@definition);
 
         if @normalized_definition <> N''
             set @has_definition = 1;
@@ -6626,7 +6712,7 @@ begin
             where cc.parent_object_id = @object_id
               and (@name is null or cc.name = @name)
               and (@has_definition = 0
-                   or mold._normalize_check_expression(cc.definition) = @normalized_definition)
+                   or mold._normalize_check_for_compare(cc.definition) = @normalized_definition)
         )
             then 1
         else 0
@@ -7077,7 +7163,7 @@ go
 --
 -- Depends on:
 --      mold.parse_column_name
---      mold._normalize_default
+--      mold.default_equals
 -- =============================================
 create or alter procedure mold.create_default
 (
@@ -7162,11 +7248,8 @@ begin
 
     if @existing_constraint is not null
     begin
-        declare @actual_norm   nvarchar(max) = mold._normalize_default(@existing_definition);
-        declare @expected_norm nvarchar(max) = mold._normalize_default(@value);
-
         -- 4a. Same value: no-op.
-        if @actual_norm = @expected_norm
+        if mold.default_equals(@existing_definition, @value) = 1
         begin
             print 'create_default: default already exists; nothing to do.';
             return;
@@ -7244,17 +7327,21 @@ begin
 
     declare
         @column_ref nvarchar(1035),
-        @dry_run bit = 0,
-        @timeout int = 10000;
+        @dry_run    bit = 0,
+        @timeout    int = 10000,
+        @vjr        int,
+        @_spec      nvarchar(max);
 
-    if @spec is null or ISJSON(@spec) <> 1
-        throw 50000, N'drop_default: invalid JSON specification.', 1;
+    exec @vjr = mold._validate_json_spec N'drop_default', N'object', @spec, @_spec out;
+
+    if @vjr = 0
+        return;
 
     select
         @column_ref = j.[name],
-        @dry_run = isnull(TRY_CAST(json_value(@spec, N'$.dryRun') as bit), 0),
-        @timeout = isnull(TRY_CAST(json_value(@spec, N'$.timeout') as int), 10000)
-    from openjson(@spec)
+        @dry_run = isnull(TRY_CAST(json_value(@_spec, N'$.dryRun') as bit), 0),
+        @timeout = isnull(TRY_CAST(json_value(@_spec, N'$.timeout') as int), 10000)
+    from openjson(@_spec)
     with
     (
         [name] nvarchar(1035) N'$.name'
@@ -7523,7 +7610,7 @@ go
 --      mold.column_exists
 --      mold.column_info
 --      mold.column_dependencies
---      mold._normalize_default
+--      mold.computed_definition_equals
 --      mold._column_type_change
 --      mold.default_exists
 --      mold.create_default
@@ -7900,7 +7987,7 @@ begin
             if @computed = 1
             begin
                 declare @cur_expr nvarchar(max) = (select computed_definition from @cur);
-                if mold._normalize_default(@cur_expr) <> mold._normalize_default(@expression)
+                if mold.computed_definition_equals(@cur_expr, @expression) = 0
                 begin
                     ;throw 50015, N'create_column: computed expression differs from existing column.', 1;
                 end
@@ -9530,7 +9617,7 @@ go
 --      mold.parse_table_name
 --      mold._index_column_info
 --      mold.index_info
---      mold._normalize_default
+--      mold.index_filter_equals
 -- =============================================
 create or alter procedure mold.create_index
     @spec nvarchar(max)
@@ -9554,19 +9641,23 @@ begin
         @timeout    int;
 
     declare
-        @fillfactor      int,
-        @pad_index       bit,
-        @stats_norecompute bit,
-        @sort_tempdb     bit,
-        @ignore_dup_key  bit,
-        @online          bit,
-        @allow_row_locks bit,
-        @allow_page_locks bit,
-        @opt_seq_key     bit,
-        @data_compression nvarchar(10);
+        @fillfactor         int,
+        @pad_index          bit,
+        @stats_norecompute  bit,
+        @sort_tempdb        bit,
+        @ignore_dup_key     bit,
+        @online             bit,
+        @allow_row_locks    bit,
+        @allow_page_locks   bit,
+        @opt_seq_key        bit,
+        @data_compression   nvarchar(10),
+        @vjr                int,
+        @_spec              nvarchar(max);
 
-    if @spec is null or ISJSON(@spec) <> 1
-        throw 50000, N'create_index: invalid JSON specification.', 1;
+    exec @vjr = mold._validate_json_spec N'create_index', N'object', @spec, @_spec out;
+
+    if @vjr = 0
+        return;
 
     select
         @name       = j.[name],
@@ -9575,10 +9666,10 @@ begin
         @clustered  = isnull(j.[clustered], 0),
         @filter     = j.[filter],
         @filegroup  = j.[filegroup],
-        @rebuild    = isnull(TRY_CAST(json_value(@spec, N'$.rebuild') as bit), 0),
-        @dry_run    = isnull(TRY_CAST(json_value(@spec, N'$.dryRun')  as bit), 0),
-        @timeout    = isnull(TRY_CAST(json_value(@spec, N'$.timeout') as int), 10000)
-    from openjson(@spec)
+        @rebuild    = isnull(TRY_CAST(json_value(@_spec, N'$.rebuild') as bit), 0),
+        @dry_run    = isnull(TRY_CAST(json_value(@_spec, N'$.dryRun')  as bit), 0),
+        @timeout    = isnull(TRY_CAST(json_value(@_spec, N'$.timeout') as int), 10000)
+    from openjson(@_spec)
     with
     (
         [name]      sysname        N'$.name',
@@ -9590,21 +9681,21 @@ begin
     ) j;
 
     select
-        @fillfactor       = isnull(TRY_CAST(json_value(@spec, N'$.options.fillfactor') as int), 0),
-        @pad_index        = isnull(TRY_CAST(json_value(@spec, N'$.options.pad_index') as bit), 0),
-        @stats_norecompute= isnull(TRY_CAST(json_value(@spec, N'$.options.statistics_norecompute') as bit), 0),
-        @sort_tempdb      = isnull(TRY_CAST(json_value(@spec, N'$.options.sort_in_tempdb') as bit), 0),
-        @ignore_dup_key   = isnull(TRY_CAST(json_value(@spec, N'$.options.ignore_dup_key') as bit), 0),
-        @online           = isnull(TRY_CAST(json_value(@spec, N'$.options.online') as bit), 0),
-        @allow_row_locks  = isnull(TRY_CAST(json_value(@spec, N'$.options.allow_row_locks') as bit), 1),
-        @allow_page_locks = isnull(TRY_CAST(json_value(@spec, N'$.options.allow_page_locks') as bit), 1),
-        @opt_seq_key      = isnull(TRY_CAST(json_value(@spec, N'$.options.optimize_for_sequential_key') as bit), 0),
-        @data_compression = isnull(json_value(@spec, N'$.options.data_compression'), N'NONE');
+        @fillfactor       = isnull(TRY_CAST(json_value(@_spec, N'$.options.fillfactor') as int), 0),
+        @pad_index        = isnull(TRY_CAST(json_value(@_spec, N'$.options.pad_index') as bit), 0),
+        @stats_norecompute= isnull(TRY_CAST(json_value(@_spec, N'$.options.statistics_norecompute') as bit), 0),
+        @sort_tempdb      = isnull(TRY_CAST(json_value(@_spec, N'$.options.sort_in_tempdb') as bit), 0),
+        @ignore_dup_key   = isnull(TRY_CAST(json_value(@_spec, N'$.options.ignore_dup_key') as bit), 0),
+        @online           = isnull(TRY_CAST(json_value(@_spec, N'$.options.online') as bit), 0),
+        @allow_row_locks  = isnull(TRY_CAST(json_value(@_spec, N'$.options.allow_row_locks') as bit), 1),
+        @allow_page_locks = isnull(TRY_CAST(json_value(@_spec, N'$.options.allow_page_locks') as bit), 1),
+        @opt_seq_key      = isnull(TRY_CAST(json_value(@_spec, N'$.options.optimize_for_sequential_key') as bit), 0),
+        @data_compression = isnull(json_value(@_spec, N'$.options.data_compression'), N'NONE');
 
     if mold.is_empty(@table) = 1
         throw 50000, N'create_index: "table" is required.', 1;
 
-    if not exists (select 1 from openjson(@spec, N'$.columns'))
+    if not exists (select 1 from openjson(@_spec, N'$.columns'))
         throw 50000, N'create_index: "columns" must be a non-empty array.', 1;
 
     ------------------------------------------------------------------
@@ -9649,7 +9740,7 @@ begin
     if exists
     (
         select 1
-        from openjson(@spec, N'$.columns') k
+        from openjson(@_spec, N'$.columns') k
         cross apply mold._index_column_info(k.[value]) ci
         where ci.sort_order_valid = 0
     )
@@ -9660,13 +9751,13 @@ begin
         ord     = convert(int, k.[key]) + 1,
         name    = c.name,
         is_desc = case when ci.sort_order = N'DESC' then 1 else 0 end
-    from openjson(@spec, N'$.columns') k
+    from openjson(@_spec, N'$.columns') k
     cross apply mold._index_column_info(k.[value]) ci
     inner join sys.columns c
         on c.object_id = @table_id
        and c.name = ci.[name];
 
-    if (select count(*) from @key_cols) <> (select count(*) from openjson(@spec, N'$.columns'))
+    if (select count(*) from @key_cols) <> (select count(*) from openjson(@_spec, N'$.columns'))
         throw 50000, N'create_index: one or more key columns do not exist on the table.', 1;
 
     if (select count(*) from @key_cols) = 0
@@ -9675,19 +9766,19 @@ begin
     if exists (select 1 from @key_cols group by name having count(*) > 1)
         throw 50000, N'create_index: a key column is listed more than once.', 1;
 
-    if JSON_QUERY(@spec, N'$.include') is not null
+    if JSON_QUERY(@_spec, N'$.include') is not null
     begin
         insert @inc_cols (ord, name)
         select
             ord  = convert(int, k.[key]) + 1,
             name = c.name
-        from openjson(@spec, N'$.include') k
+        from openjson(@_spec, N'$.include') k
         cross apply (select col = ltrim(rtrim(replace(replace(k.[value], N'[', N''), N']', N'')))) e
         inner join sys.columns c
             on c.object_id = @table_id
            and c.name = e.col;
 
-        if (select count(*) from @inc_cols) <> (select count(*) from openjson(@spec, N'$.include'))
+        if (select count(*) from @inc_cols) <> (select count(*) from openjson(@_spec, N'$.include'))
             throw 50000, N'create_index: one or more include columns do not exist on the table.', 1;
     end;
 
@@ -9954,8 +10045,7 @@ begin
             or lower(isnull(@ex_inc, N'')) <> lower(isnull(@inc_list, N''))
             or @ex_is_unique <> @unique
             or @ex_has_filter <> case when @filter is null then 0 else 1 end
-            or mold._normalize_default(lower(replace(replace(isnull(@ex_filter, N''), N'[', N''), N']', N'')))
-               <> mold._normalize_default(lower(replace(replace(isnull(@filter,  N''), N'[', N''), N']', N'')))
+            or mold.index_filter_equals(@ex_filter, @filter) = 0
             or (@fillfactor > 0 and case when @ex_fillfactor = 0 then 100 else @ex_fillfactor end <> @fillfactor)
             or @ex_is_padded <> @pad_index
             or @ex_ignore_dup <> @ignore_dup_key
@@ -10708,7 +10798,7 @@ go
 -- Depends on:
 --      mold.is_empty
 --      mold.parse_table_name
---      mold._normalize_check_expression
+--      mold.check_constraint_equals
 --
 -- Examples:
 --   exec mold.create_check_constraint @spec = N'{
@@ -10972,8 +11062,6 @@ begin
             @ex_is_not_trusted         bit,
             @ex_is_not_for_replication bit,
             @ex_definition             nvarchar(max),
-            @ex_normalized             nvarchar(max),
-            @spec_normalized           nvarchar(max),
             @diff                      bit = 0;
 
         select
@@ -10983,10 +11071,7 @@ begin
             @ex_definition             = [definition]
         from #create_check_constraint_existing;
 
-        set @ex_normalized = mold._normalize_check_expression(@ex_definition);
-        set @spec_normalized = mold._normalize_check_expression(@definition);
-
-        if isnull(@ex_normalized, N'') <> isnull(@spec_normalized, N'')
+        if mold.check_constraint_equals(@ex_definition, @definition) = 0
             set @diff = 1;
 
         if isnull(@ex_is_disabled, 0) <> @disabled
@@ -13507,18 +13592,22 @@ begin
         @table      nvarchar(1000),
         @force_drop bit = 0,
         @dry_run    bit = 0,
-        @timeout    int = 10000;
+        @timeout    int = 10000,
+        @vjr        int,
+        @_spec      nvarchar(max);
 
-    if @spec is null or ISJSON(@spec) <> 1
-        throw 50000, N'drop_index: invalid JSON specification.', 1;
+    exec @vjr = mold._validate_json_spec N'drop_index', N'object', @spec, @_spec out;
+
+    if @vjr = 0
+        return;
 
     select
         @name       = j.[name],
         @table      = j.[table],
-        @force_drop = isnull(TRY_CAST(json_value(@spec, N'$.forceDrop') as bit), 0),
-        @dry_run    = isnull(TRY_CAST(json_value(@spec, N'$.dryRun')  as bit), 0),
-        @timeout    = isnull(TRY_CAST(json_value(@spec, N'$.timeout') as int), 10000)
-    from openjson(@spec)
+        @force_drop = isnull(TRY_CAST(json_value(@_spec, N'$.forceDrop') as bit), 0),
+        @dry_run    = isnull(TRY_CAST(json_value(@_spec, N'$.dryRun')  as bit), 0),
+        @timeout    = isnull(TRY_CAST(json_value(@_spec, N'$.timeout') as int), 10000)
+    from openjson(@_spec)
     with
     (
         [name]  sysname        N'$.name',
@@ -13530,7 +13619,7 @@ begin
     declare @has_table bit =
         case when mold.is_empty(@table) = 1 then 0 else 1 end;
     declare @has_columns bit =
-        case when exists (select 1 from openjson(@spec, N'$.columns')) then 1 else 0 end;
+        case when exists (select 1 from openjson(@_spec, N'$.columns')) then 1 else 0 end;
 
     if @has_name = 0 and @has_columns = 0
         throw 50000, N'drop_index: either "name" or "columns" is required.', 1;
@@ -13579,7 +13668,7 @@ begin
         if exists
         (
             select 1
-            from openjson(@spec, N'$.columns') k
+            from openjson(@_spec, N'$.columns') k
             cross apply mold._index_column_info(k.[value]) ci
             where ci.sort_order_valid = 0
         )
@@ -13588,7 +13677,7 @@ begin
         -- Delegate key-column matching to index_info.
         insert @matched (schema_name, table_name, index_name, is_primary_key, is_unique_constraint)
         select schema_name, table_name, index_name, is_primary_key, is_unique_constraint
-        from mold.index_info(@table, JSON_QUERY(@spec, N'$.columns'), null)
+        from mold.index_info(@table, JSON_QUERY(@_spec, N'$.columns'), null)
         where [type] in (1, 2);
     end
     else if @has_name = 1 and @has_table = 1
@@ -13783,17 +13872,21 @@ begin
         @name    sysname,
         @table   nvarchar(1000),
         @dry_run bit = 0,
-        @timeout int = 10000;
+        @timeout int = 10000,
+        @vjr     int,
+        @_spec   nvarchar(max);
 
-    if @spec is null or ISJSON(@spec) <> 1
-        throw 50000, N'drop_unique_constraint: invalid JSON specification.', 1;
+    exec @vjr = mold._validate_json_spec N'drop_unique_constraint', N'object', @spec, @_spec out;
+
+    if @vjr = 0
+        return;
 
     select
         @name    = j.[name],
         @table   = j.[table],
-        @dry_run = isnull(TRY_CAST(json_value(@spec, N'$.dryRun')  as bit), 0),
-        @timeout = isnull(TRY_CAST(json_value(@spec, N'$.timeout') as int), 10000)
-    from openjson(@spec)
+        @dry_run = isnull(TRY_CAST(json_value(@_spec, N'$.dryRun')  as bit), 0),
+        @timeout = isnull(TRY_CAST(json_value(@_spec, N'$.timeout') as int), 10000)
+    from openjson(@_spec)
     with
     (
         [name]  sysname        N'$.name',
@@ -13805,7 +13898,7 @@ begin
     declare @has_table bit =
         case when mold.is_empty(@table) = 1 then 0 else 1 end;
     declare @has_definition bit =
-        case when exists (select 1 from openjson(@spec, N'$.definition')) then 1 else 0 end;
+        case when exists (select 1 from openjson(@_spec, N'$.definition')) then 1 else 0 end;
 
     if @has_name = 0 and @has_definition = 0
         throw 50000, N'drop_unique_constraint: either "name" or "definition" is required.', 1;
@@ -13851,7 +13944,7 @@ begin
         if exists
         (
             select 1
-            from openjson(@spec, N'$.definition') k
+            from openjson(@_spec, N'$.definition') k
             cross apply mold._index_column_info(k.[value]) ci
             where ci.sort_order_valid = 0
         )
@@ -13862,7 +13955,7 @@ begin
         (
             select string_agg(quotename(ci.[name]) + case when ci.sort_order = N'DESC' then N' DESC' else N'' end, N', ')
                    within group (order by cast(k.[key] as int))
-            from openjson(@spec, N'$.definition') k
+            from openjson(@_spec, N'$.definition') k
             cross apply mold._index_column_info(k.[value]) ci
         );
 
@@ -14074,7 +14167,7 @@ go
 -- Depends on:
 --      mold.is_empty
 --      mold.parse_table_name
---      mold._normalize_check_expression
+--      mold.check_constraint_equals
 -- =============================================
 create or alter procedure mold.drop_check_constraint
     @spec nvarchar(max)
@@ -14083,15 +14176,21 @@ begin
     set nocount on;
     set xact_abort off;
 
-    if @spec is null or ISJSON(@spec) <> 1
-        throw 50000, N'drop_check_constraint: invalid JSON specification.', 1;
+    declare
+        @vjr     int,
+        @_spec   nvarchar(max);
+
+    exec @vjr = mold._validate_json_spec N'drop_check_constraint', N'object', @spec, @_spec out;
+
+    if @vjr = 0
+        return;
 
     declare
-        @name       sysname        = json_value(@spec, N'$.name'),
-        @table      nvarchar(1000) = json_value(@spec, N'$.table'),
-        @definition nvarchar(max)  = json_value(@spec, N'$.definition'),
-        @dry_run    bit            = isnull(try_cast(json_value(@spec, N'$.dryRun')  as bit), 0),
-        @timeout    int            = isnull(try_cast(json_value(@spec, N'$.timeout') as int), 10000);
+        @name       sysname        = json_value(@_spec, N'$.name'),
+        @table      nvarchar(1000) = json_value(@_spec, N'$.table'),
+        @definition nvarchar(max)  = json_value(@_spec, N'$.definition'),
+        @dry_run    bit            = isnull(try_cast(json_value(@_spec, N'$.dryRun')  as bit), 0),
+        @timeout    int            = isnull(try_cast(json_value(@_spec, N'$.timeout') as int), 10000);
 
     declare @has_name bit =
         case when mold.is_empty(@name) = 1 then 0 else 1 end;
@@ -14187,12 +14286,10 @@ begin
     begin
         -- Compare structural normalized forms (case, quoting, parentheses and
         -- whitespace are irrelevant).
-        declare @expected nvarchar(max) = mold._normalize_check_expression(@definition);
-
         insert @matched (constraint_schema, table_name, constraint_name)
         select c.constraint_schema, c.table_name, c.constraint_name
         from @cand c
-        where mold._normalize_check_expression(c.expression) = @expected;
+        where mold.check_constraint_equals(c.expression, @definition) = 1;
     end
     else
     begin
@@ -14340,17 +14437,21 @@ begin
         @name    sysname,
         @table   nvarchar(1000),
         @dry_run bit = 0,
-        @timeout int = 10000;
+        @timeout int = 10000,
+        @vjr     int,
+        @_spec   nvarchar(max);
 
-    if @spec is null or ISJSON(@spec) <> 1
-        throw 50000, N'drop_primary_key: invalid JSON specification.', 1;
+    exec @vjr = mold._validate_json_spec N'drop_primary_key', N'object', @spec, @_spec out;
+
+    if @vjr = 0
+        return;
 
     select
         @name    = j.[name],
         @table   = j.[table],
-        @dry_run = isnull(TRY_CAST(json_value(@spec, N'$.dryRun')  as bit), 0),
-        @timeout = isnull(TRY_CAST(json_value(@spec, N'$.timeout') as int), 10000)
-    from openjson(@spec)
+        @dry_run = isnull(TRY_CAST(json_value(@_spec, N'$.dryRun')  as bit), 0),
+        @timeout = isnull(TRY_CAST(json_value(@_spec, N'$.timeout') as int), 10000)
+    from openjson(@_spec)
     with
     (
         [name]  sysname        N'$.name',

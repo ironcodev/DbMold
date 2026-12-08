@@ -35,9 +35,9 @@ begin
         cast($(SchemaName).column_default(N'dbo.__sstr_gd_tbl.WithDefault') as nvarchar(4000));
     exec Assert.IsNotNull @result;
 
-    declare @normalized nvarchar(4000) =
-        $(SchemaName)._normalize_default(@result);
-    exec Assert.Equals @normalized, '0';
+    declare @eq bit = $(SchemaName).default_equals(@result, '0');
+
+    exec Assert.IsTrue @eq;
 
     exec dbo.column_default_teardown;
 end
@@ -53,9 +53,9 @@ begin
         cast($(SchemaName).column_default(N'dbo.__sstr_gd_tbl.WithStringDefault') as nvarchar(4000));
     exec Assert.IsNotNull @result;
 
-    declare @normalized nvarchar(4000) =
-        $(SchemaName)._normalize_default(@result);
-    exec Assert.Equals @normalized, 'N''hello''';
+    declare @eq bit = $(SchemaName).default_equals(@result, 'N''hello''');
+
+    exec Assert.IsTrue @eq;
 
     exec dbo.column_default_teardown;
 end
