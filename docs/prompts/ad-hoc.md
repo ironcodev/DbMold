@@ -1,5 +1,8 @@
 task: implement tvf udf named column_foreign_keys.
 
+contracts:
+- target database is SQL Server 2017+.
+
 rules:
 - use $(SchemaName) instead of dbo for schema of DbMold's sp/udf helpers
 - use $(SchemaName) for all internal helpers starting with underscore as top-level helpers such as default_equals, check_constraint_equals
@@ -9,8 +12,14 @@ rules:
 - also generate unit tests for any internal udfs/sprocs if created one.
 - use snake-case for naming.
 - use all lowercase for T-SQL reserved words.
- 
-
+- use comment on top of created sp/udf with the following sections:
+    - name
+    - description/goal
+    - parameters
+    - return type (if udf)
+    - notes
+    - examples
+    - dependencies
 
 notes:
 - give me only the changed line, no need to full rewrite.
