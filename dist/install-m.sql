@@ -1580,7 +1580,7 @@ go
 
 
 -- ---------------------------------------------
--- mold/functions/_minimum_supported_server.sql
+-- mold/functions/internals/_minimum_supported_server.sql
 -- ---------------------------------------------
 create or alter function m._minimum_supported_server()
 returns int
@@ -1592,7 +1592,7 @@ go
 
 
 -- ---------------------------------------------
--- mold/functions/_is_minimum_supported_server.sql
+-- mold/functions/internals/_is_minimum_supported_server.sql
 -- ---------------------------------------------
 create or alter function m._is_minimum_supported_server()
 returns bit
@@ -1606,7 +1606,7 @@ go
 
 
 -- ---------------------------------------------
--- mold/functions/_canon_ident_brackets.sql
+-- mold/functions/internals/_canon_ident_brackets.sql
 -- ---------------------------------------------
 create or alter function m._canon_ident_brackets(@expr nvarchar(max))
 returns nvarchar(max)
@@ -1668,7 +1668,7 @@ go
 
 
 -- ---------------------------------------------
--- mold/functions/_collapse_ws_outside_literals.sql
+-- mold/functions/internals/_collapse_ws_outside_literals.sql
 -- ---------------------------------------------
 create or alter function m._collapse_ws_outside_literals(@expr nvarchar(max))
 returns nvarchar(max)
@@ -1731,7 +1731,7 @@ go
 
 
 -- ---------------------------------------------
--- mold/functions/_is_simple_value.sql
+-- mold/functions/internals/_is_simple_value.sql
 -- ---------------------------------------------
 create or alter function m._is_simple_value(@expr nvarchar(max))
 returns bit
@@ -1795,7 +1795,7 @@ end;
 go
 
 -- ---------------------------------------------
--- mold/functions/_lower_outside_literals.sql
+-- mold/functions/internals/_lower_outside_literals.sql
 -- ---------------------------------------------
 create or alter function m._lower_outside_literals(@expr nvarchar(max))
 returns nvarchar(max)
@@ -1841,7 +1841,7 @@ end;
 go
 
 -- ---------------------------------------------
--- mold/functions/_strip_one_outer_paren.sql
+-- mold/functions/internals/_strip_one_outer_paren.sql
 -- ---------------------------------------------
 create or alter function m._strip_one_outer_paren(@expr nvarchar(max))
 returns nvarchar(max)
@@ -1903,7 +1903,7 @@ end
 go
 
 -- ---------------------------------------------
--- mold/functions/_strip_redundant_parens.sql
+-- mold/functions/internals/_strip_redundant_parens.sql
 -- ---------------------------------------------
 create or alter function m._strip_redundant_parens(@expr nvarchar(max))
 returns nvarchar(max)
@@ -1990,7 +1990,7 @@ end;
 go
 
 -- ---------------------------------------------
--- mold/functions/_normalize_check_constraint_for_compare.sql
+-- mold/functions/internals/_normalize_check_constraint_for_compare.sql
 -- ---------------------------------------------
 create or alter function m._normalize_check_constraint_for_compare(@expr nvarchar(max))
 returns nvarchar(max)
@@ -2013,7 +2013,7 @@ go
 
 
 -- ---------------------------------------------
--- mold/functions/_normalize_computed_definition_for_compare.sql
+-- mold/functions/internals/_normalize_computed_definition_for_compare.sql
 -- ---------------------------------------------
 create or alter function m._normalize_computed_definition_for_compare(@expr nvarchar(max))
 returns nvarchar(max)
@@ -2036,7 +2036,7 @@ go
 
 
 -- ---------------------------------------------
--- mold/functions/_normalize_index_filter_for_compare.sql
+-- mold/functions/internals/_normalize_index_filter_for_compare.sql
 -- ---------------------------------------------
 create or alter function m._normalize_index_filter_for_compare(@expr nvarchar(max))
 returns nvarchar(max)
@@ -2059,7 +2059,7 @@ go
 
 
 -- ---------------------------------------------
--- mold/functions/_normalize_default_for_compare.sql
+-- mold/functions/internals/_normalize_default_for_compare.sql
 -- ---------------------------------------------
 create or alter function m._normalize_default_for_compare(@expr nvarchar(max))
 returns nvarchar(max)
@@ -2178,7 +2178,7 @@ go
 
 
 -- ---------------------------------------------
--- mold/functions/_normalize_check_constraint.sql
+-- mold/functions/internals/_normalize_check_constraint.sql
 -- ---------------------------------------------
 -- =============================================
 -- m._normalize_check_constraint
@@ -2232,7 +2232,7 @@ go
 
 
 -- ---------------------------------------------
--- mold/functions/_normalize_default.sql
+-- mold/functions/internals/_normalize_default.sql
 -- ---------------------------------------------
 -- =============================================
 -- m._normalize_default
@@ -2275,7 +2275,7 @@ go
 
 
 -- ---------------------------------------------
--- mold/functions/_index_column_info.sql
+-- mold/functions/internals/_index_column_info.sql
 -- ---------------------------------------------
 -- =============================================
 -- m._index_column_info
@@ -2467,7 +2467,7 @@ go
 
 
 -- ---------------------------------------------
--- mold/functions/_resolve_db.sql
+-- mold/functions/internals/_resolve_db.sql
 -- ---------------------------------------------
 -- =============================================
 -- m._resolve_db
@@ -2508,7 +2508,7 @@ go
 
 
 -- ---------------------------------------------
--- mold/functions/_resolve_schema.sql
+-- mold/functions/internals/_resolve_schema.sql
 -- ---------------------------------------------
 -- =============================================
 -- m._resolve_schema
@@ -5442,7 +5442,7 @@ go
 
 
 -- ---------------------------------------------
--- mold/functions/_column_type_change.sql
+-- mold/functions/internals/_column_type_change.sql
 -- ---------------------------------------------
 -- =============================================
 -- m._column_type_change
