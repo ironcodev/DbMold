@@ -76,6 +76,7 @@ mold/functions/foreign_key/foreign_key_exists.sql
 mold/functions/foreign_key/foreign_key_info.sql
 mold/functions/primary_key/primary_key_exists.sql
 mold/functions/column/column_default.sql
+mold/functions/column/column_check_constraints.sql
 mold/functions/column/column_info.sql
 mold/functions/column/column_foreign_keys.sql
 mold/functions/column/column_api.sql

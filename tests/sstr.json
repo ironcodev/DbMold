@@ -209,6 +209,9 @@
     },
     "normalize_equals": {
       "skip": true
+    },
+    "column_check_constraints": {
+      "skip": false
     }
   }
 }

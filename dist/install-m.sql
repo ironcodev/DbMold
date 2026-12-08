@@ -3931,6 +3931,54 @@ go
 
 
 -- ---------------------------------------------
+-- mold/functions/column/column_check_constraints.sql
+-- ---------------------------------------------
+create or alter function m.column_check_constraints
+(
+    @column m.object_name
+)
+returns table
+as
+return
+(
+    with parsed as
+    (
+        select  p.object_id,
+                p.[schema],
+                p.[table],
+                p.[column],
+                p.quoted_table,
+                p.quoted_column
+        from    m.parse_column_name(@column) p
+    )
+    select  cc.name                             as constraint_name,
+            m._normalize_check_constraint(cc.definition) as definition,
+            cc.object_id                        as object_id,
+            cc.create_date                      as create_date,
+            cc.modify_date                      as modify_date,
+            cc.is_ms_shipped                    as ms_shipped,
+            cc.is_published                     as published,
+            cc.is_schema_published              as schema_published,
+            cc.is_disabled                      as disabled,
+            cc.is_not_for_replication           as not_for_replication,
+            cc.is_not_trusted                   as not_trusted,
+            cc.uses_database_collation          as uses_db_collation,
+            cc.is_system_named                  as system_named
+    from    sys.check_constraints cc
+    join    parsed p
+            on  cc.parent_object_id = p.object_id
+    where   (
+            cc.parent_column_id = columnproperty(p.object_id, p.[column], 'columnid')
+            or
+            cc.parent_column_id = 0
+            and m._normalize_check_constraint(cc.definition)
+                like N'%' + lower(p.[column]) + N'%'
+        )
+);
+
+go
+
+-- ---------------------------------------------
 -- mold/functions/column/column_info.sql
 -- ---------------------------------------------
 set ansi_nulls on
