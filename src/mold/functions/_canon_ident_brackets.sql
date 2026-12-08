@@ -37,7 +37,7 @@ begin
                and len(@inner) > 0
                and @inner not like N'%[^a-zA-Z0-9_#$@]%'
             begin
-                set @out += @inner;        -- simple identifier: drop brackets
+                set @out += lower(@inner);        -- simple identifier: drop brackets
                 set @i = @j;
             end
             else

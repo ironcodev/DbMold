@@ -18,8 +18,8 @@ begin
     -- 3. Canonicalize text for comparison: whitespace + case (outside
     --    literals) + simple-identifier brackets.
     set @s = $(SchemaName)._collapse_ws_outside_literals(@s);
-    set @s = $(SchemaName)._canon_ident_brackets(@s);
     set @s = $(SchemaName)._lower_outside_literals(@s);
+    set @s = $(SchemaName)._canon_ident_brackets(@s);
     set @s = $(SchemaName)._collapse_ws_outside_literals(@s);
     return @s;
 end

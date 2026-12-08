@@ -1647,7 +1647,7 @@ begin
                and len(@inner) > 0
                and @inner not like N'%[^a-zA-Z0-9_#$@]%'
             begin
-                set @out += @inner;        -- simple identifier: drop brackets
+                set @out += lower(@inner);        -- simple identifier: drop brackets
                 set @i = @j;
             end
             else
@@ -1727,11 +1727,15 @@ create or alter function m._is_simple_value(@expr nvarchar(max))
 returns bit
 as
 begin
-    -- 1 = the expression has no top-level binary operator / comma
-    --     (i.e. it is a single value worth fully unwrapping)
-    -- 0 = it does (so keep any wrapping parens for clarity/safety)
+    if @expr is null return 1;
+
     declare @s nvarchar(max) = ltrim(rtrim(@expr));
-    declare @len int = len(@s), @i int = 1, @depth int = 0, @c nchar(1), @q nchar(1);
+    -- strip leading N prefix so N'x' and 'x' behave identically
+    if len(@s) >= 2 and (left(@s,1) = N'N' or left(@s,1) = N'n')
+       and substring(@s,2,1) = N'''' set @s = substring(@s,2,len(@s)-1);
+
+    declare @len int = len(@s), @i int = 1, @depth int = 0;
+    declare @c nchar(1), @q nchar(1);
 
     while @i <= @len
     begin
@@ -1762,13 +1766,23 @@ begin
                  and @c in (N'+', N'-', N'*', N'/', N'%', N'&', N'|', N'^',
                             N'=', N'<', N'>', N',')
                 return 0;
+            else if @depth = 0
+                 and substring(@s, @i, 6) collate Latin1_General_CI_AS = N'select'
+                 and (@i = 1 or substring(@s, @i-1, 1) not like N'[a-zA-Z0-9_]')
+                 and (@i + 6 > @len or substring(@s, @i+6, 1) not like N'[a-zA-Z0-9_]')
+                return 0;
+            else if @depth = 0
+                 and substring(@s, @i, 2) collate Latin1_General_CI_AS = N'in'
+                 and (@i = 1 or substring(@s, @i-1, 1) not like N'[a-zA-Z0-9_]')
+                 and (@i + 2 > @len or substring(@s, @i+2, 1) not like N'[a-zA-Z0-9_]')
+                return 0;
             set @i += 1;
         end
     end
     return 1;
-end
-go
+end;
 
+go
 
 -- ---------------------------------------------
 -- mold/functions/_lower_outside_literals.sql
@@ -1777,9 +1791,6 @@ create or alter function m._lower_outside_literals(@expr nvarchar(max))
 returns nvarchar(max)
 as
 begin
-    -- Lowercases only text that is NOT inside '...', "...", or [...].
-    -- Quoted identifiers and literals keep their original case so that
-    -- [Price] vs [PRICE] and 'ABC' vs 'abc' are NOT considered equal.
     if @expr is null return null;
 
     declare @s nvarchar(max) = @expr, @out nvarchar(max) = N'';
@@ -1789,11 +1800,10 @@ begin
     begin
         set @c = substring(@s, @i, 1);
 
-        if @c in (N'''', N'"', N'[')                 -- copy literal / ident verbatim
+        if @c in (N'''', N'"', N'[')
         begin
             set @q = case when @c = N'[' then N']' else @c end;
-            set @out += @c;
-            set @i += 1;
+            set @out += @c; set @i += 1;
             while @i <= @len
             begin
                 set @c = substring(@s, @i, 1);
@@ -1801,11 +1811,8 @@ begin
                 if @c = @q
                 begin
                     if @q <> N']' and @i < @len
-                       and substring(@s, @i + 1, 1) = @q
-                    begin
-                        set @i += 1;
-                        set @out += substring(@s, @i, 1);   -- escaped quote
-                    end
+                       and substring(@s, @i+1, 1) = @q
+                    begin set @i += 1; set @out += substring(@s, @i, 1); end
                     else begin set @i += 1; break; end
                 end
                 set @i += 1;
@@ -1813,14 +1820,15 @@ begin
         end
         else
         begin
-            set @out += lower(@c);
+            set @out += case when unicode(@c) between 65 and 90
+                             then lower(@c) else @c end;
             set @i += 1;
         end
     end
     return @out;
-end
-go
+end;
 
+go
 
 -- ---------------------------------------------
 -- mold/functions/_strip_one_outer_paren.sql
@@ -1885,6 +1893,93 @@ end
 go
 
 -- ---------------------------------------------
+-- mold/functions/_strip_redundant_parens.sql
+-- ---------------------------------------------
+create or alter function m._strip_redundant_parens(@expr nvarchar(max))
+returns nvarchar(max)
+as
+begin
+    if @expr is null return null;
+
+    declare @s nvarchar(max) = ltrim(rtrim(@expr));
+    declare @len int, @i int = 1, @out nvarchar(max) = N'';
+    declare @c nchar(1), @q nchar(1);
+    declare @j int, @depth int, @cc nchar(1), @qq nchar(1), @inner nvarchar(max);
+
+    -- Peel one outer wrapper only when it wraps the entire expression.
+    set @s = m._strip_one_outer_paren(@s);
+    set @len = len(@s);
+
+    while @i <= @len
+    begin
+        set @c = substring(@s, @i, 1);
+
+        if @c in (N'''', N'"', N'[')
+        begin
+            set @q = case when @c = N'[' then N']' else @c end;
+            set @out += @c; set @i += 1;
+            while @i <= @len
+            begin
+                set @c = substring(@s, @i, 1);
+                set @out += @c;
+                if @c = @q
+                begin
+                    if @q <> N']' and @i < @len
+                       and substring(@s, @i + 1, 1) = @q
+                    begin set @i += 1; set @out += substring(@s, @i, 1); end
+                    else begin set @i += 1; break; end
+                end
+                set @i += 1;
+            end
+        end
+        else if @c = N'('
+        begin
+            set @j = @i + 1; set @depth = 1;
+            while @j <= @len and @depth > 0
+            begin
+                set @cc = substring(@s, @j, 1);
+                if @cc in (N'''', N'"', N'[')
+                begin
+                    set @qq = case when @cc = N'[' then N']' else @cc end;
+                    set @j += 1;
+                    while @j <= @len
+                    begin
+                        set @cc = substring(@s, @j, 1);
+                        if @cc = @qq
+                        begin
+                            if @qq <> N']' and @j < @len
+                               and substring(@s, @j + 1, 1) = @qq
+                                set @j += 2;
+                            else begin set @j += 1; break; end
+                        end
+                        else set @j += 1;
+                    end
+                end
+                else
+                begin
+                    if @cc = N'(' set @depth += 1;
+                    else if @cc = N')' set @depth -= 1;
+                    set @j += 1;
+                end
+            end
+            set @inner = substring(@s, @i + 1, @j - @i - 2);
+            if m._is_simple_value(@inner) = 1
+                set @out += ltrim(rtrim(@inner));
+            else
+                set @out += substring(@s, @i, @j - @i);
+            set @i = @j;
+        end
+        else
+        begin
+            set @out += @c; set @i += 1;
+        end
+    end
+    return ltrim(rtrim(@out));
+end;
+
+go
+
+-- ---------------------------------------------
 -- mold/functions/_normalize_check_for_compare.sql
 -- ---------------------------------------------
 create or alter function m._normalize_check_for_compare(@expr nvarchar(max))
@@ -1895,12 +1990,12 @@ begin
     --    ((A) OR (B)) -> (A) OR (B)   (stop; do NOT loop)
     --    (Price > 10) -> Price > 10
     --    [price] > 10 -> unchanged (no wrapper)
-    declare @s nvarchar(max) = m._strip_one_outer_paren(@expr);
+        declare @s nvarchar(max) = m._strip_redundant_parens(@expr);
 
     -- 2. Canonicalize for comparison.
     set @s = m._collapse_ws_outside_literals(@s);
-    set @s = m._canon_ident_brackets(@s);
     set @s = m._lower_outside_literals(@s);
+    set @s = m._canon_ident_brackets(@s);
     set @s = m._collapse_ws_outside_literals(@s);
     return @s;
 end
@@ -1930,8 +2025,8 @@ begin
     -- 3. Canonicalize text for comparison: whitespace + case (outside
     --    literals) + simple-identifier brackets.
     set @s = m._collapse_ws_outside_literals(@s);
-    set @s = m._canon_ident_brackets(@s);
     set @s = m._lower_outside_literals(@s);
+    set @s = m._canon_ident_brackets(@s);
     set @s = m._collapse_ws_outside_literals(@s);
     return @s;
 end

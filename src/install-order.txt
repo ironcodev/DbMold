@@ -47,6 +47,7 @@ mold/functions/_collapse_ws_outside_literals.sql
 mold/functions/_is_simple_value.sql
 mold/functions/_lower_outside_literals.sql
 mold/functions/_strip_one_outer_paren.sql
+mold/functions/_strip_redundant_parens.sql
 
 mold/functions/_normalize_check_for_compare.sql
 mold/functions/_normalize_default_for_compare.sql

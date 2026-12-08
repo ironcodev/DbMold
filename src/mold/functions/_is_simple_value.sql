@@ -2,11 +2,15 @@ create or alter function $(SchemaName)._is_simple_value(@expr nvarchar(max))
 returns bit
 as
 begin
-    -- 1 = the expression has no top-level binary operator / comma
-    --     (i.e. it is a single value worth fully unwrapping)
-    -- 0 = it does (so keep any wrapping parens for clarity/safety)
+    if @expr is null return 1;
+
     declare @s nvarchar(max) = ltrim(rtrim(@expr));
-    declare @len int = len(@s), @i int = 1, @depth int = 0, @c nchar(1), @q nchar(1);
+    -- strip leading N prefix so N'x' and 'x' behave identically
+    if len(@s) >= 2 and (left(@s,1) = N'N' or left(@s,1) = N'n')
+       and substring(@s,2,1) = N'''' set @s = substring(@s,2,len(@s)-1);
+
+    declare @len int = len(@s), @i int = 1, @depth int = 0;
+    declare @c nchar(1), @q nchar(1);
 
     while @i <= @len
     begin
@@ -37,9 +41,18 @@ begin
                  and @c in (N'+', N'-', N'*', N'/', N'%', N'&', N'|', N'^',
                             N'=', N'<', N'>', N',')
                 return 0;
+            else if @depth = 0
+                 and substring(@s, @i, 6) collate Latin1_General_CI_AS = N'select'
+                 and (@i = 1 or substring(@s, @i-1, 1) not like N'[a-zA-Z0-9_]')
+                 and (@i + 6 > @len or substring(@s, @i+6, 1) not like N'[a-zA-Z0-9_]')
+                return 0;
+            else if @depth = 0
+                 and substring(@s, @i, 2) collate Latin1_General_CI_AS = N'in'
+                 and (@i = 1 or substring(@s, @i-1, 1) not like N'[a-zA-Z0-9_]')
+                 and (@i + 2 > @len or substring(@s, @i+2, 1) not like N'[a-zA-Z0-9_]')
+                return 0;
             set @i += 1;
         end
     end
     return 1;
-end
-go
+end;
