@@ -1990,9 +1990,9 @@ end;
 go
 
 -- ---------------------------------------------
--- mold/functions/_normalize_check_for_compare.sql
+-- mold/functions/_normalize_check_constraint_for_compare.sql
 -- ---------------------------------------------
-create or alter function mold._normalize_check_for_compare(@expr nvarchar(max))
+create or alter function mold._normalize_check_constraint_for_compare(@expr nvarchar(max))
 returns nvarchar(max)
 as
 begin
@@ -2103,8 +2103,8 @@ begin
     if @a is null or @b is null
         return case when @a is null and @b is null then 1 else 0 end;
 
-    declare @na nvarchar(max) = mold._normalize_check_for_compare(@a);
-    declare @nb nvarchar(max) = mold._normalize_check_for_compare(@b);
+    declare @na nvarchar(max) = mold._normalize_check_constraint_for_compare(@a);
+    declare @nb nvarchar(max) = mold._normalize_check_constraint_for_compare(@b);
 
     return case when @na = @nb collate Latin1_General_BIN2 then 1 else 0 end;
 end
@@ -2178,10 +2178,10 @@ go
 
 
 -- ---------------------------------------------
--- mold/functions/_normalize_check_expression.sql
+-- mold/functions/_normalize_check_constraint.sql
 -- ---------------------------------------------
 -- =============================================
--- mold._normalize_check_expression
+-- mold._normalize_check_constraint
 -- =============================================
 -- Normalizes a CHECK constraint expression for structural comparison.
 -- sys.check_constraints.definition returns SQL Server's normalized form
@@ -2191,7 +2191,7 @@ go
 -- identifier quoting, and no parentheses.
 --
 -- Signature:
---   create or alter function mold._normalize_check_expression
+--   create or alter function mold._normalize_check_constraint
 --   (
 --       @expression nvarchar(max)
 --   )
@@ -2207,7 +2207,7 @@ go
 --
 -- Depends on: nothing.
 -- =============================================
-create or alter function mold._normalize_check_expression
+create or alter function mold._normalize_check_constraint
 (
     @expression nvarchar(max)
 )
@@ -6591,8 +6591,7 @@ go
 --
 -- @definition (optional) is a raw CHECK expression string (not JSON), e.g.
 --   N'Age >= 0' or N'StartDate <= EndDate'. It is compared with
---   _normalize_check_for_compare(cc.definition) =
---   _normalize_check_for_compare(@definition). An @definition that normalizes
+--   check_constraint_equals(cc.definition, @definition). A @definition that normalizes
 --   to the empty string (blank / whitespace only) is treated as
 --   "no definition filter".
 -- @name (optional) is a check-constraint name.
@@ -6624,14 +6623,14 @@ go
 --     only in whitespace, identifier quoting, parentheses or letter case
 --     compare equal, and grouping parentheses are collapsed (e.g.
 --     'a and (b or c)' vs '(a and b) or c'). See
---     _normalize_check_for_compare for the exact rules.
+--     check_constraint_equals for the exact rules.
 --   - Only rows in sys.check_constraints are considered; a DEFAULT or FOREIGN
 --     KEY constraint with the same name never satisfies this predicate.
 --
 -- Depends on:
 --      mold.is_empty
 --      mold.parse_table_name
---      mold._normalize_check_for_compare
+--      mold.check_constraint_equals
 -- =============================================
 create or alter function mold.check_constraint_exists
 (
@@ -6650,7 +6649,6 @@ begin
         @db                    sysname,
         @schema                sysname,
         @table_name            sysname,
-        @normalized_definition nvarchar(max),
         @has_definition        bit = 0,
         @result                bit = 0;
 
@@ -6698,9 +6696,7 @@ begin
     -- treated as "no definition filter".
     if @definition is not null
     begin
-        set @normalized_definition = mold._normalize_check_for_compare(@definition);
-
-        if @normalized_definition <> N''
+        if isnull(@definition, N'') <> N''
             set @has_definition = 1;
     end
 
@@ -6712,7 +6708,7 @@ begin
             where cc.parent_object_id = @object_id
               and (@name is null or cc.name = @name)
               and (@has_definition = 0
-                   or mold._normalize_check_for_compare(cc.definition) = @normalized_definition)
+                   or mold.check_constraint_equals(cc.definition, @definition) = 1)
         )
             then 1
         else 0
@@ -10750,7 +10746,7 @@ go
 --   }
 --
 --   Default name: CK_<table>_<8 hex chars of SHA2_256(
---   _normalize_check_expression(definition))>. When that base is longer than
+--   _normalize_check_constraint(definition))>. When that base is longer than
 --   128 chars it becomes left(base, 119) + '_' + the 8 hex chars.
 --
 --   Generated DDL:
@@ -10779,7 +10775,7 @@ go
 --
 -- Convergence notes:
 --   - Compared attributes: the definition (after
---     _normalize_check_expression), "disabled" (is_disabled) and
+--     _normalize_check_constraint), "disabled" (is_disabled) and
 --     "not_for_replication" (is_not_for_replication). For an enabled
 --     constraint the constraint must also be trusted (is_not_trusted = 0),
 --     so an enabled but untrusted constraint is re-created as trusted.
@@ -10909,7 +10905,7 @@ begin
             @hash_suffix varchar(8) = right(
                 convert(varchar(64), hashbytes(
                     'SHA2_256',
-                    mold._normalize_check_expression(@definition)), 2),
+                    mold._normalize_check_constraint(@definition)), 2),
                 8),
             @name_base   nvarchar(500);
 
@@ -14115,7 +14111,7 @@ go
 --
 --   "table" accepts 'Table', 'Schema.Table', or 'Db.Schema.Table'.
 --   "definition" is the raw check expression (the text after CHECK); it is
---   compared after mold._normalize_check_expression, i.e. ignoring
+--   compared after mold._normalize_check_constraint, i.e. ignoring
 --   letter case, whitespace, identifier quoting and parentheses.
 --   An empty "definition" is treated as absent; a non-string "definition"
 --   (array / object) yields null and is treated as absent as well.

@@ -46,7 +46,7 @@
     "_index_column_info": {
       "skip": true
     },
-    "_normalize_check_expression": {
+    "_normalize_check_constraint": {
       "skip": true
     },
     "parse_column_list": {
@@ -97,7 +97,7 @@
       "skip": true
     },
     "check_constraint_exists": {
-      "skip": true
+      "skip": false
     },
     "index_info": {
       "skip": true
@@ -189,7 +189,7 @@
     "rename_table": {
       "skip": true
     },
-    "_normalize_check_for_compare": {
+    "_normalize_check_constraint_for_compare": {
       "skip": true
     },
     "_strip_redundant_parens": {

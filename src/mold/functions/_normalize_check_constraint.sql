@@ -1,5 +1,5 @@
 -- =============================================
--- $(SchemaName)._normalize_check_expression
+-- $(SchemaName)._normalize_check_constraint
 -- =============================================
 -- Normalizes a CHECK constraint expression for structural comparison.
 -- sys.check_constraints.definition returns SQL Server's normalized form
@@ -9,7 +9,7 @@
 -- identifier quoting, and no parentheses.
 --
 -- Signature:
---   create or alter function $(SchemaName)._normalize_check_expression
+--   create or alter function $(SchemaName)._normalize_check_constraint
 --   (
 --       @expression nvarchar(max)
 --   )
@@ -25,7 +25,7 @@
 --
 -- Depends on: nothing.
 -- =============================================
-create or alter function $(SchemaName)._normalize_check_expression
+create or alter function $(SchemaName)._normalize_check_constraint
 (
     @expression nvarchar(max)
 )

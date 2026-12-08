@@ -85,7 +85,7 @@ begin
     declare @hash8 varchar(8) = right(
         convert(varchar(64), hashbytes(
             'SHA2_256',
-            $(SchemaName)._normalize_check_expression(N'[Price] > 0')), 2),
+            $(SchemaName)._normalize_check_constraint(N'[Price] > 0')), 2),
         8);
     declare @expected_name sysname = N'CK___sstr_cck_tbl_' + @hash8;
 

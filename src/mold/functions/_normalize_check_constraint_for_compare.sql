@@ -1,4 +1,4 @@
-create or alter function $(SchemaName)._normalize_check_for_compare(@expr nvarchar(max))
+create or alter function $(SchemaName)._normalize_check_constraint_for_compare(@expr nvarchar(max))
 returns nvarchar(max)
 as
 begin

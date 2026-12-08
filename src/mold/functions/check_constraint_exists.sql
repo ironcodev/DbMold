@@ -18,8 +18,7 @@
 --
 -- @definition (optional) is a raw CHECK expression string (not JSON), e.g.
 --   N'Age >= 0' or N'StartDate <= EndDate'. It is compared with
---   _normalize_check_for_compare(cc.definition) =
---   _normalize_check_for_compare(@definition). An @definition that normalizes
+--   check_constraint_equals(cc.definition, @definition). A @definition that normalizes
 --   to the empty string (blank / whitespace only) is treated as
 --   "no definition filter".
 -- @name (optional) is a check-constraint name.
@@ -51,14 +50,14 @@
 --     only in whitespace, identifier quoting, parentheses or letter case
 --     compare equal, and grouping parentheses are collapsed (e.g.
 --     'a and (b or c)' vs '(a and b) or c'). See
---     _normalize_check_for_compare for the exact rules.
+--     check_constraint_equals for the exact rules.
 --   - Only rows in sys.check_constraints are considered; a DEFAULT or FOREIGN
 --     KEY constraint with the same name never satisfies this predicate.
 --
 -- Depends on:
 --      $(SchemaName).is_empty
 --      $(SchemaName).parse_table_name
---      $(SchemaName)._normalize_check_for_compare
+--      $(SchemaName).check_constraint_equals
 -- =============================================
 create or alter function $(SchemaName).check_constraint_exists
 (
@@ -77,7 +76,6 @@ begin
         @db                    sysname,
         @schema                sysname,
         @table_name            sysname,
-        @normalized_definition nvarchar(max),
         @has_definition        bit = 0,
         @result                bit = 0;
 
@@ -125,9 +123,7 @@ begin
     -- treated as "no definition filter".
     if @definition is not null
     begin
-        set @normalized_definition = $(SchemaName)._normalize_check_for_compare(@definition);
-
-        if @normalized_definition <> N''
+        if isnull(@definition, N'') <> N''
             set @has_definition = 1;
     end
 
@@ -139,7 +135,7 @@ begin
             where cc.parent_object_id = @object_id
               and (@name is null or cc.name = @name)
               and (@has_definition = 0
-                   or $(SchemaName)._normalize_check_for_compare(cc.definition) = @normalized_definition)
+                   or $(SchemaName).check_constraint_equals(cc.definition, @definition) = 1)
         )
             then 1
         else 0

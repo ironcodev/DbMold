@@ -17,7 +17,7 @@
 --   }
 --
 --   Default name: CK_<table>_<8 hex chars of SHA2_256(
---   _normalize_check_expression(definition))>. When that base is longer than
+--   _normalize_check_constraint(definition))>. When that base is longer than
 --   128 chars it becomes left(base, 119) + '_' + the 8 hex chars.
 --
 --   Generated DDL:
@@ -46,7 +46,7 @@
 --
 -- Convergence notes:
 --   - Compared attributes: the definition (after
---     _normalize_check_expression), "disabled" (is_disabled) and
+--     _normalize_check_constraint), "disabled" (is_disabled) and
 --     "not_for_replication" (is_not_for_replication). For an enabled
 --     constraint the constraint must also be trusted (is_not_trusted = 0),
 --     so an enabled but untrusted constraint is re-created as trusted.
@@ -176,7 +176,7 @@ begin
             @hash_suffix varchar(8) = right(
                 convert(varchar(64), hashbytes(
                     'SHA2_256',
-                    $(SchemaName)._normalize_check_expression(@definition)), 2),
+                    $(SchemaName)._normalize_check_constraint(@definition)), 2),
                 8),
             @name_base   nvarchar(500);
 

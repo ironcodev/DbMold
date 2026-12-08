@@ -57,7 +57,7 @@ On error, no row is returned; the procedure `throw`s instead.
 
 `definition` must be a string: a JSON array or object is rejected.
 
-**Default name:** `CK_<table>_<8 hex chars of SHA2_256(_normalize_check_expression(definition))>`.
+**Default name:** `CK_<table>_<8 hex chars of SHA2_256(_normalize_check_constraint(definition))>`.
 When that base is longer than 128 characters it becomes
 `left(base, 119) + '_' + <the 8 hex chars>`.
 
@@ -95,7 +95,7 @@ When that base is longer than 128 characters it becomes
 
 - Keyed by constraint **name** (explicit or derived). A differently named
   check constraint on the same expression is not matched.
-- Compared attributes: `definition` (after `_normalize_check_expression`),
+- Compared attributes: `definition` (after `_normalize_check_constraint`),
   `disabled` (`is_disabled`) and `not_for_replication`
   (`is_not_for_replication`). An enabled constraint must also be trusted
   (`is_not_trusted = 0`).

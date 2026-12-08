@@ -17,7 +17,7 @@
 --
 --   "table" accepts 'Table', 'Schema.Table', or 'Db.Schema.Table'.
 --   "definition" is the raw check expression (the text after CHECK); it is
---   compared after $(SchemaName)._normalize_check_expression, i.e. ignoring
+--   compared after $(SchemaName)._normalize_check_constraint, i.e. ignoring
 --   letter case, whitespace, identifier quoting and parentheses.
 --   An empty "definition" is treated as absent; a non-string "definition"
 --   (array / object) yields null and is treated as absent as well.

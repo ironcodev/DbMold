@@ -52,7 +52,7 @@ Only current-database user tables are recognized.
 | —             | —       | `1` if the table has at least one check constraint.    |
 
 `@definition` is a raw CHECK expression string, not JSON. It is compared with
-`_normalize_check_expression(cc.definition) = _normalize_check_expression(@definition)`,
+`_normalize_check_constraint(cc.definition) = _normalize_check_constraint(@definition)`,
 so whitespace, identifier brackets/quotes, parentheses and letter case do not
 affect the match. An empty or whitespace-only `@definition` is treated as
 "no definition filter".
