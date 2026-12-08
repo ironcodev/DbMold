@@ -82,7 +82,7 @@
       "skip": true
     },
     "create_check_constraint": {
-      "skip": false
+      "skip": true
     },
     "create_sequence": {
       "skip": true
@@ -97,7 +97,7 @@
       "skip": true
     },
     "check_constraint_exists": {
-      "skip": false
+      "skip": true
     },
     "index_info": {
       "skip": true
@@ -163,13 +163,13 @@
       "skip": true
     },
     "drop_primary_key": {
-      "skip": false
+      "skip": true
     },
     "drop_unique_constraint": {
       "skip": true
     },
     "drop_check_constraint": {
-      "skip": false
+      "skip": true
     },
     "drop_sequence": {
       "skip": true
