@@ -1580,7 +1580,7 @@ go
 
 
 -- ---------------------------------------------
--- mold/functions/_internals/_minimum_supported_server.sql
+-- mold/_internals/_minimum_supported_server.sql
 -- ---------------------------------------------
 create or alter function mold._minimum_supported_server()
 returns int
@@ -1592,7 +1592,7 @@ go
 
 
 -- ---------------------------------------------
--- mold/functions/_internals/_is_minimum_supported_server.sql
+-- mold/_internals/_is_minimum_supported_server.sql
 -- ---------------------------------------------
 create or alter function mold._is_minimum_supported_server()
 returns bit
@@ -1606,7 +1606,7 @@ go
 
 
 -- ---------------------------------------------
--- mold/functions/_internals/_canon_ident_brackets.sql
+-- mold/_internals/_canon_ident_brackets.sql
 -- ---------------------------------------------
 create or alter function mold._canon_ident_brackets(@expr nvarchar(max))
 returns nvarchar(max)
@@ -1668,7 +1668,7 @@ go
 
 
 -- ---------------------------------------------
--- mold/functions/_internals/_collapse_ws_outside_literals.sql
+-- mold/_internals/_collapse_ws_outside_literals.sql
 -- ---------------------------------------------
 create or alter function mold._collapse_ws_outside_literals(@expr nvarchar(max))
 returns nvarchar(max)
@@ -1731,7 +1731,7 @@ go
 
 
 -- ---------------------------------------------
--- mold/functions/_internals/_is_simple_value.sql
+-- mold/_internals/_is_simple_value.sql
 -- ---------------------------------------------
 create or alter function mold._is_simple_value(@expr nvarchar(max))
 returns bit
@@ -1795,7 +1795,7 @@ end;
 go
 
 -- ---------------------------------------------
--- mold/functions/_internals/_lower_outside_literals.sql
+-- mold/_internals/_lower_outside_literals.sql
 -- ---------------------------------------------
 create or alter function mold._lower_outside_literals(@expr nvarchar(max))
 returns nvarchar(max)
@@ -1841,7 +1841,7 @@ end;
 go
 
 -- ---------------------------------------------
--- mold/functions/_internals/_strip_one_outer_paren.sql
+-- mold/_internals/_strip_one_outer_paren.sql
 -- ---------------------------------------------
 create or alter function mold._strip_one_outer_paren(@expr nvarchar(max))
 returns nvarchar(max)
@@ -1903,7 +1903,7 @@ end
 go
 
 -- ---------------------------------------------
--- mold/functions/_internals/_strip_redundant_parens.sql
+-- mold/_internals/_strip_redundant_parens.sql
 -- ---------------------------------------------
 create or alter function mold._strip_redundant_parens(@expr nvarchar(max))
 returns nvarchar(max)
@@ -1990,7 +1990,7 @@ end;
 go
 
 -- ---------------------------------------------
--- mold/functions/_internals/_normalize_check_constraint_for_compare.sql
+-- mold/_internals/_normalize_check_constraint_for_compare.sql
 -- ---------------------------------------------
 create or alter function mold._normalize_check_constraint_for_compare(@expr nvarchar(max))
 returns nvarchar(max)
@@ -2013,7 +2013,7 @@ go
 
 
 -- ---------------------------------------------
--- mold/functions/_internals/_normalize_computed_definition_for_compare.sql
+-- mold/_internals/_normalize_computed_definition_for_compare.sql
 -- ---------------------------------------------
 create or alter function mold._normalize_computed_definition_for_compare(@expr nvarchar(max))
 returns nvarchar(max)
@@ -2036,7 +2036,7 @@ go
 
 
 -- ---------------------------------------------
--- mold/functions/_internals/_normalize_index_filter_for_compare.sql
+-- mold/_internals/_normalize_index_filter_for_compare.sql
 -- ---------------------------------------------
 create or alter function mold._normalize_index_filter_for_compare(@expr nvarchar(max))
 returns nvarchar(max)
@@ -2059,7 +2059,7 @@ go
 
 
 -- ---------------------------------------------
--- mold/functions/_internals/_normalize_default_for_compare.sql
+-- mold/_internals/_normalize_default_for_compare.sql
 -- ---------------------------------------------
 create or alter function mold._normalize_default_for_compare(@expr nvarchar(max))
 returns nvarchar(max)
@@ -2090,95 +2090,7 @@ go
 
 
 -- ---------------------------------------------
--- mold/functions/check_constraint/check_constraint_equals.sql
--- ---------------------------------------------
-create or alter function mold.check_constraint_equals
-(
-    @a nvarchar(max),
-    @b nvarchar(max)
-)
-returns bit
-as
-begin
-    if @a is null or @b is null
-        return case when @a is null and @b is null then 1 else 0 end;
-
-    declare @na nvarchar(max) = mold._normalize_check_constraint_for_compare(@a);
-    declare @nb nvarchar(max) = mold._normalize_check_constraint_for_compare(@b);
-
-    return case when @na = @nb collate Latin1_General_BIN2 then 1 else 0 end;
-end
-go
-
-
--- ---------------------------------------------
--- mold/functions/other//computed_definition_equals.sql
--- ---------------------------------------------
-create or alter function mold.computed_definition_equals
-(
-    @a nvarchar(max),
-    @b nvarchar(max)
-)
-returns bit
-as
-begin
-    if @a is null or @b is null
-        return case when @a is null and @b is null then 1 else 0 end;
-
-    declare @na nvarchar(max) = mold._normalize_computed_definition_for_compare(@a);
-    declare @nb nvarchar(max) = mold._normalize_computed_definition_for_compare(@b);
-
-    return case when @na = @nb collate Latin1_General_BIN2 then 1 else 0 end;
-end
-go
-
-
--- ---------------------------------------------
--- mold/functions/index/index_filter_equals.sql
--- ---------------------------------------------
-create or alter function mold.index_filter_equals
-(
-    @a nvarchar(max),
-    @b nvarchar(max)
-)
-returns bit
-as
-begin
-    if @a is null or @b is null
-        return case when @a is null and @b is null then 1 else 0 end;
-
-    declare @na nvarchar(max) = mold._normalize_index_filter_for_compare(@a);
-    declare @nb nvarchar(max) = mold._normalize_index_filter_for_compare(@b);
-
-    return case when @na = @nb collate Latin1_General_BIN2 then 1 else 0 end;
-end
-go
-
-
--- ---------------------------------------------
--- mold/functions/default/default_equals.sql
--- ---------------------------------------------
-create or alter function mold.default_equals
-(
-    @a nvarchar(max),
-    @b nvarchar(max)
-)
-returns bit
-as
-begin
-    if @a is null or @b is null
-        return case when @a is null and @b is null then 1 else 0 end;
-
-    declare @na nvarchar(max) = mold._normalize_default_for_compare(@a);
-    declare @nb nvarchar(max) = mold._normalize_default_for_compare(@b);
-
-    return case when @na = @nb collate Latin1_General_BIN2 then 1 else 0 end;
-end
-go
-
-
--- ---------------------------------------------
--- mold/functions/_internals/_normalize_check_constraint.sql
+-- mold/_internals/_normalize_check_constraint.sql
 -- ---------------------------------------------
 -- =============================================
 -- mold._normalize_check_constraint
@@ -2232,7 +2144,7 @@ go
 
 
 -- ---------------------------------------------
--- mold/functions/_internals/_normalize_default.sql
+-- mold/_internals/_normalize_default.sql
 -- ---------------------------------------------
 -- =============================================
 -- mold._normalize_default
@@ -2275,7 +2187,7 @@ go
 
 
 -- ---------------------------------------------
--- mold/functions/_internals/_index_column_info.sql
+-- mold/_internals/_index_column_info.sql
 -- ---------------------------------------------
 -- =============================================
 -- mold._index_column_info
@@ -2331,7 +2243,913 @@ go
 
 
 -- ---------------------------------------------
--- mold/functions/other/string_length.sql
+-- mold/_internals/_resolve_db.sql
+-- ---------------------------------------------
+-- =============================================
+-- mold._resolve_db
+-- =============================================
+-- validates @db based on @table and returns an always not null value.
+--
+-- Notes:
+-- 	- ignores @db and returns 'tempdb' if @table starts with # (temp table).
+--	- returns db_name() if @db is null or empty (zero-length string).
+--	- otherwise returns @db.
+--	- does not check whether the @db database really exists or not.
+--
+-- Examples:
+--   mold._resolve_db(null, null)				-> db_name()
+--   mold._resolve_db('', null)				-> db_name()
+--   mold._resolve_db('', '')					-> db_name()
+--   mold._resolve_db('mydb', 'Table')			-> mydb
+--   mold._resolve_db(null, 'Table')			-> db_name()
+--   mold._resolve_db(null, '#Table')			-> tempdb
+--   mold._resolve_db('mydb', '#Table')		-> tempdb
+--
+-- Dependens on:
+--		mold.is_null_or_empty
+-- =============================================
+create or alter function mold._resolve_db(@db sysname, @table sysname)
+returns sysname
+as
+begin
+	return
+	(
+		case when left(@table, 1) = '#' then 'tempdb'
+		else
+			case when mold.is_null_or_empty(@db) = 1 then db_name() else @db end
+		end
+	);
+end
+go
+
+
+-- ---------------------------------------------
+-- mold/_internals/_resolve_schema.sql
+-- ---------------------------------------------
+-- =============================================
+-- mold._resolve_schema
+-- =============================================
+-- validates @schema based on @db and @table and returns an always not null value.
+--
+-- Notes:
+-- 	- ignores @db, @schema and returns 'dbo' if @table starts with # (temp table).
+--	- returns schema_name() if @db and @schema are null or empty (zero-length string).
+--	- otherwise returns @schema if it is not null or 'dbo' as a last fallback.
+--	- does not check whether the @db database or @schema are really exist or not.
+--
+-- Examples:
+--   mold._resolve_schema(null, null)				-> db_name()
+--   mold._resolve_schema('', null)				-> db_name()
+--   mold._resolve_schema('', '')					-> db_name()
+--   mold._resolve_schema('mydb', 'Table')			-> mydb
+--   mold._resolve_schema(null, 'Table')			-> db_name()
+--   mold._resolve_schema(null, '#Table')			-> tempdb
+--   mold._resolve_schema('mydb', '#Table')		-> tempdb
+--
+-- Dependens on:
+--		mold._resolve_db
+-- =============================================
+create or alter function mold._resolve_schema(@db sysname, @schema sysname, @table sysname)
+returns sysname
+as
+begin
+	return
+	(
+		case mold._resolve_db(@db, @table)
+			when N'tempdb' then N'dbo'
+			when db_name() then isnull(@schema, isnull(schema_name(), N'dbo'))
+			else isnull(@schema, N'dbo')
+		end
+	);
+end
+go
+
+
+-- ---------------------------------------------
+-- mold/_internals/_column_type_change.sql
+-- ---------------------------------------------
+-- =============================================
+-- mold._column_type_change
+-- =============================================
+-- Classifies a proposed type change and reports what, if anything, must be
+-- verified before alter COLUMN can run.
+--
+-- Both source and target are described by:
+--   @type_name   -- canonical name from sys.types (e.g. 'int', 'varchar')
+--   @length      -- sys.columns.max_length semantics (-1 for max)
+--   @precision   -- sys.columns.precision (null for non-numeric)
+--   @scale       -- sys.columns.scale (null for non-numeric/non-temporal)
+--
+-- Returns a single row:
+--   class                    'widening' | 'narrowing' | 'lateral' | 'forbidden'
+--   requires_data_check      1 when existing rows must be verified to fit the target
+--   requires_collation_check 1 when the code page / collation changes
+--   reason                   human-readable summary (null for widening)
+--
+-- Classification:
+--   widening   target domain superset of source; no data check needed
+--   narrowing  target domain subset; rows must be verified to fit
+--   lateral    same family but encoding or collation changes (n<->varchar);
+--              always requires a data check, and a collation check when the
+--              target is the non-Unicode side
+--   forbidden  different type family, or a change SQL Server will not accept
+--
+-- Notes:
+--   - @length follows sys.columns.max_length: -1 means max, and nchar/nvarchar
+--     lengths are in BYTES (2 per character). The comparison logic divides by
+--     two where the domain is defined in characters.
+--   - The function only classifies; it does not query data. The caller performs
+--     the data and collation checks named by the returned flags.
+-- =============================================
+create or alter function mold._column_type_change
+(
+    @from_type      sysname,
+    @from_length    int,
+    @from_precision int,
+    @from_scale     int,
+    @to_type        sysname,
+    @to_length      int,
+    @to_precision   int,
+    @to_scale       int
+)
+returns table
+as
+return
+(
+    with
+    norm as
+    (
+        select
+            f_type   = @from_type,
+            t_type   = @to_type,
+
+            f_chars  = case
+                           when @from_type in (N'nchar', N'nvarchar')
+                               then case when @from_length = -1 then -1
+                                         else @from_length / 2 end
+                           when @from_type in (N'char', N'varchar', N'binary', N'varbinary')
+                               then @from_length
+                           else null
+                       end,
+            t_chars  = case
+                           when @to_type in (N'nchar', N'nvarchar')
+                               then case when @to_length = -1 then -1
+                                         else @to_length / 2 end
+                           when @to_type in (N'char', N'varchar', N'binary', N'varbinary')
+                               then @to_length
+                           else null
+                       end,
+
+            f_int_digits = case
+                               when @from_type in (N'decimal', N'numeric')
+                                   then @from_precision - @from_scale
+                               else null
+                           end,
+            t_int_digits = case
+                               when @to_type in (N'decimal', N'numeric')
+                                   then @to_precision - @to_scale
+                               else null
+                           end
+    ),
+    classify as
+    (
+        select
+            n.*,
+
+            is_int_family  = case when n.f_type in (N'tinyint', N'smallint', N'int', N'bigint')
+                                   and n.t_type in (N'tinyint', N'smallint', N'int', N'bigint')
+                                  then 1 else 0 end,
+
+            int_rank_f     = case n.f_type when N'tinyint' then 1 when N'smallint' then 2
+                                           when N'int' then 3 when N'bigint' then 4 end,
+            int_rank_t     = case n.t_type when N'tinyint' then 1 when N'smallint' then 2
+                                           when N'int' then 3 when N'bigint' then 4 end,
+
+            is_char_family = case when n.f_type in (N'char', N'varchar', N'nchar', N'nvarchar')
+                                  then 1 else 0 end,
+            is_char_to     = case when n.t_type in (N'char', N'varchar', N'nchar', N'nvarchar')
+                                  then 1 else 0 end,
+            same_char_fam  = case when (n.f_type in (N'char', N'nchar')
+                                        and n.t_type in (N'char', N'nchar'))
+                                   or (n.f_type in (N'varchar', N'nvarchar')
+                                        and n.t_type in (N'varchar', N'nvarchar'))
+                                  then 1 else 0 end,
+            fixed_to_var   = case when (n.f_type = N'char'    and n.t_type = N'varchar')
+                                   or (n.f_type = N'nchar'   and n.t_type = N'nvarchar')
+                                   or (n.f_type = N'binary'  and n.t_type = N'varbinary')
+                                  then 1 else 0 end,
+            var_to_fixed   = case when (n.f_type = N'varchar'    and n.t_type = N'char')
+                                   or (n.f_type = N'nvarchar'   and n.t_type = N'nchar')
+                                   or (n.f_type = N'varbinary'  and n.t_type = N'binary')
+                                  then 1 else 0 end,
+
+            is_bin_family  = case when n.f_type in (N'binary', N'varbinary')
+                                   and n.t_type in (N'binary', N'varbinary')
+                                  then 1 else 0 end,
+
+            is_dec_family  = case when n.f_type in (N'decimal', N'numeric')
+                                   and n.t_type in (N'decimal', N'numeric')
+                                  then 1 else 0 end,
+
+            is_dt2_family  = case when n.f_type = n.t_type
+                                   and n.t_type in (N'datetime2', N'datetimeoffset', N'time')
+                                  then 1 else 0 end,
+            is_dt_family   = case when n.f_type in (N'smalldatetime', N'datetime', N'datetime2')
+                                   and n.t_type in (N'smalldatetime', N'datetime', N'datetime2')
+                                  then 1 else 0 end,
+            dt_rank_f      = case n.f_type when N'smalldatetime' then 1 when N'datetime' then 2
+                                           when N'datetime2' then 3 end,
+            dt_rank_t      = case n.t_type when N'smalldatetime' then 1 when N'datetime' then 2
+                                           when N'datetime2' then 3 end,
+
+            is_float_family = case when n.f_type in (N'real', N'float')
+                                    and n.t_type in (N'real', N'float')
+                                   then 1 else 0 end,
+
+            is_money_family = case when n.f_type = n.t_type
+                                    and n.f_type in (N'money', N'smallmoney')
+                                   then 1 else 0 end,
+            money_rank_f    = case n.f_type when N'smallmoney' then 1 when N'money' then 2 end,
+            money_rank_t    = case n.t_type when N'smallmoney' then 1 when N'money' then 2 end
+        from norm as n
+    ),
+    verdict as
+    (
+        select
+            c.*,
+
+            class = case
+
+                -- ---------- identity ----------
+                when c.f_type = c.t_type and c.f_type in (
+                     N'int', N'bigint', N'smallint', N'tinyint', N'bit',
+                     N'uniqueidentifier', N'date', N'xml',
+                     N'varchar', N'nvarchar', N'char', N'nchar',
+                     N'binary', N'varbinary', N'real', N'float',
+                     N'money', N'smallmoney', N'datetime', N'smalldatetime',
+                     N'datetime2', N'datetimeoffset', N'time',
+                     N'decimal', N'numeric')
+                     and (
+                         (c.f_chars is null and c.t_chars is null)
+                         or (c.f_chars is not null and c.f_chars = c.t_chars)
+                         or (c.f_chars = -1 and c.t_chars = -1)
+                     )
+                     and isnull(c.f_int_digits, -1)  = isnull(c.t_int_digits, -1)
+                     and isnull(@from_scale, -1)     = isnull(@to_scale, -1)
+                    then N'widening'
+
+                -- ---------- integer family ----------
+                when c.is_int_family = 1
+                    then case
+                             when c.int_rank_t >= c.int_rank_f then N'widening'
+                             else N'narrowing'
+                         end
+
+                -- ---------- character family ----------
+                when c.is_char_family = 1 and c.is_char_to = 1
+                    then case
+
+                        when c.f_type = c.t_type then
+                            case
+                                when c.f_chars = -1 and c.t_chars = -1 then N'widening'
+                                when c.f_chars = -1 then N'narrowing'
+                                when c.t_chars = -1 then N'widening'
+                                when c.t_chars >= c.f_chars then N'widening'
+                                else N'narrowing'
+                            end
+
+                        when c.fixed_to_var = 1 then
+                            case
+                                when c.t_chars = -1 then N'widening'
+                                when c.t_chars >= c.f_chars then N'widening'
+                                else N'narrowing'
+                            end
+
+                        when c.var_to_fixed = 1 then N'narrowing'
+
+                        when c.same_char_fam = 1 then
+                            case
+                                when c.f_type in (N'char', N'varchar')
+                                    and c.t_type in (N'nchar', N'nvarchar')
+                                    and (c.t_chars = -1 or (c.f_chars <> -1 and c.t_chars >= c.f_chars))
+                                    then N'widening'
+                                when c.f_type in (N'nchar', N'nvarchar')
+                                    and c.t_type in (N'char', N'varchar')
+                                    then N'lateral'
+
+                                else N'narrowing'
+                            end
+
+                        when c.f_type = N'char' and c.t_type = N'nvarchar' then
+                            case
+                                when c.t_chars = -1 then N'widening'
+                                when c.f_chars <> -1 and c.t_chars >= c.f_chars
+                                    then N'widening'
+                                else N'narrowing'
+                            end
+
+                        else N'forbidden'
+                    end
+
+                -- ---------- binary family ----------
+                when c.is_bin_family = 1
+                    then case
+                        when c.f_type = N'binary'    and c.t_type = N'varbinary'
+                             and (c.t_chars = -1 or c.t_chars >= c.f_chars) then N'widening'
+                        when c.f_type = N'varbinary' and c.t_type = N'binary'
+                             then N'narrowing'
+                        when c.f_type = c.t_type then
+                            case
+                                when c.f_chars = -1 and c.t_chars = -1 then N'widening'
+                                when c.f_chars = -1 then N'narrowing'
+                                when c.t_chars = -1 then N'widening'
+                                when c.t_chars >= c.f_chars then N'widening'
+                                else N'narrowing'
+                            end
+                        else N'forbidden'
+                    end
+
+                -- ---------- decimal family ----------
+                when c.is_dec_family = 1
+                    then case
+                        when c.t_int_digits >= c.f_int_digits
+                             and @to_scale >= @from_scale
+                            then N'widening'
+                        else N'narrowing'
+                    end
+
+                -- ---------- temporal precision family ----------
+                when c.is_dt2_family = 1
+                    then case
+                        when @to_scale >= @from_scale then N'widening'
+                        else N'narrowing'
+                    end
+
+                -- ---------- temporal family ----------
+                when c.is_dt_family = 1
+                    then case
+                        when c.dt_rank_t >= c.dt_rank_f then N'widening'
+                        else N'narrowing'
+                    end
+
+                -- ---------- float family ----------
+                when c.is_float_family = 1
+                    then case
+                        when c.f_type = N'real' and c.t_type = N'float' then N'widening'
+                        when c.f_type = c.t_type then N'widening'
+                        else N'narrowing'
+                    end
+
+                -- ---------- money family ----------
+                when c.is_money_family = 1
+                    then case
+                        when c.money_rank_t >= c.money_rank_f then N'widening'
+                        else N'narrowing'
+                    end
+
+                -- ---------- money <-> decimal ----------
+                when c.f_type = N'money' and c.t_type in (N'decimal', N'numeric')
+                    then case
+                        when c.t_int_digits >= 15 and @to_scale >= 4 then N'widening'
+                        else N'narrowing'
+                    end
+
+                else N'forbidden'
+            end
+        from classify as c
+    )
+    select
+        class = v.class,
+
+        requires_data_check = case
+            when v.class in (N'narrowing', N'lateral') then 1
+            else 0
+        end,
+
+        requires_collation_check = case
+            when v.f_type in (N'nchar', N'nvarchar')
+                 and v.t_type in (N'char', N'varchar')
+                then 1
+            when v.f_type in (N'char', N'varchar')
+                 and v.t_type in (N'nchar', N'nvarchar')
+                then 1
+            else 0
+        end,
+
+        reason = case
+            when v.class = N'forbidden'
+                then N'type change from ' + v.f_type + N' to ' + v.t_type
+                   + N' is not supported; use a manual migration.'
+            when v.class = N'narrowing'
+                then N'target type is narrower than the source; '
+                   + N'existing values must fit the new domain.'
+            when v.class = N'lateral'
+                then N'Unicode to non-Unicode conversion may lose characters; '
+                   + N'an explicit target collation and a data check are required.'
+            else null
+        end
+    from verdict as v
+);
+go
+
+
+-- ---------------------------------------------
+-- mold/_internals/_validate_json_spec.sql
+-- ---------------------------------------------
+-- =============================================
+-- mold._validate_json_spec
+-- =============================================
+-- validates a json string, throws an error if it is not valid.
+-- returns
+--  0: if spec is null or empty or whitespac string
+--  1: if spec is a valid json string
+-- =============================================
+create or alter procedure mold._validate_json_spec
+(
+    @owner              sysname,
+    @type               varchar(6),  -- object, array, any
+    @spec               nvarchar(max),
+    @validated_spec     nvarchar(max) out
+)
+as
+begin
+    set nocount on;
+
+    declare @msg nvarchar(200)
+
+    set @validated_spec = trim(@spec)
+
+    if @spec is null or len(@validated_spec) = 0
+    begin
+        print isnull(@owner + N': ', '') + 'no json spec specified.'
+        return 0;
+    end
+
+    set @type = trim(isnull(@type, 'any'))
+
+    if @type not in ('object', 'array', 'any')
+        set @msg = N'_validate_json_spec: invalid @type';
+    else
+    if isjson(@spec) = 0
+        set @msg = isnull(@owner + N': ', '') + N'invalid JSON spec.';
+    else
+    begin
+        if @type = 'array' and left(@validated_spec, 1) <> N'['
+            set @msg = isnull(@owner + N': ', '') + N'json array expected.';
+        else
+        if @type = 'object' and left(@validated_spec, 1) <> N'{'
+            set @msg = isnull(@owner + N': ', '') + N'json object expected.';
+    end
+
+    if @msg is null
+        return 1;
+
+    throw 50000, @msg, 1;
+end
+go
+
+
+-- ---------------------------------------------
+-- mold/default/create_default.sql
+-- ---------------------------------------------
+-- =============================================
+-- mold.create_default
+-- =============================================
+-- Creates or syncs a DEFAULT constraint on a column.
+--
+-- Behavior:
+--   - If the column already has a default with the same (normalized)
+--     value, this is a no-op.
+--   - If the column has a default with a different value, the old
+--     constraint is dropped and a new one is created.
+--   - If the column has no default, a new constraint is created.
+--   - If the table or column does not exist, an error is raised.
+--
+-- Parameters:
+--   @column  Column reference: 'Table.Column', 'Schema.Table.Column',
+--            'Db.Schema.Table.Column', '[sales].[My.Table].[Col]', etc.
+--   @value   SQL expression for the default (e.g. '0', N''hello'',
+--            'getdate()', '' for empty string). It is inserted verbatim
+--            into the alter statement; the caller is responsible for
+--            quoting strings.
+--   @name    Optional constraint name. If null, the default name is
+--            DF_<table>_<column>.
+--
+-- Depends on:
+--      mold.parse_column_name
+--      mold.default_equals
+-- =============================================
+create or alter procedure mold.create_default
+(
+    @column mold.object_name,
+    @value  nvarchar(max),
+    @name   sysname = null
+)
+as
+begin
+    set nocount on;
+
+    -- ---------------------------------------------------------
+    -- 1. Validate inputs.
+    -- ---------------------------------------------------------
+    if @column is null or ltrim(rtrim(@column)) = N''
+    begin
+        raiserror('create_default: @column is required.', 16, 1);
+        return;
+    end
+
+    if @value is null
+    begin
+        raiserror('create_default: @value is required.', 16, 1);
+        return;
+    end
+
+    -- ---------------------------------------------------------
+    -- 2. Parse the column reference.
+    -- ---------------------------------------------------------
+    declare @db sysname, @schema sysname, @table sysname, @col sysname;
+
+    select
+        @db     = isnull(p.[db], db_name()),
+        @schema = p.[schema],
+        @table  = p.[table],
+        @col    = p.[column]
+    from mold.parse_column_name(@column) p;
+
+    if @db is null or @schema is null or @table is null or @col is null
+    begin
+        raiserror('create_default: invalid column reference "%s".', 16, 1, @column);
+        return;
+    end
+
+    -- ---------------------------------------------------------
+    -- 3. Verify the table and column exist.
+    -- ---------------------------------------------------------
+    declare @full_name nvarchar(1000) =
+        quotename(@db) + N'.' + quotename(@schema) + N'.' + quotename(@table);
+
+    declare @table_id int = object_id(@full_name, N'U');
+    if @table_id is null
+    begin
+        raiserror('create_default: table "%s" does not exist.', 16, 1, @full_name);
+        return;
+    end
+
+    if not exists (
+        select 1 from sys.columns
+        where object_id = @table_id and name = @col
+    )
+    begin
+        raiserror('create_default: column "%s" does not exist on "%s".', 16, 1, @col, @full_name);
+        return;
+    end
+
+    -- ---------------------------------------------------------
+    -- 4. Look up the existing default (name + definition) in one go.
+    -- ---------------------------------------------------------
+    declare @existing_constraint sysname;
+    declare @existing_definition nvarchar(max);
+
+    select
+        @existing_constraint = dc.name,
+        @existing_definition = dc.definition
+    from sys.default_constraints dc
+    join sys.columns c
+      on c.object_id = dc.parent_object_id
+     and c.column_id = dc.parent_column_id
+    where dc.parent_object_id = @table_id
+      and c.name = @col;
+
+    if @existing_constraint is not null
+    begin
+        -- 4a. Same value: no-op.
+        if mold.default_equals(@existing_definition, @value) = 1
+        begin
+            print 'create_default: default already exists; nothing to do.';
+            return;
+        end
+
+        -- 4b. Different value: drop the old constraint.
+        declare @drop_sql nvarchar(max) =
+            N'alter table ' + @full_name
+          + N' drop constraint ' + quotename(@existing_constraint) + N';';
+        exec sp_executesql @drop_sql;
+        print 'create_default: dropped existing constraint "' + @existing_constraint + '".';
+    end
+
+    -- ---------------------------------------------------------
+    -- 5. Determine the constraint name.
+    -- ---------------------------------------------------------
+    declare @constraint_name sysname =
+        isnull(@name, N'DF_' + @table + N'_' + @col);
+
+    -- ---------------------------------------------------------
+    -- 6. Create the new default constraint.
+    -- ---------------------------------------------------------
+    declare @add_sql nvarchar(max) =
+        N'alter table ' + @full_name
+      + N' ADD constraint ' + quotename(@constraint_name)
+      + N' DEFAULT ' + @value
+      + N' FOR ' + quotename(@col) + N';';
+    exec sp_executesql @add_sql;
+
+    print 'create_default: created constraint "' + @constraint_name + '" on '
+        + @full_name + N'.' + quotename(@col) + '.';
+end;
+go
+
+
+-- ---------------------------------------------
+-- mold/default/default_equals.sql
+-- ---------------------------------------------
+create or alter function mold.default_equals
+(
+    @a nvarchar(max),
+    @b nvarchar(max)
+)
+returns bit
+as
+begin
+    if @a is null or @b is null
+        return case when @a is null and @b is null then 1 else 0 end;
+
+    declare @na nvarchar(max) = mold._normalize_default_for_compare(@a);
+    declare @nb nvarchar(max) = mold._normalize_default_for_compare(@b);
+
+    return case when @na = @nb collate Latin1_General_BIN2 then 1 else 0 end;
+end
+go
+
+
+-- ---------------------------------------------
+-- mold/default/default_exists.sql
+-- ---------------------------------------------
+-- =============================================
+-- mold.default_exists
+-- =============================================
+-- Returns 1 if the column has a default constraint (optionally matching
+-- a specific value), 0 otherwise.
+--
+-- Accepts a column reference in these forms:
+--   'Products.IsShipped'
+--   'sales.Products.IsShipped'
+--   'db.sales.Products.IsShipped'
+--   '[sales].[My.Table].[IsShipped]'
+--
+-- If @expected_value is null, only the presence of the default is checked.
+-- If @expected_value is provided, the default definition is normalized
+-- (via default_equals) and compared to the normalized expected value.
+--
+-- Notes:
+--   - does not support temp tables.
+--
+-- Depends on:
+--      mold.column_default
+--      mold.default_equals
+-- =============================================
+create or alter function mold.default_exists
+(
+    @name           mold.object_name,
+    @expected_value nvarchar(max) = null
+)
+returns bit
+as
+begin
+    declare @existing_default nvarchar(max)
+
+    set @existing_default = mold.column_default(@name)
+
+    if @existing_default is null
+        return 0;
+
+    -- Presence-only check.
+    if @expected_value is null
+        return 1;
+
+    return mold.default_equals(@existing_default, @expected_value);
+end;
+go
+
+
+-- ---------------------------------------------
+-- mold/default/drop_default.sql
+-- ---------------------------------------------
+-- =============================================
+-- mold.drop_default
+-- =============================================
+-- Drops the DEFAULT constraint on a column from a JSON specification.
+-- Idempotent: a missing column, table, or default is a silent no-op.
+--
+-- Input (@spec nvarchar(max)):
+--   {
+--     "name":    "sales.Products.Price",   -- required, full column reference
+--     "dryRun":  false,                     -- optional, default false
+--     "timeout": 10000                      -- optional, lock timeout ms
+--   }
+--
+--   "name" accepts 'Table.Column', 'Schema.Table.Column',
+--   'Db.Schema.Table.Column', or '[sales].[My.Table].[My.Column]'.
+--
+-- Result: one row (status, detail).
+--   status  'DROPPED' | 'NO CHANGE' | 'DRY RUN'
+--   detail  human summary, or the SQL for a dry run.
+--
+-- Behavior:
+--   - A missing table or column is a silent no-op ('NO CHANGE').
+--   - A column without a default constraint is a silent no-op ('NO CHANGE').
+--   - When a default constraint exists, it is dropped.
+--   - Owns a transaction and an application lock on the table.
+--
+-- Depends on:
+--      mold.is_empty
+--      mold.parse_colum_name
+-- =============================================
+create or alter procedure mold.drop_default
+    @spec nvarchar(max)
+as
+begin
+    set nocount on;
+    set xact_abort off;
+
+    declare
+        @column_ref nvarchar(1035),
+        @dry_run    bit = 0,
+        @timeout    int = 10000,
+        @vjr        int,
+        @_spec      nvarchar(max);
+
+    exec @vjr = mold._validate_json_spec N'drop_default', N'object', @spec, @_spec out;
+
+    if @vjr = 0
+        return;
+
+    select
+        @column_ref = j.[name],
+        @dry_run = isnull(TRY_CAST(json_value(@_spec, N'$.dryRun') as bit), 0),
+        @timeout = isnull(TRY_CAST(json_value(@_spec, N'$.timeout') as int), 10000)
+    from openjson(@_spec)
+    with
+    (
+        [name] nvarchar(1035) N'$.name'
+    ) j;
+
+    if mold.is_empty(@column_ref) = 1
+        throw 50000, N'drop_default: "name" is required.', 1;
+
+    declare
+        @db sysname,
+        @schema sysname,
+        @table sysname,
+        @col sysname,
+        @table_id int;
+
+    select
+        @table_id = p.[object_id],
+        @db = p.[db],
+        @schema = p.[schema],
+        @table = p.[table],
+        @col = p.[column]
+    from mold.parse_column_name(@column_ref) p;
+
+    if @col is null or @schema is null or @table is null
+        throw 50000, N'drop_default: invalid column reference.', 1;
+
+    if @db <> db_name()
+        throw 50000, N'drop_default: cross-database column references are not supported.', 1;
+
+    -- Missing table (hence missing column): silent no-op.
+    if @table_id is null
+    begin
+        select status = N'NO CHANGE', detail = N'default does not exist';
+        return;
+    end;
+
+    declare @column_id int;
+
+    select @column_id = [column_id]
+    from sys.columns
+    where [object_id] = @table_id
+        and [name] = @col;
+
+    -- Missing column: silent no-op.
+    if @column_id is null
+    begin
+        select status = N'NO CHANGE', detail = N'default does not exist';
+        return;
+    end;
+
+    declare
+        @full_table nvarchar(1000) = quotename(@schema) + N'.' + quotename(@table),
+        @lock_resource nvarchar(255) =
+            N'drop_default:' + quotename(@db) + N'.' + quotename(@schema) + N'.' + quotename(@table),
+        @lock_rc int,
+        @started_transaction bit = 0,
+        @savepoint_created bit = 0;
+
+    begin try
+        if @@trancount = 0
+        begin
+            begin transaction;
+            set @started_transaction = 1;
+        end
+        else
+        begin
+            if xact_state() <> 1
+                throw 50020, N'drop_default: the caller transaction is not committable.', 1;
+
+            save transaction drop_default_savepoint;
+            set @savepoint_created = 1;
+        end;
+
+        exec @lock_rc = sp_getapplock
+            @Resource    = @lock_resource,
+            @LockMode    = N'Exclusive',
+            @LockOwner   = N'Transaction',
+            @LockTimeout = @timeout;
+
+        if @lock_rc < 0
+            throw 50003, N'drop_default: could not acquire lock within timeout.', 1;
+
+        -- Re-read the default under the lock, in case a concurrent call
+        -- removed it while this one was waiting.
+        declare @default_name sysname;
+
+        select @default_name = dc.[name]
+        from sys.default_constraints dc
+        where dc.parent_object_id = @table_id
+            and dc.parent_column_id = @column_id;
+
+        -- Column has no default: silent no-op.
+        if @default_name is null
+        begin
+            if @started_transaction = 1
+                commit transaction;
+
+            select status = N'NO CHANGE', detail = N'default does not exist';
+            return;
+        end;
+
+        declare @sql nvarchar(max) =
+            N'alter table ' + @full_table
+          + N' drop constraint ' + quotename(@default_name) + N';';
+
+        if @dry_run = 1
+        begin
+            if @started_transaction = 1
+                commit transaction;
+
+            select status = N'DRY RUN', detail = @sql;
+            return;
+        end;
+
+        exec sp_executesql @sql;
+
+        if @started_transaction = 1
+            commit transaction;
+
+        select status = N'DROPPED', detail = N'default dropped';
+    end try
+    begin catch
+        if @started_transaction = 1
+        begin
+            if xact_state() <> 0
+                rollback transaction;
+        end
+        else if @savepoint_created = 1 and xact_state() = 1
+        begin
+            rollback transaction drop_default_savepoint;
+        end;
+
+        throw;
+    end catch;
+end;
+go
+
+
+-- ---------------------------------------------
+-- mold/other/computed_definition_equals.sql
+-- ---------------------------------------------
+create or alter function mold.computed_definition_equals
+(
+    @a nvarchar(max),
+    @b nvarchar(max)
+)
+returns bit
+as
+begin
+    if @a is null or @b is null
+        return case when @a is null and @b is null then 1 else 0 end;
+
+    declare @na nvarchar(max) = mold._normalize_computed_definition_for_compare(@a);
+    declare @nb nvarchar(max) = mold._normalize_computed_definition_for_compare(@b);
+
+    return case when @na = @nb collate Latin1_General_BIN2 then 1 else 0 end;
+end
+go
+
+
+-- ---------------------------------------------
+-- mold/other/string_length.sql
 -- ---------------------------------------------
 create or alter function mold._string_length
 (
@@ -2398,7 +3216,7 @@ go
 
 
 -- ---------------------------------------------
--- mold/functions/other/string_max_length.sql
+-- mold/other/string_max_length.sql
 -- ---------------------------------------------
 create or alter function mold._string_max_length
 (
@@ -2467,90 +3285,7 @@ go
 
 
 -- ---------------------------------------------
--- mold/functions/_internals/_resolve_db.sql
--- ---------------------------------------------
--- =============================================
--- mold._resolve_db
--- =============================================
--- validates @db based on @table and returns an always not null value.
---
--- Notes:
--- 	- ignores @db and returns 'tempdb' if @table starts with # (temp table).
---	- returns db_name() if @db is null or empty (zero-length string).
---	- otherwise returns @db.
---	- does not check whether the @db database really exists or not.
---
--- Examples:
---   mold._resolve_db(null, null)				-> db_name()
---   mold._resolve_db('', null)				-> db_name()
---   mold._resolve_db('', '')					-> db_name()
---   mold._resolve_db('mydb', 'Table')			-> mydb
---   mold._resolve_db(null, 'Table')			-> db_name()
---   mold._resolve_db(null, '#Table')			-> tempdb
---   mold._resolve_db('mydb', '#Table')		-> tempdb
---
--- Dependens on:
---		mold.is_null_or_empty
--- =============================================
-create or alter function mold._resolve_db(@db sysname, @table sysname)
-returns sysname
-as
-begin
-	return
-	(
-		case when left(@table, 1) = '#' then 'tempdb'
-		else
-			case when mold.is_null_or_empty(@db) = 1 then db_name() else @db end
-		end
-	);
-end
-go
-
-
--- ---------------------------------------------
--- mold/functions/_internals/_resolve_schema.sql
--- ---------------------------------------------
--- =============================================
--- mold._resolve_schema
--- =============================================
--- validates @schema based on @db and @table and returns an always not null value.
---
--- Notes:
--- 	- ignores @db, @schema and returns 'dbo' if @table starts with # (temp table).
---	- returns schema_name() if @db and @schema are null or empty (zero-length string).
---	- otherwise returns @schema if it is not null or 'dbo' as a last fallback.
---	- does not check whether the @db database or @schema are really exist or not.
---
--- Examples:
---   mold._resolve_schema(null, null)				-> db_name()
---   mold._resolve_schema('', null)				-> db_name()
---   mold._resolve_schema('', '')					-> db_name()
---   mold._resolve_schema('mydb', 'Table')			-> mydb
---   mold._resolve_schema(null, 'Table')			-> db_name()
---   mold._resolve_schema(null, '#Table')			-> tempdb
---   mold._resolve_schema('mydb', '#Table')		-> tempdb
---
--- Dependens on:
---		mold._resolve_db
--- =============================================
-create or alter function mold._resolve_schema(@db sysname, @schema sysname, @table sysname)
-returns sysname
-as
-begin
-	return
-	(
-		case mold._resolve_db(@db, @table)
-			when N'tempdb' then N'dbo'
-			when db_name() then isnull(@schema, isnull(schema_name(), N'dbo'))
-			else isnull(@schema, N'dbo')
-		end
-	);
-end
-go
-
-
--- ---------------------------------------------
--- mold/functions/other/quote_name.sql
+-- mold/other/quote_name.sql
 -- ---------------------------------------------
 -- =============================================
 -- mold.quote_name
@@ -2600,7 +3335,7 @@ go
 
 
 -- ---------------------------------------------
--- mold/functions/other/object_id.sql
+-- mold/other/object_id.sql
 -- ---------------------------------------------
 -- =============================================
 -- mold.object_id
@@ -2643,7 +3378,63 @@ go
 
 
 -- ---------------------------------------------
--- mold/functions/parse/parse_table_name.sql
+-- mold/other/record_exists.sql
+-- ---------------------------------------------
+create or alter proc mold.record_exists(@table sysname, @json nvarchar(max))
+as
+begin
+    set nocount on;
+
+    if mold.table_exists(@table) = 0
+    begin
+        raiserror('record_exists failed: table does not exist', 16, 1);
+        return;
+    end
+
+    declare @cnt int;
+
+    if @json is null or ltrim(rtrim(@json)) = N'' or ltrim(rtrim(@json)) = N'{}'
+    begin
+        declare @sql0 nvarchar(max) = N'select @cnt_out = count(*) from ' + @table;
+        exec sp_executesql @sql0, N'@cnt_out int output', @cnt output;
+    end
+    else
+    begin
+        declare @where nvarchar(max) = N'';
+        declare @key sysname, @val nvarchar(max);
+
+        declare cur cursor local fast_forward for
+            select [key], [value] from openjson(@json);
+
+        open cur;
+        fetch next from cur into @key, @val;
+        while @@fetch_status = 0
+        begin
+            if @where <> N'' set @where += N' and ';
+
+            if @val is null
+                set @where += quotename(@key) + N' is null';
+            else
+                set @where += quotename(@key) + N' = ' + quotename(@val, '''');
+
+            fetch next from cur into @key, @val;
+        end
+        close cur;
+        deallocate cur;
+
+        declare @sql nvarchar(max) =
+            N'select @cnt_out = count(*) from ' + @table + N' where ' + @where;
+        exec sp_executesql @sql, N'@cnt_out int output', @cnt output;
+    end
+
+    if @cnt = 0
+        raiserror('record_exists failed: no matching records found', 16, 1);
+end
+go
+
+
+-- ---------------------------------------------
+-- mold/parse/parse_table_name.sql
 -- ---------------------------------------------
 -- =============================================
 -- mold.parse_table_name
@@ -2780,7 +3571,7 @@ go
 
 
 -- ---------------------------------------------
--- mold/functions/parse/parse_type.sql
+-- mold/parse/parse_type.sql
 -- ---------------------------------------------
 -- =============================================
 -- mold.parse_type
@@ -3132,7 +3923,7 @@ go
 
 
 -- ---------------------------------------------
--- mold/functions/parse/parse_column_name.sql
+-- mold/parse/parse_column_name.sql
 -- ---------------------------------------------
 -- =============================================
 -- mold.parse_column_name
@@ -3272,7 +4063,7 @@ go
 
 
 -- ---------------------------------------------
--- mold/functions/parse/parse_column_list.sql
+-- mold/parse/parse_column_list.sql
 -- ---------------------------------------------
 -- =============================================
 -- mold.parse_column_list
@@ -3448,441 +4239,227 @@ go
 
 
 -- ---------------------------------------------
--- mold/functions/default/default_exists.sql
+-- mold/column/column_api.sql
 -- ---------------------------------------------
 -- =============================================
--- mold.default_exists
+-- Column property functions (scalar)
 -- =============================================
--- Returns 1 if the column has a default constraint (optionally matching
--- a specific value), 0 otherwise.
+-- These are thin wrappers over mold.column_info to make it easy
+-- to check a single property of a column.
 --
--- Accepts a column reference in these forms:
---   'Products.IsShipped'
---   'sales.Products.IsShipped'
---   'db.sales.Products.IsShipped'
---   '[sales].[My.Table].[IsShipped]'
+-- All take a single argument: a column reference
+--   ('Table.Column', 'Schema.Table.Column', 'Db.Schema.Table.Column', ...).
 --
--- If @expected_value is null, only the presence of the default is checked.
--- If @expected_value is provided, the default definition is normalized
--- (via default_equals) and compared to the normalized expected value.
---
--- Notes:
---   - does not support temp tables.
---
--- Depends on:
---      mold.column_default
---      mold.default_equals
+-- If the column does not exist, they return null (for most) or 0 (for
+-- boolean checks).
 -- =============================================
-create or alter function mold.default_exists
-(
-    @name           mold.object_name,
-    @expected_value nvarchar(max) = null
-)
+go
+
+create or alter function mold.is_nullable(@column mold.object_name)
 returns bit
 as
 begin
-    declare @existing_default nvarchar(max)
+    return (select is_nullable from mold.column_info(@column));
+end;
+go
 
-    set @existing_default = mold.column_default(@name)
+create or alter function mold.is_identity(@column mold.object_name)
+returns bit
+as
+begin
+    return (select is_identity from mold.column_info(@column));
+end;
+go
 
-    if @existing_default is null
-        return 0;
+create or alter function mold.is_sparse(@column mold.object_name)
+returns bit
+as
+begin
+    return (select is_sparse from mold.column_info(@column));
+end;
+go
 
-    -- Presence-only check.
-    if @expected_value is null
-        return 1;
+create or alter function mold.is_computed(@column mold.object_name)
+returns bit
+as
+begin
+    return (select is_computed from mold.column_info(@column));
+end;
+go
 
-    return mold.default_equals(@existing_default, @expected_value);
+create or alter function mold.is_filestream(@column mold.object_name)
+returns bit
+as
+begin
+    return (select is_filestream from mold.column_info(@column));
+end;
+go
+
+create or alter function mold.is_xml(@column mold.object_name)
+returns bit
+as
+begin
+    return (select is_xml from mold.column_info(@column));
+end;
+go
+
+create or alter function mold.is_rowguidcol(@column mold.object_name)
+returns bit
+as
+begin
+    return (select is_rowguidcol from mold.column_info(@column));
 end;
 go
 
 
 -- ---------------------------------------------
--- mold/functions/foreign_key/foreign_key_exists.sql
+-- String / scalar properties
 -- ---------------------------------------------
--- =============================================
--- mold.foreign_key_exists
--- =============================================
--- Returns 1 if specified a foreign key relationship exists
--- based on the given @fk_column and @pk_column.
---
--- for composite foreign keys, columns should be enclosed between
--- paranthesis after table name.
---
--- Notes:
---   - does not support temp tables.
---
--- Examples:
---    single column fk:
---       if mold.foreign_key_exists('OrderDetails.OrderId', 'Orders.Id')
---           print 'fk exists'
---
---    composite (multiple column) fk:
---       if mold.foreign_key_exists('UserRole_History(UserId,RoleId)', 'UserRoles(UserId,RoleId)')
---           print 'fk exists'
---
--- Depends on:
---      mold.is_empty
---      mold.parse_column_list
--- =============================================
-create or alter function mold.foreign_key_exists
-(
-    @fk_column nvarchar(2000),
-    @pk_column nvarchar(2000)
-)
+
+create or alter function mold.column_typename(@column mold.object_name)
+returns sysname
+as
+begin
+    return (select type_name from mold.column_info(@column));
+end;
+go
+
+create or alter function mold.column_collation(@column mold.object_name)
+returns sysname
+as
+begin
+    return (select collation_name from mold.column_info(@column));
+end;
+go
+
+create or alter function mold.column_desc(@column mold.object_name)
+returns nvarchar(max)
+as
+begin
+    return (select column_description from mold.column_info(@column));
+end;
+go
+
+create or alter function mold.column_scale(@column mold.object_name)
+returns tinyint
+as
+begin
+    return (select scale from mold.column_info(@column));
+end;
+go
+
+create or alter function mold.column_precision(@column mold.object_name)
+returns tinyint
+as
+begin
+    return (select [precision] from mold.column_info(@column));
+end;
+go
+
+create or alter function mold.column_formula(@column mold.object_name)
+returns nvarchar(max)
+as
+begin
+    return (select computed_definition from mold.column_info(@column));
+end;
+go
+
+create or alter function mold.is_primary_key(@column mold.object_name)
 returns bit
 as
 begin
-    if      mold.is_empty(@fk_column) = 1
-        or  mold.is_empty(@pk_column) = 1
-        return 0;
+    return (select is_primary_key from mold.column_info(@column));
+end;
+go
 
-    declare @fk table
+create or alter function mold.is_foreign_key(@column mold.object_name)
+returns bit
+as
+begin
+    return case when (select parent_column from mold.column_info(@column)) is null then 0 else 1 end;
+end;
+go
+
+create or alter function mold.column_parent(@column mold.object_name)
+returns nvarchar(max)
+as
+begin
+    return (select parent_column from mold.column_info(@column));
+end;
+go
+
+-- =============================================
+-- mold.column_fk_name
+-- =============================================
+-- Returns the name of the foreign key constraint on a column, or null
+-- when the column is not the child side of any FK.
+--
+-- If the column participates in more than one FK, the alphabetically
+-- first constraint name is returned, so the function is deterministic.
+-- Use column_info when you need every constraint name.
+-- =============================================
+create or alter function mold.column_fk_name(@column mold.object_name)
+returns nvarchar(max)
+as
+begin
+    return
     (
-        [object_id] int,
-        [db]        sysname,
-        [schema]    sysname,
-        [table]     sysname,
-        [column]    sysname,
-        [ord]       int
+        select string_agg(constraint_name, ',')
+        from mold.column_foreign_keys(@column, 'out')
     );
+end;
+go
 
-    declare @pk table
-    (
-        [object_id] int,
-        [db]        sysname,
-        [schema]    sysname,
-        [table]     sysname,
-        [column]    sysname,
-        [ord]       int
+-- =============================================
+-- mold.column_pk_name
+-- =============================================
+-- Returns the name of the primary key constraint on a column, or null
+-- when the column is not part of the primary key.
+-- =============================================
+create or alter function mold.column_pk_name(@column mold.object_name)
+returns sysname
+as
+begin
+    return (
+        select primary_key_constraint
+        from mold.column_info(@column)
     );
+end;
+go
 
-    insert into @fk ([object_id], [db], [schema], [table], [column], ord)
-    select [object_id], [db], [schema], [table], [column], [ord]
-    from mold.parse_column_list(@fk_column);
+-- ---------------------------------------------
+-- column_length: mirrors COL_LENGTH (bytes).
+-- Returns null if the column does not exist.
+create or alter function mold.column_max_length(@column mold.object_name)
+returns int
+as
+begin
+    return (select max_length from mold.column_info(@column));
+end;
+go
 
-    insert into @pk ([object_id], [db], [schema], [table], [column], ord)
-    select [object_id], [db], [schema], [table], [column], [ord]
-    from mold.parse_column_list(@pk_column);
-
-    if not exists (select 1 from @fk) or not exists (select 1 from @pk)
-        return 0;
-
-    declare @fk_count int = (select count(*) from @fk);
-    declare @pk_count int = (select count(*) from @pk);
-
-    if @fk_count <> @pk_count
-        return 0;
-
-    declare @fk_table_id int, @fk_db sysname, @fk_schema sysname, @fk_table sysname;
-    declare @pk_table_id int, @pk_db sysname, @pk_schema sysname, @pk_table sysname;
-
-    select top (1)
-        @fk_table_id = [object_id], @fk_db = [db], @fk_schema = [schema], @fk_table = [table]
-    from @fk;
-
-    select top (1)
-        @pk_table_id = [object_id], @pk_db = [db], @pk_schema = [schema], @pk_table = [table]
-    from @pk;
-
-    declare @current_db sysname = db_name()
-
-    if @fk_db <> @current_db or @pk_db <> @current_db
-        return 0;
-
-    if @fk_table_id is null or @pk_table_id is null
-        return 0;
-
-    return case
-        when exists 
-        (
-            select 1
-            from            sys.foreign_key_columns fkc
-                inner join  sys.foreign_keys        fk      on fk.object_id     = fkc.constraint_object_id
-                inner join  sys.columns             fk_col  on fk_col.object_id = fkc.parent_object_id      and fk_col.column_id = fkc.parent_column_id
-                inner join  sys.columns             pk_col  on pk_col.object_id = fkc.referenced_object_id  and pk_col.column_id = fkc.referenced_column_id
-                inner join  @fk                     f       on f.ord            = fkc.constraint_column_id  and f.[column] = fk_col.name
-                inner join  @pk                     p       on p.ord            = fkc.constraint_column_id  and p.[column] = pk_col.name
-            where fkc.parent_object_id = @fk_table_id and fkc.referenced_object_id = @pk_table_id
-            group by fk.object_id
-            having count(*) = @fk_count
-        ) then 1
-        else 0
-    end;
+-- ---------------------------------------------
+-- column_length: logical length for string columns.
+--   varchar  -> max_length
+--   nvarchar -> max_length / 2
+--   text, ntext -> -1
+--   other    -> 0
+-- Returns null if the column does not exist.
+-- ---------------------------------------------
+create or alter function mold.column_length
+(
+    @column mold.object_name
+)
+returns int
+as
+begin
+    return (select [length] from mold.column_info(@column));
 end;
 go
 
 
 -- ---------------------------------------------
--- mold/functions/foreign_key/foreign_key_info.sql
--- ---------------------------------------------
--- =============================================
--- mold.foreign_key_info
--- =============================================
--- Returns foreign key information based on fk constraint name or table/column(s)
---
--- @name accepts the same forms as index_info/table_exists:
---   'Table', 'Schema.Table', 'Db.Schema.Table', '[sales].[My.Table]'.
---
--- @name examples:
---      'FK_OrderDetails_OrderId'
---      'OrderDetails.OrderId'
---      'UserRoles(UserId,RoleId)
---
--- Returns table:
--- (
---      [constraint_name]   sysname null,
---      [child_table]       sysname null,
---      [child_column]      sysname null,
--- 	    [parent_table]	    sysname null,
--- 	    [parent_column]	    sysname null,
---      [delete_rule]       nvarchar(120),
---      [update_rule]       nvarchar(120)
--- )
---
--- Notes:
---  - does not support temp tables.
---  - child/parent columns are a comma-separated list if foriegn key is composite.
---
--- Depends on:
---      mold.quote_name
---      mold.parse_column_list
--- =============================================
-create or alter function mold.foreign_key_info
-(
-	@name mold.object_name
-)
-returns @result table
-(
-    [constraint_name]   sysname null,
-    [child_table]       sysname null,
-    [child_column]      sysname null,
-	[parent_table]	    sysname null,
-	[parent_column]	    sysname null,
-    [delete_rule]       nvarchar(120),
-    [update_rule]       nvarchar(120)
-)
-as
-begin
-    if exists
-    (
-        select 1
-        from           sys.foreign_key_columns		fkc
-		    inner join sys.objects					obj	on obj.object_id = fkc.constraint_object_id
-        where obj.name = @name
-    )
-        insert into @result
-        (
-            [constraint_name],
-            [child_table],
-            [child_column],
-            [parent_table],
-            [parent_column],
-            [delete_rule],
-            [update_rule]
-        )
-        select
-            obj.name,
-            mold.quote_name(null, sch.name, tch.name, null),
-            cfk.name,
-            mold.quote_name(null, sp.name, tp.name, null),
-            cpk.name,
-            fk.delete_referential_action_desc,
-            fk.update_referential_action_desc
-        from			sys.foreign_key_columns		fkc
-            inner join  sys.foreign_keys             fk     on fk.object_id = fkc.constraint_object_id
-            inner join  sys.objects					obj		on obj.object_id = fkc.constraint_object_id
-            inner join  sys.tables					tch		on tch.object_id = fkc.parent_object_id
-            inner join  sys.schemas					sch		on tch.schema_id = sch.schema_id
-            inner join  sys.columns					cfk		on cfk.column_id = fkc.parent_column_id and cfk.object_id = tch.object_id
-            inner join  sys.tables					tp		on tp.object_id = fkc.referenced_object_id
-            inner join  sys.schemas					sp		on tp.schema_id = sp.schema_id
-            inner join  sys.columns					cpk		on cpk.column_id = fkc.referenced_column_id and cpk.object_id = tp.object_id
-        where obj.name = @name
-    else
-    begin
-        insert into @result
-        (
-            [constraint_name],
-            [child_table],
-            [child_column],
-            [parent_table],
-            [parent_column],
-            [delete_rule],
-            [update_rule]
-        )
-        select
-            obj.name,
-            pcl.[table],
-            pcl.[column],
-            object_name(fk.referenced_object_id),
-            col_name(fkc.referenced_object_id, fkc.referenced_column_id),
-            fk.delete_referential_action_desc,
-            fk.update_referential_action_desc
-        from            sys.foreign_keys        fk
-            inner join  sys.foreign_key_columns fkc on fk.object_id = fkc.constraint_object_id
-            inner join  sys.objects				obj	on obj.object_id = fkc.constraint_object_id
-            inner join  mold.parse_column_list(@name) pcl on pcl.object_id = fk.parent_object_id
-        where col_name(fkc.parent_object_id, fkc.parent_column_id) = pcl.[column]
-    end
-
-	return
-end
-
-go
-
-
--- ---------------------------------------------
--- mold/functions/primary_key/primary_key_exists.sql
--- ---------------------------------------------
--- =============================================
--- mold.primary_key_exists
--- =============================================
---    Description:
---        Determines whether the specified table has a primary key whose
---        complete column list matches the supplied columns in the same order.
---
---    Input:
---        @name - A table-and-column specification accepted by parse_column_list.
---                Examples:
---                    N'dbo.Users.Id'
---                    N'dbo.UserRoles(UserId,RoleId)'
---
---    Returns:
---        bit
---            1 - The table's primary key contains exactly the supplied columns,
---                in the supplied order.
---            0 - The table does not exist, has no primary key, the supplied
---                columns do not exactly match its primary key, the input is
---                invalid, or the specification refers to another database.
---
---    Notes:
---        - Uses parse_column_list to parse the input.
---        - Checks metadata in the current database only. A scalar UDF cannot
---          use dynamic SQL to inspect an arbitrary database.
---        - Composite-key column order is significant.
---        - A partial or superset column list is not considered a match.
---
--- Depends on:
---      mold.is_empty
---      mold.parse_column_list
--- =============================================
-create or alter function mold.primary_key_exists
-(
-    @name nvarchar(1000)
-)
-returns bit
-as
-begin
-    if mold.is_empty(@name) = 1
-        return 0;
-
-    declare
-        @db             sysname,
-        @schema         sysname,
-        @table          sysname,
-        @object_id      int,
-        @column_count   int;
-
-    declare @columns table
-    (
-        [object_id] int,
-        [db]        sysname,
-        [schema]    sysname,
-        [table]     sysname,
-        [column]    sysname,
-        [ord]       int
-    );
-
-    insert into @columns
-    (
-        [object_id],
-        [db],
-        [schema],
-        [table],
-        [column],
-        [ord]
-    )
-    select
-        [object_id],
-        [db],
-        [schema],
-        [table],
-        [column],
-        [ord]
-    from mold.parse_column_list(@name);
-
-    select top (1)
-        @object_id  = [object_id],
-        @db         = [db],
-        @schema     = [schema],
-        @table      = [table]
-    from @columns;
-
-    select @column_count = count(*) from @columns;
-
-    -- A valid specification must identify a database, schema, table,
-    -- and at least one column.
-    if @column_count = 0 or @db is null or @schema is null or @table is null
-        return 0;
-
-    -- Scalar UDFs cannot use dynamic SQL to inspect another database.
-    if @db <> db_name()
-        return 0;
-
-    if @object_id is null
-        return 0;
-
-    /*
-        Match a primary-key constraint only when:
-          1. Its number of key columns equals the requested column count.
-          2. Every requested column matches the key column at the same
-             ordinal position.
-
-        The second condition uses a double not exists so that every
-        requested column must have a corresponding key column.
-    */
-    if exists
-    (
-        select 1
-        from sys.key_constraints kc
-        where kc.parent_object_id = @object_id
-          and kc.type = N'PK'
-          and
-          (
-              select count(*)
-              from sys.index_columns ic
-              where ic.object_id = kc.parent_object_id
-                and ic.index_id = kc.unique_index_id
-                and ic.key_ordinal > 0
-          ) = @column_count
-          and not exists
-          (
-              select 1
-              from @columns requested
-              where not exists
-              (
-                  select 1
-                  from sys.index_columns ic
-                  inner join sys.columns c
-                      on c.object_id = ic.object_id
-                     and c.column_id = ic.column_id
-                  where ic.object_id = kc.parent_object_id
-                    and ic.index_id = kc.unique_index_id
-                    and ic.key_ordinal = requested.[ord]
-                    and c.name = requested.[column]
-              )
-          )
-    )
-        return 1;
-
-    return 0;
-end
-go
-
-
--- ---------------------------------------------
--- mold/functions/column/column_default.sql
+-- mold/column/column_default.sql
 -- ---------------------------------------------
 -- =============================================
 -- mold.column_default
@@ -3931,7 +4508,403 @@ go
 
 
 -- ---------------------------------------------
--- mold/functions/column/column_info.sql
+-- mold/column/column_dependencies.sql
+-- ---------------------------------------------
+-- =============================================
+-- mold.column_dependencies
+-- =============================================
+-- Returns every dependency on a column: indexes, statistics, foreign keys
+-- (on either side), computed columns, views, and other referencing modules.
+--
+-- Input formats:
+--   'Table.Column'                  -> dbo.Table.Column
+--   'Schema.Table.Column'           -> Schema.Table.Column
+--   'Db.Schema.Table.Column'        -> Db.Schema.Table.Column
+--   '[sales].[My.Table].[My.Column]'-> sales.[My.Table].[My.Column]
+--
+-- Returns table:
+-- (
+--   dependency  nvarchar(1000), -- object name (may be schema-qualified)
+--   type        nvarchar(64)    -- 'index' | 'statistics' | 'foreign key' |
+-- )                                'computed column' | 'view' | 'module'
+--
+-- Notes:
+--   - Primary key and unique constraints are reported as 'index' (the
+--     underlying index is what blocks alter COLUMN).
+--   - A column that participates in an FK is reported once per constraint,
+--     with the constraint name, not the table name.
+--   - `sys.sql_expression_dependencies` is the source for view and module
+--     dependencies; it is authoritative for schema-bound objects and
+--     best-effort for non-schema-bound ones.
+--
+-- Notes:
+--   - does not support temp tables.
+--
+-- Dependens on:
+--      mold.column_info
+-- =============================================
+create or alter function mold.column_dependencies
+(
+    @column mold.object_name
+)
+returns table
+as
+return
+(
+    with
+    parsed as
+    (
+        select
+            [object_id],
+            [db],
+            [schema_name],
+            [table_name],
+            [column_name],
+            [column_id]
+        from mold.column_info(@column)
+        where [db] = db_name() and [column_name] is not null
+    ),
+    -- Indexes and statistics that reference the column. PK/unique constraints
+    -- are reported as 'index' because that is what blocks alter COLUMN.
+    idx as
+    (
+        select
+            dependency = quotename(OBJECT_SCHEMA_NAME(i.object_id))
+                       + N'.' + quotename(object_name(i.object_id))
+                       + N'.' + quotename(i.name),
+            type       = N'index'
+        from            parsed              p
+            inner join  sys.index_columns   ic   on ic.object_id = p.object_id and ic.column_id = p.column_id
+            inner join  sys.indexes         i    on i.object_id = ic.object_id and i.index_id = ic.index_id
+        where i.type <> 0                          -- skip heaps
+          and i.is_hypothetical = 0
+    ),
+    stats as
+    (
+        select
+            dependency = quotename(OBJECT_SCHEMA_NAME(s.object_id))
+                       + N'.' + quotename(object_name(s.object_id))
+                       + N'.' + quotename(s.name),
+            type       = N'statistics'
+        from            parsed              p
+            inner join  sys.stats_columns   sc   on sc.object_id = p.object_id and sc.column_id = p.column_id
+            inner join  sys.stats           s    on s.object_id = sc.object_id and s.stats_id = sc.stats_id
+        -- user-created stats only; auto-created stats are not a dependency
+        -- the user can act on and should not block alter COLUMN
+        where s.auto_created = 0
+          and s.user_created = 1
+    ),
+    fk as
+    (
+        select
+            dependency = quotename(OBJECT_SCHEMA_NAME(fk.object_id))
+                       + N'.' + quotename(object_name(fk.object_id))
+                       + N'.' + quotename(fk.name),
+            type       = N'foreign key'
+        from            parsed              p
+            inner join  sys.foreign_key_columns fkc  on
+                (fkc.parent_object_id = p.object_id and fkc.parent_column_id = p.column_id)
+                or
+                (fkc.referenced_object_id = p.object_id and fkc.referenced_column_id = p.column_id)
+            inner join  sys.foreign_keys        fk   on fk.object_id = fkc.constraint_object_id
+    ),
+    -- Computed columns in the same table that reference this column
+    computed as
+    (
+        select
+            dependency = quotename(OBJECT_SCHEMA_NAME(c.object_id))
+                       + N'.' + quotename(object_name(c.object_id))
+                       + N'.' + quotename(c.name),
+            type       = N'computed column'
+        from            parsed              p
+            inner join  sys.sql_expression_dependencies d
+                on d.referenced_id = p.object_id and d.referenced_minor_id = p.column_id
+            inner join  sys.columns                     c
+                on c.object_id = d.referencing_id and c.column_id = d.referencing_minor_id
+        where c.is_computed = 1
+    ),
+    -- Views and other modules (procs, functions, triggers) that reference
+    -- the column. sys.sql_expression_dependencies covers schema-bound
+    -- objects and is best-effort for non-schema-bound ones.
+    modules as
+    (
+        select
+            dependency = quotename(OBJECT_SCHEMA_NAME(d.referencing_id))
+                       + N'.' + quotename(object_name(d.referencing_id)),
+            type       = case o.type
+                             when N'V'  then N'view'
+                             when N'P'  then N'module'
+                             when N'FN' then N'module'
+                             when N'if' then N'module'
+                             when N'TF' then N'module'
+                             when N'TR' then N'module'
+                             else N'module'
+                         end
+        from            parsed              p
+            inner join  sys.sql_expression_dependencies d
+                on d.referenced_id = p.object_id and d.referenced_minor_id = p.column_id
+            inner join  sys.objects                     o
+                on o.object_id = d.referencing_id
+        where o.type in (N'V', N'P', N'FN', N'if', N'TF', N'TR')
+    ),
+    all_deps as
+    (
+        select dependency, type from idx
+        union all
+        select dependency, type from stats
+        union all
+        select dependency, type from fk
+        union all
+        select dependency, type from computed
+        union all
+        select dependency, type from modules
+    )
+    select
+        dependency,
+        type
+    from all_deps
+    where dependency is not null
+);
+go
+
+
+-- ---------------------------------------------
+-- mold/column/column_exists.sql
+-- ---------------------------------------------
+-- =============================================
+-- mold.column_exists
+-- =============================================
+-- Returns 1 if the specified column exists on a user table, 0 otherwise.
+--
+-- Input formats:
+--   'Table.Column'
+--   'Schema.Table.Column'
+--   'Db.Schema.Table.Column'
+--   '[sales].[My.Table].[My.Column]'
+--
+-- Notes:
+--   - does not support temp tables.
+--
+-- Dependens on:
+--      mold.column_info
+-- =============================================
+create or alter function mold.column_exists
+(
+    @column mold.object_name
+)
+returns bit
+as
+begin
+    declare @object_id              int,
+            @column_id              int,
+            @db                     sysname,
+            @table                  sysname,
+            @column_name            sysname,
+            @original_column_name   sysname;
+
+    select top(1)
+        @object_id              = p.[object_id],
+        @db                     = p.[db],
+        @table                  = p.[table_name],
+        @column_id              = p.[column_id],
+        @column_name            = p.[column_name],
+        @original_column_name   = p.[original_column_name]
+    from mold.column_info(@column) p;
+
+    -- Current database only
+    if @db <> db_name()
+        return 0;
+
+    -- Object and column must exist
+    if @object_id is null
+        or @original_column_name is null
+        or @column_name is null
+        or @column_name <> @original_column_name
+        or datalength(@column_name) <> datalength(@original_column_name)
+        or @column_id is null
+        return 0;
+
+    -- For temp tables, parse_column_name returns schema = null and
+    -- table = '#...'. Reject them (UDFs cannot access temp tables).
+    if left(@table, 1) = N'#'   -- we can't support temp tables in a UDF, so reject them
+        return 0;
+
+    return 1;
+end;
+go
+
+
+-- ---------------------------------------------
+-- mold/column/column_foreign_keys.sql
+-- ---------------------------------------------
+-- =============================================
+-- mold.column_foreign_keys
+-- =============================================
+-- Returns incoming and/or outgoing foreign keys of a given column.
+--
+-- Input formats:
+--   'Table.Column'
+--   'Schema.Table.Column'
+--   'Db.Schema.Table.Column'
+--   '[sales].[My.Table].[My.Column]'
+--
+-- Returns table
+-- (
+--      [direction]               varchar(8) -- 'incoming', 'outgoing',
+--      [constraint_name]         sysname,
+--      [child_schema]            sysname,
+--      [child_table]             sysname,
+--      [child_column]            sysname,
+--      [parent_schema]           sysname,
+--      [parent_table]            sysname,
+--      [parent_column]           sysname,
+--      [constraint_column_id]    int,
+--      [is_disabled]             bit,
+--      [is_not_trusted]          bit,
+--      [delete_rule]             varchar(120),
+--      [update_rule]             varchar(120)
+-- )
+--
+-- Notes:
+--   - does not support temp tables.
+--
+-- Dependens on:
+--      mold.parse_column_name
+--      mold.parse_table_name
+-- =============================================
+create or alter function mold.column_foreign_keys
+(
+    @column mold.object_name,
+    @dir varchar(8)
+)
+returns table
+as
+return
+(
+    with parsed as
+    (
+        select
+            [object_id], [db], [schema], [table], [column]
+        from mold.parse_column_name(@column)
+        where [column] is not null
+
+        union all
+
+        select
+            [object_id], [db], [schema], [table], [column]
+        from mold.parse_table_name(@column)
+        where [column] is null
+    ),
+    target_columns as
+    (
+        select
+            c.object_id,
+            c.column_id
+        from            parsed      p
+            inner join  sys.columns c   on  c.object_id = p.object_id
+                                            and (c.name = p.[column] or p.[column] is null)
+        where p.object_id is not null
+            and p.[db] = db_name()
+    )
+    select
+        direction               = cast('outgoing' as varchar(8)),
+        constraint_name         = fk.name,
+
+        child_schema            = object_schema_name(fk.parent_object_id),
+        child_table             = object_name(fk.parent_object_id),
+        child_column            = pc.name,
+
+        parent_schema           = object_schema_name(fk.referenced_object_id),
+        parent_table            = object_name(fk.referenced_object_id),
+        parent_column           = rc.name,
+
+        constraint_column_id    = fkc.constraint_column_id,
+        is_disabled             = fk.is_disabled,
+        is_not_trusted          = fk.is_not_trusted,
+        delete_rule             = fk.delete_referential_action_desc,
+        update_rule             = fk.update_referential_action_desc
+    from            target_columns          tc
+        inner join  sys.foreign_key_columns fkc on  fkc.parent_object_id = tc.object_id
+                                                    and fkc.parent_column_id = tc.column_id
+        inner join  sys.foreign_keys        fk  on  fk.object_id = fkc.constraint_object_id
+        inner join  sys.columns             pc  on  pc.object_id = fkc.parent_object_id
+                                                    and pc.column_id = fkc.parent_column_id
+        inner join  sys.columns             rc  on  rc.object_id = fkc.referenced_object_id
+                                                    and rc.column_id = fkc.referenced_column_id
+    where @dir is null or @dir = '' or @dir in ('out', 'outgoing')
+
+    union all
+
+    select
+        direction               = cast('incoming' as varchar(8)),
+        constraint_name         = fk.name,
+
+        child_schema            = object_schema_name(fk.parent_object_id),
+        child_table             = object_name(fk.parent_object_id),
+        child_column            = pc.name,
+
+        parent_schema           = object_schema_name(fk.referenced_object_id),
+        parent_table            = object_name(fk.referenced_object_id),
+        parent_column           = rc.name,
+
+        constraint_column_id    = fkc.constraint_column_id,
+        is_disabled             = fk.is_disabled,
+        is_not_trusted          = fk.is_not_trusted,
+        delete_rule             = fk.delete_referential_action_desc,
+        update_rule             = fk.update_referential_action_desc
+    from            target_columns          tc
+        inner join  sys.foreign_key_columns fkc on  fkc.referenced_object_id = tc.object_id
+                                                    and fkc.referenced_column_id = tc.column_id
+        inner join  sys.foreign_keys        fk  on  fk.object_id = fkc.constraint_object_id
+        inner join  sys.columns             pc  on  pc.object_id = fkc.parent_object_id
+                                                    and pc.column_id = fkc.parent_column_id
+        inner join  sys.columns             rc  on  rc.object_id = fkc.referenced_object_id
+                                                    and rc.column_id = fkc.referenced_column_id
+    where @dir is null or @dir = '' or @dir in ('in', 'incoming')
+);
+go
+
+
+-- ---------------------------------------------
+-- mold/column/column_has_foreign_key.sql
+-- ---------------------------------------------
+-- =============================================
+-- mold.column_has_foreign_key
+-- =============================================
+-- Returns bit
+-- checks whether a column involves in a foreign key or not.
+-- it expects a single column
+-- for exmaple if UserRoles has a fk on UserId and RoleId
+-- mold.column_has_foreign_key('UserRoles.UserId') will return 1
+--
+-- Notes:
+--   - does not support temp tables.
+--
+-- Dependens on:
+--      mold.column_foreign_keys
+--      mold.parse_column_name
+-- =============================================
+create or alter function mold.column_has_foreign_key(@column mold.object_name)
+returns bit
+as
+begin
+    return
+    case when exists
+        (
+            select 1
+            from mold.column_foreign_keys(@column, 'out') cfk
+                inner join mold.parse_column_name(@column) pcn on
+                        cfk.[child_schema]    = pcn.[schema]
+                    and cfk.[child_table]     = pcn.[table]
+                    and cfk.[child_column]    = pcn.[column]
+        )
+    then 1 else 0 end;
+end;
+go
+
+
+-- ---------------------------------------------
+-- mold/column/column_info.sql
 -- ---------------------------------------------
 set ansi_nulls on
 go
@@ -4152,358 +5125,133 @@ go
 
 
 -- ---------------------------------------------
--- mold/functions/column/column_foreign_keys.sql
+-- mold/column/column_summary.sql
 -- ---------------------------------------------
 -- =============================================
--- mold.column_foreign_keys
+-- mold.column_summary
 -- =============================================
--- Returns incoming and/or outgoing foreign keys of a given column.
+-- Returns summarized information for the given column
 --
 -- Input formats:
---   'Table.Column'
---   'Schema.Table.Column'
---   'Db.Schema.Table.Column'
---   '[sales].[My.Table].[My.Column]'
---
--- Returns table
--- (
---      [direction]               varchar(8) -- 'incoming', 'outgoing',
---      [constraint_name]         sysname,
---      [child_schema]            sysname,
---      [child_table]             sysname,
---      [child_column]            sysname,
---      [parent_schema]           sysname,
---      [parent_table]            sysname,
---      [parent_column]           sysname,
---      [constraint_column_id]    int,
---      [is_disabled]             bit,
---      [is_not_trusted]          bit,
---      [delete_rule]             varchar(120),
---      [update_rule]             varchar(120)
--- )
+--   'Table.Column'                  -> dbo.Table.Column
+--   'Schema.Table.Column'           -> Schema.Table.Column
+--   'Db.Schema.Table.Column'        -> Db.Schema.Table.Column
+--   '[sales].[My.Table].[My.Column]'-> sales.[My.Table].[My.Column]
 --
 -- Notes:
 --   - does not support temp tables.
 --
+-- Returned table:
+-- (
+--      [column_id]     int,
+--      [pk]            bit,
+--      [fk]            bit,
+--      [name]          sysname,
+--      [type]          nvarchar(517),  -- e.g. 'varchar(100)', 'decimal(10,2)', etc.
+--      [max_length]    int,
+--      [length]        int,
+--      [nullable]      bit,
+--      [identity]      bit,
+--      [computed]      bit,
+--      [persisted]     bit,
+--      [sparse]        bit,
+--      [filestream]    bit,
+--      [xml]           bit,
+--      [default]       bit,
+--      [formula]       nvarchar(max),
+--      [description]   nvarchar(max),
+--      [parent]        nvarchar(max)
+-- )
+--
 -- Dependens on:
---      mold.parse_column_name
---      mold.parse_table_name
+--      mold.column_info
 -- =============================================
-create or alter function mold.column_foreign_keys
+create or alter function mold.column_summary
 (
-    @column mold.object_name,
-    @dir varchar(8)
+    @column mold.object_name
 )
 returns table
 as
 return
 (
-    with parsed as
-    (
-        select
-            [object_id], [db], [schema], [table], [column]
-        from mold.parse_column_name(@column)
-        where [column] is not null
-
-        union all
-
-        select
-            [object_id], [db], [schema], [table], [column]
-        from mold.parse_table_name(@column)
-        where [column] is null
-    ),
-    target_columns as
-    (
-        select
-            c.object_id,
-            c.column_id
-        from            parsed      p
-            inner join  sys.columns c   on  c.object_id = p.object_id
-                                            and (c.name = p.[column] or p.[column] is null)
-        where p.object_id is not null
-            and p.[db] = db_name()
-    )
     select
-        direction               = cast('outgoing' as varchar(8)),
-        constraint_name         = fk.name,
-
-        child_schema            = object_schema_name(fk.parent_object_id),
-        child_table             = object_name(fk.parent_object_id),
-        child_column            = pc.name,
-
-        parent_schema           = object_schema_name(fk.referenced_object_id),
-        parent_table            = object_name(fk.referenced_object_id),
-        parent_column           = rc.name,
-
-        constraint_column_id    = fkc.constraint_column_id,
-        is_disabled             = fk.is_disabled,
-        is_not_trusted          = fk.is_not_trusted,
-        delete_rule             = fk.delete_referential_action_desc,
-        update_rule             = fk.update_referential_action_desc
-    from            target_columns          tc
-        inner join  sys.foreign_key_columns fkc on  fkc.parent_object_id = tc.object_id
-                                                    and fkc.parent_column_id = tc.column_id
-        inner join  sys.foreign_keys        fk  on  fk.object_id = fkc.constraint_object_id
-        inner join  sys.columns             pc  on  pc.object_id = fkc.parent_object_id
-                                                    and pc.column_id = fkc.parent_column_id
-        inner join  sys.columns             rc  on  rc.object_id = fkc.referenced_object_id
-                                                    and rc.column_id = fkc.referenced_column_id
-    where @dir is null or @dir = '' or @dir in ('out', 'outgoing')
-
-    union all
-
-    select
-        direction               = cast('incoming' as varchar(8)),
-        constraint_name         = fk.name,
-
-        child_schema            = object_schema_name(fk.parent_object_id),
-        child_table             = object_name(fk.parent_object_id),
-        child_column            = pc.name,
-
-        parent_schema           = object_schema_name(fk.referenced_object_id),
-        parent_table            = object_name(fk.referenced_object_id),
-        parent_column           = rc.name,
-
-        constraint_column_id    = fkc.constraint_column_id,
-        is_disabled             = fk.is_disabled,
-        is_not_trusted          = fk.is_not_trusted,
-        delete_rule             = fk.delete_referential_action_desc,
-        update_rule             = fk.update_referential_action_desc
-    from            target_columns          tc
-        inner join  sys.foreign_key_columns fkc on  fkc.referenced_object_id = tc.object_id
-                                                    and fkc.referenced_column_id = tc.column_id
-        inner join  sys.foreign_keys        fk  on  fk.object_id = fkc.constraint_object_id
-        inner join  sys.columns             pc  on  pc.object_id = fkc.parent_object_id
-                                                    and pc.column_id = fkc.parent_column_id
-        inner join  sys.columns             rc  on  rc.object_id = fkc.referenced_object_id
-                                                    and rc.column_id = fkc.referenced_column_id
-    where @dir is null or @dir = '' or @dir in ('in', 'incoming')
+        [column_id]     = c.column_id,
+        [pk]            = c.is_primary_key,
+        [fk]            = cast(case when c.[parent_column] is null then 0 else 1 end as bit),
+        [name]          = c.column_name,
+        [type]          = mold.column_type
+        (
+                     quotename(c.schema_name)
+            + N'.' + quotename(c.table_name)
+            + N'.' + quotename(c.column_name)
+        ),
+        [max_length]    = c.[max_length],
+        [length]        = c.[length],
+        [nullable]      = c.is_nullable,
+        [identity]      = c.is_identity,
+        [computed]      = c.is_computed,
+        [persisted]     = c.is_persisted,
+        [sparse]        = c.is_sparse,
+        [filestream]    = c.is_filestream,
+        [xml]           = c.is_xml,
+        [default]       = c.default_value,
+        [formula]       = c.computed_definition,
+        [description]   = c.column_description,
+        [parent]        = c.parent_column
+    from mold.column_info(@column) c
 );
 go
 
 
 -- ---------------------------------------------
--- mold/functions/column/column_api.sql
+-- mold/column/column_type_info.sql
 -- ---------------------------------------------
 -- =============================================
--- Column property functions (scalar)
+-- mold.column_type_info
 -- =============================================
--- These are thin wrappers over mold.column_info to make it easy
--- to check a single property of a column.
+-- Returns a single row with type information for a column,
+-- or an empty result set if the column does not exist.
 --
--- All take a single argument: a column reference
---   ('Table.Column', 'Schema.Table.Column', 'Db.Schema.Table.Column', ...).
+-- Returns table
+-- (
+--        [type_name]               sysname,
+--        [type_schema_id]          int,
+--        [type_schema_name]        sysname,
+--        [user_type_id]            int,
+--        [system_type_id]          int,
+--        [has_user_defined_type]   bit,
+--        [has_assembly_type]       bit
+-- )
 --
--- If the column does not exist, they return null (for most) or 0 (for
--- boolean checks).
--- =============================================
-go
-
-create or alter function mold.is_nullable(@column mold.object_name)
-returns bit
-as
-begin
-    return (select is_nullable from mold.column_info(@column));
-end;
-go
-
-create or alter function mold.is_identity(@column mold.object_name)
-returns bit
-as
-begin
-    return (select is_identity from mold.column_info(@column));
-end;
-go
-
-create or alter function mold.is_sparse(@column mold.object_name)
-returns bit
-as
-begin
-    return (select is_sparse from mold.column_info(@column));
-end;
-go
-
-create or alter function mold.is_computed(@column mold.object_name)
-returns bit
-as
-begin
-    return (select is_computed from mold.column_info(@column));
-end;
-go
-
-create or alter function mold.is_filestream(@column mold.object_name)
-returns bit
-as
-begin
-    return (select is_filestream from mold.column_info(@column));
-end;
-go
-
-create or alter function mold.is_xml(@column mold.object_name)
-returns bit
-as
-begin
-    return (select is_xml from mold.column_info(@column));
-end;
-go
-
-create or alter function mold.is_rowguidcol(@column mold.object_name)
-returns bit
-as
-begin
-    return (select is_rowguidcol from mold.column_info(@column));
-end;
-go
-
-
--- ---------------------------------------------
--- String / scalar properties
--- ---------------------------------------------
-
-create or alter function mold.column_typename(@column mold.object_name)
-returns sysname
-as
-begin
-    return (select type_name from mold.column_info(@column));
-end;
-go
-
-create or alter function mold.column_collation(@column mold.object_name)
-returns sysname
-as
-begin
-    return (select collation_name from mold.column_info(@column));
-end;
-go
-
-create or alter function mold.column_desc(@column mold.object_name)
-returns nvarchar(max)
-as
-begin
-    return (select column_description from mold.column_info(@column));
-end;
-go
-
-create or alter function mold.column_scale(@column mold.object_name)
-returns tinyint
-as
-begin
-    return (select scale from mold.column_info(@column));
-end;
-go
-
-create or alter function mold.column_precision(@column mold.object_name)
-returns tinyint
-as
-begin
-    return (select [precision] from mold.column_info(@column));
-end;
-go
-
-create or alter function mold.column_formula(@column mold.object_name)
-returns nvarchar(max)
-as
-begin
-    return (select computed_definition from mold.column_info(@column));
-end;
-go
-
-create or alter function mold.is_primary_key(@column mold.object_name)
-returns bit
-as
-begin
-    return (select is_primary_key from mold.column_info(@column));
-end;
-go
-
-create or alter function mold.is_foreign_key(@column mold.object_name)
-returns bit
-as
-begin
-    return case when (select parent_column from mold.column_info(@column)) is null then 0 else 1 end;
-end;
-go
-
-create or alter function mold.column_parent(@column mold.object_name)
-returns nvarchar(max)
-as
-begin
-    return (select parent_column from mold.column_info(@column));
-end;
-go
-
--- =============================================
--- mold.column_fk_name
--- =============================================
--- Returns the name of the foreign key constraint on a column, or null
--- when the column is not the child side of any FK.
+-- Notes:
+--   - does not support temp tables.
 --
--- If the column participates in more than one FK, the alphabetically
--- first constraint name is returned, so the function is deterministic.
--- Use column_info when you need every constraint name.
+-- Depends on:
+--      mold.column_info
 -- =============================================
-create or alter function mold.column_fk_name(@column mold.object_name)
-returns nvarchar(max)
-as
-begin
-    return
-    (
-        select string_agg(constraint_name, ',')
-        from mold.column_foreign_keys(@column, 'out')
-    );
-end;
-go
-
--- =============================================
--- mold.column_pk_name
--- =============================================
--- Returns the name of the primary key constraint on a column, or null
--- when the column is not part of the primary key.
--- =============================================
-create or alter function mold.column_pk_name(@column mold.object_name)
-returns sysname
-as
-begin
-    return (
-        select primary_key_constraint
-        from mold.column_info(@column)
-    );
-end;
-go
-
--- ---------------------------------------------
--- column_length: mirrors COL_LENGTH (bytes).
--- Returns null if the column does not exist.
-create or alter function mold.column_max_length(@column mold.object_name)
-returns int
-as
-begin
-    return (select max_length from mold.column_info(@column));
-end;
-go
-
--- ---------------------------------------------
--- column_length: logical length for string columns.
---   varchar  -> max_length
---   nvarchar -> max_length / 2
---   text, ntext -> -1
---   other    -> 0
--- Returns null if the column does not exist.
--- ---------------------------------------------
-create or alter function mold.column_length
+create or alter function mold.column_type_info
 (
     @column mold.object_name
 )
-returns int
+returns table
 as
-begin
-    return (select [length] from mold.column_info(@column));
-end;
+return
+(
+    select
+        [type_name],
+        [type_schema_id],
+        [type_schema_name],
+        [user_type_id],
+        [system_type_id],
+        [has_user_defined_type],
+        [has_assembly_type]
+    from mold.column_info(@column)
+);
 go
 
 
 -- ---------------------------------------------
--- mold/functions/column/column_type.sql
+-- mold/column/column_type.sql
 -- ---------------------------------------------
 -- =============================================
 -- mold.column_type
@@ -4618,92 +5366,7 @@ go
 
 
 -- ---------------------------------------------
--- mold/functions/column/column_has_foreign_key.sql
--- ---------------------------------------------
--- =============================================
--- mold.column_has_foreign_key
--- =============================================
--- Returns bit
--- checks whether a column involves in a foreign key or not.
--- it expects a single column
--- for exmaple if UserRoles has a fk on UserId and RoleId
--- mold.column_has_foreign_key('UserRoles.UserId') will return 1
---
--- Notes:
---   - does not support temp tables.
---
--- Dependens on:
---      mold.column_foreign_keys
---      mold.parse_column_name
--- =============================================
-create or alter function mold.column_has_foreign_key(@column mold.object_name)
-returns bit
-as
-begin
-    return
-    case when exists
-        (
-            select 1
-            from mold.column_foreign_keys(@column, 'out') cfk
-                inner join mold.parse_column_name(@column) pcn on
-                        cfk.[child_schema]    = pcn.[schema]
-                    and cfk.[child_table]     = pcn.[table]
-                    and cfk.[child_column]    = pcn.[column]
-        )
-    then 1 else 0 end;
-end;
-go
-
-
--- ---------------------------------------------
--- mold/functions/column/column_type_info.sql
--- ---------------------------------------------
--- =============================================
--- mold.column_type_info
--- =============================================
--- Returns a single row with type information for a column,
--- or an empty result set if the column does not exist.
---
--- Returns table
--- (
---        [type_name]               sysname,
---        [type_schema_id]          int,
---        [type_schema_name]        sysname,
---        [user_type_id]            int,
---        [system_type_id]          int,
---        [has_user_defined_type]   bit,
---        [has_assembly_type]       bit
--- )
---
--- Notes:
---   - does not support temp tables.
---
--- Depends on:
---      mold.column_info
--- =============================================
-create or alter function mold.column_type_info
-(
-    @column mold.object_name
-)
-returns table
-as
-return
-(
-    select
-        [type_name],
-        [type_schema_id],
-        [type_schema_name],
-        [user_type_id],
-        [system_type_id],
-        [has_user_defined_type],
-        [has_assembly_type]
-    from mold.column_info(@column)
-);
-go
-
-
--- ---------------------------------------------
--- mold/functions/column/column_xml_info.sql
+-- mold/column/column_xml_info.sql
 -- ---------------------------------------------
 -- =============================================
 -- mold.column_xml_info
@@ -4748,2736 +5411,7 @@ go
 
 
 -- ---------------------------------------------
--- mold/functions/column/column_summary.sql
--- ---------------------------------------------
--- =============================================
--- mold.column_summary
--- =============================================
--- Returns summarized information for the given column
---
--- Input formats:
---   'Table.Column'                  -> dbo.Table.Column
---   'Schema.Table.Column'           -> Schema.Table.Column
---   'Db.Schema.Table.Column'        -> Db.Schema.Table.Column
---   '[sales].[My.Table].[My.Column]'-> sales.[My.Table].[My.Column]
---
--- Notes:
---   - does not support temp tables.
---
--- Returned table:
--- (
---      [column_id]     int,
---      [pk]            bit,
---      [fk]            bit,
---      [name]          sysname,
---      [type]          nvarchar(517),  -- e.g. 'varchar(100)', 'decimal(10,2)', etc.
---      [max_length]    int,
---      [length]        int,
---      [nullable]      bit,
---      [identity]      bit,
---      [computed]      bit,
---      [persisted]     bit,
---      [sparse]        bit,
---      [filestream]    bit,
---      [xml]           bit,
---      [default]       bit,
---      [formula]       nvarchar(max),
---      [description]   nvarchar(max),
---      [parent]        nvarchar(max)
--- )
---
--- Dependens on:
---      mold.column_info
--- =============================================
-create or alter function mold.column_summary
-(
-    @column mold.object_name
-)
-returns table
-as
-return
-(
-    select
-        [column_id]     = c.column_id,
-        [pk]            = c.is_primary_key,
-        [fk]            = cast(case when c.[parent_column] is null then 0 else 1 end as bit),
-        [name]          = c.column_name,
-        [type]          = mold.column_type
-        (
-                     quotename(c.schema_name)
-            + N'.' + quotename(c.table_name)
-            + N'.' + quotename(c.column_name)
-        ),
-        [max_length]    = c.[max_length],
-        [length]        = c.[length],
-        [nullable]      = c.is_nullable,
-        [identity]      = c.is_identity,
-        [computed]      = c.is_computed,
-        [persisted]     = c.is_persisted,
-        [sparse]        = c.is_sparse,
-        [filestream]    = c.is_filestream,
-        [xml]           = c.is_xml,
-        [default]       = c.default_value,
-        [formula]       = c.computed_definition,
-        [description]   = c.column_description,
-        [parent]        = c.parent_column
-    from mold.column_info(@column) c
-);
-go
-
-
--- ---------------------------------------------
--- mold/functions/column/column_exists.sql
--- ---------------------------------------------
--- =============================================
--- mold.column_exists
--- =============================================
--- Returns 1 if the specified column exists on a user table, 0 otherwise.
---
--- Input formats:
---   'Table.Column'
---   'Schema.Table.Column'
---   'Db.Schema.Table.Column'
---   '[sales].[My.Table].[My.Column]'
---
--- Notes:
---   - does not support temp tables.
---
--- Dependens on:
---      mold.column_info
--- =============================================
-create or alter function mold.column_exists
-(
-    @column mold.object_name
-)
-returns bit
-as
-begin
-    declare @object_id              int,
-            @column_id              int,
-            @db                     sysname,
-            @table                  sysname,
-            @column_name            sysname,
-            @original_column_name   sysname;
-
-    select top(1)
-        @object_id              = p.[object_id],
-        @db                     = p.[db],
-        @table                  = p.[table_name],
-        @column_id              = p.[column_id],
-        @column_name            = p.[column_name],
-        @original_column_name   = p.[original_column_name]
-    from mold.column_info(@column) p;
-
-    -- Current database only
-    if @db <> db_name()
-        return 0;
-
-    -- Object and column must exist
-    if @object_id is null
-        or @original_column_name is null
-        or @column_name is null
-        or @column_name <> @original_column_name
-        or datalength(@column_name) <> datalength(@original_column_name)
-        or @column_id is null
-        return 0;
-
-    -- For temp tables, parse_column_name returns schema = null and
-    -- table = '#...'. Reject them (UDFs cannot access temp tables).
-    if left(@table, 1) = N'#'   -- we can't support temp tables in a UDF, so reject them
-        return 0;
-
-    return 1;
-end;
-go
-
-
--- ---------------------------------------------
--- mold/functions/column/column_dependencies.sql
--- ---------------------------------------------
--- =============================================
--- mold.column_dependencies
--- =============================================
--- Returns every dependency on a column: indexes, statistics, foreign keys
--- (on either side), computed columns, views, and other referencing modules.
---
--- Input formats:
---   'Table.Column'                  -> dbo.Table.Column
---   'Schema.Table.Column'           -> Schema.Table.Column
---   'Db.Schema.Table.Column'        -> Db.Schema.Table.Column
---   '[sales].[My.Table].[My.Column]'-> sales.[My.Table].[My.Column]
---
--- Returns table:
--- (
---   dependency  nvarchar(1000), -- object name (may be schema-qualified)
---   type        nvarchar(64)    -- 'index' | 'statistics' | 'foreign key' |
--- )                                'computed column' | 'view' | 'module'
---
--- Notes:
---   - Primary key and unique constraints are reported as 'index' (the
---     underlying index is what blocks alter COLUMN).
---   - A column that participates in an FK is reported once per constraint,
---     with the constraint name, not the table name.
---   - `sys.sql_expression_dependencies` is the source for view and module
---     dependencies; it is authoritative for schema-bound objects and
---     best-effort for non-schema-bound ones.
---
--- Notes:
---   - does not support temp tables.
---
--- Dependens on:
---      mold.column_info
--- =============================================
-create or alter function mold.column_dependencies
-(
-    @column mold.object_name
-)
-returns table
-as
-return
-(
-    with
-    parsed as
-    (
-        select
-            [object_id],
-            [db],
-            [schema_name],
-            [table_name],
-            [column_name],
-            [column_id]
-        from mold.column_info(@column)
-        where [db] = db_name() and [column_name] is not null
-    ),
-    -- Indexes and statistics that reference the column. PK/unique constraints
-    -- are reported as 'index' because that is what blocks alter COLUMN.
-    idx as
-    (
-        select
-            dependency = quotename(OBJECT_SCHEMA_NAME(i.object_id))
-                       + N'.' + quotename(object_name(i.object_id))
-                       + N'.' + quotename(i.name),
-            type       = N'index'
-        from            parsed              p
-            inner join  sys.index_columns   ic   on ic.object_id = p.object_id and ic.column_id = p.column_id
-            inner join  sys.indexes         i    on i.object_id = ic.object_id and i.index_id = ic.index_id
-        where i.type <> 0                          -- skip heaps
-          and i.is_hypothetical = 0
-    ),
-    stats as
-    (
-        select
-            dependency = quotename(OBJECT_SCHEMA_NAME(s.object_id))
-                       + N'.' + quotename(object_name(s.object_id))
-                       + N'.' + quotename(s.name),
-            type       = N'statistics'
-        from            parsed              p
-            inner join  sys.stats_columns   sc   on sc.object_id = p.object_id and sc.column_id = p.column_id
-            inner join  sys.stats           s    on s.object_id = sc.object_id and s.stats_id = sc.stats_id
-        -- user-created stats only; auto-created stats are not a dependency
-        -- the user can act on and should not block alter COLUMN
-        where s.auto_created = 0
-          and s.user_created = 1
-    ),
-    fk as
-    (
-        select
-            dependency = quotename(OBJECT_SCHEMA_NAME(fk.object_id))
-                       + N'.' + quotename(object_name(fk.object_id))
-                       + N'.' + quotename(fk.name),
-            type       = N'foreign key'
-        from            parsed              p
-            inner join  sys.foreign_key_columns fkc  on
-                (fkc.parent_object_id = p.object_id and fkc.parent_column_id = p.column_id)
-                or
-                (fkc.referenced_object_id = p.object_id and fkc.referenced_column_id = p.column_id)
-            inner join  sys.foreign_keys        fk   on fk.object_id = fkc.constraint_object_id
-    ),
-    -- Computed columns in the same table that reference this column
-    computed as
-    (
-        select
-            dependency = quotename(OBJECT_SCHEMA_NAME(c.object_id))
-                       + N'.' + quotename(object_name(c.object_id))
-                       + N'.' + quotename(c.name),
-            type       = N'computed column'
-        from            parsed              p
-            inner join  sys.sql_expression_dependencies d
-                on d.referenced_id = p.object_id and d.referenced_minor_id = p.column_id
-            inner join  sys.columns                     c
-                on c.object_id = d.referencing_id and c.column_id = d.referencing_minor_id
-        where c.is_computed = 1
-    ),
-    -- Views and other modules (procs, functions, triggers) that reference
-    -- the column. sys.sql_expression_dependencies covers schema-bound
-    -- objects and is best-effort for non-schema-bound ones.
-    modules as
-    (
-        select
-            dependency = quotename(OBJECT_SCHEMA_NAME(d.referencing_id))
-                       + N'.' + quotename(object_name(d.referencing_id)),
-            type       = case o.type
-                             when N'V'  then N'view'
-                             when N'P'  then N'module'
-                             when N'FN' then N'module'
-                             when N'if' then N'module'
-                             when N'TF' then N'module'
-                             when N'TR' then N'module'
-                             else N'module'
-                         end
-        from            parsed              p
-            inner join  sys.sql_expression_dependencies d
-                on d.referenced_id = p.object_id and d.referenced_minor_id = p.column_id
-            inner join  sys.objects                     o
-                on o.object_id = d.referencing_id
-        where o.type in (N'V', N'P', N'FN', N'if', N'TF', N'TR')
-    ),
-    all_deps as
-    (
-        select dependency, type from idx
-        union all
-        select dependency, type from stats
-        union all
-        select dependency, type from fk
-        union all
-        select dependency, type from computed
-        union all
-        select dependency, type from modules
-    )
-    select
-        dependency,
-        type
-    from all_deps
-    where dependency is not null
-);
-go
-
-
--- ---------------------------------------------
--- mold/functions/table/table_dependencies.sql
--- ---------------------------------------------
-
--- =============================================
--- mold.table_dependencies
--- =============================================
--- Returns catalog-discoverable objects that depend on a table.
---
--- Input formats:
---   'Table'                 -> dbo.Table
---   'Schema.Table'          -> Schema.Table
---   'Db.Schema.Table'       -> Db.Schema.Table
---   '[sales].[My.Table]'    -> sales.[My.Table]
---
--- Parameters:
---   @table             Table name.
---   @dependency_type   Optional filter:
---                        null       -> all dependencies
---                        structural -> structural dependencies
---                        logical    -> logical dependencies
---
--- Returns:
---   dependency         nvarchar(1000) -- object name, schema-qualified
---   type               nvarchar(64)   -- dependency object type
---   dependency_type    nvarchar(10)   -- structural | logical
---   direction          nvarchar(16)   -- incoming | outgoing | both |
---                                     -- attached | references
---   is_schema_bound    bit            -- schema-bound SQL reference
---   object_id                int      -- dependent's object_id (null for constraints/indexes)
---   type_desc                sysname  -- sys.objects.type_desc, when available
---   is_dml_trigger_on_target bit      -- 1 for triggers attached to the target table
---   references_old_name      bit          -- null when the dependent has no
---                                         -- SQL body; otherwise 1 if the body
---                                         -- contains the table name as a
---                                         -- substring (case-insensitive,
---                                         -- conservative: may over-report)
---
--- Dependency types:
---   foreign key, default, check, primary key, unique,
---   index, trigger, security policy, view, module
---
--- Structural dependencies:
---   Objects represented by actual schema relationships or objects
---   attached to the target table, including constraints, indexes,
---   triggers, and schema-bound SQL references.
---
--- Logical dependencies:
---   Non-schema-bound SQL references to the target table.
---
--- Direction:
---   incoming   - foreign key references the target table.
---   outgoing   - foreign key belongs to the target table.
---   both       - self-referencing foreign key.
---   attached   - object belongs to or is associated with the target table.
---   references - SQL object references the target table.
---
--- Notes:
---   - Foreign keys are reported once, identified by their child table
---     and constraint name.
---   - Primary keys and unique constraints are reported separately
---     from ordinary indexes.
---   - DML triggers attached to the table are reported as structural.
---   - Triggers on other tables referencing the target are reported
---     as logical dependencies.
---   - SQL modules include views, procedures, functions, and triggers.
---   - CLR modules are included where catalog dependency information
---     is available.
---   - Indexes, constraints, and triggers are structural associations,
---     but do not necessarily prevent drop table.
---   - Dynamic SQL references and application-level dependencies
---     cannot be discovered reliably.
---   - Synonyms and cross-database references are not resolved.
---   - Only dependencies in the current database are reported.
---   - Invalid @dependency_type values return no rows.
---
--- Depends on:
---      mold.parse_table_name
--- =============================================
-create or alter function mold.table_dependencies
-(
-    @table              mold.object_name,
-    @dependency_type    varchar(10) = null
-)
-returns table
-as
-return
-(
-    with
-    parsed as
-    (
-        select
-            [object_id],
-            [db],
-            [schema],
-            [table]
-        from mold.parse_table_name(@table)
-        where [db] = db_name() and [table] is not null
-    ),
-    -- Foreign keys: incoming, outgoing, and self-referencing.
-    foreign_keys as
-    (
-        select
-            dependency = quotename(OBJECT_SCHEMA_NAME(fk.parent_object_id))
-                       + N'.' + quotename(object_name(fk.parent_object_id))
-                       + N'.' + quotename(fk.name),
-            type            = N'foreign key',
-            dependency_type = N'structural',
-            direction       = case
-                                  when fk.parent_object_id = fk.referenced_object_id
-                                      then N'both'
-                                  when fk.referenced_object_id = p.object_id
-                                      then N'incoming'
-                                  else N'outgoing'
-                              end,
-            is_schema_bound = cast(0 as bit),
-            object_id       = cast(null as int),
-            type_desc       = cast(null as sysname),
-            is_dml_trigger_on_target = cast(0 as bit)
-        from            parsed              p
-            inner join  sys.foreign_keys    fk
-                on fk.referenced_object_id = p.object_id
-                or fk.parent_object_id = p.object_id
-    ),
-    -- Default constraints.
-    defaults as
-    (
-        select
-            dependency = quotename(OBJECT_SCHEMA_NAME(dc.parent_object_id))
-                       + N'.' + quotename(object_name(dc.parent_object_id))
-                       + N'.' + quotename(dc.name),
-            type            = N'default',
-            dependency_type = N'structural',
-            direction       = N'attached',
-            is_schema_bound = cast(0 as bit),
-            object_id       = cast(null as int),
-            type_desc       = cast(null as sysname),
-            is_dml_trigger_on_target = cast(0 as bit)
-        from            parsed                  p
-            inner join  sys.default_constraints dc
-                on dc.parent_object_id = p.object_id
-    ),
-    -- CHECK constraints.
-    checks as
-    (
-        select
-            dependency = quotename(OBJECT_SCHEMA_NAME(cc.parent_object_id))
-                       + N'.' + quotename(object_name(cc.parent_object_id))
-                       + N'.' + quotename(cc.name),
-            type            = N'check',
-            dependency_type = N'structural',
-            direction       = N'attached',
-            is_schema_bound = cast(0 as bit),
-            object_id       = cast(null as int),
-            type_desc       = cast(null as sysname),
-            is_dml_trigger_on_target = cast(0 as bit)
-        from            parsed              p
-            inner join  sys.check_constraints cc
-                on cc.parent_object_id = p.object_id
-    ),
-    -- Primary-key and unique constraints.
-    key_constraints as
-    (
-        select
-            dependency = quotename(OBJECT_SCHEMA_NAME(kc.parent_object_id))
-                       + N'.' + quotename(object_name(kc.parent_object_id))
-                       + N'.' + quotename(kc.name),
-            type            = case kc.type
-                                  when N'PK' then N'primary key'
-                                  when N'UQ' then N'unique'
-                              end,
-            dependency_type = N'structural',
-            direction       = N'attached',
-            is_schema_bound = cast(0 as bit),
-            object_id       = cast(null as int),
-            type_desc       = cast(null as sysname),
-            is_dml_trigger_on_target = cast(0 as bit)
-        from            parsed                  p
-            inner join  sys.key_constraints    kc
-                on kc.parent_object_id = p.object_id
-    ),
-    -- Ordinary indexes, excluding indexes backing PK/unique constraints.
-    indexes as
-    (
-        select
-            dependency = quotename(OBJECT_SCHEMA_NAME(i.object_id))
-                       + N'.' + quotename(object_name(i.object_id))
-                       + N'.' + quotename(i.name),
-            type            = N'index',
-            dependency_type = N'structural',
-            direction       = N'attached',
-            is_schema_bound = cast(0 as bit),
-            object_id       = cast(null as int),
-            type_desc       = cast(null as sysname),
-            is_dml_trigger_on_target = cast(0 as bit)
-        from            parsed          p
-            inner join  sys.indexes     i
-                on i.object_id = p.object_id
-        where i.index_id > 0
-          and i.is_hypothetical = 0
-          and i.is_primary_key = 0
-          and i.is_unique_constraint = 0
-    ),
-    -- DML triggers attached to the target table.
-    triggers as
-    (
-        select
-            dependency = quotename(OBJECT_SCHEMA_NAME(tr.parent_id))
-                       + N'.' + quotename(object_name(tr.parent_id))
-                       + N'.' + quotename(tr.name),
-            object_id       = tr.object_id,
-            type            = N'trigger',
-            type_desc       = o.type_desc,
-            dependency_type = N'structural',
-            direction       = N'attached',
-            is_schema_bound = cast(0 as bit),
-            is_dml_trigger_on_target = cast(1 as bit)
-        from            parsed          p
-            inner join  sys.triggers    tr
-                on tr.parent_id = p.object_id
-            inner join  sys.objects     o
-                on o.object_id = tr.object_id
-    ),
-    -- Security policies with predicates targeting the table.
-    security_policies as
-    (
-        select distinct
-            dependency = quotename(schema_name(sp.schema_id))
-                       + N'.' + quotename(sp.name),
-            type            = N'security policy',
-            dependency_type = N'structural',
-            direction       = N'attached',
-            is_schema_bound = cast(0 as bit),
-            object_id       = cast(null as int),
-            type_desc       = cast(null as sysname),
-            is_dml_trigger_on_target = cast(0 as bit)
-        from            parsed                  p
-            inner join  sys.security_predicates pred
-                on pred.target_object_id = p.object_id
-            inner join  sys.security_policies   sp
-                on sp.object_id = pred.object_id
-    ),
-    -- Views and other SQL modules referencing the target table.
-        -- Views and other SQL modules referencing the target table.
-    modules as
-    (
-        select distinct
-            dependency = quotename(OBJECT_SCHEMA_NAME(d.referencing_id))
-                       + N'.' + quotename(object_name(d.referencing_id)),
-            object_id       = d.referencing_id,
-            type            = case o.type
-                                  when N'V' then N'view'
-                                  when N'TR' then N'trigger'
-                                  when N'TA' then N'trigger'
-                                  else N'module'
-                              end,
-            type_desc       = o.type_desc,
-            dependency_type = case d.is_schema_bound_reference
-                                  when 1 then N'structural'
-                                  else N'logical'
-                              end,
-            direction       = N'references',
-            is_schema_bound = d.is_schema_bound_reference,
-            is_dml_trigger_on_target =
-                case when exists
-                     (
-                         select 1
-                         from sys.triggers tr
-                         where tr.object_id = d.referencing_id
-                           and tr.parent_id = p.object_id
-                     )
-                     then 1 else 0 end
-        from            parsed                           p
-            inner join  sys.sql_expression_dependencies d
-                on d.referenced_id = p.object_id
-               and d.referenced_class = 1
-            inner join  sys.objects                      o
-                on o.object_id = d.referencing_id
-        where o.type in
-              (
-                  N'V',   -- SQL view
-                  N'P',   -- SQL stored procedure
-                  N'FN',  -- SQL scalar function
-                  N'if',  -- SQL inline table-valued function
-                  N'TF',  -- SQL table-valued function
-                  N'PC',  -- CLR stored procedure
-                  N'FS',  -- CLR scalar function
-                  N'FT',  -- CLR table-valued function
-                  N'TR',  -- SQL DML trigger
-                  N'TA'   -- CLR DML trigger
-              )
-          -- Avoid reporting triggers attached to the target twice.
-          and not exists
-              (
-                  select 1
-                  from sys.triggers tr
-                  where tr.object_id = d.referencing_id
-                    and tr.parent_id = p.object_id
-              )
-    ),
-    all_deps as
-    (
-        select dependency, object_id, type, type_desc,
-               dependency_type, direction, is_schema_bound,
-               is_dml_trigger_on_target
-        from foreign_keys
-
-        union all
-
-        select dependency, object_id, type, type_desc,
-               dependency_type, direction, is_schema_bound,
-               is_dml_trigger_on_target
-        from defaults
-
-        union all
-
-        select dependency, object_id, type, type_desc,
-               dependency_type, direction, is_schema_bound,
-               is_dml_trigger_on_target
-        from checks
-
-        union all
-
-        select dependency, object_id, type, type_desc,
-               dependency_type, direction, is_schema_bound,
-               is_dml_trigger_on_target
-        from key_constraints
-
-        union all
-
-        select dependency, object_id, type, type_desc,
-               dependency_type, direction, is_schema_bound,
-               is_dml_trigger_on_target
-        from indexes
-
-        union all
-
-        select dependency, object_id, type, type_desc,
-               dependency_type, direction, is_schema_bound,
-               is_dml_trigger_on_target
-        from triggers
-
-        union all
-
-        select dependency, object_id, type, type_desc,
-               dependency_type, direction, is_schema_bound,
-               is_dml_trigger_on_target
-        from security_policies
-
-        union all
-
-        select dependency, object_id, type, type_desc,
-               dependency_type, direction, is_schema_bound,
-               is_dml_trigger_on_target
-        from modules
-    )
-    select
-        dependency               = cast(d.dependency as nvarchar(1000)),
-        object_id                = d.object_id,
-        type                     = cast(d.type as nvarchar(64)),
-        type_desc                = cast(d.type_desc as sysname),
-        dependency_type          = cast(d.dependency_type as nvarchar(10)),
-        direction                = cast(d.direction as nvarchar(16)),
-        is_schema_bound          = d.is_schema_bound,
-        is_dml_trigger_on_target = d.is_dml_trigger_on_target,
-        references_old_name      =
-            case
-                when m.definition is null then null
-                when m.definition collate Latin1_General_CI_AS
-                     like N'%' + p.[table] + N'%' collate Latin1_General_CI_AS
-                    then cast(1 as bit)
-                else cast(0 as bit)
-            end
-    from            all_deps        d
-        cross join  parsed          p
-        left join   sys.sql_modules m
-            on m.object_id = d.object_id
-    where d.dependency is not null
-      and
-      (
-             @dependency_type is null
-          or @dependency_type = ''
-          or d.dependency_type = @dependency_type
-      )
-);
-go
-
-
--- ---------------------------------------------
--- mold/functions/_internals/_column_type_change.sql
--- ---------------------------------------------
--- =============================================
--- mold._column_type_change
--- =============================================
--- Classifies a proposed type change and reports what, if anything, must be
--- verified before alter COLUMN can run.
---
--- Both source and target are described by:
---   @type_name   -- canonical name from sys.types (e.g. 'int', 'varchar')
---   @length      -- sys.columns.max_length semantics (-1 for max)
---   @precision   -- sys.columns.precision (null for non-numeric)
---   @scale       -- sys.columns.scale (null for non-numeric/non-temporal)
---
--- Returns a single row:
---   class                    'widening' | 'narrowing' | 'lateral' | 'forbidden'
---   requires_data_check      1 when existing rows must be verified to fit the target
---   requires_collation_check 1 when the code page / collation changes
---   reason                   human-readable summary (null for widening)
---
--- Classification:
---   widening   target domain superset of source; no data check needed
---   narrowing  target domain subset; rows must be verified to fit
---   lateral    same family but encoding or collation changes (n<->varchar);
---              always requires a data check, and a collation check when the
---              target is the non-Unicode side
---   forbidden  different type family, or a change SQL Server will not accept
---
--- Notes:
---   - @length follows sys.columns.max_length: -1 means max, and nchar/nvarchar
---     lengths are in BYTES (2 per character). The comparison logic divides by
---     two where the domain is defined in characters.
---   - The function only classifies; it does not query data. The caller performs
---     the data and collation checks named by the returned flags.
--- =============================================
-create or alter function mold._column_type_change
-(
-    @from_type      sysname,
-    @from_length    int,
-    @from_precision int,
-    @from_scale     int,
-    @to_type        sysname,
-    @to_length      int,
-    @to_precision   int,
-    @to_scale       int
-)
-returns table
-as
-return
-(
-    with
-    norm as
-    (
-        select
-            f_type   = @from_type,
-            t_type   = @to_type,
-
-            f_chars  = case
-                           when @from_type in (N'nchar', N'nvarchar')
-                               then case when @from_length = -1 then -1
-                                         else @from_length / 2 end
-                           when @from_type in (N'char', N'varchar', N'binary', N'varbinary')
-                               then @from_length
-                           else null
-                       end,
-            t_chars  = case
-                           when @to_type in (N'nchar', N'nvarchar')
-                               then case when @to_length = -1 then -1
-                                         else @to_length / 2 end
-                           when @to_type in (N'char', N'varchar', N'binary', N'varbinary')
-                               then @to_length
-                           else null
-                       end,
-
-            f_int_digits = case
-                               when @from_type in (N'decimal', N'numeric')
-                                   then @from_precision - @from_scale
-                               else null
-                           end,
-            t_int_digits = case
-                               when @to_type in (N'decimal', N'numeric')
-                                   then @to_precision - @to_scale
-                               else null
-                           end
-    ),
-    classify as
-    (
-        select
-            n.*,
-
-            is_int_family  = case when n.f_type in (N'tinyint', N'smallint', N'int', N'bigint')
-                                   and n.t_type in (N'tinyint', N'smallint', N'int', N'bigint')
-                                  then 1 else 0 end,
-
-            int_rank_f     = case n.f_type when N'tinyint' then 1 when N'smallint' then 2
-                                           when N'int' then 3 when N'bigint' then 4 end,
-            int_rank_t     = case n.t_type when N'tinyint' then 1 when N'smallint' then 2
-                                           when N'int' then 3 when N'bigint' then 4 end,
-
-            is_char_family = case when n.f_type in (N'char', N'varchar', N'nchar', N'nvarchar')
-                                  then 1 else 0 end,
-            is_char_to     = case when n.t_type in (N'char', N'varchar', N'nchar', N'nvarchar')
-                                  then 1 else 0 end,
-            same_char_fam  = case when (n.f_type in (N'char', N'nchar')
-                                        and n.t_type in (N'char', N'nchar'))
-                                   or (n.f_type in (N'varchar', N'nvarchar')
-                                        and n.t_type in (N'varchar', N'nvarchar'))
-                                  then 1 else 0 end,
-            fixed_to_var   = case when (n.f_type = N'char'    and n.t_type = N'varchar')
-                                   or (n.f_type = N'nchar'   and n.t_type = N'nvarchar')
-                                   or (n.f_type = N'binary'  and n.t_type = N'varbinary')
-                                  then 1 else 0 end,
-            var_to_fixed   = case when (n.f_type = N'varchar'    and n.t_type = N'char')
-                                   or (n.f_type = N'nvarchar'   and n.t_type = N'nchar')
-                                   or (n.f_type = N'varbinary'  and n.t_type = N'binary')
-                                  then 1 else 0 end,
-
-            is_bin_family  = case when n.f_type in (N'binary', N'varbinary')
-                                   and n.t_type in (N'binary', N'varbinary')
-                                  then 1 else 0 end,
-
-            is_dec_family  = case when n.f_type in (N'decimal', N'numeric')
-                                   and n.t_type in (N'decimal', N'numeric')
-                                  then 1 else 0 end,
-
-            is_dt2_family  = case when n.f_type = n.t_type
-                                   and n.t_type in (N'datetime2', N'datetimeoffset', N'time')
-                                  then 1 else 0 end,
-            is_dt_family   = case when n.f_type in (N'smalldatetime', N'datetime', N'datetime2')
-                                   and n.t_type in (N'smalldatetime', N'datetime', N'datetime2')
-                                  then 1 else 0 end,
-            dt_rank_f      = case n.f_type when N'smalldatetime' then 1 when N'datetime' then 2
-                                           when N'datetime2' then 3 end,
-            dt_rank_t      = case n.t_type when N'smalldatetime' then 1 when N'datetime' then 2
-                                           when N'datetime2' then 3 end,
-
-            is_float_family = case when n.f_type in (N'real', N'float')
-                                    and n.t_type in (N'real', N'float')
-                                   then 1 else 0 end,
-
-            is_money_family = case when n.f_type = n.t_type
-                                    and n.f_type in (N'money', N'smallmoney')
-                                   then 1 else 0 end,
-            money_rank_f    = case n.f_type when N'smallmoney' then 1 when N'money' then 2 end,
-            money_rank_t    = case n.t_type when N'smallmoney' then 1 when N'money' then 2 end
-        from norm as n
-    ),
-    verdict as
-    (
-        select
-            c.*,
-
-            class = case
-
-                -- ---------- identity ----------
-                when c.f_type = c.t_type and c.f_type in (
-                     N'int', N'bigint', N'smallint', N'tinyint', N'bit',
-                     N'uniqueidentifier', N'date', N'xml',
-                     N'varchar', N'nvarchar', N'char', N'nchar',
-                     N'binary', N'varbinary', N'real', N'float',
-                     N'money', N'smallmoney', N'datetime', N'smalldatetime',
-                     N'datetime2', N'datetimeoffset', N'time',
-                     N'decimal', N'numeric')
-                     and (
-                         (c.f_chars is null and c.t_chars is null)
-                         or (c.f_chars is not null and c.f_chars = c.t_chars)
-                         or (c.f_chars = -1 and c.t_chars = -1)
-                     )
-                     and isnull(c.f_int_digits, -1)  = isnull(c.t_int_digits, -1)
-                     and isnull(@from_scale, -1)     = isnull(@to_scale, -1)
-                    then N'widening'
-
-                -- ---------- integer family ----------
-                when c.is_int_family = 1
-                    then case
-                             when c.int_rank_t >= c.int_rank_f then N'widening'
-                             else N'narrowing'
-                         end
-
-                -- ---------- character family ----------
-                when c.is_char_family = 1 and c.is_char_to = 1
-                    then case
-
-                        when c.f_type = c.t_type then
-                            case
-                                when c.f_chars = -1 and c.t_chars = -1 then N'widening'
-                                when c.f_chars = -1 then N'narrowing'
-                                when c.t_chars = -1 then N'widening'
-                                when c.t_chars >= c.f_chars then N'widening'
-                                else N'narrowing'
-                            end
-
-                        when c.fixed_to_var = 1 then
-                            case
-                                when c.t_chars = -1 then N'widening'
-                                when c.t_chars >= c.f_chars then N'widening'
-                                else N'narrowing'
-                            end
-
-                        when c.var_to_fixed = 1 then N'narrowing'
-
-                        when c.same_char_fam = 1 then
-                            case
-                                when c.f_type in (N'char', N'varchar')
-                                    and c.t_type in (N'nchar', N'nvarchar')
-                                    and (c.t_chars = -1 or (c.f_chars <> -1 and c.t_chars >= c.f_chars))
-                                    then N'widening'
-                                when c.f_type in (N'nchar', N'nvarchar')
-                                    and c.t_type in (N'char', N'varchar')
-                                    then N'lateral'
-
-                                else N'narrowing'
-                            end
-
-                        when c.f_type = N'char' and c.t_type = N'nvarchar' then
-                            case
-                                when c.t_chars = -1 then N'widening'
-                                when c.f_chars <> -1 and c.t_chars >= c.f_chars
-                                    then N'widening'
-                                else N'narrowing'
-                            end
-
-                        else N'forbidden'
-                    end
-
-                -- ---------- binary family ----------
-                when c.is_bin_family = 1
-                    then case
-                        when c.f_type = N'binary'    and c.t_type = N'varbinary'
-                             and (c.t_chars = -1 or c.t_chars >= c.f_chars) then N'widening'
-                        when c.f_type = N'varbinary' and c.t_type = N'binary'
-                             then N'narrowing'
-                        when c.f_type = c.t_type then
-                            case
-                                when c.f_chars = -1 and c.t_chars = -1 then N'widening'
-                                when c.f_chars = -1 then N'narrowing'
-                                when c.t_chars = -1 then N'widening'
-                                when c.t_chars >= c.f_chars then N'widening'
-                                else N'narrowing'
-                            end
-                        else N'forbidden'
-                    end
-
-                -- ---------- decimal family ----------
-                when c.is_dec_family = 1
-                    then case
-                        when c.t_int_digits >= c.f_int_digits
-                             and @to_scale >= @from_scale
-                            then N'widening'
-                        else N'narrowing'
-                    end
-
-                -- ---------- temporal precision family ----------
-                when c.is_dt2_family = 1
-                    then case
-                        when @to_scale >= @from_scale then N'widening'
-                        else N'narrowing'
-                    end
-
-                -- ---------- temporal family ----------
-                when c.is_dt_family = 1
-                    then case
-                        when c.dt_rank_t >= c.dt_rank_f then N'widening'
-                        else N'narrowing'
-                    end
-
-                -- ---------- float family ----------
-                when c.is_float_family = 1
-                    then case
-                        when c.f_type = N'real' and c.t_type = N'float' then N'widening'
-                        when c.f_type = c.t_type then N'widening'
-                        else N'narrowing'
-                    end
-
-                -- ---------- money family ----------
-                when c.is_money_family = 1
-                    then case
-                        when c.money_rank_t >= c.money_rank_f then N'widening'
-                        else N'narrowing'
-                    end
-
-                -- ---------- money <-> decimal ----------
-                when c.f_type = N'money' and c.t_type in (N'decimal', N'numeric')
-                    then case
-                        when c.t_int_digits >= 15 and @to_scale >= 4 then N'widening'
-                        else N'narrowing'
-                    end
-
-                else N'forbidden'
-            end
-        from classify as c
-    )
-    select
-        class = v.class,
-
-        requires_data_check = case
-            when v.class in (N'narrowing', N'lateral') then 1
-            else 0
-        end,
-
-        requires_collation_check = case
-            when v.f_type in (N'nchar', N'nvarchar')
-                 and v.t_type in (N'char', N'varchar')
-                then 1
-            when v.f_type in (N'char', N'varchar')
-                 and v.t_type in (N'nchar', N'nvarchar')
-                then 1
-            else 0
-        end,
-
-        reason = case
-            when v.class = N'forbidden'
-                then N'type change from ' + v.f_type + N' to ' + v.t_type
-                   + N' is not supported; use a manual migration.'
-            when v.class = N'narrowing'
-                then N'target type is narrower than the source; '
-                   + N'existing values must fit the new domain.'
-            when v.class = N'lateral'
-                then N'Unicode to non-Unicode conversion may lose characters; '
-                   + N'an explicit target collation and a data check are required.'
-            else null
-        end
-    from verdict as v
-);
-go
-
-
--- ---------------------------------------------
--- mold/functions/table/table_exists.sql
--- ---------------------------------------------
--- =============================================
--- mold.table_exists
--- =============================================
--- Returns 1 if the specified table exists, 0 otherwise.
---
--- Input formats:
---   'Products'             -> dbo.Products
---   'sales.Products'       -> sales.Products
---   'db.sales.Products'    -> db.sales.Products
---   '#tmp1'                -> tempdb..#tmp1
---   '##tmp2'               -> tempdb..##tmp2
---   '[sales].[My.Table]'   -> sales.[My.Table]
---
--- Unqualified names resolve to dbo (via parse_table_name).
--- Only user tables (type 'U') are recognized.
---
--- Depends on:
---      mold.parse_table_name
--- =============================================
-create or alter function mold.table_exists
-(
-    @name mold.object_name
-)
-returns bit
-as
-begin
-    if @name is null or ltrim(rtrim(@name)) = ''
-        return 0;
-
-    declare @normalized nvarchar(1000) = ltrim(rtrim(@name));
-
-    -- Temp tables: parse_table_name returns schema = null and table = '#...'.
-    -- Resolve them in tempdb explicitly.
-    if left(@normalized, 1) = N'#'
-    begin
-        return case
-            when object_id(N'tempdb..' + @normalized, N'U') is not null then 1
-            else 0
-        end;
-    end
-
-    -- Regular tables.
-    declare @db sysname, @schema sysname, @table sysname;
-
-    select
-        @db     = isnull(p.[db], db_name()),
-        @schema = p.[schema],
-        @table  = p.[table]
-    from mold.parse_table_name(@normalized) p;
-
-    -- parse_table_name returns schema = null only for temp tables
-    -- (handled above). Any other null means an invalid input.
-    if @schema is null or @table is null
-        return 0;
-
-    declare @full_name nvarchar(1000) =
-        quotename(@db) + N'.' + quotename(@schema) + N'.' + quotename(@table);
-
-    return case
-        when object_id(@full_name, N'U') is not null then 1
-        else 0
-    end;
-end;
-go
-
-
--- ---------------------------------------------
--- mold/functions/table/table_api.sql
--- ---------------------------------------------
-create or alter function mold.has_incoming_foreign_key(@name mold.object_name)
-returns bit
-as
-begin
-    return case when exists (select 1 from mold.column_foreign_keys(@name, 'in')) then 1 else 0 end;
-end;
-go
-
-create or alter function mold.has_outgoing_foreign_key(@name mold.object_name)
-returns bit
-as
-begin
-    return case when exists (select 1 from mold.column_foreign_keys(@name, 'out')) then 1 else 0 end;
-end;
-go
-
-create or alter function mold.has_primary_key(@name mold.object_name)
-returns bit
-as
-begin
-    return case when exists (select 1 from mold.column_info(@name) where is_primary_key = 1) then 1 else 0 end;
-end;
-go
-
-create or alter function mold.has_identity(@name mold.object_name)
-returns bit
-as
-begin
-    return case when exists (select 1 from mold.column_info(@name) where is_identity = 1) then 1 else 0 end;
-end;
-go
-
-create or alter function mold.has_filestream(@name mold.object_name)
-returns bit
-as
-begin
-    return case when exists (select 1 from mold.column_info(@name) where is_filestream = 1) then 1 else 0 end;
-end;
-go
-
-create or alter function mold.has_xml(@name mold.object_name)
-returns bit
-as
-begin
-    return case when exists (select 1 from mold.column_info(@name) where is_xml = 1) then 1 else 0 end;
-end;
-go
-
-create or alter function mold.has_computed_columns(@name mold.object_name)
-returns bit
-as
-begin
-    return case when exists (select 1 from mold.column_info(@name) where is_computed = 1) then 1 else 0 end;
-end;
-go
-
-create or alter function mold.has_sparse_columns(@name mold.object_name)
-returns bit
-as
-begin
-    return case when exists (select 1 from mold.column_info(@name) where is_sparse = 1) then 1 else 0 end;
-end;
-go
-
-create or alter function mold.has_persisted_columns(@name mold.object_name)
-returns bit
-as
-begin
-    return case when exists (select 1 from mold.column_info(@name) where is_persisted = 1) then 1 else 0 end;
-end;
-go
-
-create or alter function mold.has_column_of_type(@name mold.object_name, @type sysname)
-returns bit
-as
-begin
-    return case when exists (select 1 from mold.column_info(@name) where type_name = @type) then 1 else 0 end;
-end;
-go
-
-create or alter function mold.table_summary(@name mold.object_name)
-returns table
-as
-    return
-    (
-        select * from mold.column_summary(@name)
-    );
-go
-
-
--- ---------------------------------------------
--- mold/functions/index/index_info.sql
--- ---------------------------------------------
--- =============================================
--- mold.index_info
--- =============================================
--- Returns detailed information for the indexes of a table, one row per index.
---
--- Input formats for @table:
---   'Table'                 -> dbo.Table
---   'Schema.Table'          -> Schema.Table
---   'Db.Schema.Table'       -> Db.Schema.Table
---   '[sales].[My.Table]'    -> sales.[My.Table]
---
--- @columns (optional) is a JSON array of key columns. Each entry is a plain
--- name (ascending) or an object {"name": ..., "sort": "asc"|"desc"}, e.g.
--- N'["Code", {"name":"Price","sort":"desc"}]'. When supplied, only indexes
--- whose key columns match (in order) are returned.
---
--- @index_name (optional) is an index name. When supplied, only that index is
--- returned.
---
--- When both @columns and @index_name are supplied, both filters apply. When
--- neither is supplied, every index of the table is returned.
---
--- Returns (one row per index):
---   object_id, db, schema_name, table_name,
---   index_id, index_name, type, type_desc,
---   is_unique, is_primary_key, is_unique_constraint, is_disabled,
---   has_filter, filter_definition,
---   fill_factor, is_padded, ignore_dup_key,
---   allow_row_locks, allow_page_locks, optimize_for_sequential_key (works in SQL Server 2019+),
---   no_recompute, data_space_name, data_compression,
---   key_columns, include_columns
---
--- Notes:
---   - Heaps (index_id = 0) and hypothetical indexes are excluded.
---   - Constraint-backed indexes (primary key / unique constraint) are also
---     reported; use is_primary_key / is_unique_constraint to tell them apart.
---   - key_columns / include_columns are quotename'd, ordered lists.
---     Key columns carry a trailing ' DESC' marker when descending.
---   - data_compression is null when the index's partitions disagree, and
---     is the tinyint from sys.partitions otherwise (0 = NONE, 1 = ROW,
---     2 = PAGE).
---   - no_recompute comes from sys.stats (statistics_norecompute).
---   - Catalog metadata is read from the current database only.
---
--- Depends on:
---      mold.parse_table_name
---      mold._index_column_info
--- =============================================
-declare @_index_info_query nvarchar(max)
-
-set @_index_info_query = N'create or alter function mold.index_info
-(
-    @table      mold.object_name,
-    @columns    nvarchar(max) = null,
-    @index_name sysname = null
-)
-returns table
-as
-    return
-    (
-        with
-        parsed as
-        (
-            select
-                p.[object_id],
-                p.[db],
-                p.[schema],
-                p.[table]
-            from mold.parse_table_name(@table) p
-            where p.[db] = db_name()
-            and p.[table] is not null
-        ),
-        spec as
-        (
-            select key_columns = string_agg(
-                    quotename(ci.[name]) + case when ci.sort_order = N''DESC'' then N'' DESC'' else N'''' end,
-                    N'', '') within group (order by convert(int, k.[key]))
-            from openjson(@columns) k
-            cross apply mold._index_column_info(k.[value]) ci
-        )'
-set @_index_info_query = @_index_info_query + N'
-        select
-            [object_id]                     = p.[object_id],
-            [db]                            = p.[db],
-            [schema_name]                   = p.[schema],
-            [table_name]                    = p.[table],
-
-            [index_id]                      = i.index_id,
-            [index_name]                    = i.name,
-            [type]                          = i.[type],
-            [type_desc]                     = i.type_desc,
-
-            [is_unique]                     = i.is_unique,
-            [is_primary_key]                = i.is_primary_key,
-            [is_unique_constraint]          = i.is_unique_constraint,
-            [is_disabled]                   = i.is_disabled,
-
-            [has_filter]                    = i.has_filter,
-            [filter_definition]             = i.filter_definition,
-
-            [fill_factor]                   = i.fill_factor,
-            [is_padded]                     = i.is_padded,
-            [ignore_dup_key]                = i.ignore_dup_key,
-            [allow_row_locks]               = i.allow_row_locks,
-            [allow_page_locks]              = i.allow_page_locks,
-            [optimize_for_sequential_key]   = ' + (case when mold._is_minimum_supported_server() = 1 then N'i.optimize_for_sequential_key' else '0' end) + N',
-
-            [no_recompute]                  = st.no_recompute,
-            [data_space_name]               = ds.name,
-            [data_compression]              = cmp.data_compression,
-
-            [key_columns]                   = kc.key_columns,
-            [include_columns]               = inc.include_columns'
-set @_index_info_query = @_index_info_query + N'
-        from            parsed          p
-            inner join  sys.indexes     i   on i.object_id = p.[object_id]
-            left join   sys.stats       st  on st.object_id = i.object_id
-                                                and st.stats_id = i.index_id
-            left join   sys.data_spaces ds  on ds.data_space_id = i.data_space_id
-            outer apply
-            (
-                select data_compression = max(pd.data_compression)
-                from sys.partitions pd
-                where pd.object_id = i.object_id
-                and pd.index_id  = i.index_id
-                having count(distinct pd.data_compression) = 1
-            ) cmp
-            outer apply
-            (
-                select key_columns = string_agg(
-                        quotename(c.name)
-                        + case when ic.is_descending_key = 1 then N'' DESC'' else N'''' end,
-                        N'', '') within group (order by ic.key_ordinal)
-                from            sys.index_columns ic
-                    inner join  sys.columns      c
-                        on c.object_id = ic.object_id
-                    and c.column_id = ic.column_id
-                where ic.object_id = i.object_id
-                and ic.index_id  = i.index_id
-                and ic.is_included_column = 0
-                and ic.key_ordinal > 0
-            ) kc
-            outer apply
-            (
-                select include_columns = string_agg(quotename(c.name), N'', '')
-                                            within group (order by ic.index_column_id)
-                from            sys.index_columns ic
-                    inner join  sys.columns      c
-                        on c.object_id = ic.object_id
-                    and c.column_id = ic.column_id
-                where ic.object_id = i.object_id
-                and ic.index_id  = i.index_id
-                and ic.is_included_column = 1
-            ) inc
-            cross join spec
-        where i.index_id > 0
-        and i.is_hypothetical = 0
-        and (@index_name is null or i.name = @index_name)
-        and (@columns is null or lower(kc.key_columns) = lower(spec.key_columns))
-    );'
-
-exec(@_index_info_query);
-
-go
-
-
--- ---------------------------------------------
--- mold/functions/primary_key/primary_key_info.sql
--- ---------------------------------------------
--- =============================================
--- mold.primary_key_info
--- =============================================
--- Returns information about the primary key of a table, one row per primary
--- key (0 or 1 row).
---
--- Input formats for @table:
---   'Table'                 -> dbo.Table
---   'Schema.Table'          -> Schema.Table
---   'Db.Schema.Table'       -> Db.Schema.Table
---   '[sales].[My.Table]'    -> sales.[My.Table]
---
--- Returns (one row per primary key):
---   object_id, db, schema_name, table_name,
---   constraint_name, index_id, type, type_desc,
---   is_clustered, is_system_named, is_disabled,
---   key_columns,
---   fill_factor, is_padded, ignore_dup_key,
---   allow_row_locks, allow_page_locks,
---   optimize_for_sequential_key (works in SQL Server 2019+; 0 in SQL Server 2017),
---   no_recompute, data_space_name, data_compression
---
--- Notes:
---   - Only sys.key_constraints rows of type 'PK' participate.
---   - Returns 0 rows when the table is absent, has no primary key, or the
---     table spec is invalid.
---   - key_columns is a quotename'd, comma+space separated list ordered by
---     key_ordinal. Descending key columns carry a trailing ' DESC' marker.
---   - no_recompute comes from sys.stats (statistics_norecompute) on the
---     primary key's backing index.
---   - data_compression is null when the index's partitions disagree, and
---     is the tinyint from sys.partitions otherwise (0 = NONE, 1 = ROW,
---     2 = PAGE).
---   - Catalog metadata is read from the current database only.
---
--- Depends on:
---      mold.parse_table_name
---      mold._is_minimum_supported_server
--- =============================================
-declare @_primary_key_info_query nvarchar(max)
-
-set @_primary_key_info_query = N'create or alter function mold.primary_key_info
-(
-    @table mold.object_name
-)
-returns table
-as
-    return
-    (
-        with
-        parsed as
-        (
-            select
-                p.[object_id],
-                p.[db],
-                p.[schema],
-                p.[table]
-            from mold.parse_table_name(@table) p
-            where p.[db] = db_name()
-            and p.[table] is not null
-        )'
-set @_primary_key_info_query = @_primary_key_info_query + N'
-        select
-            [object_id]                     = p.[object_id],
-            [db]                            = p.[db],
-            [schema_name]                   = p.[schema],
-            [table_name]                    = p.[table],
-
-            [constraint_name]               = kc.name,
-            [index_id]                      = i.index_id,
-            [type]                          = i.[type],
-            [type_desc]                     = i.type_desc,
-
-            [is_clustered]                  = cast(case when i.[type] = 1 then 1 else 0 end as bit),
-            [is_system_named]               = kc.is_system_named,
-            [is_disabled]                   = i.is_disabled,
-
-            [key_columns]                   = kc_cols.key_columns,
-
-            [fill_factor]                   = i.fill_factor,
-            [is_padded]                     = i.is_padded,
-            [ignore_dup_key]                = i.ignore_dup_key,
-            [allow_row_locks]               = i.allow_row_locks,
-            [allow_page_locks]              = i.allow_page_locks,
-            [optimize_for_sequential_key]   = ' + (case when mold._is_minimum_supported_server() = 1 then N'i.optimize_for_sequential_key' else 'convert(bit, 0)' end) + N',
-
-            [no_recompute]                  = st.no_recompute,
-            [data_space_name]               = ds.name,
-            [data_compression]              = cmp.data_compression'
-set @_primary_key_info_query = @_primary_key_info_query + N'
-        from            parsed              p
-            inner join  sys.key_constraints kc   on kc.parent_object_id = p.[object_id]
-                                                 and kc.[type] = ''PK''
-            inner join  sys.indexes         i    on i.object_id = kc.parent_object_id
-                                                 and i.index_id = kc.unique_index_id
-            left join   sys.stats           st   on st.object_id = i.object_id
-                                                 and st.stats_id = i.index_id
-            left join   sys.data_spaces     ds   on ds.data_space_id = i.data_space_id
-            outer apply
-            (
-                select data_compression = max(pd.data_compression)
-                from sys.partitions pd
-                where pd.object_id = i.object_id
-                and pd.index_id  = i.index_id
-                having count(distinct pd.data_compression) = 1
-            ) cmp
-            outer apply
-            (
-                select key_columns = string_agg(
-                        cast(quotename(c.name)
-                        + case when ic.is_descending_key = 1 then N'' DESC'' else N'''' end as nvarchar(max)),
-                        N'', '') within group (order by ic.key_ordinal)
-                from            sys.index_columns ic
-                    inner join  sys.columns      c
-                        on c.object_id = ic.object_id
-                    and c.column_id = ic.column_id
-                where ic.object_id = i.object_id
-                and ic.index_id  = i.index_id
-                and ic.is_included_column = 0
-                and ic.key_ordinal > 0
-            ) kc_cols
-    );'
-
-exec(@_primary_key_info_query);
-
-go
-
-
--- ---------------------------------------------
--- mold/functions/primary_key/primary_key_summary.sql
--- ---------------------------------------------
--- =============================================
--- mold.primary_key_summary
--- =============================================
--- Returns information about the primary key of a table, one row per primary
--- key (0 or 1 row).
---
--- Input formats for @table:
---   'Table'                 -> dbo.Table
---   'Schema.Table'          -> Schema.Table
---   'Db.Schema.Table'       -> Db.Schema.Table
---   '[sales].[My.Table]'    -> sales.[My.Table]
---
--- Returns (one row per primary key):
---   object_id, db, schema_name, table_name,
---   constraint_name, index_id, type, type_desc,
---   is_clustered, is_system_named, is_disabled,
---   key_columns,
---   fill_factor, is_padded, ignore_dup_key,
---   allow_row_locks, allow_page_locks,
---   optimize_for_sequential_key (works in SQL Server 2019+; 0 in SQL Server 2017),
---   no_recompute, data_space_name, data_compression
---
--- Notes:
---   - Only sys.key_constraints rows of type 'PK' participate.
---   - Returns 0 rows when the table is absent, has no primary key, or the
---     table spec is invalid.
---   - key_columns is a quotename'd, comma+space separated list ordered by
---     key_ordinal. Descending key columns carry a trailing ' DESC' marker.
---   - no_recompute comes from sys.stats (statistics_norecompute) on the
---     primary key's backing index.
---   - data_compression is null when the index's partitions disagree, and
---     is the tinyint from sys.partitions otherwise (0 = NONE, 1 = ROW,
---     2 = PAGE).
---   - Catalog metadata is read from the current database only.
---
--- Depends on:
---      mold.parse_table_name
---      mold._is_minimum_supported_server
--- =============================================
-create or alter function mold.primary_key_summary
-(
-    @table mold.object_name
-)
-returns table
-as
-    return
-    (
-        select
-            [object_id]         = u.[object_id],
-            [constraint_name]   = u.[constraint_name],
-            [table]				= mold.quote_name(u.[db], u.[schema_name], u.[table_name], null),
-            [columns]           = u.[key_columns],
-            [index_id]          = u.[index_id],
-            [type_desc]         = u.[type_desc],
-            [disabled]          = u.[is_disabled],
-            [fill_factor]       = u.[fill_factor],
-            [options] = N'{
-"is_padded":' + case when u.[is_padded] = 1 then 'true' else 'false' end + N',
-"ignore_dup_key":' + case when u.[ignore_dup_key] = 1 then 'true' else 'false' end + N',
-"allow_row_locks":' + case when u.[allow_row_locks] = 1 then 'true' else 'false' end + N',
-"allow_page_locks":' + case when u.[allow_page_locks] = 1 then 'true' else 'false' end + N',
-"optimize_for_sequential_key":' + case when u.[optimize_for_sequential_key] = 1 then 'true' else 'false' end + N',
-"no_recompute":' + case when u.[no_recompute] = 1 then 'true' else 'false' end + N'
-}',
-            [filegroup]         = u.[data_space_name],
-            [compression]       = u.[data_compression]
-        from mold.primary_key_info(@table) u
-    )
-go
-
-
--- ---------------------------------------------
--- mold/functions/index/index_exists.sql
--- ---------------------------------------------
--- =============================================
--- mold.index_exists
--- =============================================
--- Returns 1 if the table has an index matching the given filters, 0
--- otherwise.
---
--- @table accepts the same forms as index_info/table_exists:
---   'Table', 'Schema.Table', 'Db.Schema.Table', '[sales].[My.Table]'.
---
--- @columns (optional) is a JSON array of key columns, e.g. N'["Code"]'.
--- @index_name (optional) is an index name.
---
---   - @columns only   -> 1 if any index has those key columns.
---   - @index_name only-> 1 if an index with that name exists.
---   - both            -> 1 if an index matches BOTH filters.
---   - neither         -> 1 if the table has at least one index.
---
--- Constraint-backed indexes (primary key / unique constraint) are also
--- reported; query index_info directly to distinguish them.
---
--- Depends on:
---      mold.is_empty
---      mold.index_info
--- =============================================
-create or alter function mold.index_exists
-(
-    @table      mold.object_name,
-    @columns    nvarchar(max) = null,
-    @index_name sysname = null
-)
-returns bit
-as
-begin
-    if mold.is_empty(@table) = 1
-        return 0;
-
-    return case
-        when exists (select 1 from mold.index_info(@table, @columns, @index_name))
-            then 1
-        else 0
-    end;
-end;
-go
-
-
--- ---------------------------------------------
--- mold/functions/unique_constraint/unique_constraint_exists.sql
--- ---------------------------------------------
--- =============================================
--- mold.unique_constraint_exists
--- =============================================
--- Returns 1 if the table has a UNIQUE CONSTRAINT matching the given filters,
--- 0 otherwise.
---
--- Signature:
---   create or alter function mold.unique_constraint_exists
---   (
---       @table      mold.object_name,
---       @definition nvarchar(max) = null,
---       @name       sysname = null
---   )
---   returns bit
---
--- @table accepts the same forms as index_info/table_exists:
---   'Table', 'Schema.Table', 'Db.Schema.Table', '[sales].[My.Table]'.
---
--- @definition (optional) is a JSON array of key columns, e.g. N'["Code"]'.
---   Each entry is a plain name (ascending) or an object
---   {"name":"...","sort":"asc"|"desc"}. Parsed only via _index_column_info.
--- @name (optional) is a unique-constraint name.
---
--- Filters:
---   @definition only  -> 1 if any unique constraint has exactly those key
---                        columns, in that order and direction.
---   @name only        -> 1 if a unique constraint with that name exists.
---   both              -> 1 if a unique constraint matches BOTH filters.
---   neither           -> 1 if the table has at least one unique constraint.
---
---   Input                          Result
---   @table null/empty              0
---   table does not exist           0
---   no unique constraint matches   0
---
--- Examples:
---   mold.unique_constraint_exists(N'dbo.Users', null, N'UQ_Users_Email')
---   mold.unique_constraint_exists(N'dbo.Users', N'["Email"]', null)
---   mold.unique_constraint_exists(N'sales.Products', N'[{"name":"Code","sort":"desc"}]', null)
---   mold.unique_constraint_exists(N'dbo.Users', null, null)
---
--- Notes:
---   - Never raises: an unparsable @definition yields 0, and an invalid sort
---     order simply fails the match (sort_order_valid is not checked).
---   - Only constraints with sys.key_constraints.type = 'UQ' are considered;
---     a plain unique INDEX (is_unique_constraint = 0) never satisfies this
---     predicate.
---   - Current database only: a scalar UDF cannot use dynamic SQL to inspect
---     another database, so a specification for another database yields 0.
---     Temp tables (#t) therefore always yield 0.
---   - Composite-key column order is significant; a partial or superset
---     column list is not a match.
---
--- Depends on:
---      mold.is_empty
---      mold.parse_table_name
---      mold._index_column_info
--- =============================================
-create or alter function mold.unique_constraint_exists
-(
-    @table      mold.object_name,
-    @definition nvarchar(max) = null,
-    @name       sysname = null
-)
-returns bit
-as
-begin
-    if mold.is_empty(@table) = 1
-        return 0;
-
-    declare
-        @object_id     int,
-        @db            sysname,
-        @schema        sysname,
-        @table_name    sysname,
-        @column_count  int,
-        @result        bit = 0,
-        @_definition   nvarchar(max) = @definition;
-
-    declare @table_info table
-    (
-        [object_id] int,
-        [db]        sysname,
-        [schema]    sysname,
-        [table]     sysname
-    );
-
-    declare @columns table
-    (
-        [ord]        int,
-        [column]     sysname,
-        [sort_order] nvarchar(20)
-    );
-
-    insert into @table_info
-    (
-        [object_id],
-        [db],
-        [schema],
-        [table]
-    )
-    select
-        top (1)
-        [object_id],
-        [db],
-        [schema],
-        [table]
-    from mold.parse_table_name(@table);
-
-    select top (1)
-        @object_id  = [object_id],
-        @db         = [db],
-        @schema     = [schema],
-        @table_name = [table]
-    from @table_info;
-
-    if @db is null or @schema is null or @table_name is null
-        return 0;
-
-    -- Scalar UDFs cannot use dynamic SQL to inspect another database.
-    if @db <> db_name()
-        return 0;
-
-    if @object_id is null
-        return 0;
-
-    -- An unparsable @_definition yields 0; the empty string is treated as
-    -- "no definition filter".
-    if @_definition is not null and ltrim(rtrim(@_definition)) <> N''
-    begin
-        if isjson(@_definition) = 0
-            return 0;
-
-        insert into @columns
-        (
-            [ord],
-            [column],
-            [sort_order]
-        )
-        select
-            -- openjson keys are 0-based; key_ordinal is 1-based.
-            cast(j.[key] as int) + 1,
-            c.[name],
-            c.sort_order
-        from openjson(@_definition) j
-        cross apply mold._index_column_info(j.[value]) c;
-
-        select @column_count = count(*) from @columns;
-    end
-
-    -- An empty definition array cannot match any constraint.
-    if @_definition is not null and ltrim(rtrim(@_definition)) <> N'' and isnull(@column_count, 0) = 0
-        return 0;
-
-    /*
-        Match a unique constraint only when:
-          1. Its number of key columns equals the requested column count.
-          2. Every requested column matches the key column at the same
-             ordinal position and direction.
-
-        The second condition uses a double not exists so that every
-        requested column must have a corresponding key column.
-
-        An invalid sort order is compared as a raw value and therefore
-        matches nothing instead of raising.
-    */
-    set @result = case
-        when exists
-        (
-            select 1
-            from sys.key_constraints kc
-            where kc.parent_object_id = @object_id
-              and kc.type = N'UQ'
-              and (@name is null or kc.name = @name)
-              and (@column_count is null
-                   or
-                   (
-                       select count(*)
-                       from sys.index_columns ic
-                       where ic.object_id = kc.parent_object_id
-                         and ic.index_id = kc.unique_index_id
-                         and ic.key_ordinal > 0
-                   ) = @column_count)
-              and (@column_count is null
-                   or not exists
-                   (
-                       select 1
-                       from @columns requested
-                       where not exists
-                       (
-                           select 1
-                           from sys.index_columns ic
-                           inner join sys.columns c
-                               on  c.object_id  = ic.object_id
-                              and  c.column_id  = ic.column_id
-                           where ic.object_id  = kc.parent_object_id
-                             and ic.index_id   = kc.unique_index_id
-                             and ic.key_ordinal = requested.[ord]
-                             and c.name         = requested.[column]
-                             and cast(case when ic.is_descending_key = 1 then N'DESC' else N'ASC' end as nvarchar(20)) = requested.[sort_order]
-                       )
-                   ))
-        )
-            then 1
-        else 0
-    end;
-
-    return @result;
-end
-go
-
-
--- ---------------------------------------------
--- mold/functions/check_constraint/check_constraint_exists.sql
--- ---------------------------------------------
--- =============================================
--- mold.check_constraint_exists
--- =============================================
--- Returns 1 if the table has a CHECK CONSTRAINT matching the given filters,
--- 0 otherwise.
---
--- Signature:
---   create or alter function mold.check_constraint_exists
---   (
---       @table      mold.object_name,
---       @definition nvarchar(max) = null,
---       @name       sysname = null
---   )
---   returns bit
---
--- @table accepts the same forms as index_info/table_exists:
---   'Table', 'Schema.Table', 'Db.Schema.Table', '[sales].[My.Table]'.
---
--- @definition (optional) is a raw CHECK expression string (not JSON), e.g.
---   N'Age >= 0' or N'StartDate <= EndDate'. It is compared with
---   check_constraint_equals(cc.definition, @definition). A @definition that normalizes
---   to the empty string (blank / whitespace only) is treated as
---   "no definition filter".
--- @name (optional) is a check-constraint name.
---
--- Filters:
---   @definition only  -> 1 if any check constraint on the table has an equal
---                        normalized definition.
---   @name only        -> 1 if a check constraint with that name exists.
---   both              -> 1 if a single check constraint matches BOTH filters.
---   neither           -> 1 if the table has at least one check constraint.
---
---   Input                          Result
---   @table null/empty              0
---   table does not exist           0
---   no check constraint matches    0
---
--- Examples:
---   mold.check_constraint_exists(N'dbo.Users', null, N'CK_Users_Age')
---   mold.check_constraint_exists(N'dbo.Users', N'Age >= 0', null)
---   mold.check_constraint_exists(N'sales.Products', N'Price > 0', N'CK_Products_Price')
---   mold.check_constraint_exists(N'dbo.Users', null, null)
---
--- Notes:
---   - Never raises: any input yields 0 or 1, never an error.
---   - Current database only: a scalar UDF cannot use dynamic SQL to inspect
---     another database, so a specification for another database yields 0.
---     Temp tables (#t) therefore always yield 0.
---   - The comparison is structural, not semantic: expressions that differ
---     only in whitespace, identifier quoting, parentheses or letter case
---     compare equal, and grouping parentheses are collapsed (e.g.
---     'a and (b or c)' vs '(a and b) or c'). See
---     check_constraint_equals for the exact rules.
---   - Only rows in sys.check_constraints are considered; a DEFAULT or FOREIGN
---     KEY constraint with the same name never satisfies this predicate.
---
--- Depends on:
---      mold.is_empty
---      mold.parse_table_name
---      mold.check_constraint_equals
--- =============================================
-create or alter function mold.check_constraint_exists
-(
-    @table      mold.object_name,
-    @definition nvarchar(max) = null,
-    @name       sysname = null
-)
-returns bit
-as
-begin
-    if mold.is_empty(@table) = 1
-        return 0;
-
-    declare
-        @object_id             int,
-        @db                    sysname,
-        @schema                sysname,
-        @table_name            sysname,
-        @has_definition        bit = 0,
-        @result                bit = 0;
-
-    declare @table_info table
-    (
-        [object_id] int,
-        [db]        sysname,
-        [schema]    sysname,
-        [table]     sysname
-    );
-
-    insert into @table_info
-    (
-        [object_id],
-        [db],
-        [schema],
-        [table]
-    )
-    select
-        top (1)
-        [object_id],
-        [db],
-        [schema],
-        [table]
-    from mold.parse_table_name(@table);
-
-    select top (1)
-        @object_id  = [object_id],
-        @db         = [db],
-        @schema     = [schema],
-        @table_name = [table]
-    from @table_info;
-
-    if @db is null or @schema is null or @table_name is null
-        return 0;
-
-    -- Scalar UDFs cannot use dynamic SQL to inspect another database.
-    if @db <> db_name()
-        return 0;
-
-    if @object_id is null
-        return 0;
-
-    -- Blank / whitespace-only input normalizes to the empty string and is
-    -- treated as "no definition filter".
-    if @definition is not null
-    begin
-        if isnull(@definition, N'') <> N''
-            set @has_definition = 1;
-    end
-
-    set @result = case
-        when exists
-        (
-            select 1
-            from sys.check_constraints cc
-            where cc.parent_object_id = @object_id
-              and (@name is null or cc.name = @name)
-              and (@has_definition = 0
-                   or mold.check_constraint_equals(cc.definition, @definition) = 1)
-        )
-            then 1
-        else 0
-    end;
-
-    return @result;
-end
-go
-
-
--- ---------------------------------------------
--- mold/functions/type/type_info.sql
--- ---------------------------------------------
-set ansi_nulls on
-go
-set quoted_identifier on
-go
-/*
-example:
-
-select dbo.type_info('int')
---
--- Depends on:
---      mold.parse_type
-*/
-create or alter function mold.type_info
-(
-	@type nvarchar(150)
-)
-returns table
-as
-return
-(
-    select u.* from mold.parse_type(@type) as u
-);
-
-go
-
-
--- ---------------------------------------------
--- mold/functions/type/type_dependencies.sql
--- ---------------------------------------------
--- =============================================
--- mold.type_dependencies
--- =============================================
--- Returns list of entities that depennd on a given type.
---
--- Returned table:
--- (
---      schema_name     sysname,
---      entity_name     sysname,
---      type            sysname
--- )
---
--- Depends on: nothing
--- =============================================
-create or alter function mold.type_dependencies
-(
-	@type nvarchar(150)
-)
-returns table
-as
-return
-(
-    select
-        schema_name = OBJECT_SCHEMA_NAME(sed.referencing_id),
-        entity_name = OBJECT_NAME(sed.referencing_id),
-        type = o.type_desc
-    from            sys.sql_expression_dependencies sed
-        inner join  sys.objects                     o on sed.referencing_id = o.object_id
-        inner join  mold.parse_type(@type) u on sed.referenced_entity_name = u.type_name and sed.referenced_schema_name = u.type_schema
-    where sed.referenced_class_desc = 'TYPE'
-);
-
-go
-
-
--- ---------------------------------------------
--- mold/functions/type/type_exists.sql
--- ---------------------------------------------
--- =============================================
--- mold.type_exists
--- =============================================
--- Returns 1 if a user-defined TYPE exists in the current database with the
--- resolved schema and name, 0 otherwise.
---
--- A user-defined type is an alias type, a table type, or a CLR user type.
--- System types (for example int) never satisfy this predicate. A table,
--- view, or stored procedure with the same name does not satisfy it either.
---
--- Input formats:
---   'Type'              -> dbo.Type (or the caller's default schema)
---   'Schema.Type'       -> Schema.Type
---   'Db.Schema.Type'    -> Db.Schema.Type
---   '[sales].[My.Type]' -> sales.[My.Type]
---
--- Returns:
---   1  a matching user-defined type exists in the current database
---   0  otherwise
---
--- Notes:
---   - Never raises: an invalid, empty, temp, or other-database name yields 0.
---   - A missing schema yields 0.
---   - Current database only. Types are schema-scoped objects and cannot be
---     temporary, so a name starting with '#' yields 0.
---
--- Depends on:
---      mold.parse_table_name
---
--- Examples:
---   select mold.type_exists(N'phone_number');        -- 1
---   select mold.type_exists(N'sales.money_amount');  -- 1
---   select mold.type_exists(N'int');                 -- 0
--- =============================================
-create or alter function mold.type_exists
-(
-    @name mold.object_name
-)
-returns bit
-as
-begin
-    if @name is null
-        return 0;
-
-    declare
-        @db     sysname,
-        @schema sysname,
-        @type   sysname,
-        @column sysname;
-
-    select
-        @db     = p.[db],
-        @schema = p.[schema],
-        @type   = p.[table],
-        @column = p.[column]
-    from mold.parse_table_name(@name) p;
-
-    if @type is null or @schema is null or @column is not null
-        return 0;
-
-    if @db is null
-        set @db = db_name();
-
-    if @db <> db_name()
-       or left(@type, 1) = N'#'
-        return 0;
-
-    return case
-        when exists
-        (
-            select 1
-            from            sys.types   t
-                inner join  sys.schemas s on s.[schema_id] = t.[schema_id]
-            where t.[is_user_defined] = 1
-              and t.[name] = @type
-              and s.[name] = @schema
-        )
-            then 1
-        else 0
-    end;
-end;
-go
-
-
--- ---------------------------------------------
--- mold/functions/other/record_exists.sql
--- ---------------------------------------------
-create or alter proc mold.record_exists(@table sysname, @json nvarchar(max))
-as
-begin
-    set nocount on;
-
-    if mold.table_exists(@table) = 0
-    begin
-        raiserror('record_exists failed: table does not exist', 16, 1);
-        return;
-    end
-
-    declare @cnt int;
-
-    if @json is null or ltrim(rtrim(@json)) = N'' or ltrim(rtrim(@json)) = N'{}'
-    begin
-        declare @sql0 nvarchar(max) = N'select @cnt_out = count(*) from ' + @table;
-        exec sp_executesql @sql0, N'@cnt_out int output', @cnt output;
-    end
-    else
-    begin
-        declare @where nvarchar(max) = N'';
-        declare @key sysname, @val nvarchar(max);
-
-        declare cur cursor local fast_forward for
-            select [key], [value] from openjson(@json);
-
-        open cur;
-        fetch next from cur into @key, @val;
-        while @@fetch_status = 0
-        begin
-            if @where <> N'' set @where += N' and ';
-
-            if @val is null
-                set @where += quotename(@key) + N' is null';
-            else
-                set @where += quotename(@key) + N' = ' + quotename(@val, '''');
-
-            fetch next from cur into @key, @val;
-        end
-        close cur;
-        deallocate cur;
-
-        declare @sql nvarchar(max) =
-            N'select @cnt_out = count(*) from ' + @table + N' where ' + @where;
-        exec sp_executesql @sql, N'@cnt_out int output', @cnt output;
-    end
-
-    if @cnt = 0
-        raiserror('record_exists failed: no matching records found', 16, 1);
-end
-go
-
-
--- ---------------------------------------------
--- mold/functions/sequence/sequence_info.sql
--- ---------------------------------------------
--- =============================================
--- mold.sequence_info
--- =============================================
--- Returns information about a SEQUENCE object in the current database, one
--- row per sequence (0 or 1 row).
---
--- Input formats for @name:
---   'Sequence'              -> dbo.Sequence (or the caller's default schema)
---   'Schema.Sequence'       -> Schema.Sequence
---   'Db.Schema.Sequence'    -> Db.Schema.Sequence
---   '[sales].[My.Sequence]' -> sales.[My.Sequence]
---
--- Returns (one row per sequence):
---   object_id, db, schema_name, sequence_name,
---   type_name, type_schema_name, system_type_id, user_type_id,
---   precision, scale,
---   start_value, increment, minimum_value, maximum_value, current_value,
---   is_cycling, is_cached, cache_size, is_exhausted,
---   create_date, modify_date
---
--- Notes:
---   - Every numeric sequence value (start_value, increment, minimum_value,
---     maximum_value, current_value) is returned as decimal(38, 0), which can
---     represent the full range of every SQL Server sequence data type.
---   - current_value is the last value obligated by the sequence: the value
---     returned by the most recent NEXT VALUE FOR call, or start_value when the
---     sequence has never been used. It is not necessarily the value the next
---     NEXT VALUE FOR call will return. For a cached sequence it can move in
---     cache-sized steps.
---   - start_value is the value the sequence is configured to start/restart
---     with.
---   - cache_size is null when the sequence uses the engine-default cache size
---     (that is, it was created/altered with CACHE and no explicit size).
---   - Returns 0 rows when the sequence is absent, the schema is absent, the
---     name is invalid, or the specification targets another database.
---   - Catalog metadata is read from the current database only. Sequences are
---     schema-scoped objects; temp sequences are not supported.
---
--- Depends on:
---      mold.parse_table_name
--- =============================================
-create or alter function mold.sequence_info
-(
-    @name mold.object_name
-)
-returns table
-as
-return
-(
-    with
-    parsed as
-    (
-        select
-            [db]       = p.[db],
-            [schema]   = p.[schema],
-            [sequence] = p.[table]
-        from mold.parse_table_name(@name) p
-        where p.[db] = db_name()
-          and p.[schema] is not null
-          and p.[table] is not null
-          and p.[column] is null
-    )
-    select
-        [object_id]                     = s.[object_id],
-        [db]                            = p.[db],
-        [schema_name]                   = sch.[name],
-        [sequence_name]                 = s.[name],
-
-        [type_name]                     = type_name(s.[user_type_id]),
-        [type_schema_name]              = schema_name(ty.[schema_id]),
-        [system_type_id]                = s.[system_type_id],
-        [user_type_id]                  = s.[user_type_id],
-
-        [precision]                     = s.[precision],
-        [scale]                         = s.[scale],
-
-        [start_value]                   = convert(decimal(38, 0), s.[start_value]),
-        [increment]                     = convert(decimal(38, 0), s.[increment]),
-        [minimum_value]                 = convert(decimal(38, 0), s.[minimum_value]),
-        [maximum_value]                 = convert(decimal(38, 0), s.[maximum_value]),
-        [current_value]                 = convert(decimal(38, 0), s.[current_value]),
-
-        [is_cycling]                    = s.[is_cycling],
-        [is_cached]                     = s.[is_cached],
-        [cache_size]                    = s.[cache_size],
-        [is_exhausted]                  = s.[is_exhausted],
-
-        [create_date]                   = s.[create_date],
-        [modify_date]                   = s.[modify_date]
-    from            parsed          p
-        inner join  sys.sequences   s   on  s.[name] = p.[sequence]
-        inner join  sys.schemas     sch on  sch.[schema_id] = s.[schema_id]
-                                         and sch.[name] = p.[schema]
-        left join   sys.types       ty  on  ty.[user_type_id] = s.[user_type_id]
-);
-go
-
-
--- ---------------------------------------------
--- mold/functions/sequence/sequence_exists.sql
--- ---------------------------------------------
--- =============================================
--- mold.sequence_exists
--- =============================================
--- Returns 1 if the specified SEQUENCE object exists in the current database,
--- 0 otherwise.
---
--- Input formats:
---   'Sequence'              -> dbo.Sequence (or the caller's default schema)
---   'Schema.Sequence'       -> Schema.Sequence
---   'Db.Schema.Sequence'    -> Db.Schema.Sequence
---   '[sales].[My.Sequence]' -> sales.[My.Sequence]
---
--- Notes:
---   - Never raises: an invalid, empty, temp, or other-database name yields 0.
---   - Only schema-scoped sequence objects are recognized. A table, view, or
---     stored procedure with the same name does not satisfy this predicate.
---   - Current database only. Sequences cannot be temporary objects, so a name
---     starting with '#' yields 0.
---
--- Depends on:
---      mold.is_empty
---      mold.sequence_info
--- =============================================
-create or alter function mold.sequence_exists
-(
-    @name mold.object_name
-)
-returns bit
-as
-begin
-    if mold.is_empty(@name) = 1
-        return 0;
-
-    return case
-        when exists (select 1 from mold.sequence_info(@name))
-            then 1
-        else 0
-    end;
-end;
-go
-
-
--- ---------------------------------------------
--- mold/procedures/_internals/_validate_json_spec.sql
--- ---------------------------------------------
--- =============================================
--- mold._validate_json_spec
--- =============================================
--- validates a json string, throws an error if it is not valid.
--- returns
---  0: if spec is null or empty or whitespac string
---  1: if spec is a valid json string
--- =============================================
-create or alter procedure mold._validate_json_spec
-(
-    @owner              sysname,
-    @type               varchar(6),  -- object, array, any
-    @spec               nvarchar(max),
-    @validated_spec     nvarchar(max) out
-)
-as
-begin
-    set nocount on;
-
-    declare @msg nvarchar(200)
-
-    set @validated_spec = trim(@spec)
-
-    if @spec is null or len(@validated_spec) = 0
-    begin
-        print isnull(@owner + N': ', '') + 'no json spec specified.'
-        return 0;
-    end
-
-    set @type = trim(isnull(@type, 'any'))
-
-    if @type not in ('object', 'array', 'any')
-        set @msg = N'_validate_json_spec: invalid @type';
-    else
-    if isjson(@spec) = 0
-        set @msg = isnull(@owner + N': ', '') + N'invalid JSON spec.';
-    else
-    begin
-        if @type = 'array' and left(@validated_spec, 1) <> N'['
-            set @msg = isnull(@owner + N': ', '') + N'json array expected.';
-        else
-        if @type = 'object' and left(@validated_spec, 1) <> N'{'
-            set @msg = isnull(@owner + N': ', '') + N'json object expected.';
-    end
-
-    if @msg is null
-        return 1;
-
-    throw 50000, @msg, 1;
-end
-go
-
-
--- ---------------------------------------------
--- mold/procedures/default/create_default.sql
--- ---------------------------------------------
--- =============================================
--- mold.create_default
--- =============================================
--- Creates or syncs a DEFAULT constraint on a column.
---
--- Behavior:
---   - If the column already has a default with the same (normalized)
---     value, this is a no-op.
---   - If the column has a default with a different value, the old
---     constraint is dropped and a new one is created.
---   - If the column has no default, a new constraint is created.
---   - If the table or column does not exist, an error is raised.
---
--- Parameters:
---   @column  Column reference: 'Table.Column', 'Schema.Table.Column',
---            'Db.Schema.Table.Column', '[sales].[My.Table].[Col]', etc.
---   @value   SQL expression for the default (e.g. '0', N''hello'',
---            'getdate()', '' for empty string). It is inserted verbatim
---            into the alter statement; the caller is responsible for
---            quoting strings.
---   @name    Optional constraint name. If null, the default name is
---            DF_<table>_<column>.
---
--- Depends on:
---      mold.parse_column_name
---      mold.default_equals
--- =============================================
-create or alter procedure mold.create_default
-(
-    @column mold.object_name,
-    @value  nvarchar(max),
-    @name   sysname = null
-)
-as
-begin
-    set nocount on;
-
-    -- ---------------------------------------------------------
-    -- 1. Validate inputs.
-    -- ---------------------------------------------------------
-    if @column is null or ltrim(rtrim(@column)) = N''
-    begin
-        raiserror('create_default: @column is required.', 16, 1);
-        return;
-    end
-
-    if @value is null
-    begin
-        raiserror('create_default: @value is required.', 16, 1);
-        return;
-    end
-
-    -- ---------------------------------------------------------
-    -- 2. Parse the column reference.
-    -- ---------------------------------------------------------
-    declare @db sysname, @schema sysname, @table sysname, @col sysname;
-
-    select
-        @db     = isnull(p.[db], db_name()),
-        @schema = p.[schema],
-        @table  = p.[table],
-        @col    = p.[column]
-    from mold.parse_column_name(@column) p;
-
-    if @db is null or @schema is null or @table is null or @col is null
-    begin
-        raiserror('create_default: invalid column reference "%s".', 16, 1, @column);
-        return;
-    end
-
-    -- ---------------------------------------------------------
-    -- 3. Verify the table and column exist.
-    -- ---------------------------------------------------------
-    declare @full_name nvarchar(1000) =
-        quotename(@db) + N'.' + quotename(@schema) + N'.' + quotename(@table);
-
-    declare @table_id int = object_id(@full_name, N'U');
-    if @table_id is null
-    begin
-        raiserror('create_default: table "%s" does not exist.', 16, 1, @full_name);
-        return;
-    end
-
-    if not exists (
-        select 1 from sys.columns
-        where object_id = @table_id and name = @col
-    )
-    begin
-        raiserror('create_default: column "%s" does not exist on "%s".', 16, 1, @col, @full_name);
-        return;
-    end
-
-    -- ---------------------------------------------------------
-    -- 4. Look up the existing default (name + definition) in one go.
-    -- ---------------------------------------------------------
-    declare @existing_constraint sysname;
-    declare @existing_definition nvarchar(max);
-
-    select
-        @existing_constraint = dc.name,
-        @existing_definition = dc.definition
-    from sys.default_constraints dc
-    join sys.columns c
-      on c.object_id = dc.parent_object_id
-     and c.column_id = dc.parent_column_id
-    where dc.parent_object_id = @table_id
-      and c.name = @col;
-
-    if @existing_constraint is not null
-    begin
-        -- 4a. Same value: no-op.
-        if mold.default_equals(@existing_definition, @value) = 1
-        begin
-            print 'create_default: default already exists; nothing to do.';
-            return;
-        end
-
-        -- 4b. Different value: drop the old constraint.
-        declare @drop_sql nvarchar(max) =
-            N'alter table ' + @full_name
-          + N' drop constraint ' + quotename(@existing_constraint) + N';';
-        exec sp_executesql @drop_sql;
-        print 'create_default: dropped existing constraint "' + @existing_constraint + '".';
-    end
-
-    -- ---------------------------------------------------------
-    -- 5. Determine the constraint name.
-    -- ---------------------------------------------------------
-    declare @constraint_name sysname =
-        isnull(@name, N'DF_' + @table + N'_' + @col);
-
-    -- ---------------------------------------------------------
-    -- 6. Create the new default constraint.
-    -- ---------------------------------------------------------
-    declare @add_sql nvarchar(max) =
-        N'alter table ' + @full_name
-      + N' ADD constraint ' + quotename(@constraint_name)
-      + N' DEFAULT ' + @value
-      + N' FOR ' + quotename(@col) + N';';
-    exec sp_executesql @add_sql;
-
-    print 'create_default: created constraint "' + @constraint_name + '" on '
-        + @full_name + N'.' + quotename(@col) + '.';
-end;
-go
-
-
--- ---------------------------------------------
--- mold/procedures/default/drop_default.sql
--- ---------------------------------------------
--- =============================================
--- mold.drop_default
--- =============================================
--- Drops the DEFAULT constraint on a column from a JSON specification.
--- Idempotent: a missing column, table, or default is a silent no-op.
---
--- Input (@spec nvarchar(max)):
---   {
---     "name":    "sales.Products.Price",   -- required, full column reference
---     "dryRun":  false,                     -- optional, default false
---     "timeout": 10000                      -- optional, lock timeout ms
---   }
---
---   "name" accepts 'Table.Column', 'Schema.Table.Column',
---   'Db.Schema.Table.Column', or '[sales].[My.Table].[My.Column]'.
---
--- Result: one row (status, detail).
---   status  'DROPPED' | 'NO CHANGE' | 'DRY RUN'
---   detail  human summary, or the SQL for a dry run.
---
--- Behavior:
---   - A missing table or column is a silent no-op ('NO CHANGE').
---   - A column without a default constraint is a silent no-op ('NO CHANGE').
---   - When a default constraint exists, it is dropped.
---   - Owns a transaction and an application lock on the table.
---
--- Depends on:
---      mold.is_empty
---      mold.parse_colum_name
--- =============================================
-create or alter procedure mold.drop_default
-    @spec nvarchar(max)
-as
-begin
-    set nocount on;
-    set xact_abort off;
-
-    declare
-        @column_ref nvarchar(1035),
-        @dry_run    bit = 0,
-        @timeout    int = 10000,
-        @vjr        int,
-        @_spec      nvarchar(max);
-
-    exec @vjr = mold._validate_json_spec N'drop_default', N'object', @spec, @_spec out;
-
-    if @vjr = 0
-        return;
-
-    select
-        @column_ref = j.[name],
-        @dry_run = isnull(TRY_CAST(json_value(@_spec, N'$.dryRun') as bit), 0),
-        @timeout = isnull(TRY_CAST(json_value(@_spec, N'$.timeout') as int), 10000)
-    from openjson(@_spec)
-    with
-    (
-        [name] nvarchar(1035) N'$.name'
-    ) j;
-
-    if mold.is_empty(@column_ref) = 1
-        throw 50000, N'drop_default: "name" is required.', 1;
-
-    declare
-        @db sysname,
-        @schema sysname,
-        @table sysname,
-        @col sysname,
-        @table_id int;
-
-    select
-        @table_id = p.[object_id],
-        @db = p.[db],
-        @schema = p.[schema],
-        @table = p.[table],
-        @col = p.[column]
-    from mold.parse_column_name(@column_ref) p;
-
-    if @col is null or @schema is null or @table is null
-        throw 50000, N'drop_default: invalid column reference.', 1;
-
-    if @db <> db_name()
-        throw 50000, N'drop_default: cross-database column references are not supported.', 1;
-
-    -- Missing table (hence missing column): silent no-op.
-    if @table_id is null
-    begin
-        select status = N'NO CHANGE', detail = N'default does not exist';
-        return;
-    end;
-
-    declare @column_id int;
-
-    select @column_id = [column_id]
-    from sys.columns
-    where [object_id] = @table_id
-        and [name] = @col;
-
-    -- Missing column: silent no-op.
-    if @column_id is null
-    begin
-        select status = N'NO CHANGE', detail = N'default does not exist';
-        return;
-    end;
-
-    declare
-        @full_table nvarchar(1000) = quotename(@schema) + N'.' + quotename(@table),
-        @lock_resource nvarchar(255) =
-            N'drop_default:' + quotename(@db) + N'.' + quotename(@schema) + N'.' + quotename(@table),
-        @lock_rc int,
-        @started_transaction bit = 0,
-        @savepoint_created bit = 0;
-
-    begin try
-        if @@trancount = 0
-        begin
-            begin transaction;
-            set @started_transaction = 1;
-        end
-        else
-        begin
-            if xact_state() <> 1
-                throw 50020, N'drop_default: the caller transaction is not committable.', 1;
-
-            save transaction drop_default_savepoint;
-            set @savepoint_created = 1;
-        end;
-
-        exec @lock_rc = sp_getapplock
-            @Resource    = @lock_resource,
-            @LockMode    = N'Exclusive',
-            @LockOwner   = N'Transaction',
-            @LockTimeout = @timeout;
-
-        if @lock_rc < 0
-            throw 50003, N'drop_default: could not acquire lock within timeout.', 1;
-
-        -- Re-read the default under the lock, in case a concurrent call
-        -- removed it while this one was waiting.
-        declare @default_name sysname;
-
-        select @default_name = dc.[name]
-        from sys.default_constraints dc
-        where dc.parent_object_id = @table_id
-            and dc.parent_column_id = @column_id;
-
-        -- Column has no default: silent no-op.
-        if @default_name is null
-        begin
-            if @started_transaction = 1
-                commit transaction;
-
-            select status = N'NO CHANGE', detail = N'default does not exist';
-            return;
-        end;
-
-        declare @sql nvarchar(max) =
-            N'alter table ' + @full_table
-          + N' drop constraint ' + quotename(@default_name) + N';';
-
-        if @dry_run = 1
-        begin
-            if @started_transaction = 1
-                commit transaction;
-
-            select status = N'DRY RUN', detail = @sql;
-            return;
-        end;
-
-        exec sp_executesql @sql;
-
-        if @started_transaction = 1
-            commit transaction;
-
-        select status = N'DROPPED', detail = N'default dropped';
-    end try
-    begin catch
-        if @started_transaction = 1
-        begin
-            if xact_state() <> 0
-                rollback transaction;
-        end
-        else if @savepoint_created = 1 and xact_state() = 1
-        begin
-            rollback transaction drop_default_savepoint;
-        end;
-
-        throw;
-    end catch;
-end;
-go
-
-
--- ---------------------------------------------
--- mold/procedures/column/create_column.sql
+-- mold/column/create_column.sql
 -- ---------------------------------------------
 set ansi_nulls on;
 go
@@ -8244,7 +6178,248 @@ go
 
 
 -- ---------------------------------------------
--- mold/procedures/column/rename_column.sql
+-- mold/column/drop_column.sql
+-- ---------------------------------------------
+-- =============================================
+-- mold.drop_column
+-- =============================================
+-- Drops a column (and, as needed, its default and foreign keys) from a JSON
+-- specification. Idempotent: a missing column is a silent no-op.
+--
+-- Input (@spec nvarchar(max)):
+--   {
+--     "name":     "sales.Products.OldPrice",   -- required, full column reference
+--     "dropFk":   true,                         -- optional, default true
+--     "dropData": false,                        -- optional, default false
+--     "dryRun":   false,                        -- optional
+--     "timeout":  10000                         -- optional
+--   }
+--
+--   "name" accepts 'Table.Column', 'Schema.Table.Column',
+--   'Db.Schema.Table.Column', or '[sales].[My.Table].[My.Column]'.
+--
+-- Result: one row (status, detail).
+--   status  'DROPPED' | 'NO CHANGE' | 'DRY RUN'
+--   detail  human summary, or the SQL for a dry run.
+--
+-- Behavior:
+--   - A missing column (or missing table) is a silent no-op ('NO CHANGE').
+--   - The default constraint is dropped first when present.
+--   - Foreign keys (incoming and outgoing) on the column are dropped only when
+--     "dropFk" is true; otherwise the call is refused.
+--   - A column that contains non-null data is dropped only when "dropData" is
+--     true; otherwise the call is refused.
+--   - Owns a transaction and an application lock on the table.
+--
+-- Depends on:
+--      mold.is_empty
+--      mold.parse_colum_name
+--      mold.column_foreign_keys
+-- =============================================
+create or alter procedure mold.drop_column
+    @spec nvarchar(max)
+as
+begin
+    set nocount on;
+    set xact_abort off;
+
+    declare
+        @column_ref         nvarchar(1035),
+        @drop_fk            bit = 1,
+        @drop_data          bit = 0,
+        @dry_run            bit = 0,
+        @timeout            int = 10000,
+        @vjr                int,
+        @_spec              nvarchar(max);
+
+    exec @vjr = mold._validate_json_spec N'drop_column', N'object', @spec, @_spec out;
+
+    if @vjr = 0
+        return;
+
+    select
+        @column_ref = j.[name],
+        @drop_fk = isnull(try_cast(json_value(@_spec, N'$.dropFk') as bit), 1),
+        @drop_data = isnull(try_cast(json_value(@_spec, N'$.dropData') as bit), 0),
+        @dry_run = isnull(try_cast(json_value(@_spec, N'$.dryRun') as bit), 0),
+        @timeout = isnull(try_cast(json_value(@_spec, N'$.timeout') as int), 10000)
+    from openjson(@_spec)
+    with
+    (
+        [name] nvarchar(1035) N'$.name'
+    ) j;
+
+    if mold.is_empty(@column_ref) = 1
+        throw 50000, N'drop_column: "name" is required.', 1;
+
+    declare
+        @db sysname,
+        @schema sysname,
+        @table sysname,
+        @col sysname,
+        @table_id int;
+
+    select
+        @table_id = p.[object_id],
+        @db = p.[db],
+        @schema = p.[schema],
+        @table = p.[table],
+        @col = p.[column]
+    from mold.parse_column_name(@column_ref) p;
+
+    if @col is null or @schema is null or @table is null
+        throw 50000, N'drop_column: invalid column reference.', 1;
+
+    if @db <> db_name()
+        throw 50000, N'drop_column: cross-database column references are not supported.', 1;
+
+    -- Missing table (hence missing column): silent no-op.
+    if @table_id is null
+    begin
+        select status = N'NO CHANGE', detail = N'column does not exist';
+        return;
+    end;
+
+    declare @column_id int;
+
+    select @column_id = [column_id]
+    from sys.columns
+    where [object_id] = @table_id
+        and [name] = @col;
+
+    -- Missing column: silent no-op.
+    if @column_id is null
+    begin
+        select status = N'NO CHANGE', detail = N'column does not exist';
+        return;
+    end;
+
+    declare
+        @full_table nvarchar(1000) = quotename(@schema) + N'.' + quotename(@table),
+        @lock_resource nvarchar(255) =
+            N'drop_column:' + quotename(@db) + N'.' + quotename(@schema) + N'.' + quotename(@table),
+        @lock_rc int,
+        @started_transaction bit = 0,
+        @savepoint_created bit = 0;
+
+    begin try
+        if @@trancount = 0
+        begin
+            begin transaction;
+            set @started_transaction = 1;
+        end
+        else
+        begin
+            if xact_state() <> 1
+                throw 50020, N'drop_column: the caller transaction is not committable.', 1;
+
+            save transaction drop_column_savepoint;
+            set @savepoint_created = 1;
+        end;
+
+        exec @lock_rc = sp_getapplock
+            @Resource    = @lock_resource,
+            @LockMode    = N'Exclusive',
+            @LockOwner   = N'Transaction',
+            @LockTimeout = @timeout;
+
+        if @lock_rc < 0
+            throw 50003, N'drop_column: could not acquire lock within timeout.', 1;
+
+        -- Data guard: refuse to drop a column that holds non-null data.
+        if @drop_data = 0
+        begin
+            declare @has_data bit = 0;
+            declare @check_sql nvarchar(max) =
+                N'select @h = case when exists (select 1 from ' + @full_table
+                + N' where ' + quotename(@col) + N' is not null) then 1 else 0 end;';
+
+            exec sp_executesql @check_sql, N'@h bit output', @h = @has_data output;
+
+            if @has_data = 1
+                throw 50000, N'drop_column: column contains data; pass "dropData": true to drop it.', 1;
+        end;
+
+        -- Collect incoming + outgoing foreign keys on this column.
+        declare @fks table
+        (
+            [constraint_name] sysname,
+            [child_schema]    sysname,
+            [child_table]     sysname
+        );
+
+        insert into @fks
+        (
+            [constraint_name],
+            [child_schema],
+            [child_table]
+        )
+        select
+            [constraint_name],
+            [child_schema],
+            [child_table]
+        from mold.column_foreign_keys(@column_ref, null);
+
+        if exists (select 1 from @fks) and @drop_fk = 0
+            throw 50000, N'drop_column: column participates in foreign keys; pass "dropFk": true to drop them.', 1;
+
+        -- Build the DDL: default, then FKs, then the column.
+        declare @sql nvarchar(max) = N'';
+
+        declare @default_name sysname;
+
+        select @default_name = dc.[name]
+        from sys.default_constraints dc
+        where dc.parent_object_id = @table_id
+            and dc.parent_column_id = @column_id;
+
+        if @default_name is not null
+            set @sql += N'alter table ' + @full_table + N' drop constraint ' + quotename(@default_name) + N';' + char(13) + char(10);
+
+        if @drop_fk = 1 and exists (select 1 from @fks)
+        begin
+            select @sql += N'alter table ' + quotename([child_schema]) + N'.' + quotename([child_table])
+                         + N' drop constraint ' + quotename([constraint_name]) + N';' + char(13) + char(10)
+            from @fks;
+        end;
+
+        set @sql += N'alter table ' + @full_table + N' drop COLUMN ' + quotename(@col) + N';';
+
+        if @dry_run = 1
+        begin
+            if @started_transaction = 1
+                commit transaction;
+
+            select status = N'DRY RUN', detail = @sql;
+            return;
+        end;
+
+        exec sp_executesql @sql;
+
+        if @started_transaction = 1
+            commit transaction;
+
+        select status = N'DROPPED', detail = N'column dropped';
+    end try
+    begin catch
+        if @started_transaction = 1
+        begin
+            if xact_state() <> 0
+                rollback transaction;
+        end
+        else if @savepoint_created = 1 and xact_state() = 1
+        begin
+            rollback transaction drop_column_savepoint;
+        end;
+
+        throw;
+    end catch;
+end;
+go
+
+
+-- ---------------------------------------------
+-- mold/column/rename_column.sql
 -- ---------------------------------------------
 -- =============================================
 -- mold.rename_column
@@ -9099,445 +7274,326 @@ go
 
 
 -- ---------------------------------------------
--- mold/procedures/foreign_key/create_foreign_key.sql
+-- mold/column/set_column_desc.sql
 -- ---------------------------------------------
+set ansi_nulls on
+go
+set quoted_identifier on
+go
 -- =============================================
--- mold.create_foreign_key
+-- mold.set_column_desc
 -- =============================================
--- Creates or converges a FOREIGN key constraint from a JSON specification.
--- Idempotent: re-running the same spec is safe.
+-- sets description for a column
 --
--- Input (@spec nvarchar(max)):
---   {
---     "name":       "FK_OrderDetails_Orders",       -- optional constraint name
---     "child":      "sales.OrderDetails.OrderId",   -- referencing column(s)
---     "parent":     "sales.Orders.Id",              -- referenced column(s)
---     "onDelete": "cascade",                      -- optional
---     "onUpdate": "noaction",                     -- optional
---     "dryRun":     false,
---     "timeout":    10000
---   }
---
---   "child" is the referencing (foreign-key) side; "parent" is the referenced
---   (primary-key / unique) side. Both accept 'schema.table.column' or, for
---   composite keys, 'schema.table(col1,col2)'.
---   onDelete/onUpdate: noaction | cascade | setnull | setdefault.
---
--- Result: one row (status, detail).
---   status  'CREATED' | 'ALTERED' | 'NO CHANGE' | 'DRY RUN'
---   detail  human summary, or the SQL for a dry run.
---
--- Behavior:
---   - Adds the FK when absent.
---   - If an FK on the same columns already exists with the same rules (and
---     name, when supplied), this is a no-op.
---   - If the rules or name differ, the old constraint is dropped and a new
---     one is created inside the same transaction (atomic: a failed re-add
---     rolls back to the original constraint).
---   - Owns a transaction and an application lock on the child table.
+-- Notes:
+--	- temp tables are not supported.
 --
 -- Depends on:
 --      mold.is_empty
---      mold.parse_column_list
+--      mold.parse_column_name
 -- =============================================
-create or alter procedure mold.create_foreign_key
-    @spec nvarchar(max)
+create or alter PROC mold.set_column_desc
+(
+	@name			mold.object_name,
+	@description	nvarchar(4000)
+) as
+begin
+	set nocount on
+
+	declare
+		@schema		sysname,
+		@table		sysname,
+		@column		sysname
+
+	select
+		@schema		= [schema],
+		@table		= [table],
+		@column		= [column]
+	from mold.parse_column_name(@name)
+
+	if @schema is null or @table is null or @column is null
+		throw 50000, N'set_column_desc: column not found.', 1;
+
+	if not exists
+	(
+		select 
+			1
+		from			sys.extended_properties	ep
+			inner join	sys.columns				c on ep.major_id = c.object_id and ep.minor_id = c.column_id
+			inner join	sys.tables				t on c.object_id = t.object_id
+			inner join	sys.schemas				s on t.schema_id = s.schema_id
+		where 1 = 1
+			and ep.name = 'MS_Description'
+			and s.name = @schema
+			and t.name = @table
+			and c.name = @column
+	)
+	begin
+		exec sp_addextendedproperty 
+			@name = N'MS_Description', 
+			@value = @description, 
+			@level0type = N'schema', @level0name = @schema,
+			@level1type = N'table',  @level1name = @table,
+			@level2type = N'COLUMN', @level2name = @column;
+		
+		print @schema + '.' + @table + '.' + @column + ' : desciption added'
+	end
+	else
+	begin
+		exec sp_updateextendedproperty 
+			@name = N'MS_Description', 
+			@value = @description, 
+			@level0type = N'schema', @level0name = 'dbo',
+			@level1type = N'table',  @level1name = @table,
+			@level2type = N'COLUMN', @level2name = @column;
+
+		print @schema + '.' + @table + '.' + @column + ' : desciption updated'
+	end
+end
+go
+
+
+-- ---------------------------------------------
+-- mold/index/index_filter_equals.sql
+-- ---------------------------------------------
+create or alter function mold.index_filter_equals
+(
+    @a nvarchar(max),
+    @b nvarchar(max)
+)
+returns bit
 as
 begin
-    set nocount on;
-    set xact_abort off;
+    if @a is null or @b is null
+        return case when @a is null and @b is null then 1 else 0 end;
 
-    declare
-        @name           sysname,
-        @child          nvarchar(2000),
-        @parent         nvarchar(2000),
-        @delete_rule    nvarchar(20) = N'noaction',
-        @update_rule    nvarchar(20) = N'noaction',
-        @dry_run        bit = 0,
-        @timeout        int = 10000,
-        @vjr            int,
-        @_spec          nvarchar(max);
+    declare @na nvarchar(max) = mold._normalize_index_filter_for_compare(@a);
+    declare @nb nvarchar(max) = mold._normalize_index_filter_for_compare(@b);
 
-    exec @vjr = mold._validate_json_spec N'create_foreign_key', N'object', @spec, @_spec out;
+    return case when @na = @nb collate Latin1_General_BIN2 then 1 else 0 end;
+end
+go
 
-    if @vjr = 0
-        return;
 
-    select
-        @name = j.[name],
-        @child = j.[child],
-        @parent = j.[parent],
-        @delete_rule = lower(isnull(j.[onDelete], N'noaction')),
-        @update_rule = lower(isnull(j.[onUpdate], N'noaction')),
-        @dry_run = isnull(try_cast(json_value(@_spec, N'$.dryRun') as bit), 0),
-        @timeout = isnull(try_cast(json_value(@_spec, N'$.timeout') as int), 10000)
-    from openjson(@_spec)
-    with
+-- ---------------------------------------------
+-- mold/index/index_info.sql
+-- ---------------------------------------------
+-- =============================================
+-- mold.index_info
+-- =============================================
+-- Returns detailed information for the indexes of a table, one row per index.
+--
+-- Input formats for @table:
+--   'Table'                 -> dbo.Table
+--   'Schema.Table'          -> Schema.Table
+--   'Db.Schema.Table'       -> Db.Schema.Table
+--   '[sales].[My.Table]'    -> sales.[My.Table]
+--
+-- @columns (optional) is a JSON array of key columns. Each entry is a plain
+-- name (ascending) or an object {"name": ..., "sort": "asc"|"desc"}, e.g.
+-- N'["Code", {"name":"Price","sort":"desc"}]'. When supplied, only indexes
+-- whose key columns match (in order) are returned.
+--
+-- @index_name (optional) is an index name. When supplied, only that index is
+-- returned.
+--
+-- When both @columns and @index_name are supplied, both filters apply. When
+-- neither is supplied, every index of the table is returned.
+--
+-- Returns (one row per index):
+--   object_id, db, schema_name, table_name,
+--   index_id, index_name, type, type_desc,
+--   is_unique, is_primary_key, is_unique_constraint, is_disabled,
+--   has_filter, filter_definition,
+--   fill_factor, is_padded, ignore_dup_key,
+--   allow_row_locks, allow_page_locks, optimize_for_sequential_key (works in SQL Server 2019+),
+--   no_recompute, data_space_name, data_compression,
+--   key_columns, include_columns
+--
+-- Notes:
+--   - Heaps (index_id = 0) and hypothetical indexes are excluded.
+--   - Constraint-backed indexes (primary key / unique constraint) are also
+--     reported; use is_primary_key / is_unique_constraint to tell them apart.
+--   - key_columns / include_columns are quotename'd, ordered lists.
+--     Key columns carry a trailing ' DESC' marker when descending.
+--   - data_compression is null when the index's partitions disagree, and
+--     is the tinyint from sys.partitions otherwise (0 = NONE, 1 = ROW,
+--     2 = PAGE).
+--   - no_recompute comes from sys.stats (statistics_norecompute).
+--   - Catalog metadata is read from the current database only.
+--
+-- Depends on:
+--      mold.parse_table_name
+--      mold._index_column_info
+-- =============================================
+declare @_index_info_query nvarchar(max)
+
+set @_index_info_query = N'create or alter function mold.index_info
+(
+    @table      mold.object_name,
+    @columns    nvarchar(max) = null,
+    @index_name sysname = null
+)
+returns table
+as
+    return
     (
-        [name]       sysname        N'$.name',
-        [child]      nvarchar(2000) N'$.child',
-        [parent]     nvarchar(2000) N'$.parent',
-        [onDelete] nvarchar(20)   N'$.onDelete',
-        [onUpdate] nvarchar(20)   N'$.onUpdate'
-    ) j;
-
-    if mold.is_empty(@child) = 1
-        throw 50000, N'create_foreign_key: "child" is required.', 1;
-
-    if mold.is_empty(@parent) = 1
-        throw 50000, N'create_foreign_key: "parent" is required.', 1;
-
-    if @delete_rule not in (N'noaction', N'CASCADE', N'setnull', N'setdefault')
-        throw 50000, N'create_foreign_key: invalid "onDelete".', 1;
-
-    if @update_rule not in (N'noaction', N'CASCADE', N'setnull', N'setdefault')
-        throw 50000, N'create_foreign_key: invalid "onUpdate".', 1;
-
-    declare @child_cols table
-    (
-        [object_id] int,
-        [db]        sysname,
-        [schema]    sysname,
-        [table]     sysname,
-        [column]    sysname,
-        [ord]       int
-    );
-
-    declare @parent_cols table
-    (
-        [object_id] int,
-        [db]        sysname,
-        [schema]    sysname,
-        [table]     sysname,
-        [column]    sysname,
-        [ord]       int
-    );
-
-    insert into @child_cols
-    (
-        [object_id], [db], [schema], [table], [column], [ord]
-    )
-    select [object_id], [db], [schema], [table], [column], [ord]
-    from mold.parse_column_list(@child);
-
-    insert into @parent_cols
-    (
-        [object_id], [db], [schema], [table], [column], [ord]
-    )
-    select [object_id], [db], [schema], [table], [column], [ord]
-    from mold.parse_column_list(@parent);
-
-    if not exists (select 1 from @child_cols)
-        throw 50000, N'create_foreign_key: invalid "child" column list.', 1;
-
-    if not exists (select 1 from @parent_cols)
-        throw 50000, N'create_foreign_key: invalid "parent" column list.', 1;
-
-    declare
-        @child_table_id int,
-        @child_db sysname,
-        @child_schema sysname,
-        @child_table sysname,
-        @parent_table_id int,
-        @parent_db sysname,
-        @parent_schema sysname,
-        @parent_table sysname,
-        @child_count int,
-        @parent_count int;
-
-    select top (1)
-        @child_table_id = [object_id],
-        @child_db = [db],
-        @child_schema = [schema],
-        @child_table = [table]
-    from @child_cols;
-
-    select top (1)
-        @parent_table_id = [object_id],
-        @parent_db = [db],
-        @parent_schema = [schema],
-        @parent_table = [table]
-    from @parent_cols;
-
-    set @child_count = (select count(*) from @child_cols);
-    set @parent_count = (select count(*) from @parent_cols);
-
-    if @child_count <> @parent_count
-        throw 50000, N'create_foreign_key: child and parent column counts must match.', 1;
-
-    if @child_db <> db_name() or @parent_db <> db_name()
-        throw 50000, N'create_foreign_key: cross-database foreign keys are not supported.', 1;
-
-    if @child_table_id is null
-        throw 50001, N'create_foreign_key: child table does not exist.', 1;
-
-    if @parent_table_id is null
-        throw 50001, N'create_foreign_key: parent table does not exist.', 1;
-
-    if exists
-    (
-        select 1
-        from @child_cols c
-        where not exists
+        with
+        parsed as
         (
-            select 1
-            from sys.columns cc
-            where cc.object_id = @child_table_id
-                and cc.name = c.[column]
-        )
-    )
-        throw 50000, N'create_foreign_key: a child column does not exist.', 1;
-
-    if exists
-    (
-        select 1
-        from @parent_cols p
-        where not exists
+            select
+                p.[object_id],
+                p.[db],
+                p.[schema],
+                p.[table]
+            from mold.parse_table_name(@table) p
+            where p.[db] = db_name()
+            and p.[table] is not null
+        ),
+        spec as
         (
-            select 1
-            from sys.columns pc
-            where pc.object_id = @parent_table_id
-                and pc.name = p.[column]
-        )
-    )
-        throw 50000, N'create_foreign_key: a parent column does not exist.', 1;
+            select key_columns = string_agg(
+                    quotename(ci.[name]) + case when ci.sort_order = N''DESC'' then N'' DESC'' else N'''' end,
+                    N'', '') within group (order by convert(int, k.[key]))
+            from openjson(@columns) k
+            cross apply mold._index_column_info(k.[value]) ci
+        )'
+set @_index_info_query = @_index_info_query + N'
+        select
+            [object_id]                     = p.[object_id],
+            [db]                            = p.[db],
+            [schema_name]                   = p.[schema],
+            [table_name]                    = p.[table],
 
-    -- The referenced columns must form a primary key or UNIQUE constraint.
-    if not exists
-    (
-        select 1
-        from sys.key_constraints kc
-        where kc.parent_object_id = @parent_table_id
-            and kc.type in (N'PK', N'UQ')
-            and
+            [index_id]                      = i.index_id,
+            [index_name]                    = i.name,
+            [type]                          = i.[type],
+            [type_desc]                     = i.type_desc,
+
+            [is_unique]                     = i.is_unique,
+            [is_primary_key]                = i.is_primary_key,
+            [is_unique_constraint]          = i.is_unique_constraint,
+            [is_disabled]                   = i.is_disabled,
+
+            [has_filter]                    = i.has_filter,
+            [filter_definition]             = i.filter_definition,
+
+            [fill_factor]                   = i.fill_factor,
+            [is_padded]                     = i.is_padded,
+            [ignore_dup_key]                = i.ignore_dup_key,
+            [allow_row_locks]               = i.allow_row_locks,
+            [allow_page_locks]              = i.allow_page_locks,
+            [optimize_for_sequential_key]   = ' + (case when mold._is_minimum_supported_server() = 1 then N'i.optimize_for_sequential_key' else '0' end) + N',
+
+            [no_recompute]                  = st.no_recompute,
+            [data_space_name]               = ds.name,
+            [data_compression]              = cmp.data_compression,
+
+            [key_columns]                   = kc.key_columns,
+            [include_columns]               = inc.include_columns'
+set @_index_info_query = @_index_info_query + N'
+        from            parsed          p
+            inner join  sys.indexes     i   on i.object_id = p.[object_id]
+            left join   sys.stats       st  on st.object_id = i.object_id
+                                                and st.stats_id = i.index_id
+            left join   sys.data_spaces ds  on ds.data_space_id = i.data_space_id
+            outer apply
             (
-                select count(*)
-                from sys.index_columns ic
-                where ic.object_id = kc.parent_object_id
-                    and ic.index_id = kc.unique_index_id
-                    and ic.key_ordinal > 0
-            ) = @parent_count
-            and not exists
+                select data_compression = max(pd.data_compression)
+                from sys.partitions pd
+                where pd.object_id = i.object_id
+                and pd.index_id  = i.index_id
+                having count(distinct pd.data_compression) = 1
+            ) cmp
+            outer apply
             (
-                select 1
-                from @parent_cols p
-                where not exists
-                (
-                    select 1
-                    from sys.index_columns ic
-                        inner join sys.columns c
-                            on c.object_id = ic.object_id
-                            and c.column_id = ic.column_id
-                    where ic.object_id = kc.parent_object_id
-                        and ic.index_id = kc.unique_index_id
-                        and ic.key_ordinal = p.ord
-                        and c.name = p.[column]
-                )
-            )
-    )
-        throw 50000, N'create_foreign_key: parent columns must form a primary key or unique constraint.', 1;
-
-    declare
-        @delete_desc nvarchar(60) =
-            case @delete_rule
-                when N'CASCADE'    then N'CASCADE'
-                when N'setnull'    then N'SET_NULL'
-                when N'setdefault' then N'SET_DEFAULT'
-                else N'NO_ACTION'
-            end,
-        @update_desc nvarchar(60) =
-            case @update_rule
-                when N'CASCADE'    then N'CASCADE'
-                when N'setnull'    then N'SET_NULL'
-                when N'setdefault' then N'SET_DEFAULT'
-                else N'NO_ACTION'
-            end;
-
-    declare
-        @child_col_list nvarchar(max),
-        @parent_col_list nvarchar(max),
-        @constraint_name sysname,
-        @full_child_table nvarchar(1000),
-        @full_parent_table nvarchar(1000);
-
-    select @child_col_list = string_agg(convert(nvarchar(max), quotename([column])), N', ') within group (order by [ord])
-    from @child_cols;
-
-    select @parent_col_list = string_agg(convert(nvarchar(max), quotename([column])), N', ') within group (order by [ord])
-    from @parent_cols;
-
-    set @constraint_name = isnull(@name, N'FK_' + @child_table + N'_' + @parent_table);
-    set @full_child_table = quotename(@child_schema) + N'.' + quotename(@child_table);
-    set @full_parent_table = quotename(@parent_schema) + N'.' + quotename(@parent_table);
-
-    declare
-        @lock_resource nvarchar(255) =
-            N'create_foreign_key:' + quotename(@child_db) + N'.' + quotename(@child_schema) + N'.' + quotename(@child_table),
-        @lock_rc int,
-        @started_transaction bit = 0,
-        @savepoint_created bit = 0;
-
-    begin try
-        if @@trancount = 0
-        begin
-            begin transaction;
-            set @started_transaction = 1;
-        end
-        else
-        begin
-            if xact_state() <> 1
-                throw 50020, N'create_foreign_key: the caller transaction is not committable.', 1;
-
-            save transaction create_foreign_key_savepoint;
-            set @savepoint_created = 1;
-        end;
-
-        exec @lock_rc = sp_getapplock
-            @Resource    = @lock_resource,
-            @LockMode    = N'Exclusive',
-            @LockOwner   = N'Transaction',
-            @LockTimeout = @timeout;
-
-        if @lock_rc < 0
-            throw 50003, N'create_foreign_key: could not acquire lock within timeout.', 1;
-
-        -- Find an existing FK with the same child + parent columns.
-        declare
-            @existing_name sysname,
-            @existing_delete nvarchar(60),
-            @existing_update nvarchar(60);
-
-        select top (1)
-            @existing_name = fk.name,
-            @existing_delete = fk.delete_referential_action_desc,
-            @existing_update = fk.update_referential_action_desc
-        from sys.foreign_keys fk
-        where fk.parent_object_id = @child_table_id
-            and fk.referenced_object_id = @parent_table_id
-            and
+                select key_columns = string_agg(
+                        quotename(c.name)
+                        + case when ic.is_descending_key = 1 then N'' DESC'' else N'''' end,
+                        N'', '') within group (order by ic.key_ordinal)
+                from            sys.index_columns ic
+                    inner join  sys.columns      c
+                        on c.object_id = ic.object_id
+                    and c.column_id = ic.column_id
+                where ic.object_id = i.object_id
+                and ic.index_id  = i.index_id
+                and ic.is_included_column = 0
+                and ic.key_ordinal > 0
+            ) kc
+            outer apply
             (
-                select count(*)
-                from sys.foreign_key_columns ic
-                where ic.constraint_object_id = fk.object_id
-            ) = @child_count
-            and not exists
-            (
-                select 1
-                from @child_cols c
-                where not exists
-                (
-                    select 1
-                    from sys.foreign_key_columns ic
-                        inner join sys.columns cc
-                            on cc.object_id = ic.parent_object_id
-                            and cc.column_id = ic.parent_column_id
-                    where ic.constraint_object_id = fk.object_id
-                        and ic.constraint_column_id = c.ord
-                        and cc.name = c.[column]
-                )
-            )
-            and not exists
-            (
-                select 1
-                from @parent_cols p
-                where not exists
-                (
-                    select 1
-                    from sys.foreign_key_columns ic
-                        inner join sys.columns pc
-                            on pc.object_id = ic.referenced_object_id
-                            and pc.column_id = ic.referenced_column_id
-                    where ic.constraint_object_id = fk.object_id
-                        and ic.constraint_column_id = p.ord
-                        and pc.name = p.[column]
-                )
-            );
+                select include_columns = string_agg(quotename(c.name), N'', '')
+                                            within group (order by ic.index_column_id)
+                from            sys.index_columns ic
+                    inner join  sys.columns      c
+                        on c.object_id = ic.object_id
+                    and c.column_id = ic.column_id
+                where ic.object_id = i.object_id
+                and ic.index_id  = i.index_id
+                and ic.is_included_column = 1
+            ) inc
+            cross join spec
+        where i.index_id > 0
+        and i.is_hypothetical = 0
+        and (@index_name is null or i.name = @index_name)
+        and (@columns is null or lower(kc.key_columns) = lower(spec.key_columns))
+    );'
 
-        declare
-            @add_sql nvarchar(max),
-            @drop_sql nvarchar(max),
-            @status nvarchar(20),
-            @detail nvarchar(max);
+exec(@_index_info_query);
 
-        set @add_sql =
-            N'alter table ' + @full_child_table
-            + N' ADD constraint ' + quotename(@constraint_name)
-            + N' FOREIGN key (' + @child_col_list + N')'
-            + N' REFERENCES ' + @full_parent_table + N' (' + @parent_col_list + N')'
-            + N' on delete ' + replace(@delete_desc, N'_', N' ')
-            + N' on update ' + replace(@update_desc, N'_', N' ');
+go
 
-        if @existing_name is null
-        begin
-            if @dry_run = 1
-            begin
-                set @status = N'DRY RUN';
-                set @detail = @add_sql;
-            end
-            else
-            begin
-                exec sp_executesql @add_sql;
 
-                set @status = N'CREATED';
-                set @detail = N'foreign key created';
-            end;
-        end
-        else
-        begin
-            declare
-                @name_matches bit = case when @name is null or @name = @existing_name then 1 else 0 end,
-                @delete_matches bit = case when @delete_desc = @existing_delete then 1 else 0 end,
-                @update_matches bit = case when @update_desc = @existing_update then 1 else 0 end;
+-- ---------------------------------------------
+-- mold/index/index_exists.sql
+-- ---------------------------------------------
+-- =============================================
+-- mold.index_exists
+-- =============================================
+-- Returns 1 if the table has an index matching the given filters, 0
+-- otherwise.
+--
+-- @table accepts the same forms as index_info/table_exists:
+--   'Table', 'Schema.Table', 'Db.Schema.Table', '[sales].[My.Table]'.
+--
+-- @columns (optional) is a JSON array of key columns, e.g. N'["Code"]'.
+-- @index_name (optional) is an index name.
+--
+--   - @columns only   -> 1 if any index has those key columns.
+--   - @index_name only-> 1 if an index with that name exists.
+--   - both            -> 1 if an index matches BOTH filters.
+--   - neither         -> 1 if the table has at least one index.
+--
+-- Constraint-backed indexes (primary key / unique constraint) are also
+-- reported; query index_info directly to distinguish them.
+--
+-- Depends on:
+--      mold.is_empty
+--      mold.index_info
+-- =============================================
+create or alter function mold.index_exists
+(
+    @table      mold.object_name,
+    @columns    nvarchar(max) = null,
+    @index_name sysname = null
+)
+returns bit
+as
+begin
+    if mold.is_empty(@table) = 1
+        return 0;
 
-            if @name_matches = 1 and @delete_matches = 1 and @update_matches = 1
-            begin
-                set @status = N'NO CHANGE';
-                set @detail = N'foreign key already matches spec';
-            end
-            else
-            begin
-                set @drop_sql = N'alter table ' + @full_child_table + N' drop constraint ' + quotename(@existing_name) + N';';
-
-                if @dry_run = 1
-                begin
-                    set @status = N'DRY RUN';
-                    set @detail = @drop_sql + char(13) + char(10) + @add_sql;
-                end
-                else
-                begin
-                    exec sp_executesql @drop_sql;
-                    exec sp_executesql @add_sql;
-
-                    set @status = N'ALTERED';
-                    set @detail = N'foreign key updated';
-                end;
-            end;
-        end;
-
-        if @started_transaction = 1
-            commit transaction;
-
-        select status = @status, detail = @detail;
-    end try
-    begin catch
-        if @started_transaction = 1
-        begin
-            if xact_state() <> 0
-                rollback transaction;
-        end
-        else if @savepoint_created = 1 and xact_state() = 1
-        begin
-            rollback transaction create_foreign_key_savepoint;
-        end;
-
-        throw;
-    end catch;
+    return case
+        when exists (select 1 from mold.index_info(@table, @columns, @index_name))
+            then 1
+        else 0
+    end;
 end;
 go
 
 
 -- ---------------------------------------------
--- mold/procedures/index/create_index.sql
+-- mold/index/create_index.sql
 -- ---------------------------------------------
 -- =============================================
 -- mold.create_index
@@ -10100,7 +8156,1582 @@ go
 
 
 -- ---------------------------------------------
--- mold/procedures/check_constraint/create_check_constraint.sql
+-- mold/index/drop_index.sql
+-- ---------------------------------------------
+-- =============================================
+-- mold.drop_index
+-- =============================================
+-- Drops a b-tree index from a JSON specification. Idempotent: a missing
+-- index (or no match) is a silent no-op.
+--
+-- Input (@spec nvarchar(max)):
+--   {
+--     "name":      "IX_products_code", -- optional (index name)
+--     "table":     "products",         -- optional (required with "columns")
+--     "columns":   [ "code" ],         -- optional (alternative to "name")
+--     "forceDrop": false,              -- optional; allow dropping a PK/unique constraint
+--     "dryRun":    false,              -- optional
+--     "timeout": 10000                 -- optional; accepted for consistency
+--                                      -- (no app-lock is taken)
+--   }
+--
+--   "table" accepts 'Table', 'Schema.Table', or 'Db.Schema.Table'.
+--   "columns" entries are a plain name (ascending) or an object
+--   {"name": ..., "sort": "asc"|"desc"}, and must match in order.
+--
+-- Resolution:
+--   - "columns" (requires "table"): drops the single index on that table whose
+--     key columns match.
+--   - "name" + "table": drops that index if it exists; otherwise a silent
+--     no-op.
+--   - "name" only: searches the whole database for that name. 0 matches ->
+--     no-op; 1 match -> drop; 2+ matches -> error (specify "table").
+--   - "name" and "columns" are mutually exclusive.
+--
+-- Result: one row (status, detail).
+--   status  'DROPPED' | 'NO CHANGE' | 'DRY RUN'
+--   detail  human summary, or the SQL for a dry run.
+--
+-- Behavior:
+--   - A missing table, missing index, or no match is a silent no-op.
+--   - A primary-key or unique-constraint backing index is refused by default.
+--     With "forceDrop": true it is dropped via alter table ... drop constraint.
+--   - Uses a transaction; no application lock (drop index takes a Sch-M lock).
+--
+-- Depends on:
+--      mold.is_empty
+--      mold.parse_table_name
+--      mold._index_column_info
+--      mold.index_info
+-- =============================================
+create or alter procedure mold.drop_index
+    @spec nvarchar(max)
+as
+begin
+    set nocount on;
+    set xact_abort off;
+
+    declare
+        @name       sysname,
+        @table      nvarchar(1000),
+        @force_drop bit = 0,
+        @dry_run    bit = 0,
+        @timeout    int = 10000,
+        @vjr        int,
+        @_spec      nvarchar(max);
+
+    exec @vjr = mold._validate_json_spec N'drop_index', N'object', @spec, @_spec out;
+
+    if @vjr = 0
+        return;
+
+    select
+        @name       = j.[name],
+        @table      = j.[table],
+        @force_drop = isnull(TRY_CAST(json_value(@_spec, N'$.forceDrop') as bit), 0),
+        @dry_run    = isnull(TRY_CAST(json_value(@_spec, N'$.dryRun')  as bit), 0),
+        @timeout    = isnull(TRY_CAST(json_value(@_spec, N'$.timeout') as int), 10000)
+    from openjson(@_spec)
+    with
+    (
+        [name]  sysname        N'$.name',
+        [table] nvarchar(1000) N'$.table'
+    ) j;
+
+    declare @has_name bit =
+        case when mold.is_empty(@name) = 1 then 0 else 1 end;
+    declare @has_table bit =
+        case when mold.is_empty(@table) = 1 then 0 else 1 end;
+    declare @has_columns bit =
+        case when exists (select 1 from openjson(@_spec, N'$.columns')) then 1 else 0 end;
+
+    if @has_name = 0 and @has_columns = 0
+        throw 50000, N'drop_index: either "name" or "columns" is required.', 1;
+
+    if @has_name = 1 and @has_columns = 1
+        throw 50000, N'drop_index: "name" and "columns" are mutually exclusive.', 1;
+
+    if @has_columns = 1 and @has_table = 0
+        throw 50000, N'drop_index: "columns" requires "table".', 1;
+
+    -- Resolve the table once when provided.
+    declare @table_id int, @db sysname, @schema sysname, @tbl sysname;
+
+    if @has_table = 1
+    begin
+        select
+            @table_id = p.[object_id],
+            @db       = p.[db],
+            @schema   = p.[schema],
+            @tbl      = p.[table]
+        from mold.parse_table_name(@table) p;
+
+        if @db is null set @db = db_name();
+        if @schema is null set @schema = N'dbo';
+    end;
+
+    declare @matched table
+    (
+        schema_name          sysname,
+        table_name           sysname,
+        index_name           sysname,
+        is_primary_key       bit,
+        is_unique_constraint bit
+    );
+
+    if @has_columns = 1
+    begin
+        -- Missing table -> silent no-op.
+        if @table_id is null
+        begin
+            select status = N'NO CHANGE', detail = N'index does not exist';
+            return;
+        end;
+
+        -- Validate sort order (the helper cannot raise).
+        if exists
+        (
+            select 1
+            from openjson(@_spec, N'$.columns') k
+            cross apply mold._index_column_info(k.[value]) ci
+            where ci.sort_order_valid = 0
+        )
+            throw 50000, N'drop_index: a key column has an invalid sort order (expected "asc" or "desc").', 1;
+
+        -- Delegate key-column matching to index_info.
+        insert @matched (schema_name, table_name, index_name, is_primary_key, is_unique_constraint)
+        select schema_name, table_name, index_name, is_primary_key, is_unique_constraint
+        from mold.index_info(@table, JSON_QUERY(@_spec, N'$.columns'), null)
+        where [type] in (1, 2);
+    end
+    else if @has_name = 1 and @has_table = 1
+    begin
+        if @table_id is null
+        begin
+            select status = N'NO CHANGE', detail = N'index does not exist';
+            return;
+        end;
+
+        insert @matched (schema_name, table_name, index_name, is_primary_key, is_unique_constraint)
+        select schema_name, table_name, index_name, is_primary_key, is_unique_constraint
+        from mold.index_info(@table, null, @name);
+    end
+    else -- name only: search the whole database
+    begin
+        insert @matched (schema_name, table_name, index_name, is_primary_key, is_unique_constraint)
+        select s.name, o.name, i.name, i.is_primary_key, i.is_unique_constraint
+        from sys.indexes i
+        inner join sys.objects o on o.object_id = i.object_id and o.type = N'U'
+        inner join sys.schemas s on s.schema_id = o.schema_id
+        where i.name = @name
+          and i.index_id > 0
+          and i.is_hypothetical = 0;
+    end;
+
+    -- Evaluate matches.
+    if not exists (select 1 from @matched)
+    begin
+        select status = N'NO CHANGE', detail = N'index does not exist';
+        return;
+    end;
+
+    if (select count(*) from @matched) > 1
+    begin
+        if @has_columns = 1
+            throw 50000, N'drop_index: the columns match more than one index; specify "name".', 1;
+        else
+            throw 50000, N'drop_index: the name matches more than one index; specify "table".', 1;
+    end;
+
+    declare
+        @target_schema sysname,
+        @target_table  sysname,
+        @target_index  sysname,
+        @target_is_pk  bit,
+        @target_is_uq  bit;
+
+    select
+        @target_schema = schema_name,
+        @target_table  = table_name,
+        @target_index  = index_name,
+        @target_is_pk  = is_primary_key,
+        @target_is_uq  = is_unique_constraint
+    from @matched;
+
+    declare @ddl nvarchar(max);
+
+    if @target_is_pk = 1 or @target_is_uq = 1
+    begin
+        if @force_drop = 0
+            throw 50000, N'drop_index: the index backs a primary key or unique constraint; set "forceDrop": true to drop it via alter table ... drop constraint.', 1;
+
+        set @ddl = N'alter table ' + quotename(@target_schema) + N'.' + quotename(@target_table)
+                 + N' drop constraint ' + quotename(@target_index) + N';';
+    end
+    else
+    begin
+        set @ddl = N'drop index if exists ' + quotename(@target_index)
+                 + N' on ' + quotename(@target_schema) + N'.' + quotename(@target_table) + N';';
+    end;
+
+    if @dry_run = 1
+    begin
+        select status = N'DRY RUN', detail = @ddl;
+        return;
+    end;
+
+    declare @started_transaction bit = 0;
+
+    begin try
+        if @@trancount = 0
+        begin
+            begin transaction;
+            set @started_transaction = 1;
+        end;
+
+        exec sp_executesql @ddl;
+
+        if @started_transaction = 1
+            commit transaction;
+
+        select status = N'DROPPED', detail = N'index dropped';
+    end try
+    begin catch
+        if @started_transaction = 1
+        begin
+            if xact_state() <> 0
+                rollback transaction;
+        end;
+
+        throw;
+    end catch;
+end;
+go
+
+
+-- ---------------------------------------------
+-- mold/unique_constraint/unique_constraint_exists.sql
+-- ---------------------------------------------
+-- =============================================
+-- mold.unique_constraint_exists
+-- =============================================
+-- Returns 1 if the table has a UNIQUE CONSTRAINT matching the given filters,
+-- 0 otherwise.
+--
+-- Signature:
+--   create or alter function mold.unique_constraint_exists
+--   (
+--       @table      mold.object_name,
+--       @definition nvarchar(max) = null,
+--       @name       sysname = null
+--   )
+--   returns bit
+--
+-- @table accepts the same forms as index_info/table_exists:
+--   'Table', 'Schema.Table', 'Db.Schema.Table', '[sales].[My.Table]'.
+--
+-- @definition (optional) is a JSON array of key columns, e.g. N'["Code"]'.
+--   Each entry is a plain name (ascending) or an object
+--   {"name":"...","sort":"asc"|"desc"}. Parsed only via _index_column_info.
+-- @name (optional) is a unique-constraint name.
+--
+-- Filters:
+--   @definition only  -> 1 if any unique constraint has exactly those key
+--                        columns, in that order and direction.
+--   @name only        -> 1 if a unique constraint with that name exists.
+--   both              -> 1 if a unique constraint matches BOTH filters.
+--   neither           -> 1 if the table has at least one unique constraint.
+--
+--   Input                          Result
+--   @table null/empty              0
+--   table does not exist           0
+--   no unique constraint matches   0
+--
+-- Examples:
+--   mold.unique_constraint_exists(N'dbo.Users', null, N'UQ_Users_Email')
+--   mold.unique_constraint_exists(N'dbo.Users', N'["Email"]', null)
+--   mold.unique_constraint_exists(N'sales.Products', N'[{"name":"Code","sort":"desc"}]', null)
+--   mold.unique_constraint_exists(N'dbo.Users', null, null)
+--
+-- Notes:
+--   - Never raises: an unparsable @definition yields 0, and an invalid sort
+--     order simply fails the match (sort_order_valid is not checked).
+--   - Only constraints with sys.key_constraints.type = 'UQ' are considered;
+--     a plain unique INDEX (is_unique_constraint = 0) never satisfies this
+--     predicate.
+--   - Current database only: a scalar UDF cannot use dynamic SQL to inspect
+--     another database, so a specification for another database yields 0.
+--     Temp tables (#t) therefore always yield 0.
+--   - Composite-key column order is significant; a partial or superset
+--     column list is not a match.
+--
+-- Depends on:
+--      mold.is_empty
+--      mold.parse_table_name
+--      mold._index_column_info
+-- =============================================
+create or alter function mold.unique_constraint_exists
+(
+    @table      mold.object_name,
+    @definition nvarchar(max) = null,
+    @name       sysname = null
+)
+returns bit
+as
+begin
+    if mold.is_empty(@table) = 1
+        return 0;
+
+    declare
+        @object_id     int,
+        @db            sysname,
+        @schema        sysname,
+        @table_name    sysname,
+        @column_count  int,
+        @result        bit = 0,
+        @_definition   nvarchar(max) = @definition;
+
+    declare @table_info table
+    (
+        [object_id] int,
+        [db]        sysname,
+        [schema]    sysname,
+        [table]     sysname
+    );
+
+    declare @columns table
+    (
+        [ord]        int,
+        [column]     sysname,
+        [sort_order] nvarchar(20)
+    );
+
+    insert into @table_info
+    (
+        [object_id],
+        [db],
+        [schema],
+        [table]
+    )
+    select
+        top (1)
+        [object_id],
+        [db],
+        [schema],
+        [table]
+    from mold.parse_table_name(@table);
+
+    select top (1)
+        @object_id  = [object_id],
+        @db         = [db],
+        @schema     = [schema],
+        @table_name = [table]
+    from @table_info;
+
+    if @db is null or @schema is null or @table_name is null
+        return 0;
+
+    -- Scalar UDFs cannot use dynamic SQL to inspect another database.
+    if @db <> db_name()
+        return 0;
+
+    if @object_id is null
+        return 0;
+
+    -- An unparsable @_definition yields 0; the empty string is treated as
+    -- "no definition filter".
+    if @_definition is not null and ltrim(rtrim(@_definition)) <> N''
+    begin
+        if isjson(@_definition) = 0
+            return 0;
+
+        insert into @columns
+        (
+            [ord],
+            [column],
+            [sort_order]
+        )
+        select
+            -- openjson keys are 0-based; key_ordinal is 1-based.
+            cast(j.[key] as int) + 1,
+            c.[name],
+            c.sort_order
+        from openjson(@_definition) j
+        cross apply mold._index_column_info(j.[value]) c;
+
+        select @column_count = count(*) from @columns;
+    end
+
+    -- An empty definition array cannot match any constraint.
+    if @_definition is not null and ltrim(rtrim(@_definition)) <> N'' and isnull(@column_count, 0) = 0
+        return 0;
+
+    /*
+        Match a unique constraint only when:
+          1. Its number of key columns equals the requested column count.
+          2. Every requested column matches the key column at the same
+             ordinal position and direction.
+
+        The second condition uses a double not exists so that every
+        requested column must have a corresponding key column.
+
+        An invalid sort order is compared as a raw value and therefore
+        matches nothing instead of raising.
+    */
+    set @result = case
+        when exists
+        (
+            select 1
+            from sys.key_constraints kc
+            where kc.parent_object_id = @object_id
+              and kc.type = N'UQ'
+              and (@name is null or kc.name = @name)
+              and (@column_count is null
+                   or
+                   (
+                       select count(*)
+                       from sys.index_columns ic
+                       where ic.object_id = kc.parent_object_id
+                         and ic.index_id = kc.unique_index_id
+                         and ic.key_ordinal > 0
+                   ) = @column_count)
+              and (@column_count is null
+                   or not exists
+                   (
+                       select 1
+                       from @columns requested
+                       where not exists
+                       (
+                           select 1
+                           from sys.index_columns ic
+                           inner join sys.columns c
+                               on  c.object_id  = ic.object_id
+                              and  c.column_id  = ic.column_id
+                           where ic.object_id  = kc.parent_object_id
+                             and ic.index_id   = kc.unique_index_id
+                             and ic.key_ordinal = requested.[ord]
+                             and c.name         = requested.[column]
+                             and cast(case when ic.is_descending_key = 1 then N'DESC' else N'ASC' end as nvarchar(20)) = requested.[sort_order]
+                       )
+                   ))
+        )
+            then 1
+        else 0
+    end;
+
+    return @result;
+end
+go
+
+
+-- ---------------------------------------------
+-- mold/unique_constraint/create_unique_constraint.sql
+-- ---------------------------------------------
+-- =============================================
+-- mold.create_unique_constraint
+-- =============================================
+-- Creates or converges a UNIQUE constraint on a table from a JSON
+-- specification. Idempotent: re-running the same @spec is safe.
+--
+-- Input (@spec nvarchar(max)):
+--   {
+--     "name":       "UQ_products_code",  -- optional (see default below)
+--     "table":      "products",          -- required: Tbl | Schema.Tbl | Db.Schema.Tbl
+--     "definition": [ "code",            -- required, non-empty; each entry is a
+--                     {"name":"price",   --   name or {"name":..., "sort":"asc|desc"}
+--                      "sort":"desc"} ],
+--     "clustered":  false,               -- optional, default false
+--     "filegroup":  "primary",           -- optional; omit to inherit the table's filegroup
+--     "rebuild":    false,               -- optional; force a rebuild even when unchanged
+--     "dryRun":     false,               -- optional
+--     "timeout":    10000,               -- optional, lock timeout ms
+--     "options": {
+--       "fillfactor": 0,                 -- 0 = server default
+--       "pad_index": false,
+--       "statistics_norecompute": false,
+--       "sort_in_tempdb": false,
+--       "ignore_dup_key": false,         -- allowed: the constraint is unique
+--       "online": false,
+--       "allow_row_locks": true,
+--       "allow_page_locks": true,
+--       "optimize_for_sequential_key": false,
+--       "data_compression": "NONE"       -- NONE (default) | ROW | PAGE; NONE omits the clause
+--     }
+--   }
+--
+--   Default name: UQ_<table>_<col1>X<col2>... (truncated to 128 chars with a
+--   '_' + 8 hex chars of HASHBYTES('SHA2_256', <base>) suffix when too long).
+--
+--   Generated DDL:
+--     alter table <Schema>.<Tbl> add constraint <name> unique [clustered|
+--     nonclustered] (<key list>) with (<options>) on <filegroup>;
+--   A converge emits "alter table ... drop constraint <name>;" followed by
+--   that same add statement (DROP_EXISTING is not a valid alter-table option).
+--
+-- Result: one row (status, detail).
+--   status  'CREATED' | 'ALTERED' | 'NO CHANGE' | 'DRY RUN'
+--   detail  human summary, or the SQL for a dry run.
+--
+-- Behavior:
+--   - The current state is read in ONE catalog query (sys.key_constraints
+--     left joined to sys.indexes on the UNIQUE constraint's unique_index_id).
+--   - Absent constraint    -> create (CREATED, or DRY RUN with the SQL).
+--   - Present & identical  -> NO CHANGE (unless "rebuild": true).
+--   - Present & different  -> drop constraint + add constraint, in the same
+--     transaction (ALTERED, or DRY RUN with the SQL).
+--   - The constraint converges by the NAME in the spec (explicit, or the
+--     derived default); a differently named UNIQUE constraint on the same
+--     columns is not matched.
+--   - A disabled constraint is re-enabled by the converge (ALTERED).
+--   - Temp tables ("table": "#t") are supported: their catalogs are read from
+--     tempdb and the DDL targets "tempdb.dbo.[#t]".
+--
+-- Convergence notes:
+--   - Compared attributes: key columns and their sort order, clustered-ness,
+--     FILLFACTOR, PAD_INDEX, IGNORE_DUP_KEY, ALLOW_ROW_LOCKS,
+--     ALLOW_PAGE_LOCKS, OPTIMIZE_FOR_SEQUENTIAL_KEY, STATISTICS_NORECOMPUTE
+--     and DATA_COMPRESSION.
+--   - The build-time-only options -- "sort_in_tempdb" and "online" -- are not
+--     stored by SQL Server, so they are applied only when the constraint is
+--     created or rebuilt; they never, by themselves, trigger a rebuild.
+--   - "data_compression": "NONE" is the default and means "no compression,
+--     do not specify it"; it does not participate in convergence. ROW and
+--     PAGE are compared and applied on create/rebuild.
+--   - A clustered-ness mismatch is refused (50010) rather than converged: a
+--     drop + re-add would silently decide the table's clustering, so the
+--     caller drops the constraint manually instead. A filegroup mismatch is
+--     converged like any other option (the re-add targets the new filegroup).
+--   - "rebuild": true forces the drop + re-add even when unchanged.
+--
+-- Reserved error states:
+--   50000  invalid @spec (missing table/definition, bad option, bad enum,
+--          invalid sort order, unknown or duplicate column, ...)
+--   50001  target table does not exist
+--   50003  could not acquire app lock within timeout
+--   50010  existing object cannot be converged: the name is a primary key, a
+--          plain index or a different constraint type, or the constraint's
+--          clustered-ness differs -- drop it manually
+--   50011  the table already has a clustered index (clustered constraint asked
+--          for and no such unique constraint exists)
+--   50020  caller transaction is not committable
+--
+-- Depends on:
+--      mold.is_empty
+--      mold.parse_table_name
+--      mold._is_minimum_supported_server
+--      mold._index_column_info
+-- =============================================
+create or alter procedure mold.create_unique_constraint
+    @spec nvarchar(max)
+as
+begin
+    set nocount on;
+    set xact_abort off;
+
+    ------------------------------------------------------------------
+    -- 1. Parse @spec
+    ------------------------------------------------------------------
+    declare
+        @name       sysname,
+        @table      nvarchar(1000),
+        @clustered  bit,
+        @filegroup  sysname,
+        @rebuild    bit,
+        @dry_run    bit,
+        @timeout    int;
+
+    declare
+        @fillfactor         int,
+        @pad_index          bit,
+        @stats_norecompute  bit,
+        @sort_tempdb        bit,
+        @ignore_dup_key     bit,
+        @online             bit,
+        @allow_row_locks    bit,
+        @allow_page_locks   bit,
+        @opt_seq_key        bit,
+        @data_compression   nvarchar(10),
+        @vjr                int,
+        @_spec              nvarchar(max);
+
+    exec @vjr = mold._validate_json_spec N'create_unique_constraint', N'object', @spec, @_spec out;
+
+    if @vjr = 0
+        return;
+
+    select
+        @name      = j.[name],
+        @table     = j.[table],
+        @clustered = isnull(j.[clustered], 0),
+        @filegroup = j.[filegroup],
+        @rebuild   = isnull(try_cast(json_value(@_spec, N'$.rebuild') as bit), 0),
+        @dry_run   = isnull(try_cast(json_value(@_spec, N'$.dryRun')  as bit), 0),
+        @timeout   = isnull(try_cast(json_value(@_spec, N'$.timeout') as int), 10000)
+    from openjson(@_spec)
+    with
+    (
+        [name]      sysname        N'$.name',
+        [table]     nvarchar(1000) N'$.table',
+        [clustered] bit            N'$.clustered',
+        [filegroup] sysname        N'$.filegroup'
+    ) j;
+
+    select
+        @fillfactor        = isnull(try_cast(json_value(@_spec, N'$.options.fillfactor') as int), 0),
+        @pad_index         = isnull(try_cast(json_value(@_spec, N'$.options.pad_index') as bit), 0),
+        @stats_norecompute = isnull(try_cast(json_value(@_spec, N'$.options.statistics_norecompute') as bit), 0),
+        @sort_tempdb       = isnull(try_cast(json_value(@_spec, N'$.options.sort_in_tempdb') as bit), 0),
+        @ignore_dup_key    = isnull(try_cast(json_value(@_spec, N'$.options.ignore_dup_key') as bit), 0),
+        @online            = isnull(try_cast(json_value(@_spec, N'$.options.online') as bit), 0),
+        @allow_row_locks   = isnull(try_cast(json_value(@_spec, N'$.options.allow_row_locks') as bit), 1),
+        @allow_page_locks  = isnull(try_cast(json_value(@_spec, N'$.options.allow_page_locks') as bit), 1),
+        @opt_seq_key       = isnull(try_cast(json_value(@_spec, N'$.options.optimize_for_sequential_key') as bit), 0),
+        @data_compression  = isnull(json_value(@_spec, N'$.options.data_compression'), N'NONE');
+
+    if mold.is_empty(@table) = 1
+        throw 50000, N'create_unique_constraint: "table" is required.', 1;
+
+    if @name is not null and mold.is_empty(@name) = 1
+        throw 50000, N'create_unique_constraint: "name" cannot be empty.', 1;
+
+    -- "definition" must be a (non-empty) JSON array; a plain string is not.
+    if json_query(@_spec, N'$.definition') is null
+        or left(ltrim(json_query(@_spec, N'$.definition')), 1) <> N'['
+        throw 50000, N'create_unique_constraint: "definition" must be a non-empty array.', 1;
+
+    if not exists (select 1 from openjson(@_spec, N'$.definition'))
+        throw 50000, N'create_unique_constraint: "definition" must be a non-empty array.', 1;
+
+    ------------------------------------------------------------------
+    -- 2. Validate option values
+    ------------------------------------------------------------------
+    if upper(@data_compression) not in (N'NONE', N'ROW', N'PAGE')
+        throw 50000, N'create_unique_constraint: "options.data_compression" must be NONE, ROW, or PAGE.', 1;
+
+    if @fillfactor <> 0 and (@fillfactor < 1 or @fillfactor > 100)
+        throw 50000, N'create_unique_constraint: "options.fillfactor" must be between 1 and 100, or 0 for the server default.', 1;
+
+    ------------------------------------------------------------------
+    -- 3. Resolve table
+    ------------------------------------------------------------------
+    declare @db sysname, @schema sysname, @tbl sysname, @table_id int;
+
+    select
+        @table_id = p.[object_id],
+        @db       = p.[db],
+        @schema   = p.[schema],
+        @tbl      = p.[table]
+    from mold.parse_table_name(@table) p;
+
+    -- A temp table's object_id is allocated in tempdb; its catalogs must be
+    -- read from there, not from the current database.
+    declare @is_temp bit = case when @db = N'tempdb' then 1 else 0 end;
+
+    if @db is null set @db = db_name();
+    if @schema is null set @schema = N'dbo';
+
+    if @table_id is null
+        throw 50001, N'create_unique_constraint: target table does not exist.', 1;
+
+    declare @full_table nvarchar(1000) =
+        case
+            when @is_temp = 1
+                then N'tempdb.' + quotename(@schema) + N'.' + quotename(@tbl)
+            else quotename(@schema) + N'.' + quotename(@tbl)
+        end;
+
+    ------------------------------------------------------------------
+    -- 4. Parse and validate the key columns
+    ------------------------------------------------------------------
+    declare @key_cols table (ord int, name sysname, is_desc bit);
+
+    -- Validate sort order before parsing (the helper cannot raise).
+    if exists
+    (
+        select 1
+        from openjson(@_spec, N'$.definition') k
+        cross apply mold._index_column_info(k.[value]) ci
+        where ci.sort_order_valid = 0
+    )
+        throw 50000, N'create_unique_constraint: a key column has an invalid sort order (expected "asc" or "desc").', 1;
+
+    insert @key_cols (ord, name, is_desc)
+    select
+        ord     = convert(int, k.[key]) + 1,
+        name    = c.name,
+        is_desc = case when ci.sort_order = N'DESC' then 1 else 0 end
+    from openjson(@_spec, N'$.definition') k
+    cross apply mold._index_column_info(k.[value]) ci
+    inner join sys.columns c
+        on c.object_id = @table_id
+       and c.name = ci.[name];
+
+    if (select count(*) from @key_cols) <> (select count(*) from openjson(@_spec, N'$.definition'))
+        throw 50000, N'create_unique_constraint: one or more key columns do not exist on the table.', 1;
+
+    if (select count(*) from @key_cols) = 0
+        throw 50000, N'create_unique_constraint: "definition" must be a non-empty array.', 1;
+
+    if exists (select 1 from @key_cols group by name having count(*) > 1)
+        throw 50000, N'create_unique_constraint: a key column is listed more than once.', 1;
+
+    ------------------------------------------------------------------
+    -- 5. Build the column list + default name
+    ------------------------------------------------------------------
+    declare @key_list nvarchar(max);
+
+    select @key_list = string_agg(
+               convert(nvarchar(max), quotename(name) + case when is_desc = 1 then N' DESC' else N'' end),
+               N', ') within group (order by ord)
+    from @key_cols;
+
+    if @name is null
+    begin
+        declare @base nvarchar(500);
+
+        select @base = N'UQ_' + @tbl + N'_' + string_agg(name, N'X') within group (order by ord)
+        from @key_cols;
+
+        if len(@base) <= 128
+            set @name = @base;
+        else
+            set @name = left(@base, 119) + N'_'
+                      + right(convert(varchar(64), hashbytes('SHA2_256', @base), 2), 8);
+    end;
+
+    ------------------------------------------------------------------
+    -- 6. Build the with clause (only non-default options are emitted)
+    ------------------------------------------------------------------
+    declare @with_base nvarchar(max) = N'';
+
+    -- Terms are collected without trailing separators, then joined, so the
+    -- value can never be truncated by trimming a separator off the end.
+    declare @with_terms table (ord int identity(1, 1), term nvarchar(200));
+
+    if @fillfactor > 0
+        insert @with_terms (term) values (N'FILLFACTOR = ' + convert(nvarchar(10), @fillfactor));
+    if @pad_index = 1
+        insert @with_terms (term) values (N'PAD_INDEX = on');
+    if @stats_norecompute = 1
+        insert @with_terms (term) values (N'STATISTICS_NORECOMPUTE = on');
+    if @sort_tempdb = 1
+        insert @with_terms (term) values (N'SORT_IN_TEMPDB = on');
+    if @ignore_dup_key = 1
+        insert @with_terms (term) values (N'IGNORE_DUP_KEY = on');
+    if @online = 1
+        insert @with_terms (term) values (N'ONLINE = on');
+    if @allow_row_locks = 0
+        insert @with_terms (term) values (N'ALLOW_ROW_LOCKS = off');
+    if @allow_page_locks = 0
+        insert @with_terms (term) values (N'ALLOW_PAGE_LOCKS = off');
+    if @opt_seq_key = 1 and mold._is_minimum_supported_server() = 1
+        insert @with_terms (term) values (N'OPTIMIZE_FOR_SEQUENTIAL_KEY = on');
+
+    -- DATA_COMPRESSION is only emitted for ROW / PAGE. NONE is the default
+    -- and means "no compression, do not specify it", so it is omitted.
+    if upper(@data_compression) in (N'ROW', N'PAGE')
+        insert @with_terms (term) values (N'DATA_COMPRESSION = ' + upper(@data_compression));
+
+    select @with_base = string_agg(convert(nvarchar(max), term), N', ') within group (order by ord)
+    from @with_terms;
+
+    ------------------------------------------------------------------
+    -- 7. Build the DDL
+    ------------------------------------------------------------------
+    declare @ddl nvarchar(max) =
+        N'alter table ' + @full_table
+        + N' add constraint ' + quotename(@name)
+        + N' unique ' + case when @clustered = 1 then N'clustered' else N'nonclustered' end
+        + N' (' + @key_list + N')'
+        + case when @with_base <> N'' then N' with (' + @with_base + N')' else N'' end
+        + case when @filegroup is not null then N' on ' + quotename(@filegroup) else N'' end + N';';
+
+    -- DROP_EXISTING is an index-only option and is rejected on
+    -- "alter table ... add constraint", so a constraint is converged by
+    -- dropping and re-adding it inside the same transaction (atomic: a
+    -- failed re-add rolls back to the original constraint).
+    declare @ddl_rebuild nvarchar(max) =
+        N'alter table ' + @full_table + N' drop constraint ' + quotename(@name) + N';'
+        + char(13) + char(10) + @ddl;
+
+    ------------------------------------------------------------------
+    -- 8. Applock + transaction
+    ------------------------------------------------------------------
+    declare @lock_resource nvarchar(255) =
+        N'create_unique_constraint:' + quotename(@db) + N'.' + quotename(@schema) + N'.' + quotename(@tbl);
+
+    declare @lock_rc int,
+            @started_transaction bit = 0,
+            @savepoint_created bit = 0;
+
+    begin try
+        if @@trancount = 0
+        begin
+            begin transaction;
+            set @started_transaction = 1;
+        end
+        else
+        begin
+            if xact_state() <> 1
+                throw 50020, N'create_unique_constraint: the caller transaction is not committable.', 1;
+
+            save transaction cuc_savepoint;
+            set @savepoint_created = 1;
+        end;
+
+        exec @lock_rc = sp_getapplock
+            @Resource    = @lock_resource,
+            @LockMode    = N'Exclusive',
+            @LockOwner   = N'Transaction',
+            @LockTimeout = @timeout;
+
+        if @lock_rc < 0
+            throw 50003, N'create_unique_constraint: could not acquire lock within timeout.', 1;
+
+        ------------------------------------------------------------------
+        -- 9. Read the existing state (ONE query, under the lock)
+        ------------------------------------------------------------------
+        if object_id(N'tempdb..#create_unique_constraint_existing') is not null
+            drop table if exists #create_unique_constraint_existing
+        
+        create table #create_unique_constraint_existing
+        (
+            is_key_constraint              bit,
+            is_unique_constraint           bit,
+            is_disabled                    bit,
+            [type]                         tinyint,
+            fill_factor                    tinyint,
+            is_padded                      bit,
+            ignore_dup_key                 bit,
+            allow_row_locks                bit,
+            allow_page_locks               bit,
+            optimize_for_sequential_key    bit,
+            no_recompute                   bit,
+            data_space_id                  int,
+            data_space_name                sysname,
+            data_compression               tinyint,
+            key_columns                    nvarchar(max)
+        );
+
+        declare @create_unique_constraint_existing_query nvarchar(max);
+
+        set @create_unique_constraint_existing_query = N'
+        insert #create_unique_constraint_existing
+        select
+            is_key_constraint           = case when kc.[object_id] is null then 0 else 1 end,
+            is_unique_constraint        = isnull(i.is_unique_constraint, 0),
+            is_disabled                 = isnull(i.is_disabled, 0),
+            [type]                      = i.[type],
+            fill_factor                 = i.fill_factor,
+            is_padded                   = i.is_padded,
+            ignore_dup_key              = i.ignore_dup_key,
+            allow_row_locks             = i.allow_row_locks,
+            allow_page_locks            = i.allow_page_locks,
+            optimize_for_sequential_key = ' + (case when mold._is_minimum_supported_server() = 1 then N'i.[optimize_for_sequential_key],' else N'0,' end) + N'
+            no_recompute                = s.no_recompute,
+            data_space_id               = i.data_space_id,
+            data_space_name             = ds.[name],';
+        set @create_unique_constraint_existing_query += N'
+            data_compression            = case
+                                              when i.index_id is null then null
+                                              else
+                                              (
+                                                  select convert(tinyint, max(p.data_compression))
+                                                  from sys.partitions p
+                                                  where p.object_id = i.object_id
+                                                    and p.index_id = i.index_id
+                                              )
+                                          end,
+            key_columns                 = case
+                                              when i.index_id is null then null
+                                              else
+                                              (
+                                                  select
+                                                      string_agg(
+                                                          convert(nvarchar(max), quotename(c.[name])
+                                                              + case when ic.is_descending_key = 1 then N'' DESC'' else N'''' end),
+                                                          N'', '') within group (order by ic.key_ordinal)
+                                                  from sys.index_columns ic
+                                                    inner join sys.columns c
+                                                        on c.object_id = ic.object_id
+                                                       and c.column_id = ic.column_id
+                                                  where ic.object_id = i.object_id
+                                                    and ic.index_id = i.index_id
+                                                    and ic.key_ordinal > 0
+                                              )
+                                          end';
+        set @create_unique_constraint_existing_query += N'
+        from sys.key_constraints kc
+          left join sys.indexes i
+              on i.object_id = kc.parent_object_id
+             and i.index_id = kc.unique_index_id
+             and i.is_unique_constraint = 1
+          left join sys.stats s
+              on s.object_id = i.object_id
+             and s.stats_id = i.index_id
+          left join sys.data_spaces ds
+              on ds.data_space_id = i.data_space_id
+        where kc.parent_object_id = @table_id
+          and kc.name = @name;';
+
+        exec sp_executesql @create_unique_constraint_existing_query,
+                N'@table_id int, @name sysname',
+                @table_id = @table_id,
+                @name = @name;
+        
+        -- An object with the same name that is not this UNIQUE constraint:
+        -- a PK / default / check / FK constraint (sys.objects), or a plain
+        -- index (sys.indexes -- indexes are NOT rows in sys.objects).
+        declare @collision_count int =
+        (
+            select count(*)
+            from sys.objects o
+            where o.parent_object_id = @table_id
+              and o.name = @name
+        )
+        + (
+            select count(*)
+            from sys.indexes i
+            where i.object_id = @table_id
+              and i.name = @name
+              and i.is_unique_constraint = 0
+              and i.index_id > 0
+        );
+
+        ------------------------------------------------------------------
+        -- 10. create path
+        ------------------------------------------------------------------
+        if not exists (select 1 from #create_unique_constraint_existing)
+        begin
+            if @collision_count > 0
+                throw 50010, N'create_unique_constraint: an object with that name already exists on the table; drop it manually first.', 1;
+
+            if @clustered = 1
+                and exists
+                (
+                    select 1
+                    from sys.indexes i
+                    where i.object_id = @table_id
+                      and i.type = 1
+                      and i.is_hypothetical = 0
+                )
+                throw 50011, N'create_unique_constraint: the table already has a clustered index.', 1;
+
+            if @dry_run = 1
+            begin
+                if @started_transaction = 1
+                    commit transaction;
+
+                select status = N'DRY RUN', detail = @ddl;
+                return;
+            end;
+
+            exec sp_executesql @ddl;
+
+            if @started_transaction = 1
+                commit transaction;
+
+            select status = N'CREATED', detail = N'unique constraint created';
+            return;
+        end;
+
+        ------------------------------------------------------------------
+        -- 11. Converge path
+        ------------------------------------------------------------------
+        declare
+            @ex_is_key_constraint bit,
+            @ex_is_uq             bit,
+            @ex_is_disabled       bit,
+            @ex_type              tinyint,
+            @ex_fillfactor        tinyint,
+            @ex_is_padded         bit,
+            @ex_ignore_dup        bit,
+            @ex_allow_row         bit,
+            @ex_allow_page        bit,
+            @ex_opt_seq           bit,
+            @ex_norecompute       bit,
+            @ex_data_space_id     int,
+            @ex_space             sysname,
+            @ex_compression       tinyint,
+            @ex_keys              nvarchar(max),
+            @diff                 bit = 0;
+
+        select
+            @ex_is_key_constraint = is_key_constraint,
+            @ex_is_uq             = is_unique_constraint,
+            @ex_is_disabled       = is_disabled,
+            @ex_type              = [type],
+            @ex_fillfactor        = fill_factor,
+            @ex_is_padded         = is_padded,
+            @ex_ignore_dup        = ignore_dup_key,
+            @ex_allow_row         = allow_row_locks,
+            @ex_allow_page        = allow_page_locks,
+            @ex_opt_seq           = optimize_for_sequential_key,
+            @ex_norecompute       = no_recompute,
+            @ex_data_space_id     = data_space_id,
+            @ex_space             = data_space_name,
+            @ex_compression       = data_compression,
+            @ex_keys              = key_columns
+        from #create_unique_constraint_existing;
+
+        if @ex_is_key_constraint = 0
+            throw 50010, N'create_unique_constraint: the name is already used by a primary key or another constraint type; drop it manually first.', 1;
+
+        if @ex_is_uq = 0 or @ex_type not in (1, 2)
+            throw 50010, N'create_unique_constraint: the name is already used by a plain index; drop it manually first.', 1;
+
+        if (@ex_type = 1 and @clustered = 0) or (@ex_type = 2 and @clustered = 1)
+            throw 50010, N'create_unique_constraint: cannot change a constraint between clustered and nonclustered; drop it manually first.', 1;
+
+        if @filegroup is not null and upper(isnull(@ex_space, @filegroup)) <> upper(@filegroup)
+            set @diff = 1;
+
+        declare @spec_compression tinyint =
+            case upper(@data_compression)
+                when N'ROW'  then 1
+                when N'PAGE' then 2
+                else null
+            end;
+
+        if lower(isnull(@ex_keys, N'')) <> lower(@key_list)
+            or (@fillfactor > 0 and case when @ex_fillfactor = 0 then 100 else @ex_fillfactor end <> @fillfactor)
+            or @ex_is_padded <> @pad_index
+            or @ex_ignore_dup <> @ignore_dup_key
+            or @ex_allow_row <> @allow_row_locks
+            or @ex_allow_page <> @allow_page_locks
+            or @ex_opt_seq <> @opt_seq_key
+            or @ex_norecompute <> @stats_norecompute
+            or (@spec_compression is not null and (@ex_compression is null or @ex_compression <> @spec_compression))
+            or @ex_is_disabled = 1
+            set @diff = 1;
+
+        if @rebuild = 0 and @diff = 0
+        begin
+            if @started_transaction = 1
+                commit transaction;
+
+            select status = N'NO CHANGE', detail = N'unique constraint already matches spec';
+            return;
+        end;
+
+        if @dry_run = 1
+        begin
+            if @started_transaction = 1
+                commit transaction;
+
+            select status = N'DRY RUN', detail = @ddl_rebuild;
+            return;
+        end;
+
+        exec sp_executesql @ddl_rebuild;
+
+        if @started_transaction = 1
+            commit transaction;
+
+        select
+            status = N'ALTERED',
+            detail = case when @diff = 1 then N'unique constraint updated' else N'unique constraint rebuilt' end;
+    end try
+    begin catch
+        if @started_transaction = 1
+        begin
+            if xact_state() <> 0
+                rollback transaction;
+        end
+        else if @savepoint_created = 1 and xact_state() = 1
+        begin
+            rollback transaction cuc_savepoint;
+        end;
+
+        throw;
+    end catch;
+end;
+go
+
+
+-- ---------------------------------------------
+-- mold/unique_constraint/drop_unique_constraint.sql
+-- ---------------------------------------------
+-- =============================================
+-- mold.drop_unique_constraint
+-- =============================================
+-- Drops a unique constraint from a JSON specification. Idempotent: a missing
+-- table, missing constraint (or no match) is a silent no-op.
+--
+-- Input (@spec nvarchar(max)):
+--   {
+--     "name":       "UQ_products_code", -- optional (constraint name)
+--     "table":      "products",         -- optional (required with "definition")
+--     "definition": [ "code",           -- optional (alternative to "name");
+--                     { "name": "price", "sort": "desc" } ],  -- exact key columns
+--     "dryRun":     false,              -- optional
+--     "timeout":    10000               -- optional; accepted for consistency
+--                                       -- (no app-lock is taken)
+--   }
+--
+--   "table" accepts 'Table', 'Schema.Table', or 'Db.Schema.Table'.
+--   "definition" entries are a plain name (ascending) or an object
+--   {"name": ..., "sort": "asc"|"desc"}, and must match in order, including
+--   the asc/desc direction.
+--
+--   Only UNIQUE CONSTRAINTS (sys.key_constraints.type = 'UQ') are candidates.
+--   Plain unique indexes are never touched.
+--
+-- Resolution:
+--   - "definition" + "table": drops the single unique constraint on that table
+--     whose key columns equal the definition exactly (order + direction).
+--   - "name" + "table": drops that unique constraint if it exists; otherwise a
+--     silent no-op.
+--   - "name" only: searches the whole database for that constraint name.
+--     0 matches -> no-op; 1 match -> drop; 2+ matches -> error (specify "table").
+--   - "definition" requires "table"; "name" and "definition" are mutually
+--     exclusive.
+--
+-- Result: one row (status, detail).
+--   status  'DROPPED' | 'NO CHANGE' | 'DRY RUN'
+--   detail  human summary, or the SQL for a dry run.
+--
+-- Behavior:
+--   - A missing table, missing constraint, or no match is a silent no-op.
+--   - A "definition" that names a column the table does not have simply matches
+--     nothing (silent no-op).
+--   - A "definition" matching more than one unique constraint -> error
+--     (specify "name").
+--   - DDL: alter table <Schema>.<Tbl> drop constraint <Name>;
+--     (a unique constraint has no "drop ... if exists" form).
+--   - Uses a transaction; no application lock (the drop takes a Sch-M lock).
+--   - Temp tables ("table": "#t") are supported: their catalogs are read from
+--     tempdb and the DDL targets "tempdb.dbo.[#t]".
+--
+-- Error states:
+--   50000  invalid JSON specification
+--   50000  neither "name" nor "definition" given
+--   50000  "name" and "definition" are both given
+--   50000  "definition" without "table"
+--   50000  a definition key column has an invalid sort order
+--   50000  "definition" matches more than one unique constraint
+--   50000  "name" matches more than one unique constraint
+--
+-- Examples:
+--   exec mold.drop_unique_constraint @spec = N'{
+--     "name": "UQ_products_code", "table": "products" }';
+--
+--   exec mold.drop_unique_constraint @spec = N'{
+--     "table": "products",
+--     "definition": [ "code", { "name": "price", "sort": "desc" } ] }';
+--
+-- Depends on:
+--      mold.is_empty
+--      mold.parse_table_name
+--      mold._index_column_info
+-- =============================================
+create or alter procedure mold.drop_unique_constraint
+    @spec nvarchar(max)
+as
+begin
+    set nocount on;
+    set xact_abort off;
+
+    declare
+        @name    sysname,
+        @table   nvarchar(1000),
+        @dry_run bit = 0,
+        @timeout int = 10000,
+        @vjr     int,
+        @_spec   nvarchar(max);
+
+    exec @vjr = mold._validate_json_spec N'drop_unique_constraint', N'object', @spec, @_spec out;
+
+    if @vjr = 0
+        return;
+
+    select
+        @name    = j.[name],
+        @table   = j.[table],
+        @dry_run = isnull(TRY_CAST(json_value(@_spec, N'$.dryRun')  as bit), 0),
+        @timeout = isnull(TRY_CAST(json_value(@_spec, N'$.timeout') as int), 10000)
+    from openjson(@_spec)
+    with
+    (
+        [name]  sysname        N'$.name',
+        [table] nvarchar(1000) N'$.table'
+    ) j;
+
+    declare @has_name bit =
+        case when mold.is_empty(@name) = 1 then 0 else 1 end;
+    declare @has_table bit =
+        case when mold.is_empty(@table) = 1 then 0 else 1 end;
+    declare @has_definition bit =
+        case when exists (select 1 from openjson(@_spec, N'$.definition')) then 1 else 0 end;
+
+    if @has_name = 0 and @has_definition = 0
+        throw 50000, N'drop_unique_constraint: either "name" or "definition" is required.', 1;
+
+    if @has_name = 1 and @has_definition = 1
+        throw 50000, N'drop_unique_constraint: "name" and "definition" are mutually exclusive.', 1;
+
+    if @has_definition = 1 and @has_table = 0
+        throw 50000, N'drop_unique_constraint: "definition" requires "table".', 1;
+
+    -- Resolve the table once when provided.
+    declare @table_id int, @db sysname, @schema sysname, @tbl sysname;
+
+    if @has_table = 1
+    begin
+        select
+            @table_id = p.[object_id],
+            @db       = p.[db],
+            @schema   = p.[schema],
+            @tbl      = p.[table]
+        from mold.parse_table_name(@table) p;
+
+        if @schema is null set @schema = N'dbo';
+    end;
+
+    declare @matched table
+    (
+        constraint_schema sysname,
+        table_name        sysname,
+        constraint_name   sysname
+    );
+
+    if @has_definition = 1
+    begin
+        -- Missing table -> silent no-op.
+        if @table_id is null
+        begin
+            select status = N'NO CHANGE', detail = N'unique constraint does not exist';
+            return;
+        end;
+
+        -- Validate sort order (the helper cannot raise).
+        if exists
+        (
+            select 1
+            from openjson(@_spec, N'$.definition') k
+            cross apply mold._index_column_info(k.[value]) ci
+            where ci.sort_order_valid = 0
+        )
+            throw 50000, N'drop_unique_constraint: a key column has an invalid sort order (expected "asc" or "desc").', 1;
+
+        -- Expected key list, built exactly like create_index does.
+        declare @expected nvarchar(max) =
+        (
+            select string_agg(quotename(ci.[name]) + case when ci.sort_order = N'DESC' then N' DESC' else N'' end, N', ')
+                   within group (order by cast(k.[key] as int))
+            from openjson(@_spec, N'$.definition') k
+            cross apply mold._index_column_info(k.[value]) ci
+        );
+
+        -- Actual key list of each unique constraint on the table.
+        declare @actual table
+        (
+            constraint_name sysname,
+            columns_list    nvarchar(max)
+        );
+
+        insert @actual (constraint_name, columns_list)
+        select
+            kc.name,
+            string_agg(quotename(c.name) + case when ic.is_descending_key = 1 then N' DESC' else N'' end, N', ')
+                   within group (order by ic.key_ordinal)
+        from       sys.key_constraints kc
+          inner join sys.tables        t  on  t.object_id  = kc.parent_object_id
+          inner join sys.schemas       s  on  s.schema_id  = t.schema_id
+          inner join sys.index_columns ic on  ic.object_id = kc.parent_object_id
+                                            and ic.index_id  = kc.unique_index_id
+          inner join sys.columns       c  on  c.object_id  = ic.object_id
+                                            and c.column_id  = ic.column_id
+        where kc.type = N'UQ'
+          and t.object_id = @table_id
+          and ic.key_ordinal > 0
+          and ic.is_included_column = 0
+        group by kc.name;
+
+        insert @matched (constraint_schema, table_name, constraint_name)
+        select @schema, @tbl, a.constraint_name
+        from @actual a
+        where a.columns_list = @expected;
+    end
+    else if @has_table = 1
+    begin
+        if @table_id is null
+        begin
+            select status = N'NO CHANGE', detail = N'unique constraint does not exist';
+            return;
+        end;
+
+        insert @matched (constraint_schema, table_name, constraint_name)
+        select s.name, t.name, kc.name
+        from       sys.key_constraints kc
+          inner join sys.tables        t on t.object_id = kc.parent_object_id
+          inner join sys.schemas       s on s.schema_id = t.schema_id
+        where kc.type = N'UQ'
+          and t.object_id = @table_id
+          and kc.name = @name;
+    end
+    else -- name only: search the whole database
+    begin
+        insert @matched (constraint_schema, table_name, constraint_name)
+        select s.name, t.name, kc.name
+        from       sys.key_constraints kc
+          inner join sys.tables         t on t.object_id = kc.parent_object_id
+          inner join sys.schemas        s on s.schema_id = t.schema_id
+        where kc.type = N'UQ'
+          and kc.name = @name;
+    end;
+
+    -- Evaluate matches.
+    if not exists (select 1 from @matched)
+    begin
+        select status = N'NO CHANGE', detail = N'unique constraint does not exist';
+        return;
+    end;
+
+    if (select count(*) from @matched) > 1
+    begin
+        if @has_definition = 1
+            throw 50000, N'drop_unique_constraint: the definition matches more than one unique constraint; specify "name".', 1;
+        else
+            throw 50000, N'drop_unique_constraint: the name matches more than one unique constraint; specify "table".', 1;
+    end;
+
+    declare
+        @target_schema     sysname,
+        @target_table      sysname,
+        @target_constraint sysname;
+
+    select
+        @target_schema     = constraint_schema,
+        @target_table      = table_name,
+        @target_constraint = constraint_name
+    from @matched;
+
+    -- A temp table's constraint lives in tempdb, where a bare two-part name
+    -- does not resolve; target it with a tempdb-qualified name so collation
+    -- and server defaults (delimiter, quoted identifier) do not change the
+    -- meaning of the DDL.
+    declare @target_full nvarchar(1000) =
+        case
+            when left(@target_table, 1) = N'#'
+                then N'tempdb.' + quotename(@target_schema) + N'.' + quotename(@target_table)
+            else quotename(@target_schema) + N'.' + quotename(@target_table)
+        end;
+
+    declare @ddl nvarchar(max) =
+        N'alter table ' + @target_full
+        + N' drop constraint ' + quotename(@target_constraint) + N';';
+
+    if @dry_run = 1
+    begin
+        select status = N'DRY RUN', detail = @ddl;
+        return;
+    end;
+
+    declare @started_transaction bit = 0;
+
+    begin try
+        if @@trancount = 0
+        begin
+            begin transaction;
+            set @started_transaction = 1;
+        end;
+
+        exec sp_executesql @ddl;
+
+        if @started_transaction = 1
+            commit transaction;
+
+        select status = N'DROPPED', detail = N'unique constraint dropped';
+    end try
+    begin catch
+        if @started_transaction = 1
+        begin
+            if xact_state() <> 0
+                rollback transaction;
+        end;
+
+        throw;
+    end catch;
+end;
+go
+
+
+-- ---------------------------------------------
+-- mold/check_constraint/check_constraint_equals.sql
+-- ---------------------------------------------
+create or alter function mold.check_constraint_equals
+(
+    @a nvarchar(max),
+    @b nvarchar(max)
+)
+returns bit
+as
+begin
+    if @a is null or @b is null
+        return case when @a is null and @b is null then 1 else 0 end;
+
+    declare @na nvarchar(max) = mold._normalize_check_constraint_for_compare(@a);
+    declare @nb nvarchar(max) = mold._normalize_check_constraint_for_compare(@b);
+
+    return case when @na = @nb collate Latin1_General_BIN2 then 1 else 0 end;
+end
+go
+
+
+-- ---------------------------------------------
+-- mold/check_constraint/check_constraint_exists.sql
+-- ---------------------------------------------
+-- =============================================
+-- mold.check_constraint_exists
+-- =============================================
+-- Returns 1 if the table has a CHECK CONSTRAINT matching the given filters,
+-- 0 otherwise.
+--
+-- Signature:
+--   create or alter function mold.check_constraint_exists
+--   (
+--       @table      mold.object_name,
+--       @definition nvarchar(max) = null,
+--       @name       sysname = null
+--   )
+--   returns bit
+--
+-- @table accepts the same forms as index_info/table_exists:
+--   'Table', 'Schema.Table', 'Db.Schema.Table', '[sales].[My.Table]'.
+--
+-- @definition (optional) is a raw CHECK expression string (not JSON), e.g.
+--   N'Age >= 0' or N'StartDate <= EndDate'. It is compared with
+--   check_constraint_equals(cc.definition, @definition). A @definition that normalizes
+--   to the empty string (blank / whitespace only) is treated as
+--   "no definition filter".
+-- @name (optional) is a check-constraint name.
+--
+-- Filters:
+--   @definition only  -> 1 if any check constraint on the table has an equal
+--                        normalized definition.
+--   @name only        -> 1 if a check constraint with that name exists.
+--   both              -> 1 if a single check constraint matches BOTH filters.
+--   neither           -> 1 if the table has at least one check constraint.
+--
+--   Input                          Result
+--   @table null/empty              0
+--   table does not exist           0
+--   no check constraint matches    0
+--
+-- Examples:
+--   mold.check_constraint_exists(N'dbo.Users', null, N'CK_Users_Age')
+--   mold.check_constraint_exists(N'dbo.Users', N'Age >= 0', null)
+--   mold.check_constraint_exists(N'sales.Products', N'Price > 0', N'CK_Products_Price')
+--   mold.check_constraint_exists(N'dbo.Users', null, null)
+--
+-- Notes:
+--   - Never raises: any input yields 0 or 1, never an error.
+--   - Current database only: a scalar UDF cannot use dynamic SQL to inspect
+--     another database, so a specification for another database yields 0.
+--     Temp tables (#t) therefore always yield 0.
+--   - The comparison is structural, not semantic: expressions that differ
+--     only in whitespace, identifier quoting, parentheses or letter case
+--     compare equal, and grouping parentheses are collapsed (e.g.
+--     'a and (b or c)' vs '(a and b) or c'). See
+--     check_constraint_equals for the exact rules.
+--   - Only rows in sys.check_constraints are considered; a DEFAULT or FOREIGN
+--     KEY constraint with the same name never satisfies this predicate.
+--
+-- Depends on:
+--      mold.is_empty
+--      mold.parse_table_name
+--      mold.check_constraint_equals
+-- =============================================
+create or alter function mold.check_constraint_exists
+(
+    @table      mold.object_name,
+    @definition nvarchar(max) = null,
+    @name       sysname = null
+)
+returns bit
+as
+begin
+    if mold.is_empty(@table) = 1
+        return 0;
+
+    declare
+        @object_id             int,
+        @db                    sysname,
+        @schema                sysname,
+        @table_name            sysname,
+        @has_definition        bit = 0,
+        @result                bit = 0;
+
+    declare @table_info table
+    (
+        [object_id] int,
+        [db]        sysname,
+        [schema]    sysname,
+        [table]     sysname
+    );
+
+    insert into @table_info
+    (
+        [object_id],
+        [db],
+        [schema],
+        [table]
+    )
+    select
+        top (1)
+        [object_id],
+        [db],
+        [schema],
+        [table]
+    from mold.parse_table_name(@table);
+
+    select top (1)
+        @object_id  = [object_id],
+        @db         = [db],
+        @schema     = [schema],
+        @table_name = [table]
+    from @table_info;
+
+    if @db is null or @schema is null or @table_name is null
+        return 0;
+
+    -- Scalar UDFs cannot use dynamic SQL to inspect another database.
+    if @db <> db_name()
+        return 0;
+
+    if @object_id is null
+        return 0;
+
+    -- Blank / whitespace-only input normalizes to the empty string and is
+    -- treated as "no definition filter".
+    if @definition is not null
+    begin
+        if isnull(@definition, N'') <> N''
+            set @has_definition = 1;
+    end
+
+    set @result = case
+        when exists
+        (
+            select 1
+            from sys.check_constraints cc
+            where cc.parent_object_id = @object_id
+              and (@name is null or cc.name = @name)
+              and (@has_definition = 0
+                   or mold.check_constraint_equals(cc.definition, @definition) = 1)
+        )
+            then 1
+        else 0
+    end;
+
+    return @result;
+end
+go
+
+
+-- ---------------------------------------------
+-- mold/check_constraint/create_check_constraint.sql
 -- ---------------------------------------------
 -- =============================================
 -- mold.create_check_constraint
@@ -10499,776 +10130,277 @@ go
 
 
 -- ---------------------------------------------
--- mold/procedures/sequence/create_sequence.sql
+-- mold/check_constraint/drop_check_constraint.sql
 -- ---------------------------------------------
 -- =============================================
--- mold.create_sequence
+-- mold.drop_check_constraint
 -- =============================================
--- Creates or converges a SEQUENCE object from a JSON specification.
--- Idempotent: re-running the same @spec is safe.
+-- Drops a check constraint from a JSON specification. Idempotent: a missing
+-- table, missing constraint (or no match) is a silent no-op.
 --
 -- Input (@spec nvarchar(max)):
 --   {
---     "name":         "order_numbers",  -- required: Seq | Schema.Seq | Db.Schema.Seq
---     "type":         "bigint",         -- optional, default "bigint"
---     "start":        1,                -- optional (see default below)
---     "increment":    1,                -- optional, default 1
---     "min":          null,             -- optional, default = type minimum
---     "max":          null,             -- optional, default = type maximum
---     "cycle":        false,            -- optional, default false
---     "cache":        true,             -- optional, default true
---     "cache_size":   null,             -- optional; requires "cache": true
---     "rebuild":      false,            -- optional; force drop + create
---     "dryRun":       false,            -- optional
---     "timeout":      10000             -- optional, app-lock timeout ms
+--     "name":       "CK_products_price", -- optional (constraint name)
+--     "table":      "products",          -- optional; required with "definition"
+--     "definition": "[price] > 0",       -- optional alternative to "name";
+--                                        -- raw check expression
+--     "dryRun":     false,               -- optional
+--     "timeout":    10000                -- optional; accepted for consistency
+--                                        -- (no app-lock is taken)
 --   }
 --
---   "type" follows T-SQL declaration syntax and is parsed by parse_type. Only
---   integer types and scale-zero decimal types are supported:
---     tinyint, smallint, int, bigint, decimal(p,0), numeric(p,0).
+--   "table" accepts 'Table', 'Schema.Table', or 'Db.Schema.Table'.
+--   "definition" is the raw check expression (the text after CHECK); it is
+--   compared after mold._normalize_check_constraint, i.e. ignoring
+--   letter case, whitespace, identifier quoting and parentheses.
+--   An empty "definition" is treated as absent; a non-string "definition"
+--   (array / object) yields null and is treated as absent as well.
 --
---   When "min" / "max" are omitted they default to the range of
---   "type" (e.g. bigint: -9223372036854775808 .. 9223372036854775807).
---   When "start" is omitted it defaults to the minimum value for an
---   ascending sequence (increment > 0) and to the maximum value for a
---   descending sequence.
+--   Only CHECK CONSTRAINTS (sys.check_constraints) are candidates. Defaults,
+--   foreign keys and indexes are never touched.
 --
---   "cache_size" is only applied when "cache" is true. When "cache_size" is
---   omitted, an existing explicit cache size is preserved; only the CACHE /
---   NO CACHE mode is converged.
---
--- Generated DDL:
---   create sequence [schema].[name]
---       as <type> start with <start> increment by <increment>
---       minvalue <min> maxvalue <max> <cycle> <cache>;
+-- Resolution:
+--   - "definition" + "table": drops the single check constraint on that table
+--     whose normalized definition equals the normalized "definition".
+--     0 matches -> silent no-op; 2+ matches -> error (specify "name").
+--   - "name" + "table": drops that check constraint if it exists; otherwise a
+--     silent no-op.
+--   - "name" only: searches the whole database for that constraint name.
+--     0 matches -> no-op; 1 match -> drop; 2+ matches -> error (specify "table").
+--   - "definition" requires "table"; "name" and "definition" are mutually
+--     exclusive; neither -> error.
 --
 -- Result: one row (status, detail).
---   status  'CREATED' | 'ALTERED' | 'NO CHANGE' | 'DRY RUN'
+--   status  'DROPPED' | 'NO CHANGE' | 'DRY RUN'
 --   detail  human summary, or the SQL for a dry run.
 --
 -- Behavior:
---   - The current state is read from mold.sequence_info under an
---     exclusive application lock.
---   - Absent sequence        -> create (CREATED, or DRY RUN with the SQL).
---   - Present & identical    -> NO CHANGE.
---   - Present & different    -> alter sequence (ALTERED), preserving the
---     current value where SQL Server allows it.
---   - "start" differ, or the current value falls outside the new
---     min/max range -> alter sequence ... restart with <start>, which resets
---     the current value. No separate error is raised.
---   - "type" differ, or "rebuild": true -> drop sequence + create sequence in
---     the same transaction. This resets the current value and fails if the
---     sequence has dependents (e.g. a default constraint using it).
---   - Omitted options are resolved to their defaults before convergence.
---     Because "type" defaults to bigint, a partial spec such as
---     {"name":"s","increment":2} converges an existing int sequence to a
---     bigint one (drop + create). Include "type" in every spec that should
---     keep an existing non-bigint type.
---   - An object of another type already using the name blocks a create with
---     50010.
---   - Current database only. Sequences are schema-scoped objects; temp
---     sequences are not supported.
+--   - A missing table, missing constraint, or no match is a silent no-op.
+--     A "definition" for a missing table is a no-op too ("check constraint
+--     does not exist").
+--   - DDL: alter table <Schema>.<Tbl> drop constraint <Name>;
+--     (a check constraint has no "drop ... if exists" form).
+--   - Uses a transaction; no application lock (the drop takes a Sch-M lock).
+--   - Temp tables ("table": "#t") are supported: their catalogs are read from
+--     tempdb and the DDL targets "tempdb.<schema>.<#t>". A temp table must be
+--     named with "table"; a "name"-only search covers the current database.
 --
--- Reserved error states:
---   50000  invalid @spec (bad JSON, missing/empty/invalid name, missing
---          schema, cross-database name, legacy property name, non-integer
---          value, increment 0, min > max, increment magnitude greater than
---          max - min, start outside min/max, value outside the type range,
---          cache_size without cache)
---   50002  invalid or unsupported "type"
---   50003  could not acquire the app lock within timeout
---   50010  another object already uses the name
---   50020  caller transaction is not committable
+-- Error states:
+--   50000  invalid JSON specification
+--   50000  neither "name" nor "definition" given
+--   50000  "name" and "definition" are both given
+--   50000  "definition" without "table"
+--   50000  "definition" matches more than one check constraint
+--   50000  "name" matches more than one check constraint
+--
+-- Examples:
+--   exec mold.drop_check_constraint @spec = N'{
+--     "name": "CK_products_price", "table": "products" }';
+--
+--   exec mold.drop_check_constraint @spec = N'{
+--     "table": "products", "definition": "[price] > 0" }';
 --
 -- Depends on:
 --      mold.is_empty
 --      mold.parse_table_name
---      mold.parse_type
---      mold.sequence_info
---
--- Examples:
---   exec mold.create_sequence @spec = N'{
---       "name": "order_numbers",
---       "type": "bigint",
---       "start": 1000,
---       "increment": 1
---   }';
---
---   exec mold.create_sequence @spec = N'{
---       "name": "sales.invoice_numbers",
---       "type": "int",
---       "min": 1,
---       "max": 999999,
---       "cycle": true,
---       "cache": false
---   }';
+--      mold.check_constraint_equals
 -- =============================================
-create or alter procedure mold.create_sequence
+create or alter procedure mold.drop_check_constraint
     @spec nvarchar(max)
 as
 begin
     set nocount on;
     set xact_abort off;
 
-    ------------------------------------------------------------------
-    -- 1. Parse @spec
-    ------------------------------------------------------------------
     declare
-        @name              nvarchar(1000),
-        @type              nvarchar(4000),
-        @cycle             bit,
-        @cache             bit,
-        @start_with_text   nvarchar(100),
-        @increment_by_text nvarchar(100),
-        @min_value_text    nvarchar(100),
-        @max_value_text    nvarchar(100),
-        @cache_size_text   nvarchar(100),
-        @rebuild           bit,
-        @dry_run           bit,
-        @timeout           int,
-        @msg               nvarchar(2048),
-        @vjr                int,
-        @_spec              nvarchar(max);
+        @vjr     int,
+        @_spec   nvarchar(max);
 
-    exec @vjr = mold._validate_json_spec N'create_sequence', N'object', @spec, @_spec out;
+    exec @vjr = mold._validate_json_spec N'drop_check_constraint', N'object', @spec, @_spec out;
 
     if @vjr = 0
         return;
 
-    if exists
-    (
-        select 1
-        from openjson(@_spec)
-        where [key] in (N'name', N'type')
-          and [type] not in (0, 1)
-    )
-        throw 50000, N'create_sequence: "name" and "type" must be strings.', 1;
-
-    if exists
-    (
-        select 1
-        from openjson(@_spec)
-        where [key] in (N'start_with', N'increment_by', N'min_value', N'max_value')
-    )
-        throw 50000, N'create_sequence: "start_with", "increment_by", "min_value", and "max_value" were renamed to "start", "increment", "min", and "max".', 1;
-
-    select
-        @name              = j.[name],
-        @type              = j.[type],
-        @cycle             = isnull(try_cast(json_value(@_spec, N'$.cycle') as bit), 0),
-        @cache             = isnull(try_cast(json_value(@_spec, N'$.cache') as bit), 1),
-        @start_with_text   = json_value(@_spec, N'$.start'),
-        @increment_by_text = json_value(@_spec, N'$.increment'),
-        @min_value_text    = json_value(@_spec, N'$.min'),
-        @max_value_text    = json_value(@_spec, N'$.max'),
-        @cache_size_text   = json_value(@_spec, N'$.cache_size'),
-        @rebuild           = isnull(try_cast(json_value(@_spec, N'$.rebuild') as bit), 0),
-        @dry_run           = isnull(try_cast(json_value(@_spec, N'$.dryRun')  as bit), 0),
-        @timeout           = isnull(try_cast(json_value(@_spec, N'$.timeout') as int), 10000)
-    from openjson(@_spec)
-    with
-    (
-        [name] nvarchar(1000) N'$.name',
-        [type] nvarchar(4000) N'$.type'
-    ) j;
-
-    if mold.is_empty(@name) = 1
-        throw 50000, N'create_sequence: "name" is required.', 1;
-
-    ------------------------------------------------------------------
-    -- 2. Resolve the sequence name
-    ------------------------------------------------------------------
     declare
-        @db          sysname,
-        @schema      sysname,
-        @sequence    sysname,
-        @column      sysname,
-        @quoted_name nvarchar(1000);
+        @name       sysname        = json_value(@_spec, N'$.name'),
+        @table      nvarchar(1000) = json_value(@_spec, N'$.table'),
+        @definition nvarchar(max)  = json_value(@_spec, N'$.definition'),
+        @dry_run    bit            = isnull(try_cast(json_value(@_spec, N'$.dryRun')  as bit), 0),
+        @timeout    int            = isnull(try_cast(json_value(@_spec, N'$.timeout') as int), 10000);
 
-    select
-        @db       = p.[db],
-        @schema   = p.[schema],
-        @sequence = p.[table],
-        @column   = p.[column]
-    from mold.parse_table_name(@name) p;
+    declare @has_name bit =
+        case when mold.is_empty(@name) = 1 then 0 else 1 end;
+    declare @has_table bit =
+        case when mold.is_empty(@table) = 1 then 0 else 1 end;
+    declare @has_definition bit =
+        case when mold.is_empty(@definition) = 1 then 0 else 1 end;
 
-    if @sequence is null or @schema is null or @column is not null
-        throw 50000, N'create_sequence: invalid "name".', 1;
+    if @has_name = 0 and @has_definition = 0
+        throw 50000, N'drop_check_constraint: either "name" or "definition" is required.', 1;
 
-    if @db is null
-        set @db = db_name();
+    if @has_name = 1 and @has_definition = 1
+        throw 50000, N'drop_check_constraint: "name" and "definition" are mutually exclusive.', 1;
 
-    if @db <> db_name()
-        throw 50000, N'create_sequence: cross-database operation is not supported.', 1;
+    if @has_definition = 1 and @has_table = 0
+        throw 50000, N'drop_check_constraint: "definition" requires "table".', 1;
 
-    if left(@sequence, 1) = N'#'
-        throw 50000, N'create_sequence: sequences cannot be temporary objects.', 1;
+    -- Resolve the table once when provided.
+    declare
+        @table_id int,
+        @db       sysname,
+        @schema   sysname,
+        @tbl      sysname,
+        @is_temp  bit = 0;
 
-    if schema_id(@schema) is null
-        throw 50000, N'create_sequence: target schema does not exist.', 1;
+    if @has_table = 1
+    begin
+        select
+            @table_id = p.[object_id],
+            @db       = p.[db],
+            @schema   = p.[schema],
+            @tbl      = p.[table]
+        from mold.parse_table_name(@table) p;
 
-    set @quoted_name = quotename(@schema) + N'.' + quotename(@sequence);
+        if @schema is null set @schema = N'dbo';
+        if left(@tbl, 1) = N'#' set @is_temp = 1;
+    end;
 
-    ------------------------------------------------------------------
-    -- 3. Validate the data type
-    ------------------------------------------------------------------
-    if @type is null
-        set @type = N'bigint';
-    else if mold.is_empty(@type) = 1
-        throw 50000, N'create_sequence: "type" cannot be empty.', 1;
-
-    declare @parsed_type table
+    -- Candidate check constraints: on the target table, or (for a "name"-only
+    -- search) anywhere in the current database. A temp table's catalog lives
+    -- in tempdb, so it is read from tempdb.sys.
+    declare @cand table
     (
-        [type_name]       nvarchar(128) null,
-        [normalized_type] nvarchar(4000),
-        [system_type_id]  int,
-        [precision]       tinyint,
-        [scale]           tinyint,
-        [is_user_defined] bit,
-        [is_valid]        bit,
-        [validation_error] nvarchar(max),
-        [is_nullable]     bit
+        constraint_schema sysname,
+        table_name        sysname,
+        constraint_name   sysname,
+        expression        nvarchar(max)
     );
 
-    insert into @parsed_type
-    (
-        [type_name],
-        [normalized_type],
-        [system_type_id],
-        [precision],
-        [scale],
-        [is_user_defined],
-        [is_valid],
-        [validation_error],
-        [is_nullable]
-    )
-    select
-        [type_name],
-        [normalized_type],
-        [system_type_id],
-        [precision],
-        [scale],
-        [is_user_defined],
-        [is_valid],
-        [validation_error],
-        [is_nullable]
-    from mold.parse_type(@type);
-
-    if (select [is_valid] from @parsed_type) = 0
+    -- A missing table is a silent no-op (both "name" and "definition" forms).
+    if @has_table = 1 and @table_id is null
     begin
-        set @msg = N'create_sequence: '
-                 + isnull((select [validation_error] from @parsed_type), N'invalid type.');
-        throw 50002, @msg, 1;
+        select status = N'NO CHANGE', detail = N'check constraint does not exist';
+        return;
     end;
 
-    if (select [is_nullable] from @parsed_type) = 1
-        throw 50000, N'create_sequence: "type" cannot be nullable.', 1;
+    if @has_table = 1 and @is_temp = 0
+    begin
+        insert @cand (constraint_schema, table_name, constraint_name, expression)
+        select s.name, t.name, cc.name, cc.definition
+        from       sys.check_constraints cc
+          inner join sys.tables            t on t.object_id = cc.parent_object_id
+          inner join sys.schemas           s on s.schema_id = t.schema_id
+        where t.object_id = @table_id;
+    end
+    else if @has_table = 1
+    begin
+        insert @cand (constraint_schema, table_name, constraint_name, expression)
+        select s.name, t.name, cc.name, cc.definition
+        from       tempdb.sys.check_constraints cc
+          inner join tempdb.sys.tables            t on t.object_id = cc.parent_object_id
+          inner join tempdb.sys.schemas           s on s.schema_id = t.schema_id
+        where t.object_id = @table_id;
+    end
+    else -- name only: search the whole database
+    begin
+        insert @cand (constraint_schema, table_name, constraint_name, expression)
+        select s.name, t.name, cc.name, cc.definition
+        from       sys.check_constraints cc
+          inner join sys.tables            t on t.object_id = cc.parent_object_id
+          inner join sys.schemas           s on s.schema_id = t.schema_id
+        where cc.name = @name;
+    end;
 
-    if (select [is_user_defined] from @parsed_type) = 1
-        throw 50002, N'create_sequence: user-defined types are not supported.', 1;
-
-    if (select [system_type_id] from @parsed_type) not in (48, 52, 56, 127, 106, 108)
-        throw 50002, N'create_sequence: only integer and scale-zero decimal types are supported.', 1;
-
-    if (select [scale] from @parsed_type) <> 0
-        throw 50002, N'create_sequence: the sequence type must have scale 0.', 1;
-
-    declare
-        @system_type_id  int       = (select [system_type_id]  from @parsed_type),
-        @precision       tinyint   = (select [precision]       from @parsed_type),
-        @scale           tinyint   = (select [scale]           from @parsed_type),
-        @normalized_type nvarchar(4000) = (select [normalized_type] from @parsed_type);
-
-    ------------------------------------------------------------------
-    -- 4. Parse and validate the numeric options
-    ------------------------------------------------------------------
-    declare @numbers table
+    declare @matched table
     (
-        [property] sysname       not null,
-        [text]     nvarchar(100) null,
-        [value]    decimal(38,0) null,
-        [supplied] bit           not null
+        constraint_schema sysname,
+        table_name        sysname,
+        constraint_name   sysname
     );
 
-    insert into @numbers ([property], [text], [supplied])
-    values
-        (N'start',     @start_with_text,   case when @start_with_text   is null then 0 else 1 end),
-        (N'increment', @increment_by_text, case when @increment_by_text is null then 0 else 1 end),
-        (N'min',       @min_value_text,    case when @min_value_text    is null then 0 else 1 end),
-        (N'max',       @max_value_text,    case when @max_value_text    is null then 0 else 1 end);
-
-    update @numbers
-    set [value] = try_cast([text] as decimal(38,0));
-
-    declare @bad_property sysname;
-
-    select top (1)
-        @bad_property = n.[property]
-    from @numbers n
-    where n.[supplied] = 1
-      and
-      (
-          n.[value] is null
-          or (try_cast(n.[text] as decimal(38,10)) is not null
-              and n.[value] <> try_cast(n.[text] as decimal(38,10)))
-          or (try_cast(n.[text] as decimal(38,10)) is null
-              and (charindex(N'.', n.[text]) > 0 or charindex(N'e', lower(n.[text])) > 0))
-      );
-
-    if @bad_property is not null
+    if @has_definition = 1
     begin
-        set @msg = N'create_sequence: "' + @bad_property + N'" must be an integer.';
-        throw 50000, @msg, 1;
+        -- Compare structural normalized forms (case, quoting, parentheses and
+        -- whitespace are irrelevant).
+        insert @matched (constraint_schema, table_name, constraint_name)
+        select c.constraint_schema, c.table_name, c.constraint_name
+        from @cand c
+        where mold.check_constraint_equals(c.expression, @definition) = 1;
+    end
+    else
+    begin
+        insert @matched (constraint_schema, table_name, constraint_name)
+        select c.constraint_schema, c.table_name, c.constraint_name
+        from @cand c
+        where c.constraint_name = @name;
+    end;
+
+    -- Evaluate matches.
+    if not exists (select 1 from @matched)
+    begin
+        select status = N'NO CHANGE', detail = N'check constraint does not exist';
+        return;
+    end;
+
+    if (select count(*) from @matched) > 1
+    begin
+        if @has_definition = 1
+            throw 50000, N'drop_check_constraint: the definition matches more than one check constraint; specify "name".', 1;
+        else
+            throw 50000, N'drop_check_constraint: the name matches more than one check constraint; specify "table".', 1;
     end;
 
     declare
-        @has_start_with   bit = (select [supplied] from @numbers where [property] = N'start'),
-        @has_increment_by bit = (select [supplied] from @numbers where [property] = N'increment'),
-        @has_min_value    bit = (select [supplied] from @numbers where [property] = N'min'),
-        @has_max_value    bit = (select [supplied] from @numbers where [property] = N'max');
+        @target_schema     sysname,
+        @target_table      sysname,
+        @target_constraint sysname;
 
-    declare
-        @start_with   decimal(38,0) = (select [value] from @numbers where [property] = N'start'),
-        @increment_by decimal(38,0) = (select [value] from @numbers where [property] = N'increment'),
-        @min_value    decimal(38,0) = (select [value] from @numbers where [property] = N'min'),
-        @max_value    decimal(38,0) = (select [value] from @numbers where [property] = N'max');
+    select
+        @target_schema     = constraint_schema,
+        @target_table      = table_name,
+        @target_constraint = constraint_name
+    from @matched;
 
-    declare @cache_size int;
+    -- A temp table's constraint lives in tempdb, where a bare two-part name
+    -- does not resolve; target it with a tempdb-qualified name.
+    declare @target_full nvarchar(1000) =
+        case
+            when left(@target_table, 1) = N'#'
+                then N'tempdb.' + quotename(@target_schema) + N'.' + quotename(@target_table)
+            else quotename(@target_schema) + N'.' + quotename(@target_table)
+        end;
 
-    if @cache_size_text is not null
+    declare @ddl nvarchar(max) =
+        N'alter table ' + @target_full
+        + N' drop constraint ' + quotename(@target_constraint) + N';';
+
+    if @dry_run = 1
     begin
-        set @cache_size = try_cast(@cache_size_text as int);
-
-        if @cache_size is null
-           or @cache_size < 1
-           or charindex(N'.', @cache_size_text) > 0
-           or charindex(N'e', lower(@cache_size_text)) > 0
-            throw 50000, N'create_sequence: "cache_size" must be a positive integer.', 1;
-
-        if @cache = 0
-            throw 50000, N'create_sequence: "cache_size" requires "cache": true.', 1;
+        select status = N'DRY RUN', detail = @ddl;
+        return;
     end;
 
-    ------------------------------------------------------------------
-    -- 5. Resolve type bounds and defaults
-    ------------------------------------------------------------------
-    declare
-        @type_max decimal(38,0),
-        @type_min decimal(38,0);
-
-    set @type_max =
-        case @system_type_id
-            when 48  then cast(255                     as decimal(38,0))
-            when 52  then cast(32767                   as decimal(38,0))
-            when 56  then cast(2147483647              as decimal(38,0))
-            when 127 then cast(9223372036854775807     as decimal(38,0))
-            else cast(replicate('9', @precision)       as decimal(38,0))
-        end;
-
-    set @type_min =
-        case @system_type_id
-            when 48  then cast(0                      as decimal(38,0))
-            when 52  then cast(-32768                 as decimal(38,0))
-            when 56  then cast(-2147483648            as decimal(38,0))
-            when 127 then cast(-9223372036854775808   as decimal(38,0))
-            else -@type_max
-        end;
-
-    if @has_min_value = 0
-        set @min_value = @type_min;
-
-    if @has_max_value = 0
-        set @max_value = @type_max;
-
-    if @has_increment_by = 0
-        set @increment_by = 1;
-
-    if @has_start_with = 0
-        set @start_with =
-            case when @increment_by > 0 then @min_value else @max_value end;
-
-    if @increment_by = 0
-        throw 50000, N'create_sequence: "increment" cannot be zero.', 1;
-
-    if @min_value < @type_min or @min_value > @type_max
-        throw 50000, N'create_sequence: "min" is outside the range of "type".', 1;
-
-    if @max_value < @type_min or @max_value > @type_max
-        throw 50000, N'create_sequence: "max" is outside the range of "type".', 1;
-
-    if @increment_by < @type_min or @increment_by > @type_max
-        throw 50000, N'create_sequence: "increment" is outside the range of "type".', 1;
-
-    if @min_value > @max_value
-        throw 50000, N'create_sequence: "min" cannot be greater than "max".', 1;
-
-    -- max - min can exceed decimal(38, 0) for a decimal(38, 0)
-    -- sequence that spans both signs. When that happens the span is larger
-    -- than the type maximum, so no increment can exceed it.
-    declare @span_fits bit =
-        case
-            when @max_value > 0
-              and @min_value < 0
-              and @max_value > @type_max - abs(@min_value)
-                then 0
-            else 1
-        end;
-
-    if @span_fits = 1 and abs(@increment_by) > @max_value - @min_value
-        throw 50000, N'create_sequence: the absolute value of "increment" cannot exceed the difference between "min" and "max".', 1;
-
-    if @start_with < @min_value or @start_with > @max_value
-        throw 50000, N'create_sequence: "start" must be between "min" and "max".', 1;
-
-    ------------------------------------------------------------------
-    -- 6. Build the DDL
-    ------------------------------------------------------------------
-    declare
-        @start_text   nvarchar(50) = convert(nvarchar(50), @start_with),
-        @increment_text nvarchar(50) = convert(nvarchar(50), @increment_by),
-        @min_text     nvarchar(50) = convert(nvarchar(50), @min_value),
-        @max_text     nvarchar(50) = convert(nvarchar(50), @max_value);
-
-    declare @cycle_clause nvarchar(20) =
-        case when @cycle = 1 then N'cycle' else N'no cycle' end;
-
-    declare @cache_clause nvarchar(100) =
-        case
-            when @cache = 0 then N'no cache'
-            when @cache_size is not null then N'cache ' + cast(@cache_size as nvarchar(20))
-            else N'cache'
-        end;
-
-    declare @ddl_create nvarchar(max) =
-        N'create sequence ' + @quoted_name
-        + N' as ' + @normalized_type
-        + N' start with ' + @start_text
-        + N' increment by ' + @increment_text
-        + N' minvalue ' + @min_text
-        + N' maxvalue ' + @max_text
-        + N' ' + @cycle_clause
-        + N' ' + @cache_clause + N';';
-
-    declare @ddl_drop nvarchar(max) =
-        N'drop sequence if exists ' + @quoted_name + N';';
-
-    declare @ddl_recreate nvarchar(max) =
-        @ddl_drop + char(13) + char(10) + @ddl_create;
-
-    ------------------------------------------------------------------
-    -- 7. Applock + transaction
-    ------------------------------------------------------------------
-    declare @lock_resource nvarchar(255) =
-        N'create_sequence:'
-        + quotename(@db) + N'.' + quotename(@schema) + N'.' + quotename(@sequence);
-
-    declare
-        @lock_rc           int,
-        @started_transaction bit = 0,
-        @savepoint_created bit = 0;
+    declare @started_transaction bit = 0;
 
     begin try
         if @@trancount = 0
         begin
             begin transaction;
             set @started_transaction = 1;
-        end
-        else
-        begin
-            if xact_state() <> 1
-                throw 50020, N'create_sequence: the caller transaction is not committable.', 1;
-
-            save transaction cs_savepoint;
-            set @savepoint_created = 1;
         end;
 
-        exec @lock_rc = sp_getapplock
-            @Resource    = @lock_resource,
-            @LockMode    = N'Exclusive',
-            @LockOwner   = N'Transaction',
-            @LockTimeout = @timeout;
-
-        if @lock_rc < 0
-            throw 50003, N'create_sequence: could not acquire lock within timeout.', 1;
-
-        ------------------------------------------------------------------
-        -- 8. Read the existing state (under the lock)
-        ------------------------------------------------------------------
-        declare @existing table
-        (
-            [object_id]       int,
-            [db]              sysname,
-            [schema_name]     sysname,
-            [sequence_name]   sysname,
-            [type_name]       sysname,
-            [type_schema_name] sysname,
-            [system_type_id]  int,
-            [user_type_id]    int,
-            [precision]       tinyint,
-            [scale]           tinyint,
-            [start_value]     decimal(38,0),
-            [increment]       decimal(38,0),
-            [minimum_value]   decimal(38,0),
-            [maximum_value]   decimal(38,0),
-            [current_value]   decimal(38,0),
-            [is_cycling]      bit,
-            [is_cached]       bit,
-            [cache_size]      int,
-            [is_exhausted]    bit,
-            [create_date]     datetime,
-            [modify_date]     datetime
-        );
-
-        insert into @existing
-        (
-            [object_id],
-            [db],
-            [schema_name],
-            [sequence_name],
-            [type_name],
-            [type_schema_name],
-            [system_type_id],
-            [user_type_id],
-            [precision],
-            [scale],
-            [start_value],
-            [increment],
-            [minimum_value],
-            [maximum_value],
-            [current_value],
-            [is_cycling],
-            [is_cached],
-            [cache_size],
-            [is_exhausted],
-            [create_date],
-            [modify_date]
-        )
-        select
-            [object_id],
-            [db],
-            [schema_name],
-            [sequence_name],
-            [type_name],
-            [type_schema_name],
-            [system_type_id],
-            [user_type_id],
-            [precision],
-            [scale],
-            [start_value],
-            [increment],
-            [minimum_value],
-            [maximum_value],
-            [current_value],
-            [is_cycling],
-            [is_cached],
-            [cache_size],
-            [is_exhausted],
-            [create_date],
-            [modify_date]
-        from mold.sequence_info(@quoted_name);
-
-        ------------------------------------------------------------------
-        -- 9. Create path
-        ------------------------------------------------------------------
-        if not exists (select 1 from @existing)
-        begin
-            if object_id(quotename(@schema) + N'.' + quotename(@sequence)) is not null
-                throw 50010, N'create_sequence: an object with that name already exists; drop it manually first.', 1;
-
-            if @dry_run = 1
-            begin
-                if @started_transaction = 1
-                    commit transaction;
-
-                select status = N'DRY RUN', detail = @ddl_create;
-                return;
-            end;
-
-            exec sp_executesql @ddl_create;
-
-            if @started_transaction = 1
-                commit transaction;
-
-            select status = N'CREATED', detail = N'sequence created';
-            return;
-        end;
-
-        ------------------------------------------------------------------
-        -- 10. Converge path
-        ------------------------------------------------------------------
-        declare
-            @ex_system_type_id int,
-            @ex_precision      tinyint,
-            @ex_scale          tinyint,
-            @ex_start_value    decimal(38,0),
-            @ex_increment      decimal(38,0),
-            @ex_minimum_value  decimal(38,0),
-            @ex_maximum_value  decimal(38,0),
-            @ex_current_value  decimal(38,0),
-            @ex_is_cycling     bit,
-            @ex_is_cached      bit,
-            @ex_cache_size     int;
-
-        select
-            @ex_system_type_id = [system_type_id],
-            @ex_precision      = [precision],
-            @ex_scale          = [scale],
-            @ex_start_value    = [start_value],
-            @ex_increment      = [increment],
-            @ex_minimum_value  = [minimum_value],
-            @ex_maximum_value  = [maximum_value],
-            @ex_current_value  = [current_value],
-            @ex_is_cycling     = [is_cycling],
-            @ex_is_cached      = [is_cached],
-            @ex_cache_size     = [cache_size]
-        from @existing;
-
-        declare
-            @spec_type_group int =
-                case when @system_type_id in (106, 108) then 106 else @system_type_id end,
-            @ex_type_group   int =
-                case when @ex_system_type_id in (106, 108) then 106 else @ex_system_type_id end;
-
-        declare @type_diff bit = 0;
-
-        if @spec_type_group <> @ex_type_group
-           or @precision <> @ex_precision
-           or @scale <> @ex_scale
-            set @type_diff = 1;
-
-        declare
-            @start_diff      bit = case when @start_with   <> @ex_start_value   then 1 else 0 end,
-            @increment_diff  bit = case when @increment_by <> @ex_increment     then 1 else 0 end,
-            @min_diff        bit = case when @min_value    <> @ex_minimum_value then 1 else 0 end,
-            @max_diff        bit = case when @max_value    <> @ex_maximum_value then 1 else 0 end,
-            @cycle_diff      bit = case when @cycle        <> @ex_is_cycling    then 1 else 0 end,
-            @cache_diff      bit = case when @cache        <> @ex_is_cached     then 1 else 0 end,
-            @cache_size_diff bit = 0;
-
-        if @cache_size is not null
-           and @cache = 1
-           and @cache_size <> isnull(@ex_cache_size, -1)
-            set @cache_size_diff = 1;
-
-        declare @diff bit =
-            case
-                when @start_diff = 1
-                  or @increment_diff = 1
-                  or @min_diff = 1
-                  or @max_diff = 1
-                  or @cycle_diff = 1
-                  or @cache_diff = 1
-                  or @cache_size_diff = 1
-                    then 1
-                else 0
-            end;
-
-        -- ALTER SEQUENCE fails when the current value is outside the new
-        -- range, so restart into the range when that is the case.
-        declare @reset_current bit =
-            case
-                when @ex_current_value < @min_value
-                  or @ex_current_value > @max_value
-                    then 1
-                else 0
-            end;
-
-        ------------------------------------------------------------------
-        -- 11. Recreate path (type change or forced rebuild)
-        ------------------------------------------------------------------
-        if @type_diff = 1 or @rebuild = 1
-        begin
-            if @dry_run = 1
-            begin
-                if @started_transaction = 1
-                    commit transaction;
-
-                select status = N'DRY RUN', detail = @ddl_recreate;
-                return;
-            end;
-
-            exec sp_executesql @ddl_recreate;
-
-            if @started_transaction = 1
-                commit transaction;
-
-            select
-                status = N'ALTERED',
-                detail = case
-                             when @type_diff = 1 then N'sequence recreated'
-                             else N'sequence rebuilt'
-                         end;
-            return;
-        end;
-
-        ------------------------------------------------------------------
-        -- 12. No-change path
-        ------------------------------------------------------------------
-        if @diff = 0 and @reset_current = 0
-        begin
-            if @started_transaction = 1
-                commit transaction;
-
-            select status = N'NO CHANGE', detail = N'sequence already matches spec';
-            return;
-        end;
-
-        ------------------------------------------------------------------
-        -- 13. Alter path
-        ------------------------------------------------------------------
-        declare @alter_clauses nvarchar(max) = N'';
-
-        if @start_diff = 1 or @reset_current = 1
-            set @alter_clauses += N' restart with ' + @start_text;
-
-        if @increment_diff = 1
-            set @alter_clauses += N' increment by ' + @increment_text;
-
-        if @min_diff = 1
-            set @alter_clauses += N' minvalue ' + @min_text;
-
-        if @max_diff = 1
-            set @alter_clauses += N' maxvalue ' + @max_text;
-
-        if @cycle_diff = 1
-            set @alter_clauses += N' ' + @cycle_clause;
-
-        if @cache_diff = 1 or @cache_size_diff = 1
-            set @alter_clauses += N' ' + @cache_clause;
-
-        declare @ddl_alter nvarchar(max) =
-            N'alter sequence ' + @quoted_name + @alter_clauses + N';';
-
-        if @dry_run = 1
-        begin
-            if @started_transaction = 1
-                commit transaction;
-
-            select status = N'DRY RUN', detail = @ddl_alter;
-            return;
-        end;
-
-        exec sp_executesql @ddl_alter;
+        exec sp_executesql @ddl;
 
         if @started_transaction = 1
             commit transaction;
 
-        select
-            status = N'ALTERED',
-            detail = case
-                         when @reset_current = 1 then N'sequence altered (current value reset)'
-                         else N'sequence altered'
-                     end;
+        select status = N'DROPPED', detail = N'check constraint dropped';
     end try
     begin catch
         if @started_transaction = 1
         begin
             if xact_state() <> 0
                 rollback transaction;
-        end
-        else if @savepoint_created = 1 and xact_state() = 1
-        begin
-            rollback transaction cs_savepoint;
         end;
 
         throw;
@@ -11278,7 +10410,161 @@ go
 
 
 -- ---------------------------------------------
--- mold/procedures/type/create_type.sql
+-- mold/type/type_info.sql
+-- ---------------------------------------------
+set ansi_nulls on
+go
+set quoted_identifier on
+go
+/*
+example:
+
+select dbo.type_info('int')
+--
+-- Depends on:
+--      mold.parse_type
+*/
+create or alter function mold.type_info
+(
+	@type nvarchar(150)
+)
+returns table
+as
+return
+(
+    select u.* from mold.parse_type(@type) as u
+);
+
+go
+
+
+-- ---------------------------------------------
+-- mold/type/type_dependencies.sql
+-- ---------------------------------------------
+-- =============================================
+-- mold.type_dependencies
+-- =============================================
+-- Returns list of entities that depennd on a given type.
+--
+-- Returned table:
+-- (
+--      schema_name     sysname,
+--      entity_name     sysname,
+--      type            sysname
+-- )
+--
+-- Depends on: nothing
+-- =============================================
+create or alter function mold.type_dependencies
+(
+	@type nvarchar(150)
+)
+returns table
+as
+return
+(
+    select
+        schema_name = OBJECT_SCHEMA_NAME(sed.referencing_id),
+        entity_name = OBJECT_NAME(sed.referencing_id),
+        type = o.type_desc
+    from            sys.sql_expression_dependencies sed
+        inner join  sys.objects                     o on sed.referencing_id = o.object_id
+        inner join  mold.parse_type(@type) u on sed.referenced_entity_name = u.type_name and sed.referenced_schema_name = u.type_schema
+    where sed.referenced_class_desc = 'TYPE'
+);
+
+go
+
+
+-- ---------------------------------------------
+-- mold/type/type_exists.sql
+-- ---------------------------------------------
+-- =============================================
+-- mold.type_exists
+-- =============================================
+-- Returns 1 if a user-defined TYPE exists in the current database with the
+-- resolved schema and name, 0 otherwise.
+--
+-- A user-defined type is an alias type, a table type, or a CLR user type.
+-- System types (for example int) never satisfy this predicate. A table,
+-- view, or stored procedure with the same name does not satisfy it either.
+--
+-- Input formats:
+--   'Type'              -> dbo.Type (or the caller's default schema)
+--   'Schema.Type'       -> Schema.Type
+--   'Db.Schema.Type'    -> Db.Schema.Type
+--   '[sales].[My.Type]' -> sales.[My.Type]
+--
+-- Returns:
+--   1  a matching user-defined type exists in the current database
+--   0  otherwise
+--
+-- Notes:
+--   - Never raises: an invalid, empty, temp, or other-database name yields 0.
+--   - A missing schema yields 0.
+--   - Current database only. Types are schema-scoped objects and cannot be
+--     temporary, so a name starting with '#' yields 0.
+--
+-- Depends on:
+--      mold.parse_table_name
+--
+-- Examples:
+--   select mold.type_exists(N'phone_number');        -- 1
+--   select mold.type_exists(N'sales.money_amount');  -- 1
+--   select mold.type_exists(N'int');                 -- 0
+-- =============================================
+create or alter function mold.type_exists
+(
+    @name mold.object_name
+)
+returns bit
+as
+begin
+    if @name is null
+        return 0;
+
+    declare
+        @db     sysname,
+        @schema sysname,
+        @type   sysname,
+        @column sysname;
+
+    select
+        @db     = p.[db],
+        @schema = p.[schema],
+        @type   = p.[table],
+        @column = p.[column]
+    from mold.parse_table_name(@name) p;
+
+    if @type is null or @schema is null or @column is not null
+        return 0;
+
+    if @db is null
+        set @db = db_name();
+
+    if @db <> db_name()
+       or left(@type, 1) = N'#'
+        return 0;
+
+    return case
+        when exists
+        (
+            select 1
+            from            sys.types   t
+                inner join  sys.schemas s on s.[schema_id] = t.[schema_id]
+            where t.[is_user_defined] = 1
+              and t.[name] = @type
+              and s.[name] = @schema
+        )
+            then 1
+        else 0
+    end;
+end;
+go
+
+
+-- ---------------------------------------------
+-- mold/type/create_type.sql
 -- ---------------------------------------------
 -- =============================================
 -- mold.create_type
@@ -12288,55 +11574,63 @@ go
 
 
 -- ---------------------------------------------
--- mold/procedures/index/drop_index.sql
+-- mold/type/drop_type.sql
 -- ---------------------------------------------
 -- =============================================
--- mold.drop_index
+-- mold.drop_type
 -- =============================================
--- Drops a b-tree index from a JSON specification. Idempotent: a missing
--- index (or no match) is a silent no-op.
+-- Drops a user-defined TYPE from a JSON specification. Idempotent: a missing
+-- type or a missing target schema is a silent no-op.
 --
 -- Input (@spec nvarchar(max)):
 --   {
---     "name":      "IX_products_code", -- optional (index name)
---     "table":     "products",         -- optional (required with "columns")
---     "columns":   [ "code" ],         -- optional (alternative to "name")
---     "forceDrop": false,              -- optional; allow dropping a PK/unique constraint
---     "dryRun":    false,              -- optional
---     "timeout": 10000                 -- optional; accepted for consistency
---                                      -- (no app-lock is taken)
+--     "name":    "dbo.phone_number", -- required: Type | Schema.Type | Db.Schema.Type
+--     "dryRun":  false,              -- optional
+--     "timeout": 10000               -- optional; accepted for consistency
+--                                    -- (no app-lock is taken)
 --   }
 --
---   "table" accepts 'Table', 'Schema.Table', or 'Db.Schema.Table'.
---   "columns" entries are a plain name (ascending) or an object
---   {"name": ..., "sort": "asc"|"desc"}, and must match in order.
---
--- Resolution:
---   - "columns" (requires "table"): drops the single index on that table whose
---     key columns match.
---   - "name" + "table": drops that index if it exists; otherwise a silent
---     no-op.
---   - "name" only: searches the whole database for that name. 0 matches ->
---     no-op; 1 match -> drop; 2+ matches -> error (specify "table").
---   - "name" and "columns" are mutually exclusive.
+--   "name" accepts the same forms as type_exists.
 --
 -- Result: one row (status, detail).
 --   status  'DROPPED' | 'NO CHANGE' | 'DRY RUN'
 --   detail  human summary, or the SQL for a dry run.
 --
 -- Behavior:
---   - A missing table, missing index, or no match is a silent no-op.
---   - A primary-key or unique-constraint backing index is refused by default.
---     With "forceDrop": true it is dropped via alter table ... drop constraint.
---   - Uses a transaction; no application lock (drop index takes a Sch-M lock).
+--   - A missing schema or a missing type is a silent no-op, checked before
+--     the dry-run path.
+--   - DDL: drop type [schema].[name];
+--   - dryRun = 1 returns that SQL without executing it and without running
+--     the dependency gate.
+--   - Before the drop, a dependency gate throws 50010 when a column, a
+--     parameter, or a mold.type_dependencies entry uses the
+--     existing type.
+--   - Uses a transaction; no application lock (DROP TYPE takes a Sch-M
+--     lock). Native SQL Server errors are rethrown and a transaction it
+--     started is rolled back.
+--   - Current database only. Types are schema-scoped objects; temp types
+--     are not supported.
+--
+-- Reserved error states:
+--   50000  invalid @spec (bad JSON, missing/empty/invalid name, temp name,
+--          four-part name, cross-database name)
+--   50010  dependent objects block the drop
 --
 -- Depends on:
 --      mold.is_empty
 --      mold.parse_table_name
---      mold._index_column_info
---      mold.index_info
+--      mold.type_exists
+--      mold.type_dependencies
+--
+-- Examples:
+--   exec mold.drop_type @spec = N'{ "name": "dbo.phone_number" }';
+--
+--   exec mold.drop_type @spec = N'{
+--       "name": "sales.money_amount",
+--       "dryRun": true
+--   }';
 -- =============================================
-create or alter procedure mold.drop_index
+create or alter procedure mold.drop_type
     @spec nvarchar(max)
 as
 begin
@@ -12344,167 +11638,222 @@ begin
     set xact_abort off;
 
     declare
-        @name       sysname,
-        @table      nvarchar(1000),
-        @force_drop bit = 0,
-        @dry_run    bit = 0,
-        @timeout    int = 10000,
         @vjr        int,
         @_spec      nvarchar(max);
 
-    exec @vjr = mold._validate_json_spec N'drop_index', N'object', @spec, @_spec out;
+    exec @vjr = mold._validate_json_spec N'drop_type', N'object', @spec, @_spec out;
 
     if @vjr = 0
         return;
 
+    declare
+        @name    nvarchar(1000) = json_value(@_spec, N'$.name'),
+        @dry_run bit = isnull(try_cast(json_value(@_spec, N'$.dryRun')  as bit), 0),
+        @timeout int = isnull(try_cast(json_value(@_spec, N'$.timeout') as int), 10000);
+
+    if mold.is_empty(@name) = 1
+        throw 50000, N'drop_type: "name" is required.', 1;
+
+    declare
+        @db        sysname,
+        @schema    sysname,
+        @type_name sysname,
+        @column    sysname;
+
     select
-        @name       = j.[name],
-        @table      = j.[table],
-        @force_drop = isnull(TRY_CAST(json_value(@_spec, N'$.forceDrop') as bit), 0),
-        @dry_run    = isnull(TRY_CAST(json_value(@_spec, N'$.dryRun')  as bit), 0),
-        @timeout    = isnull(TRY_CAST(json_value(@_spec, N'$.timeout') as int), 10000)
-    from openjson(@_spec)
-    with
-    (
-        [name]  sysname        N'$.name',
-        [table] nvarchar(1000) N'$.table'
-    ) j;
+        @db        = p.[db],
+        @schema    = p.[schema],
+        @type_name = p.[table],
+        @column    = p.[column]
+    from mold.parse_table_name(@name) p;
 
-    declare @has_name bit =
-        case when mold.is_empty(@name) = 1 then 0 else 1 end;
-    declare @has_table bit =
-        case when mold.is_empty(@table) = 1 then 0 else 1 end;
-    declare @has_columns bit =
-        case when exists (select 1 from openjson(@_spec, N'$.columns')) then 1 else 0 end;
+    if @type_name is null or @schema is null or @column is not null
+        throw 50000, N'drop_type: invalid "name".', 1;
 
-    if @has_name = 0 and @has_columns = 0
-        throw 50000, N'drop_index: either "name" or "columns" is required.', 1;
+    if left(@type_name, 1) = N'#'
+        throw 50000, N'drop_type: types cannot be temporary objects.', 1;
 
-    if @has_name = 1 and @has_columns = 1
-        throw 50000, N'drop_index: "name" and "columns" are mutually exclusive.', 1;
+    if @db is null
+        set @db = db_name();
 
-    if @has_columns = 1 and @has_table = 0
-        throw 50000, N'drop_index: "columns" requires "table".', 1;
+    if @db <> db_name()
+        throw 50000, N'drop_type: cross-database operation is not supported.', 1;
 
-    -- Resolve the table once when provided.
-    declare @table_id int, @db sysname, @schema sysname, @tbl sysname;
-
-    if @has_table = 1
+    -- A missing schema or type cannot be dropped: silent no-op.
+    if schema_id(@schema) is null
+       or mold.type_exists(@name) = 0
     begin
-        select
-            @table_id = p.[object_id],
-            @db       = p.[db],
-            @schema   = p.[schema],
-            @tbl      = p.[table]
-        from mold.parse_table_name(@table) p;
-
-        if @db is null set @db = db_name();
-        if @schema is null set @schema = N'dbo';
-    end;
-
-    declare @matched table
-    (
-        schema_name          sysname,
-        table_name           sysname,
-        index_name           sysname,
-        is_primary_key       bit,
-        is_unique_constraint bit
-    );
-
-    if @has_columns = 1
-    begin
-        -- Missing table -> silent no-op.
-        if @table_id is null
-        begin
-            select status = N'NO CHANGE', detail = N'index does not exist';
-            return;
-        end;
-
-        -- Validate sort order (the helper cannot raise).
-        if exists
-        (
-            select 1
-            from openjson(@_spec, N'$.columns') k
-            cross apply mold._index_column_info(k.[value]) ci
-            where ci.sort_order_valid = 0
-        )
-            throw 50000, N'drop_index: a key column has an invalid sort order (expected "asc" or "desc").', 1;
-
-        -- Delegate key-column matching to index_info.
-        insert @matched (schema_name, table_name, index_name, is_primary_key, is_unique_constraint)
-        select schema_name, table_name, index_name, is_primary_key, is_unique_constraint
-        from mold.index_info(@table, JSON_QUERY(@_spec, N'$.columns'), null)
-        where [type] in (1, 2);
-    end
-    else if @has_name = 1 and @has_table = 1
-    begin
-        if @table_id is null
-        begin
-            select status = N'NO CHANGE', detail = N'index does not exist';
-            return;
-        end;
-
-        insert @matched (schema_name, table_name, index_name, is_primary_key, is_unique_constraint)
-        select schema_name, table_name, index_name, is_primary_key, is_unique_constraint
-        from mold.index_info(@table, null, @name);
-    end
-    else -- name only: search the whole database
-    begin
-        insert @matched (schema_name, table_name, index_name, is_primary_key, is_unique_constraint)
-        select s.name, o.name, i.name, i.is_primary_key, i.is_unique_constraint
-        from sys.indexes i
-        inner join sys.objects o on o.object_id = i.object_id and o.type = N'U'
-        inner join sys.schemas s on s.schema_id = o.schema_id
-        where i.name = @name
-          and i.index_id > 0
-          and i.is_hypothetical = 0;
-    end;
-
-    -- Evaluate matches.
-    if not exists (select 1 from @matched)
-    begin
-        select status = N'NO CHANGE', detail = N'index does not exist';
+        select status = N'NO CHANGE', detail = N'type does not exist';
         return;
     end;
 
-    if (select count(*) from @matched) > 1
+    declare @quoted_name nvarchar(1000) =
+        quotename(@schema) + N'.' + quotename(@type_name);
+
+    declare @ddl nvarchar(max) =
+        N'drop type ' + @quoted_name + N';';
+
+    if @dry_run = 1
     begin
-        if @has_columns = 1
-            throw 50000, N'drop_index: the columns match more than one index; specify "name".', 1;
-        else
-            throw 50000, N'drop_index: the name matches more than one index; specify "table".', 1;
+        select status = N'DRY RUN', detail = @ddl;
+        return;
     end;
+
+    declare @user_type_id int;
+
+    select @user_type_id = t.[user_type_id]
+    from            sys.types   t
+        inner join  sys.schemas s on s.[schema_id] = t.[schema_id]
+    where t.[is_user_defined] = 1
+      and t.[name] = @type_name
+      and s.[name] = @schema;
+
+    if exists (select 1 from sys.columns where [user_type_id] = @user_type_id)
+       or exists (select 1 from sys.parameters where [user_type_id] = @user_type_id)
+       or exists (select 1 from mold.type_dependencies(@quoted_name))
+        throw 50010, N'type is referenced by dependent objects; drop them first.', 1;
+
+    declare @started_transaction bit = 0;
+
+    begin try
+        if @@trancount = 0
+        begin
+            begin transaction;
+            set @started_transaction = 1;
+        end;
+
+        exec sp_executesql @ddl;
+
+        if @started_transaction = 1
+            commit transaction;
+
+        select status = N'DROPPED', detail = N'type dropped';
+    end try
+    begin catch
+        if @started_transaction = 1
+        begin
+            if xact_state() <> 0
+                rollback transaction;
+        end;
+
+        throw;
+    end catch;
+end;
+go
+
+
+-- ---------------------------------------------
+-- mold/sequence/drop_sequence.sql
+-- ---------------------------------------------
+-- =============================================
+-- mold.drop_sequence
+-- =============================================
+-- Drops a SEQUENCE object from a JSON specification. Idempotent: a missing
+-- sequence is a silent no-op.
+--
+-- Input (@spec nvarchar(max)):
+--   {
+--     "name":    "order_numbers", -- required: Seq | Schema.Seq | Db.Schema.Seq
+--     "dryRun":  false,           -- optional
+--     "timeout": 10000            -- optional; accepted for consistency
+--                                 -- (no app-lock is taken)
+--   }
+--
+--   "name" accepts the same forms as sequence_info/sequence_exists.
+--
+-- Result: one row (status, detail).
+--   status  'DROPPED' | 'NO CHANGE' | 'DRY RUN'
+--   detail  human summary, or the SQL for a dry run.
+--
+-- Behavior:
+--   - A missing sequence (or a missing schema) is a silent no-op.
+--   - DDL: drop sequence if exists [schema].[name];
+--   - Uses a transaction; no application lock (DROP SEQUENCE takes a Sch-M
+--     lock). Dependencies (for example a default constraint that uses
+--     NEXT VALUE FOR the sequence) block the drop; the native SQL Server
+--     error is rethrown and the transaction is rolled back.
+--   - Current database only. Sequences are schema-scoped objects; temp
+--     sequences are not supported.
+--
+-- Reserved error states:
+--   50000  invalid @spec (bad JSON, missing/empty/invalid name,
+--          cross-database name)
+--
+-- Depends on:
+--      mold.is_empty
+--      mold.parse_table_name
+--      mold.sequence_exists
+--
+-- Examples:
+--   exec mold.drop_sequence @spec = N'{ "name": "order_numbers" }';
+--
+--   exec mold.drop_sequence @spec = N'{
+--       "name": "sales.invoice_numbers",
+--       "dryRun": true
+--   }';
+-- =============================================
+create or alter procedure mold.drop_sequence
+    @spec nvarchar(max)
+as
+begin
+    set nocount on;
+    set xact_abort off;
 
     declare
-        @target_schema sysname,
-        @target_table  sysname,
-        @target_index  sysname,
-        @target_is_pk  bit,
-        @target_is_uq  bit;
+        @vjr        int,
+        @_spec      nvarchar(max);
+
+    exec @vjr = mold._validate_json_spec N'drop_sequence', N'object', @spec, @_spec out;
+
+    if @vjr = 0
+        return;
+
+    declare
+        @name    nvarchar(1000) = json_value(@_spec, N'$.name'),
+        @dry_run bit = isnull(try_cast(json_value(@_spec, N'$.dryRun')  as bit), 0),
+        @timeout int = isnull(try_cast(json_value(@_spec, N'$.timeout') as int), 10000);
+
+    if mold.is_empty(@name) = 1
+        throw 50000, N'drop_sequence: "name" is required.', 1;
+
+    declare
+        @db       sysname,
+        @schema   sysname,
+        @sequence sysname,
+        @column   sysname;
 
     select
-        @target_schema = schema_name,
-        @target_table  = table_name,
-        @target_index  = index_name,
-        @target_is_pk  = is_primary_key,
-        @target_is_uq  = is_unique_constraint
-    from @matched;
+        @db       = p.[db],
+        @schema   = p.[schema],
+        @sequence = p.[table],
+        @column   = p.[column]
+    from mold.parse_table_name(@name) p;
 
-    declare @ddl nvarchar(max);
+    if @sequence is null or @schema is null or @column is not null
+        throw 50000, N'drop_sequence: invalid "name".', 1;
 
-    if @target_is_pk = 1 or @target_is_uq = 1
+    if @db is null
+        set @db = db_name();
+
+    if @db <> db_name()
+        throw 50000, N'drop_sequence: cross-database operation is not supported.', 1;
+
+    if left(@sequence, 1) = N'#'
+        throw 50000, N'drop_sequence: sequences cannot be temporary objects.', 1;
+
+    -- A missing schema means the sequence cannot exist: silent no-op.
+    if schema_id(@schema) is null
+       or mold.sequence_exists(@name) = 0
     begin
-        if @force_drop = 0
-            throw 50000, N'drop_index: the index backs a primary key or unique constraint; set "forceDrop": true to drop it via alter table ... drop constraint.', 1;
-
-        set @ddl = N'alter table ' + quotename(@target_schema) + N'.' + quotename(@target_table)
-                 + N' drop constraint ' + quotename(@target_index) + N';';
-    end
-    else
-    begin
-        set @ddl = N'drop index if exists ' + quotename(@target_index)
-                 + N' on ' + quotename(@target_schema) + N'.' + quotename(@target_table) + N';';
+        select status = N'NO CHANGE', detail = N'sequence does not exist';
+        return;
     end;
+
+    declare @quoted_name nvarchar(1000) =
+        quotename(@schema) + N'.' + quotename(@sequence);
+
+    declare @ddl nvarchar(max) =
+        N'drop sequence if exists ' + @quoted_name + N';';
 
     if @dry_run = 1
     begin
@@ -12526,7 +11875,7 @@ begin
         if @started_transaction = 1
             commit transaction;
 
-        select status = N'DROPPED', detail = N'index dropped';
+        select status = N'DROPPED', detail = N'sequence dropped';
     end try
     begin catch
         if @started_transaction = 1
@@ -12542,103 +11891,257 @@ go
 
 
 -- ---------------------------------------------
--- mold/procedures/unique_constraint/create_unique_constraint.sql
+-- mold/sequence/sequence_info.sql
 -- ---------------------------------------------
 -- =============================================
--- mold.create_unique_constraint
+-- mold.sequence_info
 -- =============================================
--- Creates or converges a UNIQUE constraint on a table from a JSON
--- specification. Idempotent: re-running the same @spec is safe.
+-- Returns information about a SEQUENCE object in the current database, one
+-- row per sequence (0 or 1 row).
+--
+-- Input formats for @name:
+--   'Sequence'              -> dbo.Sequence (or the caller's default schema)
+--   'Schema.Sequence'       -> Schema.Sequence
+--   'Db.Schema.Sequence'    -> Db.Schema.Sequence
+--   '[sales].[My.Sequence]' -> sales.[My.Sequence]
+--
+-- Returns (one row per sequence):
+--   object_id, db, schema_name, sequence_name,
+--   type_name, type_schema_name, system_type_id, user_type_id,
+--   precision, scale,
+--   start_value, increment, minimum_value, maximum_value, current_value,
+--   is_cycling, is_cached, cache_size, is_exhausted,
+--   create_date, modify_date
+--
+-- Notes:
+--   - Every numeric sequence value (start_value, increment, minimum_value,
+--     maximum_value, current_value) is returned as decimal(38, 0), which can
+--     represent the full range of every SQL Server sequence data type.
+--   - current_value is the last value obligated by the sequence: the value
+--     returned by the most recent NEXT VALUE FOR call, or start_value when the
+--     sequence has never been used. It is not necessarily the value the next
+--     NEXT VALUE FOR call will return. For a cached sequence it can move in
+--     cache-sized steps.
+--   - start_value is the value the sequence is configured to start/restart
+--     with.
+--   - cache_size is null when the sequence uses the engine-default cache size
+--     (that is, it was created/altered with CACHE and no explicit size).
+--   - Returns 0 rows when the sequence is absent, the schema is absent, the
+--     name is invalid, or the specification targets another database.
+--   - Catalog metadata is read from the current database only. Sequences are
+--     schema-scoped objects; temp sequences are not supported.
+--
+-- Depends on:
+--      mold.parse_table_name
+-- =============================================
+create or alter function mold.sequence_info
+(
+    @name mold.object_name
+)
+returns table
+as
+return
+(
+    with
+    parsed as
+    (
+        select
+            [db]       = p.[db],
+            [schema]   = p.[schema],
+            [sequence] = p.[table]
+        from mold.parse_table_name(@name) p
+        where p.[db] = db_name()
+          and p.[schema] is not null
+          and p.[table] is not null
+          and p.[column] is null
+    )
+    select
+        [object_id]                     = s.[object_id],
+        [db]                            = p.[db],
+        [schema_name]                   = sch.[name],
+        [sequence_name]                 = s.[name],
+
+        [type_name]                     = type_name(s.[user_type_id]),
+        [type_schema_name]              = schema_name(ty.[schema_id]),
+        [system_type_id]                = s.[system_type_id],
+        [user_type_id]                  = s.[user_type_id],
+
+        [precision]                     = s.[precision],
+        [scale]                         = s.[scale],
+
+        [start_value]                   = convert(decimal(38, 0), s.[start_value]),
+        [increment]                     = convert(decimal(38, 0), s.[increment]),
+        [minimum_value]                 = convert(decimal(38, 0), s.[minimum_value]),
+        [maximum_value]                 = convert(decimal(38, 0), s.[maximum_value]),
+        [current_value]                 = convert(decimal(38, 0), s.[current_value]),
+
+        [is_cycling]                    = s.[is_cycling],
+        [is_cached]                     = s.[is_cached],
+        [cache_size]                    = s.[cache_size],
+        [is_exhausted]                  = s.[is_exhausted],
+
+        [create_date]                   = s.[create_date],
+        [modify_date]                   = s.[modify_date]
+    from            parsed          p
+        inner join  sys.sequences   s   on  s.[name] = p.[sequence]
+        inner join  sys.schemas     sch on  sch.[schema_id] = s.[schema_id]
+                                         and sch.[name] = p.[schema]
+        left join   sys.types       ty  on  ty.[user_type_id] = s.[user_type_id]
+);
+go
+
+
+-- ---------------------------------------------
+-- mold/sequence/sequence_exists.sql
+-- ---------------------------------------------
+-- =============================================
+-- mold.sequence_exists
+-- =============================================
+-- Returns 1 if the specified SEQUENCE object exists in the current database,
+-- 0 otherwise.
+--
+-- Input formats:
+--   'Sequence'              -> dbo.Sequence (or the caller's default schema)
+--   'Schema.Sequence'       -> Schema.Sequence
+--   'Db.Schema.Sequence'    -> Db.Schema.Sequence
+--   '[sales].[My.Sequence]' -> sales.[My.Sequence]
+--
+-- Notes:
+--   - Never raises: an invalid, empty, temp, or other-database name yields 0.
+--   - Only schema-scoped sequence objects are recognized. A table, view, or
+--     stored procedure with the same name does not satisfy this predicate.
+--   - Current database only. Sequences cannot be temporary objects, so a name
+--     starting with '#' yields 0.
+--
+-- Depends on:
+--      mold.is_empty
+--      mold.sequence_info
+-- =============================================
+create or alter function mold.sequence_exists
+(
+    @name mold.object_name
+)
+returns bit
+as
+begin
+    if mold.is_empty(@name) = 1
+        return 0;
+
+    return case
+        when exists (select 1 from mold.sequence_info(@name))
+            then 1
+        else 0
+    end;
+end;
+go
+
+
+-- ---------------------------------------------
+-- mold/sequence/create_sequence.sql
+-- ---------------------------------------------
+-- =============================================
+-- mold.create_sequence
+-- =============================================
+-- Creates or converges a SEQUENCE object from a JSON specification.
+-- Idempotent: re-running the same @spec is safe.
 --
 -- Input (@spec nvarchar(max)):
 --   {
---     "name":       "UQ_products_code",  -- optional (see default below)
---     "table":      "products",          -- required: Tbl | Schema.Tbl | Db.Schema.Tbl
---     "definition": [ "code",            -- required, non-empty; each entry is a
---                     {"name":"price",   --   name or {"name":..., "sort":"asc|desc"}
---                      "sort":"desc"} ],
---     "clustered":  false,               -- optional, default false
---     "filegroup":  "primary",           -- optional; omit to inherit the table's filegroup
---     "rebuild":    false,               -- optional; force a rebuild even when unchanged
---     "dryRun":     false,               -- optional
---     "timeout":    10000,               -- optional, lock timeout ms
---     "options": {
---       "fillfactor": 0,                 -- 0 = server default
---       "pad_index": false,
---       "statistics_norecompute": false,
---       "sort_in_tempdb": false,
---       "ignore_dup_key": false,         -- allowed: the constraint is unique
---       "online": false,
---       "allow_row_locks": true,
---       "allow_page_locks": true,
---       "optimize_for_sequential_key": false,
---       "data_compression": "NONE"       -- NONE (default) | ROW | PAGE; NONE omits the clause
---     }
+--     "name":         "order_numbers",  -- required: Seq | Schema.Seq | Db.Schema.Seq
+--     "type":         "bigint",         -- optional, default "bigint"
+--     "start":        1,                -- optional (see default below)
+--     "increment":    1,                -- optional, default 1
+--     "min":          null,             -- optional, default = type minimum
+--     "max":          null,             -- optional, default = type maximum
+--     "cycle":        false,            -- optional, default false
+--     "cache":        true,             -- optional, default true
+--     "cache_size":   null,             -- optional; requires "cache": true
+--     "rebuild":      false,            -- optional; force drop + create
+--     "dryRun":       false,            -- optional
+--     "timeout":      10000             -- optional, app-lock timeout ms
 --   }
 --
---   Default name: UQ_<table>_<col1>X<col2>... (truncated to 128 chars with a
---   '_' + 8 hex chars of HASHBYTES('SHA2_256', <base>) suffix when too long).
+--   "type" follows T-SQL declaration syntax and is parsed by parse_type. Only
+--   integer types and scale-zero decimal types are supported:
+--     tinyint, smallint, int, bigint, decimal(p,0), numeric(p,0).
 --
---   Generated DDL:
---     alter table <Schema>.<Tbl> add constraint <name> unique [clustered|
---     nonclustered] (<key list>) with (<options>) on <filegroup>;
---   A converge emits "alter table ... drop constraint <name>;" followed by
---   that same add statement (DROP_EXISTING is not a valid alter-table option).
+--   When "min" / "max" are omitted they default to the range of
+--   "type" (e.g. bigint: -9223372036854775808 .. 9223372036854775807).
+--   When "start" is omitted it defaults to the minimum value for an
+--   ascending sequence (increment > 0) and to the maximum value for a
+--   descending sequence.
+--
+--   "cache_size" is only applied when "cache" is true. When "cache_size" is
+--   omitted, an existing explicit cache size is preserved; only the CACHE /
+--   NO CACHE mode is converged.
+--
+-- Generated DDL:
+--   create sequence [schema].[name]
+--       as <type> start with <start> increment by <increment>
+--       minvalue <min> maxvalue <max> <cycle> <cache>;
 --
 -- Result: one row (status, detail).
 --   status  'CREATED' | 'ALTERED' | 'NO CHANGE' | 'DRY RUN'
 --   detail  human summary, or the SQL for a dry run.
 --
 -- Behavior:
---   - The current state is read in ONE catalog query (sys.key_constraints
---     left joined to sys.indexes on the UNIQUE constraint's unique_index_id).
---   - Absent constraint    -> create (CREATED, or DRY RUN with the SQL).
---   - Present & identical  -> NO CHANGE (unless "rebuild": true).
---   - Present & different  -> drop constraint + add constraint, in the same
---     transaction (ALTERED, or DRY RUN with the SQL).
---   - The constraint converges by the NAME in the spec (explicit, or the
---     derived default); a differently named UNIQUE constraint on the same
---     columns is not matched.
---   - A disabled constraint is re-enabled by the converge (ALTERED).
---   - Temp tables ("table": "#t") are supported: their catalogs are read from
---     tempdb and the DDL targets "tempdb.dbo.[#t]".
---
--- Convergence notes:
---   - Compared attributes: key columns and their sort order, clustered-ness,
---     FILLFACTOR, PAD_INDEX, IGNORE_DUP_KEY, ALLOW_ROW_LOCKS,
---     ALLOW_PAGE_LOCKS, OPTIMIZE_FOR_SEQUENTIAL_KEY, STATISTICS_NORECOMPUTE
---     and DATA_COMPRESSION.
---   - The build-time-only options -- "sort_in_tempdb" and "online" -- are not
---     stored by SQL Server, so they are applied only when the constraint is
---     created or rebuilt; they never, by themselves, trigger a rebuild.
---   - "data_compression": "NONE" is the default and means "no compression,
---     do not specify it"; it does not participate in convergence. ROW and
---     PAGE are compared and applied on create/rebuild.
---   - A clustered-ness mismatch is refused (50010) rather than converged: a
---     drop + re-add would silently decide the table's clustering, so the
---     caller drops the constraint manually instead. A filegroup mismatch is
---     converged like any other option (the re-add targets the new filegroup).
---   - "rebuild": true forces the drop + re-add even when unchanged.
+--   - The current state is read from mold.sequence_info under an
+--     exclusive application lock.
+--   - Absent sequence        -> create (CREATED, or DRY RUN with the SQL).
+--   - Present & identical    -> NO CHANGE.
+--   - Present & different    -> alter sequence (ALTERED), preserving the
+--     current value where SQL Server allows it.
+--   - "start" differ, or the current value falls outside the new
+--     min/max range -> alter sequence ... restart with <start>, which resets
+--     the current value. No separate error is raised.
+--   - "type" differ, or "rebuild": true -> drop sequence + create sequence in
+--     the same transaction. This resets the current value and fails if the
+--     sequence has dependents (e.g. a default constraint using it).
+--   - Omitted options are resolved to their defaults before convergence.
+--     Because "type" defaults to bigint, a partial spec such as
+--     {"name":"s","increment":2} converges an existing int sequence to a
+--     bigint one (drop + create). Include "type" in every spec that should
+--     keep an existing non-bigint type.
+--   - An object of another type already using the name blocks a create with
+--     50010.
+--   - Current database only. Sequences are schema-scoped objects; temp
+--     sequences are not supported.
 --
 -- Reserved error states:
---   50000  invalid @spec (missing table/definition, bad option, bad enum,
---          invalid sort order, unknown or duplicate column, ...)
---   50001  target table does not exist
---   50003  could not acquire app lock within timeout
---   50010  existing object cannot be converged: the name is a primary key, a
---          plain index or a different constraint type, or the constraint's
---          clustered-ness differs -- drop it manually
---   50011  the table already has a clustered index (clustered constraint asked
---          for and no such unique constraint exists)
+--   50000  invalid @spec (bad JSON, missing/empty/invalid name, missing
+--          schema, cross-database name, legacy property name, non-integer
+--          value, increment 0, min > max, increment magnitude greater than
+--          max - min, start outside min/max, value outside the type range,
+--          cache_size without cache)
+--   50002  invalid or unsupported "type"
+--   50003  could not acquire the app lock within timeout
+--   50010  another object already uses the name
 --   50020  caller transaction is not committable
 --
 -- Depends on:
 --      mold.is_empty
 --      mold.parse_table_name
---      mold._is_minimum_supported_server
---      mold._index_column_info
+--      mold.parse_type
+--      mold.sequence_info
+--
+-- Examples:
+--   exec mold.create_sequence @spec = N'{
+--       "name": "order_numbers",
+--       "type": "bigint",
+--       "start": 1000,
+--       "increment": 1
+--   }';
+--
+--   exec mold.create_sequence @spec = N'{
+--       "name": "sales.invoice_numbers",
+--       "type": "int",
+--       "min": 1,
+--       "max": 999999,
+--       "cycle": true,
+--       "cache": false
+--   }';
 -- =============================================
-create or alter procedure mold.create_unique_constraint
+create or alter procedure mold.create_sequence
     @spec nvarchar(max)
 as
 begin
@@ -12649,237 +12152,358 @@ begin
     -- 1. Parse @spec
     ------------------------------------------------------------------
     declare
-        @name       sysname,
-        @table      nvarchar(1000),
-        @clustered  bit,
-        @filegroup  sysname,
-        @rebuild    bit,
-        @dry_run    bit,
-        @timeout    int;
-
-    declare
-        @fillfactor         int,
-        @pad_index          bit,
-        @stats_norecompute  bit,
-        @sort_tempdb        bit,
-        @ignore_dup_key     bit,
-        @online             bit,
-        @allow_row_locks    bit,
-        @allow_page_locks   bit,
-        @opt_seq_key        bit,
-        @data_compression   nvarchar(10),
+        @name              nvarchar(1000),
+        @type              nvarchar(4000),
+        @cycle             bit,
+        @cache             bit,
+        @start_with_text   nvarchar(100),
+        @increment_by_text nvarchar(100),
+        @min_value_text    nvarchar(100),
+        @max_value_text    nvarchar(100),
+        @cache_size_text   nvarchar(100),
+        @rebuild           bit,
+        @dry_run           bit,
+        @timeout           int,
+        @msg               nvarchar(2048),
         @vjr                int,
         @_spec              nvarchar(max);
 
-    exec @vjr = mold._validate_json_spec N'create_unique_constraint', N'object', @spec, @_spec out;
+    exec @vjr = mold._validate_json_spec N'create_sequence', N'object', @spec, @_spec out;
 
     if @vjr = 0
         return;
 
-    select
-        @name      = j.[name],
-        @table     = j.[table],
-        @clustered = isnull(j.[clustered], 0),
-        @filegroup = j.[filegroup],
-        @rebuild   = isnull(try_cast(json_value(@_spec, N'$.rebuild') as bit), 0),
-        @dry_run   = isnull(try_cast(json_value(@_spec, N'$.dryRun')  as bit), 0),
-        @timeout   = isnull(try_cast(json_value(@_spec, N'$.timeout') as int), 10000)
-    from openjson(@_spec)
-    with
-    (
-        [name]      sysname        N'$.name',
-        [table]     nvarchar(1000) N'$.table',
-        [clustered] bit            N'$.clustered',
-        [filegroup] sysname        N'$.filegroup'
-    ) j;
-
-    select
-        @fillfactor        = isnull(try_cast(json_value(@_spec, N'$.options.fillfactor') as int), 0),
-        @pad_index         = isnull(try_cast(json_value(@_spec, N'$.options.pad_index') as bit), 0),
-        @stats_norecompute = isnull(try_cast(json_value(@_spec, N'$.options.statistics_norecompute') as bit), 0),
-        @sort_tempdb       = isnull(try_cast(json_value(@_spec, N'$.options.sort_in_tempdb') as bit), 0),
-        @ignore_dup_key    = isnull(try_cast(json_value(@_spec, N'$.options.ignore_dup_key') as bit), 0),
-        @online            = isnull(try_cast(json_value(@_spec, N'$.options.online') as bit), 0),
-        @allow_row_locks   = isnull(try_cast(json_value(@_spec, N'$.options.allow_row_locks') as bit), 1),
-        @allow_page_locks  = isnull(try_cast(json_value(@_spec, N'$.options.allow_page_locks') as bit), 1),
-        @opt_seq_key       = isnull(try_cast(json_value(@_spec, N'$.options.optimize_for_sequential_key') as bit), 0),
-        @data_compression  = isnull(json_value(@_spec, N'$.options.data_compression'), N'NONE');
-
-    if mold.is_empty(@table) = 1
-        throw 50000, N'create_unique_constraint: "table" is required.', 1;
-
-    if @name is not null and mold.is_empty(@name) = 1
-        throw 50000, N'create_unique_constraint: "name" cannot be empty.', 1;
-
-    -- "definition" must be a (non-empty) JSON array; a plain string is not.
-    if json_query(@_spec, N'$.definition') is null
-        or left(ltrim(json_query(@_spec, N'$.definition')), 1) <> N'['
-        throw 50000, N'create_unique_constraint: "definition" must be a non-empty array.', 1;
-
-    if not exists (select 1 from openjson(@_spec, N'$.definition'))
-        throw 50000, N'create_unique_constraint: "definition" must be a non-empty array.', 1;
-
-    ------------------------------------------------------------------
-    -- 2. Validate option values
-    ------------------------------------------------------------------
-    if upper(@data_compression) not in (N'NONE', N'ROW', N'PAGE')
-        throw 50000, N'create_unique_constraint: "options.data_compression" must be NONE, ROW, or PAGE.', 1;
-
-    if @fillfactor <> 0 and (@fillfactor < 1 or @fillfactor > 100)
-        throw 50000, N'create_unique_constraint: "options.fillfactor" must be between 1 and 100, or 0 for the server default.', 1;
-
-    ------------------------------------------------------------------
-    -- 3. Resolve table
-    ------------------------------------------------------------------
-    declare @db sysname, @schema sysname, @tbl sysname, @table_id int;
-
-    select
-        @table_id = p.[object_id],
-        @db       = p.[db],
-        @schema   = p.[schema],
-        @tbl      = p.[table]
-    from mold.parse_table_name(@table) p;
-
-    -- A temp table's object_id is allocated in tempdb; its catalogs must be
-    -- read from there, not from the current database.
-    declare @is_temp bit = case when @db = N'tempdb' then 1 else 0 end;
-
-    if @db is null set @db = db_name();
-    if @schema is null set @schema = N'dbo';
-
-    if @table_id is null
-        throw 50001, N'create_unique_constraint: target table does not exist.', 1;
-
-    declare @full_table nvarchar(1000) =
-        case
-            when @is_temp = 1
-                then N'tempdb.' + quotename(@schema) + N'.' + quotename(@tbl)
-            else quotename(@schema) + N'.' + quotename(@tbl)
-        end;
-
-    ------------------------------------------------------------------
-    -- 4. Parse and validate the key columns
-    ------------------------------------------------------------------
-    declare @key_cols table (ord int, name sysname, is_desc bit);
-
-    -- Validate sort order before parsing (the helper cannot raise).
     if exists
     (
         select 1
-        from openjson(@_spec, N'$.definition') k
-        cross apply mold._index_column_info(k.[value]) ci
-        where ci.sort_order_valid = 0
+        from openjson(@_spec)
+        where [key] in (N'name', N'type')
+          and [type] not in (0, 1)
     )
-        throw 50000, N'create_unique_constraint: a key column has an invalid sort order (expected "asc" or "desc").', 1;
+        throw 50000, N'create_sequence: "name" and "type" must be strings.', 1;
 
-    insert @key_cols (ord, name, is_desc)
+    if exists
+    (
+        select 1
+        from openjson(@_spec)
+        where [key] in (N'start_with', N'increment_by', N'min_value', N'max_value')
+    )
+        throw 50000, N'create_sequence: "start_with", "increment_by", "min_value", and "max_value" were renamed to "start", "increment", "min", and "max".', 1;
+
     select
-        ord     = convert(int, k.[key]) + 1,
-        name    = c.name,
-        is_desc = case when ci.sort_order = N'DESC' then 1 else 0 end
-    from openjson(@_spec, N'$.definition') k
-    cross apply mold._index_column_info(k.[value]) ci
-    inner join sys.columns c
-        on c.object_id = @table_id
-       and c.name = ci.[name];
+        @name              = j.[name],
+        @type              = j.[type],
+        @cycle             = isnull(try_cast(json_value(@_spec, N'$.cycle') as bit), 0),
+        @cache             = isnull(try_cast(json_value(@_spec, N'$.cache') as bit), 1),
+        @start_with_text   = json_value(@_spec, N'$.start'),
+        @increment_by_text = json_value(@_spec, N'$.increment'),
+        @min_value_text    = json_value(@_spec, N'$.min'),
+        @max_value_text    = json_value(@_spec, N'$.max'),
+        @cache_size_text   = json_value(@_spec, N'$.cache_size'),
+        @rebuild           = isnull(try_cast(json_value(@_spec, N'$.rebuild') as bit), 0),
+        @dry_run           = isnull(try_cast(json_value(@_spec, N'$.dryRun')  as bit), 0),
+        @timeout           = isnull(try_cast(json_value(@_spec, N'$.timeout') as int), 10000)
+    from openjson(@_spec)
+    with
+    (
+        [name] nvarchar(1000) N'$.name',
+        [type] nvarchar(4000) N'$.type'
+    ) j;
 
-    if (select count(*) from @key_cols) <> (select count(*) from openjson(@_spec, N'$.definition'))
-        throw 50000, N'create_unique_constraint: one or more key columns do not exist on the table.', 1;
-
-    if (select count(*) from @key_cols) = 0
-        throw 50000, N'create_unique_constraint: "definition" must be a non-empty array.', 1;
-
-    if exists (select 1 from @key_cols group by name having count(*) > 1)
-        throw 50000, N'create_unique_constraint: a key column is listed more than once.', 1;
+    if mold.is_empty(@name) = 1
+        throw 50000, N'create_sequence: "name" is required.', 1;
 
     ------------------------------------------------------------------
-    -- 5. Build the column list + default name
+    -- 2. Resolve the sequence name
     ------------------------------------------------------------------
-    declare @key_list nvarchar(max);
+    declare
+        @db          sysname,
+        @schema      sysname,
+        @sequence    sysname,
+        @column      sysname,
+        @quoted_name nvarchar(1000);
 
-    select @key_list = string_agg(
-               convert(nvarchar(max), quotename(name) + case when is_desc = 1 then N' DESC' else N'' end),
-               N', ') within group (order by ord)
-    from @key_cols;
+    select
+        @db       = p.[db],
+        @schema   = p.[schema],
+        @sequence = p.[table],
+        @column   = p.[column]
+    from mold.parse_table_name(@name) p;
 
-    if @name is null
+    if @sequence is null or @schema is null or @column is not null
+        throw 50000, N'create_sequence: invalid "name".', 1;
+
+    if @db is null
+        set @db = db_name();
+
+    if @db <> db_name()
+        throw 50000, N'create_sequence: cross-database operation is not supported.', 1;
+
+    if left(@sequence, 1) = N'#'
+        throw 50000, N'create_sequence: sequences cannot be temporary objects.', 1;
+
+    if schema_id(@schema) is null
+        throw 50000, N'create_sequence: target schema does not exist.', 1;
+
+    set @quoted_name = quotename(@schema) + N'.' + quotename(@sequence);
+
+    ------------------------------------------------------------------
+    -- 3. Validate the data type
+    ------------------------------------------------------------------
+    if @type is null
+        set @type = N'bigint';
+    else if mold.is_empty(@type) = 1
+        throw 50000, N'create_sequence: "type" cannot be empty.', 1;
+
+    declare @parsed_type table
+    (
+        [type_name]       nvarchar(128) null,
+        [normalized_type] nvarchar(4000),
+        [system_type_id]  int,
+        [precision]       tinyint,
+        [scale]           tinyint,
+        [is_user_defined] bit,
+        [is_valid]        bit,
+        [validation_error] nvarchar(max),
+        [is_nullable]     bit
+    );
+
+    insert into @parsed_type
+    (
+        [type_name],
+        [normalized_type],
+        [system_type_id],
+        [precision],
+        [scale],
+        [is_user_defined],
+        [is_valid],
+        [validation_error],
+        [is_nullable]
+    )
+    select
+        [type_name],
+        [normalized_type],
+        [system_type_id],
+        [precision],
+        [scale],
+        [is_user_defined],
+        [is_valid],
+        [validation_error],
+        [is_nullable]
+    from mold.parse_type(@type);
+
+    if (select [is_valid] from @parsed_type) = 0
     begin
-        declare @base nvarchar(500);
+        set @msg = N'create_sequence: '
+                 + isnull((select [validation_error] from @parsed_type), N'invalid type.');
+        throw 50002, @msg, 1;
+    end;
 
-        select @base = N'UQ_' + @tbl + N'_' + string_agg(name, N'X') within group (order by ord)
-        from @key_cols;
+    if (select [is_nullable] from @parsed_type) = 1
+        throw 50000, N'create_sequence: "type" cannot be nullable.', 1;
 
-        if len(@base) <= 128
-            set @name = @base;
-        else
-            set @name = left(@base, 119) + N'_'
-                      + right(convert(varchar(64), hashbytes('SHA2_256', @base), 2), 8);
+    if (select [is_user_defined] from @parsed_type) = 1
+        throw 50002, N'create_sequence: user-defined types are not supported.', 1;
+
+    if (select [system_type_id] from @parsed_type) not in (48, 52, 56, 127, 106, 108)
+        throw 50002, N'create_sequence: only integer and scale-zero decimal types are supported.', 1;
+
+    if (select [scale] from @parsed_type) <> 0
+        throw 50002, N'create_sequence: the sequence type must have scale 0.', 1;
+
+    declare
+        @system_type_id  int       = (select [system_type_id]  from @parsed_type),
+        @precision       tinyint   = (select [precision]       from @parsed_type),
+        @scale           tinyint   = (select [scale]           from @parsed_type),
+        @normalized_type nvarchar(4000) = (select [normalized_type] from @parsed_type);
+
+    ------------------------------------------------------------------
+    -- 4. Parse and validate the numeric options
+    ------------------------------------------------------------------
+    declare @numbers table
+    (
+        [property] sysname       not null,
+        [text]     nvarchar(100) null,
+        [value]    decimal(38,0) null,
+        [supplied] bit           not null
+    );
+
+    insert into @numbers ([property], [text], [supplied])
+    values
+        (N'start',     @start_with_text,   case when @start_with_text   is null then 0 else 1 end),
+        (N'increment', @increment_by_text, case when @increment_by_text is null then 0 else 1 end),
+        (N'min',       @min_value_text,    case when @min_value_text    is null then 0 else 1 end),
+        (N'max',       @max_value_text,    case when @max_value_text    is null then 0 else 1 end);
+
+    update @numbers
+    set [value] = try_cast([text] as decimal(38,0));
+
+    declare @bad_property sysname;
+
+    select top (1)
+        @bad_property = n.[property]
+    from @numbers n
+    where n.[supplied] = 1
+      and
+      (
+          n.[value] is null
+          or (try_cast(n.[text] as decimal(38,10)) is not null
+              and n.[value] <> try_cast(n.[text] as decimal(38,10)))
+          or (try_cast(n.[text] as decimal(38,10)) is null
+              and (charindex(N'.', n.[text]) > 0 or charindex(N'e', lower(n.[text])) > 0))
+      );
+
+    if @bad_property is not null
+    begin
+        set @msg = N'create_sequence: "' + @bad_property + N'" must be an integer.';
+        throw 50000, @msg, 1;
+    end;
+
+    declare
+        @has_start_with   bit = (select [supplied] from @numbers where [property] = N'start'),
+        @has_increment_by bit = (select [supplied] from @numbers where [property] = N'increment'),
+        @has_min_value    bit = (select [supplied] from @numbers where [property] = N'min'),
+        @has_max_value    bit = (select [supplied] from @numbers where [property] = N'max');
+
+    declare
+        @start_with   decimal(38,0) = (select [value] from @numbers where [property] = N'start'),
+        @increment_by decimal(38,0) = (select [value] from @numbers where [property] = N'increment'),
+        @min_value    decimal(38,0) = (select [value] from @numbers where [property] = N'min'),
+        @max_value    decimal(38,0) = (select [value] from @numbers where [property] = N'max');
+
+    declare @cache_size int;
+
+    if @cache_size_text is not null
+    begin
+        set @cache_size = try_cast(@cache_size_text as int);
+
+        if @cache_size is null
+           or @cache_size < 1
+           or charindex(N'.', @cache_size_text) > 0
+           or charindex(N'e', lower(@cache_size_text)) > 0
+            throw 50000, N'create_sequence: "cache_size" must be a positive integer.', 1;
+
+        if @cache = 0
+            throw 50000, N'create_sequence: "cache_size" requires "cache": true.', 1;
     end;
 
     ------------------------------------------------------------------
-    -- 6. Build the with clause (only non-default options are emitted)
+    -- 5. Resolve type bounds and defaults
     ------------------------------------------------------------------
-    declare @with_base nvarchar(max) = N'';
+    declare
+        @type_max decimal(38,0),
+        @type_min decimal(38,0);
 
-    -- Terms are collected without trailing separators, then joined, so the
-    -- value can never be truncated by trimming a separator off the end.
-    declare @with_terms table (ord int identity(1, 1), term nvarchar(200));
+    set @type_max =
+        case @system_type_id
+            when 48  then cast(255                     as decimal(38,0))
+            when 52  then cast(32767                   as decimal(38,0))
+            when 56  then cast(2147483647              as decimal(38,0))
+            when 127 then cast(9223372036854775807     as decimal(38,0))
+            else cast(replicate('9', @precision)       as decimal(38,0))
+        end;
 
-    if @fillfactor > 0
-        insert @with_terms (term) values (N'FILLFACTOR = ' + convert(nvarchar(10), @fillfactor));
-    if @pad_index = 1
-        insert @with_terms (term) values (N'PAD_INDEX = on');
-    if @stats_norecompute = 1
-        insert @with_terms (term) values (N'STATISTICS_NORECOMPUTE = on');
-    if @sort_tempdb = 1
-        insert @with_terms (term) values (N'SORT_IN_TEMPDB = on');
-    if @ignore_dup_key = 1
-        insert @with_terms (term) values (N'IGNORE_DUP_KEY = on');
-    if @online = 1
-        insert @with_terms (term) values (N'ONLINE = on');
-    if @allow_row_locks = 0
-        insert @with_terms (term) values (N'ALLOW_ROW_LOCKS = off');
-    if @allow_page_locks = 0
-        insert @with_terms (term) values (N'ALLOW_PAGE_LOCKS = off');
-    if @opt_seq_key = 1 and mold._is_minimum_supported_server() = 1
-        insert @with_terms (term) values (N'OPTIMIZE_FOR_SEQUENTIAL_KEY = on');
+    set @type_min =
+        case @system_type_id
+            when 48  then cast(0                      as decimal(38,0))
+            when 52  then cast(-32768                 as decimal(38,0))
+            when 56  then cast(-2147483648            as decimal(38,0))
+            when 127 then cast(-9223372036854775808   as decimal(38,0))
+            else -@type_max
+        end;
 
-    -- DATA_COMPRESSION is only emitted for ROW / PAGE. NONE is the default
-    -- and means "no compression, do not specify it", so it is omitted.
-    if upper(@data_compression) in (N'ROW', N'PAGE')
-        insert @with_terms (term) values (N'DATA_COMPRESSION = ' + upper(@data_compression));
+    if @has_min_value = 0
+        set @min_value = @type_min;
 
-    select @with_base = string_agg(convert(nvarchar(max), term), N', ') within group (order by ord)
-    from @with_terms;
+    if @has_max_value = 0
+        set @max_value = @type_max;
+
+    if @has_increment_by = 0
+        set @increment_by = 1;
+
+    if @has_start_with = 0
+        set @start_with =
+            case when @increment_by > 0 then @min_value else @max_value end;
+
+    if @increment_by = 0
+        throw 50000, N'create_sequence: "increment" cannot be zero.', 1;
+
+    if @min_value < @type_min or @min_value > @type_max
+        throw 50000, N'create_sequence: "min" is outside the range of "type".', 1;
+
+    if @max_value < @type_min or @max_value > @type_max
+        throw 50000, N'create_sequence: "max" is outside the range of "type".', 1;
+
+    if @increment_by < @type_min or @increment_by > @type_max
+        throw 50000, N'create_sequence: "increment" is outside the range of "type".', 1;
+
+    if @min_value > @max_value
+        throw 50000, N'create_sequence: "min" cannot be greater than "max".', 1;
+
+    -- max - min can exceed decimal(38, 0) for a decimal(38, 0)
+    -- sequence that spans both signs. When that happens the span is larger
+    -- than the type maximum, so no increment can exceed it.
+    declare @span_fits bit =
+        case
+            when @max_value > 0
+              and @min_value < 0
+              and @max_value > @type_max - abs(@min_value)
+                then 0
+            else 1
+        end;
+
+    if @span_fits = 1 and abs(@increment_by) > @max_value - @min_value
+        throw 50000, N'create_sequence: the absolute value of "increment" cannot exceed the difference between "min" and "max".', 1;
+
+    if @start_with < @min_value or @start_with > @max_value
+        throw 50000, N'create_sequence: "start" must be between "min" and "max".', 1;
 
     ------------------------------------------------------------------
-    -- 7. Build the DDL
+    -- 6. Build the DDL
     ------------------------------------------------------------------
-    declare @ddl nvarchar(max) =
-        N'alter table ' + @full_table
-        + N' add constraint ' + quotename(@name)
-        + N' unique ' + case when @clustered = 1 then N'clustered' else N'nonclustered' end
-        + N' (' + @key_list + N')'
-        + case when @with_base <> N'' then N' with (' + @with_base + N')' else N'' end
-        + case when @filegroup is not null then N' on ' + quotename(@filegroup) else N'' end + N';';
+    declare
+        @start_text   nvarchar(50) = convert(nvarchar(50), @start_with),
+        @increment_text nvarchar(50) = convert(nvarchar(50), @increment_by),
+        @min_text     nvarchar(50) = convert(nvarchar(50), @min_value),
+        @max_text     nvarchar(50) = convert(nvarchar(50), @max_value);
 
-    -- DROP_EXISTING is an index-only option and is rejected on
-    -- "alter table ... add constraint", so a constraint is converged by
-    -- dropping and re-adding it inside the same transaction (atomic: a
-    -- failed re-add rolls back to the original constraint).
-    declare @ddl_rebuild nvarchar(max) =
-        N'alter table ' + @full_table + N' drop constraint ' + quotename(@name) + N';'
-        + char(13) + char(10) + @ddl;
+    declare @cycle_clause nvarchar(20) =
+        case when @cycle = 1 then N'cycle' else N'no cycle' end;
+
+    declare @cache_clause nvarchar(100) =
+        case
+            when @cache = 0 then N'no cache'
+            when @cache_size is not null then N'cache ' + cast(@cache_size as nvarchar(20))
+            else N'cache'
+        end;
+
+    declare @ddl_create nvarchar(max) =
+        N'create sequence ' + @quoted_name
+        + N' as ' + @normalized_type
+        + N' start with ' + @start_text
+        + N' increment by ' + @increment_text
+        + N' minvalue ' + @min_text
+        + N' maxvalue ' + @max_text
+        + N' ' + @cycle_clause
+        + N' ' + @cache_clause + N';';
+
+    declare @ddl_drop nvarchar(max) =
+        N'drop sequence if exists ' + @quoted_name + N';';
+
+    declare @ddl_recreate nvarchar(max) =
+        @ddl_drop + char(13) + char(10) + @ddl_create;
 
     ------------------------------------------------------------------
-    -- 8. Applock + transaction
+    -- 7. Applock + transaction
     ------------------------------------------------------------------
     declare @lock_resource nvarchar(255) =
-        N'create_unique_constraint:' + quotename(@db) + N'.' + quotename(@schema) + N'.' + quotename(@tbl);
+        N'create_sequence:'
+        + quotename(@db) + N'.' + quotename(@schema) + N'.' + quotename(@sequence);
 
-    declare @lock_rc int,
-            @started_transaction bit = 0,
-            @savepoint_created bit = 0;
+    declare
+        @lock_rc           int,
+        @started_transaction bit = 0,
+        @savepoint_created bit = 0;
 
     begin try
         if @@trancount = 0
@@ -12890,9 +12514,9 @@ begin
         else
         begin
             if xact_state() <> 1
-                throw 50020, N'create_unique_constraint: the caller transaction is not committable.', 1;
+                throw 50020, N'create_sequence: the caller transaction is not committable.', 1;
 
-            save transaction cuc_savepoint;
+            save transaction cs_savepoint;
             set @savepoint_created = 1;
         end;
 
@@ -12903,251 +12527,276 @@ begin
             @LockTimeout = @timeout;
 
         if @lock_rc < 0
-            throw 50003, N'create_unique_constraint: could not acquire lock within timeout.', 1;
+            throw 50003, N'create_sequence: could not acquire lock within timeout.', 1;
 
         ------------------------------------------------------------------
-        -- 9. Read the existing state (ONE query, under the lock)
+        -- 8. Read the existing state (under the lock)
         ------------------------------------------------------------------
-        if object_id(N'tempdb..#create_unique_constraint_existing') is not null
-            drop table if exists #create_unique_constraint_existing
-        
-        create table #create_unique_constraint_existing
+        declare @existing table
         (
-            is_key_constraint              bit,
-            is_unique_constraint           bit,
-            is_disabled                    bit,
-            [type]                         tinyint,
-            fill_factor                    tinyint,
-            is_padded                      bit,
-            ignore_dup_key                 bit,
-            allow_row_locks                bit,
-            allow_page_locks               bit,
-            optimize_for_sequential_key    bit,
-            no_recompute                   bit,
-            data_space_id                  int,
-            data_space_name                sysname,
-            data_compression               tinyint,
-            key_columns                    nvarchar(max)
+            [object_id]       int,
+            [db]              sysname,
+            [schema_name]     sysname,
+            [sequence_name]   sysname,
+            [type_name]       sysname,
+            [type_schema_name] sysname,
+            [system_type_id]  int,
+            [user_type_id]    int,
+            [precision]       tinyint,
+            [scale]           tinyint,
+            [start_value]     decimal(38,0),
+            [increment]       decimal(38,0),
+            [minimum_value]   decimal(38,0),
+            [maximum_value]   decimal(38,0),
+            [current_value]   decimal(38,0),
+            [is_cycling]      bit,
+            [is_cached]       bit,
+            [cache_size]      int,
+            [is_exhausted]    bit,
+            [create_date]     datetime,
+            [modify_date]     datetime
         );
 
-        declare @create_unique_constraint_existing_query nvarchar(max);
-
-        set @create_unique_constraint_existing_query = N'
-        insert #create_unique_constraint_existing
-        select
-            is_key_constraint           = case when kc.[object_id] is null then 0 else 1 end,
-            is_unique_constraint        = isnull(i.is_unique_constraint, 0),
-            is_disabled                 = isnull(i.is_disabled, 0),
-            [type]                      = i.[type],
-            fill_factor                 = i.fill_factor,
-            is_padded                   = i.is_padded,
-            ignore_dup_key              = i.ignore_dup_key,
-            allow_row_locks             = i.allow_row_locks,
-            allow_page_locks            = i.allow_page_locks,
-            optimize_for_sequential_key = ' + (case when mold._is_minimum_supported_server() = 1 then N'i.[optimize_for_sequential_key],' else N'0,' end) + N'
-            no_recompute                = s.no_recompute,
-            data_space_id               = i.data_space_id,
-            data_space_name             = ds.[name],';
-        set @create_unique_constraint_existing_query += N'
-            data_compression            = case
-                                              when i.index_id is null then null
-                                              else
-                                              (
-                                                  select convert(tinyint, max(p.data_compression))
-                                                  from sys.partitions p
-                                                  where p.object_id = i.object_id
-                                                    and p.index_id = i.index_id
-                                              )
-                                          end,
-            key_columns                 = case
-                                              when i.index_id is null then null
-                                              else
-                                              (
-                                                  select
-                                                      string_agg(
-                                                          convert(nvarchar(max), quotename(c.[name])
-                                                              + case when ic.is_descending_key = 1 then N'' DESC'' else N'''' end),
-                                                          N'', '') within group (order by ic.key_ordinal)
-                                                  from sys.index_columns ic
-                                                    inner join sys.columns c
-                                                        on c.object_id = ic.object_id
-                                                       and c.column_id = ic.column_id
-                                                  where ic.object_id = i.object_id
-                                                    and ic.index_id = i.index_id
-                                                    and ic.key_ordinal > 0
-                                              )
-                                          end';
-        set @create_unique_constraint_existing_query += N'
-        from sys.key_constraints kc
-          left join sys.indexes i
-              on i.object_id = kc.parent_object_id
-             and i.index_id = kc.unique_index_id
-             and i.is_unique_constraint = 1
-          left join sys.stats s
-              on s.object_id = i.object_id
-             and s.stats_id = i.index_id
-          left join sys.data_spaces ds
-              on ds.data_space_id = i.data_space_id
-        where kc.parent_object_id = @table_id
-          and kc.name = @name;';
-
-        exec sp_executesql @create_unique_constraint_existing_query,
-                N'@table_id int, @name sysname',
-                @table_id = @table_id,
-                @name = @name;
-        
-        -- An object with the same name that is not this UNIQUE constraint:
-        -- a PK / default / check / FK constraint (sys.objects), or a plain
-        -- index (sys.indexes -- indexes are NOT rows in sys.objects).
-        declare @collision_count int =
+        insert into @existing
         (
-            select count(*)
-            from sys.objects o
-            where o.parent_object_id = @table_id
-              and o.name = @name
+            [object_id],
+            [db],
+            [schema_name],
+            [sequence_name],
+            [type_name],
+            [type_schema_name],
+            [system_type_id],
+            [user_type_id],
+            [precision],
+            [scale],
+            [start_value],
+            [increment],
+            [minimum_value],
+            [maximum_value],
+            [current_value],
+            [is_cycling],
+            [is_cached],
+            [cache_size],
+            [is_exhausted],
+            [create_date],
+            [modify_date]
         )
-        + (
-            select count(*)
-            from sys.indexes i
-            where i.object_id = @table_id
-              and i.name = @name
-              and i.is_unique_constraint = 0
-              and i.index_id > 0
-        );
+        select
+            [object_id],
+            [db],
+            [schema_name],
+            [sequence_name],
+            [type_name],
+            [type_schema_name],
+            [system_type_id],
+            [user_type_id],
+            [precision],
+            [scale],
+            [start_value],
+            [increment],
+            [minimum_value],
+            [maximum_value],
+            [current_value],
+            [is_cycling],
+            [is_cached],
+            [cache_size],
+            [is_exhausted],
+            [create_date],
+            [modify_date]
+        from mold.sequence_info(@quoted_name);
 
         ------------------------------------------------------------------
-        -- 10. create path
+        -- 9. Create path
         ------------------------------------------------------------------
-        if not exists (select 1 from #create_unique_constraint_existing)
+        if not exists (select 1 from @existing)
         begin
-            if @collision_count > 0
-                throw 50010, N'create_unique_constraint: an object with that name already exists on the table; drop it manually first.', 1;
-
-            if @clustered = 1
-                and exists
-                (
-                    select 1
-                    from sys.indexes i
-                    where i.object_id = @table_id
-                      and i.type = 1
-                      and i.is_hypothetical = 0
-                )
-                throw 50011, N'create_unique_constraint: the table already has a clustered index.', 1;
+            if object_id(quotename(@schema) + N'.' + quotename(@sequence)) is not null
+                throw 50010, N'create_sequence: an object with that name already exists; drop it manually first.', 1;
 
             if @dry_run = 1
             begin
                 if @started_transaction = 1
                     commit transaction;
 
-                select status = N'DRY RUN', detail = @ddl;
+                select status = N'DRY RUN', detail = @ddl_create;
                 return;
             end;
 
-            exec sp_executesql @ddl;
+            exec sp_executesql @ddl_create;
 
             if @started_transaction = 1
                 commit transaction;
 
-            select status = N'CREATED', detail = N'unique constraint created';
+            select status = N'CREATED', detail = N'sequence created';
             return;
         end;
 
         ------------------------------------------------------------------
-        -- 11. Converge path
+        -- 10. Converge path
         ------------------------------------------------------------------
         declare
-            @ex_is_key_constraint bit,
-            @ex_is_uq             bit,
-            @ex_is_disabled       bit,
-            @ex_type              tinyint,
-            @ex_fillfactor        tinyint,
-            @ex_is_padded         bit,
-            @ex_ignore_dup        bit,
-            @ex_allow_row         bit,
-            @ex_allow_page        bit,
-            @ex_opt_seq           bit,
-            @ex_norecompute       bit,
-            @ex_data_space_id     int,
-            @ex_space             sysname,
-            @ex_compression       tinyint,
-            @ex_keys              nvarchar(max),
-            @diff                 bit = 0;
+            @ex_system_type_id int,
+            @ex_precision      tinyint,
+            @ex_scale          tinyint,
+            @ex_start_value    decimal(38,0),
+            @ex_increment      decimal(38,0),
+            @ex_minimum_value  decimal(38,0),
+            @ex_maximum_value  decimal(38,0),
+            @ex_current_value  decimal(38,0),
+            @ex_is_cycling     bit,
+            @ex_is_cached      bit,
+            @ex_cache_size     int;
 
         select
-            @ex_is_key_constraint = is_key_constraint,
-            @ex_is_uq             = is_unique_constraint,
-            @ex_is_disabled       = is_disabled,
-            @ex_type              = [type],
-            @ex_fillfactor        = fill_factor,
-            @ex_is_padded         = is_padded,
-            @ex_ignore_dup        = ignore_dup_key,
-            @ex_allow_row         = allow_row_locks,
-            @ex_allow_page        = allow_page_locks,
-            @ex_opt_seq           = optimize_for_sequential_key,
-            @ex_norecompute       = no_recompute,
-            @ex_data_space_id     = data_space_id,
-            @ex_space             = data_space_name,
-            @ex_compression       = data_compression,
-            @ex_keys              = key_columns
-        from #create_unique_constraint_existing;
+            @ex_system_type_id = [system_type_id],
+            @ex_precision      = [precision],
+            @ex_scale          = [scale],
+            @ex_start_value    = [start_value],
+            @ex_increment      = [increment],
+            @ex_minimum_value  = [minimum_value],
+            @ex_maximum_value  = [maximum_value],
+            @ex_current_value  = [current_value],
+            @ex_is_cycling     = [is_cycling],
+            @ex_is_cached      = [is_cached],
+            @ex_cache_size     = [cache_size]
+        from @existing;
 
-        if @ex_is_key_constraint = 0
-            throw 50010, N'create_unique_constraint: the name is already used by a primary key or another constraint type; drop it manually first.', 1;
+        declare
+            @spec_type_group int =
+                case when @system_type_id in (106, 108) then 106 else @system_type_id end,
+            @ex_type_group   int =
+                case when @ex_system_type_id in (106, 108) then 106 else @ex_system_type_id end;
 
-        if @ex_is_uq = 0 or @ex_type not in (1, 2)
-            throw 50010, N'create_unique_constraint: the name is already used by a plain index; drop it manually first.', 1;
+        declare @type_diff bit = 0;
 
-        if (@ex_type = 1 and @clustered = 0) or (@ex_type = 2 and @clustered = 1)
-            throw 50010, N'create_unique_constraint: cannot change a constraint between clustered and nonclustered; drop it manually first.', 1;
+        if @spec_type_group <> @ex_type_group
+           or @precision <> @ex_precision
+           or @scale <> @ex_scale
+            set @type_diff = 1;
 
-        if @filegroup is not null and upper(isnull(@ex_space, @filegroup)) <> upper(@filegroup)
-            set @diff = 1;
+        declare
+            @start_diff      bit = case when @start_with   <> @ex_start_value   then 1 else 0 end,
+            @increment_diff  bit = case when @increment_by <> @ex_increment     then 1 else 0 end,
+            @min_diff        bit = case when @min_value    <> @ex_minimum_value then 1 else 0 end,
+            @max_diff        bit = case when @max_value    <> @ex_maximum_value then 1 else 0 end,
+            @cycle_diff      bit = case when @cycle        <> @ex_is_cycling    then 1 else 0 end,
+            @cache_diff      bit = case when @cache        <> @ex_is_cached     then 1 else 0 end,
+            @cache_size_diff bit = 0;
 
-        declare @spec_compression tinyint =
-            case upper(@data_compression)
-                when N'ROW'  then 1
-                when N'PAGE' then 2
-                else null
+        if @cache_size is not null
+           and @cache = 1
+           and @cache_size <> isnull(@ex_cache_size, -1)
+            set @cache_size_diff = 1;
+
+        declare @diff bit =
+            case
+                when @start_diff = 1
+                  or @increment_diff = 1
+                  or @min_diff = 1
+                  or @max_diff = 1
+                  or @cycle_diff = 1
+                  or @cache_diff = 1
+                  or @cache_size_diff = 1
+                    then 1
+                else 0
             end;
 
-        if lower(isnull(@ex_keys, N'')) <> lower(@key_list)
-            or (@fillfactor > 0 and case when @ex_fillfactor = 0 then 100 else @ex_fillfactor end <> @fillfactor)
-            or @ex_is_padded <> @pad_index
-            or @ex_ignore_dup <> @ignore_dup_key
-            or @ex_allow_row <> @allow_row_locks
-            or @ex_allow_page <> @allow_page_locks
-            or @ex_opt_seq <> @opt_seq_key
-            or @ex_norecompute <> @stats_norecompute
-            or (@spec_compression is not null and (@ex_compression is null or @ex_compression <> @spec_compression))
-            or @ex_is_disabled = 1
-            set @diff = 1;
+        -- ALTER SEQUENCE fails when the current value is outside the new
+        -- range, so restart into the range when that is the case.
+        declare @reset_current bit =
+            case
+                when @ex_current_value < @min_value
+                  or @ex_current_value > @max_value
+                    then 1
+                else 0
+            end;
 
-        if @rebuild = 0 and @diff = 0
+        ------------------------------------------------------------------
+        -- 11. Recreate path (type change or forced rebuild)
+        ------------------------------------------------------------------
+        if @type_diff = 1 or @rebuild = 1
+        begin
+            if @dry_run = 1
+            begin
+                if @started_transaction = 1
+                    commit transaction;
+
+                select status = N'DRY RUN', detail = @ddl_recreate;
+                return;
+            end;
+
+            exec sp_executesql @ddl_recreate;
+
+            if @started_transaction = 1
+                commit transaction;
+
+            select
+                status = N'ALTERED',
+                detail = case
+                             when @type_diff = 1 then N'sequence recreated'
+                             else N'sequence rebuilt'
+                         end;
+            return;
+        end;
+
+        ------------------------------------------------------------------
+        -- 12. No-change path
+        ------------------------------------------------------------------
+        if @diff = 0 and @reset_current = 0
         begin
             if @started_transaction = 1
                 commit transaction;
 
-            select status = N'NO CHANGE', detail = N'unique constraint already matches spec';
+            select status = N'NO CHANGE', detail = N'sequence already matches spec';
             return;
         end;
+
+        ------------------------------------------------------------------
+        -- 13. Alter path
+        ------------------------------------------------------------------
+        declare @alter_clauses nvarchar(max) = N'';
+
+        if @start_diff = 1 or @reset_current = 1
+            set @alter_clauses += N' restart with ' + @start_text;
+
+        if @increment_diff = 1
+            set @alter_clauses += N' increment by ' + @increment_text;
+
+        if @min_diff = 1
+            set @alter_clauses += N' minvalue ' + @min_text;
+
+        if @max_diff = 1
+            set @alter_clauses += N' maxvalue ' + @max_text;
+
+        if @cycle_diff = 1
+            set @alter_clauses += N' ' + @cycle_clause;
+
+        if @cache_diff = 1 or @cache_size_diff = 1
+            set @alter_clauses += N' ' + @cache_clause;
+
+        declare @ddl_alter nvarchar(max) =
+            N'alter sequence ' + @quoted_name + @alter_clauses + N';';
 
         if @dry_run = 1
         begin
             if @started_transaction = 1
                 commit transaction;
 
-            select status = N'DRY RUN', detail = @ddl_rebuild;
+            select status = N'DRY RUN', detail = @ddl_alter;
             return;
         end;
 
-        exec sp_executesql @ddl_rebuild;
+        exec sp_executesql @ddl_alter;
 
         if @started_transaction = 1
             commit transaction;
 
         select
             status = N'ALTERED',
-            detail = case when @diff = 1 then N'unique constraint updated' else N'unique constraint rebuilt' end;
+            detail = case
+                         when @reset_current = 1 then N'sequence altered (current value reset)'
+                         else N'sequence altered'
+                     end;
     end try
     begin catch
         if @started_transaction = 1
@@ -13157,7 +12806,7 @@ begin
         end
         else if @savepoint_created = 1 and xact_state() = 1
         begin
-            rollback transaction cuc_savepoint;
+            rollback transaction cs_savepoint;
         end;
 
         throw;
@@ -13167,595 +12816,361 @@ go
 
 
 -- ---------------------------------------------
--- mold/procedures/unique_constraint/drop_unique_constraint.sql
+-- mold/primary_key/primary_key_exists.sql
 -- ---------------------------------------------
 -- =============================================
--- mold.drop_unique_constraint
+-- mold.primary_key_exists
 -- =============================================
--- Drops a unique constraint from a JSON specification. Idempotent: a missing
--- table, missing constraint (or no match) is a silent no-op.
+--    Description:
+--        Determines whether the specified table has a primary key whose
+--        complete column list matches the supplied columns in the same order.
 --
--- Input (@spec nvarchar(max)):
---   {
---     "name":       "UQ_products_code", -- optional (constraint name)
---     "table":      "products",         -- optional (required with "definition")
---     "definition": [ "code",           -- optional (alternative to "name");
---                     { "name": "price", "sort": "desc" } ],  -- exact key columns
---     "dryRun":     false,              -- optional
---     "timeout":    10000               -- optional; accepted for consistency
---                                       -- (no app-lock is taken)
---   }
+--    Input:
+--        @name - A table-and-column specification accepted by parse_column_list.
+--                Examples:
+--                    N'dbo.Users.Id'
+--                    N'dbo.UserRoles(UserId,RoleId)'
 --
---   "table" accepts 'Table', 'Schema.Table', or 'Db.Schema.Table'.
---   "definition" entries are a plain name (ascending) or an object
---   {"name": ..., "sort": "asc"|"desc"}, and must match in order, including
---   the asc/desc direction.
+--    Returns:
+--        bit
+--            1 - The table's primary key contains exactly the supplied columns,
+--                in the supplied order.
+--            0 - The table does not exist, has no primary key, the supplied
+--                columns do not exactly match its primary key, the input is
+--                invalid, or the specification refers to another database.
 --
---   Only UNIQUE CONSTRAINTS (sys.key_constraints.type = 'UQ') are candidates.
---   Plain unique indexes are never touched.
---
--- Resolution:
---   - "definition" + "table": drops the single unique constraint on that table
---     whose key columns equal the definition exactly (order + direction).
---   - "name" + "table": drops that unique constraint if it exists; otherwise a
---     silent no-op.
---   - "name" only: searches the whole database for that constraint name.
---     0 matches -> no-op; 1 match -> drop; 2+ matches -> error (specify "table").
---   - "definition" requires "table"; "name" and "definition" are mutually
---     exclusive.
---
--- Result: one row (status, detail).
---   status  'DROPPED' | 'NO CHANGE' | 'DRY RUN'
---   detail  human summary, or the SQL for a dry run.
---
--- Behavior:
---   - A missing table, missing constraint, or no match is a silent no-op.
---   - A "definition" that names a column the table does not have simply matches
---     nothing (silent no-op).
---   - A "definition" matching more than one unique constraint -> error
---     (specify "name").
---   - DDL: alter table <Schema>.<Tbl> drop constraint <Name>;
---     (a unique constraint has no "drop ... if exists" form).
---   - Uses a transaction; no application lock (the drop takes a Sch-M lock).
---   - Temp tables ("table": "#t") are supported: their catalogs are read from
---     tempdb and the DDL targets "tempdb.dbo.[#t]".
---
--- Error states:
---   50000  invalid JSON specification
---   50000  neither "name" nor "definition" given
---   50000  "name" and "definition" are both given
---   50000  "definition" without "table"
---   50000  a definition key column has an invalid sort order
---   50000  "definition" matches more than one unique constraint
---   50000  "name" matches more than one unique constraint
---
--- Examples:
---   exec mold.drop_unique_constraint @spec = N'{
---     "name": "UQ_products_code", "table": "products" }';
---
---   exec mold.drop_unique_constraint @spec = N'{
---     "table": "products",
---     "definition": [ "code", { "name": "price", "sort": "desc" } ] }';
+--    Notes:
+--        - Uses parse_column_list to parse the input.
+--        - Checks metadata in the current database only. A scalar UDF cannot
+--          use dynamic SQL to inspect an arbitrary database.
+--        - Composite-key column order is significant.
+--        - A partial or superset column list is not considered a match.
 --
 -- Depends on:
 --      mold.is_empty
---      mold.parse_table_name
---      mold._index_column_info
+--      mold.parse_column_list
 -- =============================================
-create or alter procedure mold.drop_unique_constraint
-    @spec nvarchar(max)
+create or alter function mold.primary_key_exists
+(
+    @name nvarchar(1000)
+)
+returns bit
 as
 begin
-    set nocount on;
-    set xact_abort off;
+    if mold.is_empty(@name) = 1
+        return 0;
 
     declare
-        @name    sysname,
-        @table   nvarchar(1000),
-        @dry_run bit = 0,
-        @timeout int = 10000,
-        @vjr     int,
-        @_spec   nvarchar(max);
+        @db             sysname,
+        @schema         sysname,
+        @table          sysname,
+        @object_id      int,
+        @column_count   int;
 
-    exec @vjr = mold._validate_json_spec N'drop_unique_constraint', N'object', @spec, @_spec out;
-
-    if @vjr = 0
-        return;
-
-    select
-        @name    = j.[name],
-        @table   = j.[table],
-        @dry_run = isnull(TRY_CAST(json_value(@_spec, N'$.dryRun')  as bit), 0),
-        @timeout = isnull(TRY_CAST(json_value(@_spec, N'$.timeout') as int), 10000)
-    from openjson(@_spec)
-    with
+    declare @columns table
     (
-        [name]  sysname        N'$.name',
-        [table] nvarchar(1000) N'$.table'
-    ) j;
-
-    declare @has_name bit =
-        case when mold.is_empty(@name) = 1 then 0 else 1 end;
-    declare @has_table bit =
-        case when mold.is_empty(@table) = 1 then 0 else 1 end;
-    declare @has_definition bit =
-        case when exists (select 1 from openjson(@_spec, N'$.definition')) then 1 else 0 end;
-
-    if @has_name = 0 and @has_definition = 0
-        throw 50000, N'drop_unique_constraint: either "name" or "definition" is required.', 1;
-
-    if @has_name = 1 and @has_definition = 1
-        throw 50000, N'drop_unique_constraint: "name" and "definition" are mutually exclusive.', 1;
-
-    if @has_definition = 1 and @has_table = 0
-        throw 50000, N'drop_unique_constraint: "definition" requires "table".', 1;
-
-    -- Resolve the table once when provided.
-    declare @table_id int, @db sysname, @schema sysname, @tbl sysname;
-
-    if @has_table = 1
-    begin
-        select
-            @table_id = p.[object_id],
-            @db       = p.[db],
-            @schema   = p.[schema],
-            @tbl      = p.[table]
-        from mold.parse_table_name(@table) p;
-
-        if @schema is null set @schema = N'dbo';
-    end;
-
-    declare @matched table
-    (
-        constraint_schema sysname,
-        table_name        sysname,
-        constraint_name   sysname
+        [object_id] int,
+        [db]        sysname,
+        [schema]    sysname,
+        [table]     sysname,
+        [column]    sysname,
+        [ord]       int
     );
 
-    if @has_definition = 1
-    begin
-        -- Missing table -> silent no-op.
-        if @table_id is null
-        begin
-            select status = N'NO CHANGE', detail = N'unique constraint does not exist';
-            return;
-        end;
-
-        -- Validate sort order (the helper cannot raise).
-        if exists
-        (
-            select 1
-            from openjson(@_spec, N'$.definition') k
-            cross apply mold._index_column_info(k.[value]) ci
-            where ci.sort_order_valid = 0
-        )
-            throw 50000, N'drop_unique_constraint: a key column has an invalid sort order (expected "asc" or "desc").', 1;
-
-        -- Expected key list, built exactly like create_index does.
-        declare @expected nvarchar(max) =
-        (
-            select string_agg(quotename(ci.[name]) + case when ci.sort_order = N'DESC' then N' DESC' else N'' end, N', ')
-                   within group (order by cast(k.[key] as int))
-            from openjson(@_spec, N'$.definition') k
-            cross apply mold._index_column_info(k.[value]) ci
-        );
-
-        -- Actual key list of each unique constraint on the table.
-        declare @actual table
-        (
-            constraint_name sysname,
-            columns_list    nvarchar(max)
-        );
-
-        insert @actual (constraint_name, columns_list)
-        select
-            kc.name,
-            string_agg(quotename(c.name) + case when ic.is_descending_key = 1 then N' DESC' else N'' end, N', ')
-                   within group (order by ic.key_ordinal)
-        from       sys.key_constraints kc
-          inner join sys.tables        t  on  t.object_id  = kc.parent_object_id
-          inner join sys.schemas       s  on  s.schema_id  = t.schema_id
-          inner join sys.index_columns ic on  ic.object_id = kc.parent_object_id
-                                            and ic.index_id  = kc.unique_index_id
-          inner join sys.columns       c  on  c.object_id  = ic.object_id
-                                            and c.column_id  = ic.column_id
-        where kc.type = N'UQ'
-          and t.object_id = @table_id
-          and ic.key_ordinal > 0
-          and ic.is_included_column = 0
-        group by kc.name;
-
-        insert @matched (constraint_schema, table_name, constraint_name)
-        select @schema, @tbl, a.constraint_name
-        from @actual a
-        where a.columns_list = @expected;
-    end
-    else if @has_table = 1
-    begin
-        if @table_id is null
-        begin
-            select status = N'NO CHANGE', detail = N'unique constraint does not exist';
-            return;
-        end;
-
-        insert @matched (constraint_schema, table_name, constraint_name)
-        select s.name, t.name, kc.name
-        from       sys.key_constraints kc
-          inner join sys.tables        t on t.object_id = kc.parent_object_id
-          inner join sys.schemas       s on s.schema_id = t.schema_id
-        where kc.type = N'UQ'
-          and t.object_id = @table_id
-          and kc.name = @name;
-    end
-    else -- name only: search the whole database
-    begin
-        insert @matched (constraint_schema, table_name, constraint_name)
-        select s.name, t.name, kc.name
-        from       sys.key_constraints kc
-          inner join sys.tables         t on t.object_id = kc.parent_object_id
-          inner join sys.schemas        s on s.schema_id = t.schema_id
-        where kc.type = N'UQ'
-          and kc.name = @name;
-    end;
-
-    -- Evaluate matches.
-    if not exists (select 1 from @matched)
-    begin
-        select status = N'NO CHANGE', detail = N'unique constraint does not exist';
-        return;
-    end;
-
-    if (select count(*) from @matched) > 1
-    begin
-        if @has_definition = 1
-            throw 50000, N'drop_unique_constraint: the definition matches more than one unique constraint; specify "name".', 1;
-        else
-            throw 50000, N'drop_unique_constraint: the name matches more than one unique constraint; specify "table".', 1;
-    end;
-
-    declare
-        @target_schema     sysname,
-        @target_table      sysname,
-        @target_constraint sysname;
-
+    insert into @columns
+    (
+        [object_id],
+        [db],
+        [schema],
+        [table],
+        [column],
+        [ord]
+    )
     select
-        @target_schema     = constraint_schema,
-        @target_table      = table_name,
-        @target_constraint = constraint_name
-    from @matched;
+        [object_id],
+        [db],
+        [schema],
+        [table],
+        [column],
+        [ord]
+    from mold.parse_column_list(@name);
 
-    -- A temp table's constraint lives in tempdb, where a bare two-part name
-    -- does not resolve; target it with a tempdb-qualified name so collation
-    -- and server defaults (delimiter, quoted identifier) do not change the
-    -- meaning of the DDL.
-    declare @target_full nvarchar(1000) =
-        case
-            when left(@target_table, 1) = N'#'
-                then N'tempdb.' + quotename(@target_schema) + N'.' + quotename(@target_table)
-            else quotename(@target_schema) + N'.' + quotename(@target_table)
-        end;
+    select top (1)
+        @object_id  = [object_id],
+        @db         = [db],
+        @schema     = [schema],
+        @table      = [table]
+    from @columns;
 
-    declare @ddl nvarchar(max) =
-        N'alter table ' + @target_full
-        + N' drop constraint ' + quotename(@target_constraint) + N';';
+    select @column_count = count(*) from @columns;
 
-    if @dry_run = 1
-    begin
-        select status = N'DRY RUN', detail = @ddl;
-        return;
-    end;
+    -- A valid specification must identify a database, schema, table,
+    -- and at least one column.
+    if @column_count = 0 or @db is null or @schema is null or @table is null
+        return 0;
 
-    declare @started_transaction bit = 0;
+    -- Scalar UDFs cannot use dynamic SQL to inspect another database.
+    if @db <> db_name()
+        return 0;
 
-    begin try
-        if @@trancount = 0
-        begin
-            begin transaction;
-            set @started_transaction = 1;
-        end;
+    if @object_id is null
+        return 0;
 
-        exec sp_executesql @ddl;
+    /*
+        Match a primary-key constraint only when:
+          1. Its number of key columns equals the requested column count.
+          2. Every requested column matches the key column at the same
+             ordinal position.
 
-        if @started_transaction = 1
-            commit transaction;
+        The second condition uses a double not exists so that every
+        requested column must have a corresponding key column.
+    */
+    if exists
+    (
+        select 1
+        from sys.key_constraints kc
+        where kc.parent_object_id = @object_id
+          and kc.type = N'PK'
+          and
+          (
+              select count(*)
+              from sys.index_columns ic
+              where ic.object_id = kc.parent_object_id
+                and ic.index_id = kc.unique_index_id
+                and ic.key_ordinal > 0
+          ) = @column_count
+          and not exists
+          (
+              select 1
+              from @columns requested
+              where not exists
+              (
+                  select 1
+                  from sys.index_columns ic
+                  inner join sys.columns c
+                      on c.object_id = ic.object_id
+                     and c.column_id = ic.column_id
+                  where ic.object_id = kc.parent_object_id
+                    and ic.index_id = kc.unique_index_id
+                    and ic.key_ordinal = requested.[ord]
+                    and c.name = requested.[column]
+              )
+          )
+    )
+        return 1;
 
-        select status = N'DROPPED', detail = N'unique constraint dropped';
-    end try
-    begin catch
-        if @started_transaction = 1
-        begin
-            if xact_state() <> 0
-                rollback transaction;
-        end;
-
-        throw;
-    end catch;
-end;
+    return 0;
+end
 go
 
 
 -- ---------------------------------------------
--- mold/procedures/check_constraint/drop_check_constraint.sql
+-- mold/primary_key/primary_key_info.sql
 -- ---------------------------------------------
 -- =============================================
--- mold.drop_check_constraint
+-- mold.primary_key_info
 -- =============================================
--- Drops a check constraint from a JSON specification. Idempotent: a missing
--- table, missing constraint (or no match) is a silent no-op.
+-- Returns information about the primary key of a table, one row per primary
+-- key (0 or 1 row).
 --
--- Input (@spec nvarchar(max)):
---   {
---     "name":       "CK_products_price", -- optional (constraint name)
---     "table":      "products",          -- optional; required with "definition"
---     "definition": "[price] > 0",       -- optional alternative to "name";
---                                        -- raw check expression
---     "dryRun":     false,               -- optional
---     "timeout":    10000                -- optional; accepted for consistency
---                                        -- (no app-lock is taken)
---   }
+-- Input formats for @table:
+--   'Table'                 -> dbo.Table
+--   'Schema.Table'          -> Schema.Table
+--   'Db.Schema.Table'       -> Db.Schema.Table
+--   '[sales].[My.Table]'    -> sales.[My.Table]
 --
---   "table" accepts 'Table', 'Schema.Table', or 'Db.Schema.Table'.
---   "definition" is the raw check expression (the text after CHECK); it is
---   compared after mold._normalize_check_constraint, i.e. ignoring
---   letter case, whitespace, identifier quoting and parentheses.
---   An empty "definition" is treated as absent; a non-string "definition"
---   (array / object) yields null and is treated as absent as well.
+-- Returns (one row per primary key):
+--   object_id, db, schema_name, table_name,
+--   constraint_name, index_id, type, type_desc,
+--   is_clustered, is_system_named, is_disabled,
+--   key_columns,
+--   fill_factor, is_padded, ignore_dup_key,
+--   allow_row_locks, allow_page_locks,
+--   optimize_for_sequential_key (works in SQL Server 2019+; 0 in SQL Server 2017),
+--   no_recompute, data_space_name, data_compression
 --
---   Only CHECK CONSTRAINTS (sys.check_constraints) are candidates. Defaults,
---   foreign keys and indexes are never touched.
---
--- Resolution:
---   - "definition" + "table": drops the single check constraint on that table
---     whose normalized definition equals the normalized "definition".
---     0 matches -> silent no-op; 2+ matches -> error (specify "name").
---   - "name" + "table": drops that check constraint if it exists; otherwise a
---     silent no-op.
---   - "name" only: searches the whole database for that constraint name.
---     0 matches -> no-op; 1 match -> drop; 2+ matches -> error (specify "table").
---   - "definition" requires "table"; "name" and "definition" are mutually
---     exclusive; neither -> error.
---
--- Result: one row (status, detail).
---   status  'DROPPED' | 'NO CHANGE' | 'DRY RUN'
---   detail  human summary, or the SQL for a dry run.
---
--- Behavior:
---   - A missing table, missing constraint, or no match is a silent no-op.
---     A "definition" for a missing table is a no-op too ("check constraint
---     does not exist").
---   - DDL: alter table <Schema>.<Tbl> drop constraint <Name>;
---     (a check constraint has no "drop ... if exists" form).
---   - Uses a transaction; no application lock (the drop takes a Sch-M lock).
---   - Temp tables ("table": "#t") are supported: their catalogs are read from
---     tempdb and the DDL targets "tempdb.<schema>.<#t>". A temp table must be
---     named with "table"; a "name"-only search covers the current database.
---
--- Error states:
---   50000  invalid JSON specification
---   50000  neither "name" nor "definition" given
---   50000  "name" and "definition" are both given
---   50000  "definition" without "table"
---   50000  "definition" matches more than one check constraint
---   50000  "name" matches more than one check constraint
---
--- Examples:
---   exec mold.drop_check_constraint @spec = N'{
---     "name": "CK_products_price", "table": "products" }';
---
---   exec mold.drop_check_constraint @spec = N'{
---     "table": "products", "definition": "[price] > 0" }';
+-- Notes:
+--   - Only sys.key_constraints rows of type 'PK' participate.
+--   - Returns 0 rows when the table is absent, has no primary key, or the
+--     table spec is invalid.
+--   - key_columns is a quotename'd, comma+space separated list ordered by
+--     key_ordinal. Descending key columns carry a trailing ' DESC' marker.
+--   - no_recompute comes from sys.stats (statistics_norecompute) on the
+--     primary key's backing index.
+--   - data_compression is null when the index's partitions disagree, and
+--     is the tinyint from sys.partitions otherwise (0 = NONE, 1 = ROW,
+--     2 = PAGE).
+--   - Catalog metadata is read from the current database only.
 --
 -- Depends on:
---      mold.is_empty
 --      mold.parse_table_name
---      mold.check_constraint_equals
+--      mold._is_minimum_supported_server
 -- =============================================
-create or alter procedure mold.drop_check_constraint
-    @spec nvarchar(max)
+declare @_primary_key_info_query nvarchar(max)
+
+set @_primary_key_info_query = N'create or alter function mold.primary_key_info
+(
+    @table mold.object_name
+)
+returns table
 as
-begin
-    set nocount on;
-    set xact_abort off;
-
-    declare
-        @vjr     int,
-        @_spec   nvarchar(max);
-
-    exec @vjr = mold._validate_json_spec N'drop_check_constraint', N'object', @spec, @_spec out;
-
-    if @vjr = 0
-        return;
-
-    declare
-        @name       sysname        = json_value(@_spec, N'$.name'),
-        @table      nvarchar(1000) = json_value(@_spec, N'$.table'),
-        @definition nvarchar(max)  = json_value(@_spec, N'$.definition'),
-        @dry_run    bit            = isnull(try_cast(json_value(@_spec, N'$.dryRun')  as bit), 0),
-        @timeout    int            = isnull(try_cast(json_value(@_spec, N'$.timeout') as int), 10000);
-
-    declare @has_name bit =
-        case when mold.is_empty(@name) = 1 then 0 else 1 end;
-    declare @has_table bit =
-        case when mold.is_empty(@table) = 1 then 0 else 1 end;
-    declare @has_definition bit =
-        case when mold.is_empty(@definition) = 1 then 0 else 1 end;
-
-    if @has_name = 0 and @has_definition = 0
-        throw 50000, N'drop_check_constraint: either "name" or "definition" is required.', 1;
-
-    if @has_name = 1 and @has_definition = 1
-        throw 50000, N'drop_check_constraint: "name" and "definition" are mutually exclusive.', 1;
-
-    if @has_definition = 1 and @has_table = 0
-        throw 50000, N'drop_check_constraint: "definition" requires "table".', 1;
-
-    -- Resolve the table once when provided.
-    declare
-        @table_id int,
-        @db       sysname,
-        @schema   sysname,
-        @tbl      sysname,
-        @is_temp  bit = 0;
-
-    if @has_table = 1
-    begin
+    return
+    (
+        with
+        parsed as
+        (
+            select
+                p.[object_id],
+                p.[db],
+                p.[schema],
+                p.[table]
+            from mold.parse_table_name(@table) p
+            where p.[db] = db_name()
+            and p.[table] is not null
+        )'
+set @_primary_key_info_query = @_primary_key_info_query + N'
         select
-            @table_id = p.[object_id],
-            @db       = p.[db],
-            @schema   = p.[schema],
-            @tbl      = p.[table]
-        from mold.parse_table_name(@table) p;
+            [object_id]                     = p.[object_id],
+            [db]                            = p.[db],
+            [schema_name]                   = p.[schema],
+            [table_name]                    = p.[table],
 
-        if @schema is null set @schema = N'dbo';
-        if left(@tbl, 1) = N'#' set @is_temp = 1;
-    end;
+            [constraint_name]               = kc.name,
+            [index_id]                      = i.index_id,
+            [type]                          = i.[type],
+            [type_desc]                     = i.type_desc,
 
-    -- Candidate check constraints: on the target table, or (for a "name"-only
-    -- search) anywhere in the current database. A temp table's catalog lives
-    -- in tempdb, so it is read from tempdb.sys.
-    declare @cand table
-    (
-        constraint_schema sysname,
-        table_name        sysname,
-        constraint_name   sysname,
-        expression        nvarchar(max)
-    );
+            [is_clustered]                  = cast(case when i.[type] = 1 then 1 else 0 end as bit),
+            [is_system_named]               = kc.is_system_named,
+            [is_disabled]                   = i.is_disabled,
 
-    -- A missing table is a silent no-op (both "name" and "definition" forms).
-    if @has_table = 1 and @table_id is null
-    begin
-        select status = N'NO CHANGE', detail = N'check constraint does not exist';
-        return;
-    end;
+            [key_columns]                   = kc_cols.key_columns,
 
-    if @has_table = 1 and @is_temp = 0
-    begin
-        insert @cand (constraint_schema, table_name, constraint_name, expression)
-        select s.name, t.name, cc.name, cc.definition
-        from       sys.check_constraints cc
-          inner join sys.tables            t on t.object_id = cc.parent_object_id
-          inner join sys.schemas           s on s.schema_id = t.schema_id
-        where t.object_id = @table_id;
-    end
-    else if @has_table = 1
-    begin
-        insert @cand (constraint_schema, table_name, constraint_name, expression)
-        select s.name, t.name, cc.name, cc.definition
-        from       tempdb.sys.check_constraints cc
-          inner join tempdb.sys.tables            t on t.object_id = cc.parent_object_id
-          inner join tempdb.sys.schemas           s on s.schema_id = t.schema_id
-        where t.object_id = @table_id;
-    end
-    else -- name only: search the whole database
-    begin
-        insert @cand (constraint_schema, table_name, constraint_name, expression)
-        select s.name, t.name, cc.name, cc.definition
-        from       sys.check_constraints cc
-          inner join sys.tables            t on t.object_id = cc.parent_object_id
-          inner join sys.schemas           s on s.schema_id = t.schema_id
-        where cc.name = @name;
-    end;
+            [fill_factor]                   = i.fill_factor,
+            [is_padded]                     = i.is_padded,
+            [ignore_dup_key]                = i.ignore_dup_key,
+            [allow_row_locks]               = i.allow_row_locks,
+            [allow_page_locks]              = i.allow_page_locks,
+            [optimize_for_sequential_key]   = ' + (case when mold._is_minimum_supported_server() = 1 then N'i.optimize_for_sequential_key' else 'convert(bit, 0)' end) + N',
 
-    declare @matched table
-    (
-        constraint_schema sysname,
-        table_name        sysname,
-        constraint_name   sysname
-    );
+            [no_recompute]                  = st.no_recompute,
+            [data_space_name]               = ds.name,
+            [data_compression]              = cmp.data_compression'
+set @_primary_key_info_query = @_primary_key_info_query + N'
+        from            parsed              p
+            inner join  sys.key_constraints kc   on kc.parent_object_id = p.[object_id]
+                                                 and kc.[type] = ''PK''
+            inner join  sys.indexes         i    on i.object_id = kc.parent_object_id
+                                                 and i.index_id = kc.unique_index_id
+            left join   sys.stats           st   on st.object_id = i.object_id
+                                                 and st.stats_id = i.index_id
+            left join   sys.data_spaces     ds   on ds.data_space_id = i.data_space_id
+            outer apply
+            (
+                select data_compression = max(pd.data_compression)
+                from sys.partitions pd
+                where pd.object_id = i.object_id
+                and pd.index_id  = i.index_id
+                having count(distinct pd.data_compression) = 1
+            ) cmp
+            outer apply
+            (
+                select key_columns = string_agg(
+                        cast(quotename(c.name)
+                        + case when ic.is_descending_key = 1 then N'' DESC'' else N'''' end as nvarchar(max)),
+                        N'', '') within group (order by ic.key_ordinal)
+                from            sys.index_columns ic
+                    inner join  sys.columns      c
+                        on c.object_id = ic.object_id
+                    and c.column_id = ic.column_id
+                where ic.object_id = i.object_id
+                and ic.index_id  = i.index_id
+                and ic.is_included_column = 0
+                and ic.key_ordinal > 0
+            ) kc_cols
+    );'
 
-    if @has_definition = 1
-    begin
-        -- Compare structural normalized forms (case, quoting, parentheses and
-        -- whitespace are irrelevant).
-        insert @matched (constraint_schema, table_name, constraint_name)
-        select c.constraint_schema, c.table_name, c.constraint_name
-        from @cand c
-        where mold.check_constraint_equals(c.expression, @definition) = 1;
-    end
-    else
-    begin
-        insert @matched (constraint_schema, table_name, constraint_name)
-        select c.constraint_schema, c.table_name, c.constraint_name
-        from @cand c
-        where c.constraint_name = @name;
-    end;
+exec(@_primary_key_info_query);
 
-    -- Evaluate matches.
-    if not exists (select 1 from @matched)
-    begin
-        select status = N'NO CHANGE', detail = N'check constraint does not exist';
-        return;
-    end;
-
-    if (select count(*) from @matched) > 1
-    begin
-        if @has_definition = 1
-            throw 50000, N'drop_check_constraint: the definition matches more than one check constraint; specify "name".', 1;
-        else
-            throw 50000, N'drop_check_constraint: the name matches more than one check constraint; specify "table".', 1;
-    end;
-
-    declare
-        @target_schema     sysname,
-        @target_table      sysname,
-        @target_constraint sysname;
-
-    select
-        @target_schema     = constraint_schema,
-        @target_table      = table_name,
-        @target_constraint = constraint_name
-    from @matched;
-
-    -- A temp table's constraint lives in tempdb, where a bare two-part name
-    -- does not resolve; target it with a tempdb-qualified name.
-    declare @target_full nvarchar(1000) =
-        case
-            when left(@target_table, 1) = N'#'
-                then N'tempdb.' + quotename(@target_schema) + N'.' + quotename(@target_table)
-            else quotename(@target_schema) + N'.' + quotename(@target_table)
-        end;
-
-    declare @ddl nvarchar(max) =
-        N'alter table ' + @target_full
-        + N' drop constraint ' + quotename(@target_constraint) + N';';
-
-    if @dry_run = 1
-    begin
-        select status = N'DRY RUN', detail = @ddl;
-        return;
-    end;
-
-    declare @started_transaction bit = 0;
-
-    begin try
-        if @@trancount = 0
-        begin
-            begin transaction;
-            set @started_transaction = 1;
-        end;
-
-        exec sp_executesql @ddl;
-
-        if @started_transaction = 1
-            commit transaction;
-
-        select status = N'DROPPED', detail = N'check constraint dropped';
-    end try
-    begin catch
-        if @started_transaction = 1
-        begin
-            if xact_state() <> 0
-                rollback transaction;
-        end;
-
-        throw;
-    end catch;
-end;
 go
 
 
 -- ---------------------------------------------
--- mold/procedures/primary_key/create_primary_key.sql
+-- mold/primary_key/primary_key_summary.sql
+-- ---------------------------------------------
+-- =============================================
+-- mold.primary_key_summary
+-- =============================================
+-- Returns information about the primary key of a table, one row per primary
+-- key (0 or 1 row).
+--
+-- Input formats for @table:
+--   'Table'                 -> dbo.Table
+--   'Schema.Table'          -> Schema.Table
+--   'Db.Schema.Table'       -> Db.Schema.Table
+--   '[sales].[My.Table]'    -> sales.[My.Table]
+--
+-- Returns (one row per primary key):
+--   object_id, db, schema_name, table_name,
+--   constraint_name, index_id, type, type_desc,
+--   is_clustered, is_system_named, is_disabled,
+--   key_columns,
+--   fill_factor, is_padded, ignore_dup_key,
+--   allow_row_locks, allow_page_locks,
+--   optimize_for_sequential_key (works in SQL Server 2019+; 0 in SQL Server 2017),
+--   no_recompute, data_space_name, data_compression
+--
+-- Notes:
+--   - Only sys.key_constraints rows of type 'PK' participate.
+--   - Returns 0 rows when the table is absent, has no primary key, or the
+--     table spec is invalid.
+--   - key_columns is a quotename'd, comma+space separated list ordered by
+--     key_ordinal. Descending key columns carry a trailing ' DESC' marker.
+--   - no_recompute comes from sys.stats (statistics_norecompute) on the
+--     primary key's backing index.
+--   - data_compression is null when the index's partitions disagree, and
+--     is the tinyint from sys.partitions otherwise (0 = NONE, 1 = ROW,
+--     2 = PAGE).
+--   - Catalog metadata is read from the current database only.
+--
+-- Depends on:
+--      mold.parse_table_name
+--      mold._is_minimum_supported_server
+-- =============================================
+create or alter function mold.primary_key_summary
+(
+    @table mold.object_name
+)
+returns table
+as
+    return
+    (
+        select
+            [object_id]         = u.[object_id],
+            [constraint_name]   = u.[constraint_name],
+            [table]				= mold.quote_name(u.[db], u.[schema_name], u.[table_name], null),
+            [columns]           = u.[key_columns],
+            [index_id]          = u.[index_id],
+            [type_desc]         = u.[type_desc],
+            [disabled]          = u.[is_disabled],
+            [fill_factor]       = u.[fill_factor],
+            [options] = N'{
+"is_padded":' + case when u.[is_padded] = 1 then 'true' else 'false' end + N',
+"ignore_dup_key":' + case when u.[ignore_dup_key] = 1 then 'true' else 'false' end + N',
+"allow_row_locks":' + case when u.[allow_row_locks] = 1 then 'true' else 'false' end + N',
+"allow_page_locks":' + case when u.[allow_page_locks] = 1 then 'true' else 'false' end + N',
+"optimize_for_sequential_key":' + case when u.[optimize_for_sequential_key] = 1 then 'true' else 'false' end + N',
+"no_recompute":' + case when u.[no_recompute] = 1 then 'true' else 'false' end + N'
+}',
+            [filegroup]         = u.[data_space_name],
+            [compression]       = u.[data_compression]
+        from mold.primary_key_info(@table) u
+    )
+go
+
+
+-- ---------------------------------------------
+-- mold/primary_key/create_primary_key.sql
 -- ---------------------------------------------
 -- =============================================
 -- mold.create_primary_key
@@ -14370,7 +13785,7 @@ go
 
 
 -- ---------------------------------------------
--- mold/procedures/primary_key/drop_primary_key.sql
+-- mold/primary_key/drop_primary_key.sql
 -- ---------------------------------------------
 -- =============================================
 -- mold.drop_primary_key
@@ -14550,565 +13965,7 @@ go
 
 
 -- ---------------------------------------------
--- mold/procedures/sequence/drop_sequence.sql
--- ---------------------------------------------
--- =============================================
--- mold.drop_sequence
--- =============================================
--- Drops a SEQUENCE object from a JSON specification. Idempotent: a missing
--- sequence is a silent no-op.
---
--- Input (@spec nvarchar(max)):
---   {
---     "name":    "order_numbers", -- required: Seq | Schema.Seq | Db.Schema.Seq
---     "dryRun":  false,           -- optional
---     "timeout": 10000            -- optional; accepted for consistency
---                                 -- (no app-lock is taken)
---   }
---
---   "name" accepts the same forms as sequence_info/sequence_exists.
---
--- Result: one row (status, detail).
---   status  'DROPPED' | 'NO CHANGE' | 'DRY RUN'
---   detail  human summary, or the SQL for a dry run.
---
--- Behavior:
---   - A missing sequence (or a missing schema) is a silent no-op.
---   - DDL: drop sequence if exists [schema].[name];
---   - Uses a transaction; no application lock (DROP SEQUENCE takes a Sch-M
---     lock). Dependencies (for example a default constraint that uses
---     NEXT VALUE FOR the sequence) block the drop; the native SQL Server
---     error is rethrown and the transaction is rolled back.
---   - Current database only. Sequences are schema-scoped objects; temp
---     sequences are not supported.
---
--- Reserved error states:
---   50000  invalid @spec (bad JSON, missing/empty/invalid name,
---          cross-database name)
---
--- Depends on:
---      mold.is_empty
---      mold.parse_table_name
---      mold.sequence_exists
---
--- Examples:
---   exec mold.drop_sequence @spec = N'{ "name": "order_numbers" }';
---
---   exec mold.drop_sequence @spec = N'{
---       "name": "sales.invoice_numbers",
---       "dryRun": true
---   }';
--- =============================================
-create or alter procedure mold.drop_sequence
-    @spec nvarchar(max)
-as
-begin
-    set nocount on;
-    set xact_abort off;
-
-    declare
-        @vjr        int,
-        @_spec      nvarchar(max);
-
-    exec @vjr = mold._validate_json_spec N'drop_sequence', N'object', @spec, @_spec out;
-
-    if @vjr = 0
-        return;
-
-    declare
-        @name    nvarchar(1000) = json_value(@_spec, N'$.name'),
-        @dry_run bit = isnull(try_cast(json_value(@_spec, N'$.dryRun')  as bit), 0),
-        @timeout int = isnull(try_cast(json_value(@_spec, N'$.timeout') as int), 10000);
-
-    if mold.is_empty(@name) = 1
-        throw 50000, N'drop_sequence: "name" is required.', 1;
-
-    declare
-        @db       sysname,
-        @schema   sysname,
-        @sequence sysname,
-        @column   sysname;
-
-    select
-        @db       = p.[db],
-        @schema   = p.[schema],
-        @sequence = p.[table],
-        @column   = p.[column]
-    from mold.parse_table_name(@name) p;
-
-    if @sequence is null or @schema is null or @column is not null
-        throw 50000, N'drop_sequence: invalid "name".', 1;
-
-    if @db is null
-        set @db = db_name();
-
-    if @db <> db_name()
-        throw 50000, N'drop_sequence: cross-database operation is not supported.', 1;
-
-    if left(@sequence, 1) = N'#'
-        throw 50000, N'drop_sequence: sequences cannot be temporary objects.', 1;
-
-    -- A missing schema means the sequence cannot exist: silent no-op.
-    if schema_id(@schema) is null
-       or mold.sequence_exists(@name) = 0
-    begin
-        select status = N'NO CHANGE', detail = N'sequence does not exist';
-        return;
-    end;
-
-    declare @quoted_name nvarchar(1000) =
-        quotename(@schema) + N'.' + quotename(@sequence);
-
-    declare @ddl nvarchar(max) =
-        N'drop sequence if exists ' + @quoted_name + N';';
-
-    if @dry_run = 1
-    begin
-        select status = N'DRY RUN', detail = @ddl;
-        return;
-    end;
-
-    declare @started_transaction bit = 0;
-
-    begin try
-        if @@trancount = 0
-        begin
-            begin transaction;
-            set @started_transaction = 1;
-        end;
-
-        exec sp_executesql @ddl;
-
-        if @started_transaction = 1
-            commit transaction;
-
-        select status = N'DROPPED', detail = N'sequence dropped';
-    end try
-    begin catch
-        if @started_transaction = 1
-        begin
-            if xact_state() <> 0
-                rollback transaction;
-        end;
-
-        throw;
-    end catch;
-end;
-go
-
-
--- ---------------------------------------------
--- mold/procedures/type/drop_type.sql
--- ---------------------------------------------
--- =============================================
--- mold.drop_type
--- =============================================
--- Drops a user-defined TYPE from a JSON specification. Idempotent: a missing
--- type or a missing target schema is a silent no-op.
---
--- Input (@spec nvarchar(max)):
---   {
---     "name":    "dbo.phone_number", -- required: Type | Schema.Type | Db.Schema.Type
---     "dryRun":  false,              -- optional
---     "timeout": 10000               -- optional; accepted for consistency
---                                    -- (no app-lock is taken)
---   }
---
---   "name" accepts the same forms as type_exists.
---
--- Result: one row (status, detail).
---   status  'DROPPED' | 'NO CHANGE' | 'DRY RUN'
---   detail  human summary, or the SQL for a dry run.
---
--- Behavior:
---   - A missing schema or a missing type is a silent no-op, checked before
---     the dry-run path.
---   - DDL: drop type [schema].[name];
---   - dryRun = 1 returns that SQL without executing it and without running
---     the dependency gate.
---   - Before the drop, a dependency gate throws 50010 when a column, a
---     parameter, or a mold.type_dependencies entry uses the
---     existing type.
---   - Uses a transaction; no application lock (DROP TYPE takes a Sch-M
---     lock). Native SQL Server errors are rethrown and a transaction it
---     started is rolled back.
---   - Current database only. Types are schema-scoped objects; temp types
---     are not supported.
---
--- Reserved error states:
---   50000  invalid @spec (bad JSON, missing/empty/invalid name, temp name,
---          four-part name, cross-database name)
---   50010  dependent objects block the drop
---
--- Depends on:
---      mold.is_empty
---      mold.parse_table_name
---      mold.type_exists
---      mold.type_dependencies
---
--- Examples:
---   exec mold.drop_type @spec = N'{ "name": "dbo.phone_number" }';
---
---   exec mold.drop_type @spec = N'{
---       "name": "sales.money_amount",
---       "dryRun": true
---   }';
--- =============================================
-create or alter procedure mold.drop_type
-    @spec nvarchar(max)
-as
-begin
-    set nocount on;
-    set xact_abort off;
-
-    declare
-        @vjr        int,
-        @_spec      nvarchar(max);
-
-    exec @vjr = mold._validate_json_spec N'drop_type', N'object', @spec, @_spec out;
-
-    if @vjr = 0
-        return;
-
-    declare
-        @name    nvarchar(1000) = json_value(@_spec, N'$.name'),
-        @dry_run bit = isnull(try_cast(json_value(@_spec, N'$.dryRun')  as bit), 0),
-        @timeout int = isnull(try_cast(json_value(@_spec, N'$.timeout') as int), 10000);
-
-    if mold.is_empty(@name) = 1
-        throw 50000, N'drop_type: "name" is required.', 1;
-
-    declare
-        @db        sysname,
-        @schema    sysname,
-        @type_name sysname,
-        @column    sysname;
-
-    select
-        @db        = p.[db],
-        @schema    = p.[schema],
-        @type_name = p.[table],
-        @column    = p.[column]
-    from mold.parse_table_name(@name) p;
-
-    if @type_name is null or @schema is null or @column is not null
-        throw 50000, N'drop_type: invalid "name".', 1;
-
-    if left(@type_name, 1) = N'#'
-        throw 50000, N'drop_type: types cannot be temporary objects.', 1;
-
-    if @db is null
-        set @db = db_name();
-
-    if @db <> db_name()
-        throw 50000, N'drop_type: cross-database operation is not supported.', 1;
-
-    -- A missing schema or type cannot be dropped: silent no-op.
-    if schema_id(@schema) is null
-       or mold.type_exists(@name) = 0
-    begin
-        select status = N'NO CHANGE', detail = N'type does not exist';
-        return;
-    end;
-
-    declare @quoted_name nvarchar(1000) =
-        quotename(@schema) + N'.' + quotename(@type_name);
-
-    declare @ddl nvarchar(max) =
-        N'drop type ' + @quoted_name + N';';
-
-    if @dry_run = 1
-    begin
-        select status = N'DRY RUN', detail = @ddl;
-        return;
-    end;
-
-    declare @user_type_id int;
-
-    select @user_type_id = t.[user_type_id]
-    from            sys.types   t
-        inner join  sys.schemas s on s.[schema_id] = t.[schema_id]
-    where t.[is_user_defined] = 1
-      and t.[name] = @type_name
-      and s.[name] = @schema;
-
-    if exists (select 1 from sys.columns where [user_type_id] = @user_type_id)
-       or exists (select 1 from sys.parameters where [user_type_id] = @user_type_id)
-       or exists (select 1 from mold.type_dependencies(@quoted_name))
-        throw 50010, N'type is referenced by dependent objects; drop them first.', 1;
-
-    declare @started_transaction bit = 0;
-
-    begin try
-        if @@trancount = 0
-        begin
-            begin transaction;
-            set @started_transaction = 1;
-        end;
-
-        exec sp_executesql @ddl;
-
-        if @started_transaction = 1
-            commit transaction;
-
-        select status = N'DROPPED', detail = N'type dropped';
-    end try
-    begin catch
-        if @started_transaction = 1
-        begin
-            if xact_state() <> 0
-                rollback transaction;
-        end;
-
-        throw;
-    end catch;
-end;
-go
-
-
--- ---------------------------------------------
--- mold/procedures/column/drop_column.sql
--- ---------------------------------------------
--- =============================================
--- mold.drop_column
--- =============================================
--- Drops a column (and, as needed, its default and foreign keys) from a JSON
--- specification. Idempotent: a missing column is a silent no-op.
---
--- Input (@spec nvarchar(max)):
---   {
---     "name":     "sales.Products.OldPrice",   -- required, full column reference
---     "dropFk":   true,                         -- optional, default true
---     "dropData": false,                        -- optional, default false
---     "dryRun":   false,                        -- optional
---     "timeout":  10000                         -- optional
---   }
---
---   "name" accepts 'Table.Column', 'Schema.Table.Column',
---   'Db.Schema.Table.Column', or '[sales].[My.Table].[My.Column]'.
---
--- Result: one row (status, detail).
---   status  'DROPPED' | 'NO CHANGE' | 'DRY RUN'
---   detail  human summary, or the SQL for a dry run.
---
--- Behavior:
---   - A missing column (or missing table) is a silent no-op ('NO CHANGE').
---   - The default constraint is dropped first when present.
---   - Foreign keys (incoming and outgoing) on the column are dropped only when
---     "dropFk" is true; otherwise the call is refused.
---   - A column that contains non-null data is dropped only when "dropData" is
---     true; otherwise the call is refused.
---   - Owns a transaction and an application lock on the table.
---
--- Depends on:
---      mold.is_empty
---      mold.parse_colum_name
---      mold.column_foreign_keys
--- =============================================
-create or alter procedure mold.drop_column
-    @spec nvarchar(max)
-as
-begin
-    set nocount on;
-    set xact_abort off;
-
-    declare
-        @column_ref         nvarchar(1035),
-        @drop_fk            bit = 1,
-        @drop_data          bit = 0,
-        @dry_run            bit = 0,
-        @timeout            int = 10000,
-        @vjr                int,
-        @_spec              nvarchar(max);
-
-    exec @vjr = mold._validate_json_spec N'drop_column', N'object', @spec, @_spec out;
-
-    if @vjr = 0
-        return;
-
-    select
-        @column_ref = j.[name],
-        @drop_fk = isnull(try_cast(json_value(@_spec, N'$.dropFk') as bit), 1),
-        @drop_data = isnull(try_cast(json_value(@_spec, N'$.dropData') as bit), 0),
-        @dry_run = isnull(try_cast(json_value(@_spec, N'$.dryRun') as bit), 0),
-        @timeout = isnull(try_cast(json_value(@_spec, N'$.timeout') as int), 10000)
-    from openjson(@_spec)
-    with
-    (
-        [name] nvarchar(1035) N'$.name'
-    ) j;
-
-    if mold.is_empty(@column_ref) = 1
-        throw 50000, N'drop_column: "name" is required.', 1;
-
-    declare
-        @db sysname,
-        @schema sysname,
-        @table sysname,
-        @col sysname,
-        @table_id int;
-
-    select
-        @table_id = p.[object_id],
-        @db = p.[db],
-        @schema = p.[schema],
-        @table = p.[table],
-        @col = p.[column]
-    from mold.parse_column_name(@column_ref) p;
-
-    if @col is null or @schema is null or @table is null
-        throw 50000, N'drop_column: invalid column reference.', 1;
-
-    if @db <> db_name()
-        throw 50000, N'drop_column: cross-database column references are not supported.', 1;
-
-    -- Missing table (hence missing column): silent no-op.
-    if @table_id is null
-    begin
-        select status = N'NO CHANGE', detail = N'column does not exist';
-        return;
-    end;
-
-    declare @column_id int;
-
-    select @column_id = [column_id]
-    from sys.columns
-    where [object_id] = @table_id
-        and [name] = @col;
-
-    -- Missing column: silent no-op.
-    if @column_id is null
-    begin
-        select status = N'NO CHANGE', detail = N'column does not exist';
-        return;
-    end;
-
-    declare
-        @full_table nvarchar(1000) = quotename(@schema) + N'.' + quotename(@table),
-        @lock_resource nvarchar(255) =
-            N'drop_column:' + quotename(@db) + N'.' + quotename(@schema) + N'.' + quotename(@table),
-        @lock_rc int,
-        @started_transaction bit = 0,
-        @savepoint_created bit = 0;
-
-    begin try
-        if @@trancount = 0
-        begin
-            begin transaction;
-            set @started_transaction = 1;
-        end
-        else
-        begin
-            if xact_state() <> 1
-                throw 50020, N'drop_column: the caller transaction is not committable.', 1;
-
-            save transaction drop_column_savepoint;
-            set @savepoint_created = 1;
-        end;
-
-        exec @lock_rc = sp_getapplock
-            @Resource    = @lock_resource,
-            @LockMode    = N'Exclusive',
-            @LockOwner   = N'Transaction',
-            @LockTimeout = @timeout;
-
-        if @lock_rc < 0
-            throw 50003, N'drop_column: could not acquire lock within timeout.', 1;
-
-        -- Data guard: refuse to drop a column that holds non-null data.
-        if @drop_data = 0
-        begin
-            declare @has_data bit = 0;
-            declare @check_sql nvarchar(max) =
-                N'select @h = case when exists (select 1 from ' + @full_table
-                + N' where ' + quotename(@col) + N' is not null) then 1 else 0 end;';
-
-            exec sp_executesql @check_sql, N'@h bit output', @h = @has_data output;
-
-            if @has_data = 1
-                throw 50000, N'drop_column: column contains data; pass "dropData": true to drop it.', 1;
-        end;
-
-        -- Collect incoming + outgoing foreign keys on this column.
-        declare @fks table
-        (
-            [constraint_name] sysname,
-            [child_schema]    sysname,
-            [child_table]     sysname
-        );
-
-        insert into @fks
-        (
-            [constraint_name],
-            [child_schema],
-            [child_table]
-        )
-        select
-            [constraint_name],
-            [child_schema],
-            [child_table]
-        from mold.column_foreign_keys(@column_ref, null);
-
-        if exists (select 1 from @fks) and @drop_fk = 0
-            throw 50000, N'drop_column: column participates in foreign keys; pass "dropFk": true to drop them.', 1;
-
-        -- Build the DDL: default, then FKs, then the column.
-        declare @sql nvarchar(max) = N'';
-
-        declare @default_name sysname;
-
-        select @default_name = dc.[name]
-        from sys.default_constraints dc
-        where dc.parent_object_id = @table_id
-            and dc.parent_column_id = @column_id;
-
-        if @default_name is not null
-            set @sql += N'alter table ' + @full_table + N' drop constraint ' + quotename(@default_name) + N';' + char(13) + char(10);
-
-        if @drop_fk = 1 and exists (select 1 from @fks)
-        begin
-            select @sql += N'alter table ' + quotename([child_schema]) + N'.' + quotename([child_table])
-                         + N' drop constraint ' + quotename([constraint_name]) + N';' + char(13) + char(10)
-            from @fks;
-        end;
-
-        set @sql += N'alter table ' + @full_table + N' drop COLUMN ' + quotename(@col) + N';';
-
-        if @dry_run = 1
-        begin
-            if @started_transaction = 1
-                commit transaction;
-
-            select status = N'DRY RUN', detail = @sql;
-            return;
-        end;
-
-        exec sp_executesql @sql;
-
-        if @started_transaction = 1
-            commit transaction;
-
-        select status = N'DROPPED', detail = N'column dropped';
-    end try
-    begin catch
-        if @started_transaction = 1
-        begin
-            if xact_state() <> 0
-                rollback transaction;
-        end
-        else if @savepoint_created = 1 and xact_state() = 1
-        begin
-            rollback transaction drop_column_savepoint;
-        end;
-
-        throw;
-    end catch;
-end;
-go
-
-
--- ---------------------------------------------
--- mold/procedures/foreign_key/drop_foreign_key.sql
+-- mold/foreign_key/drop_foreign_key.sql
 -- ---------------------------------------------
 -- =============================================
 -- mold.drop_foreign_key
@@ -15459,7 +14316,1230 @@ go
 
 
 -- ---------------------------------------------
--- mold/procedures/table/drop_table.sql
+-- mold/foreign_key/foreign_key_exists.sql
+-- ---------------------------------------------
+-- =============================================
+-- mold.foreign_key_exists
+-- =============================================
+-- Returns 1 if specified a foreign key relationship exists
+-- based on the given @fk_column and @pk_column.
+--
+-- for composite foreign keys, columns should be enclosed between
+-- paranthesis after table name.
+--
+-- Notes:
+--   - does not support temp tables.
+--
+-- Examples:
+--    single column fk:
+--       if mold.foreign_key_exists('OrderDetails.OrderId', 'Orders.Id')
+--           print 'fk exists'
+--
+--    composite (multiple column) fk:
+--       if mold.foreign_key_exists('UserRole_History(UserId,RoleId)', 'UserRoles(UserId,RoleId)')
+--           print 'fk exists'
+--
+-- Depends on:
+--      mold.is_empty
+--      mold.parse_column_list
+-- =============================================
+create or alter function mold.foreign_key_exists
+(
+    @fk_column nvarchar(2000),
+    @pk_column nvarchar(2000)
+)
+returns bit
+as
+begin
+    if      mold.is_empty(@fk_column) = 1
+        or  mold.is_empty(@pk_column) = 1
+        return 0;
+
+    declare @fk table
+    (
+        [object_id] int,
+        [db]        sysname,
+        [schema]    sysname,
+        [table]     sysname,
+        [column]    sysname,
+        [ord]       int
+    );
+
+    declare @pk table
+    (
+        [object_id] int,
+        [db]        sysname,
+        [schema]    sysname,
+        [table]     sysname,
+        [column]    sysname,
+        [ord]       int
+    );
+
+    insert into @fk ([object_id], [db], [schema], [table], [column], ord)
+    select [object_id], [db], [schema], [table], [column], [ord]
+    from mold.parse_column_list(@fk_column);
+
+    insert into @pk ([object_id], [db], [schema], [table], [column], ord)
+    select [object_id], [db], [schema], [table], [column], [ord]
+    from mold.parse_column_list(@pk_column);
+
+    if not exists (select 1 from @fk) or not exists (select 1 from @pk)
+        return 0;
+
+    declare @fk_count int = (select count(*) from @fk);
+    declare @pk_count int = (select count(*) from @pk);
+
+    if @fk_count <> @pk_count
+        return 0;
+
+    declare @fk_table_id int, @fk_db sysname, @fk_schema sysname, @fk_table sysname;
+    declare @pk_table_id int, @pk_db sysname, @pk_schema sysname, @pk_table sysname;
+
+    select top (1)
+        @fk_table_id = [object_id], @fk_db = [db], @fk_schema = [schema], @fk_table = [table]
+    from @fk;
+
+    select top (1)
+        @pk_table_id = [object_id], @pk_db = [db], @pk_schema = [schema], @pk_table = [table]
+    from @pk;
+
+    declare @current_db sysname = db_name()
+
+    if @fk_db <> @current_db or @pk_db <> @current_db
+        return 0;
+
+    if @fk_table_id is null or @pk_table_id is null
+        return 0;
+
+    return case
+        when exists 
+        (
+            select 1
+            from            sys.foreign_key_columns fkc
+                inner join  sys.foreign_keys        fk      on fk.object_id     = fkc.constraint_object_id
+                inner join  sys.columns             fk_col  on fk_col.object_id = fkc.parent_object_id      and fk_col.column_id = fkc.parent_column_id
+                inner join  sys.columns             pk_col  on pk_col.object_id = fkc.referenced_object_id  and pk_col.column_id = fkc.referenced_column_id
+                inner join  @fk                     f       on f.ord            = fkc.constraint_column_id  and f.[column] = fk_col.name
+                inner join  @pk                     p       on p.ord            = fkc.constraint_column_id  and p.[column] = pk_col.name
+            where fkc.parent_object_id = @fk_table_id and fkc.referenced_object_id = @pk_table_id
+            group by fk.object_id
+            having count(*) = @fk_count
+        ) then 1
+        else 0
+    end;
+end;
+go
+
+
+-- ---------------------------------------------
+-- mold/foreign_key/foreign_key_info.sql
+-- ---------------------------------------------
+-- =============================================
+-- mold.foreign_key_info
+-- =============================================
+-- Returns foreign key information based on fk constraint name or table/column(s)
+--
+-- @name accepts the same forms as index_info/table_exists:
+--   'Table', 'Schema.Table', 'Db.Schema.Table', '[sales].[My.Table]'.
+--
+-- @name examples:
+--      'FK_OrderDetails_OrderId'
+--      'OrderDetails.OrderId'
+--      'UserRoles(UserId,RoleId)
+--
+-- Returns table:
+-- (
+--      [constraint_name]   sysname null,
+--      [child_table]       sysname null,
+--      [child_column]      sysname null,
+-- 	    [parent_table]	    sysname null,
+-- 	    [parent_column]	    sysname null,
+--      [delete_rule]       nvarchar(120),
+--      [update_rule]       nvarchar(120)
+-- )
+--
+-- Notes:
+--  - does not support temp tables.
+--  - child/parent columns are a comma-separated list if foriegn key is composite.
+--
+-- Depends on:
+--      mold.quote_name
+--      mold.parse_column_list
+-- =============================================
+create or alter function mold.foreign_key_info
+(
+	@name mold.object_name
+)
+returns @result table
+(
+    [constraint_name]   sysname null,
+    [child_table]       sysname null,
+    [child_column]      sysname null,
+	[parent_table]	    sysname null,
+	[parent_column]	    sysname null,
+    [delete_rule]       nvarchar(120),
+    [update_rule]       nvarchar(120)
+)
+as
+begin
+    if exists
+    (
+        select 1
+        from           sys.foreign_key_columns		fkc
+		    inner join sys.objects					obj	on obj.object_id = fkc.constraint_object_id
+        where obj.name = @name
+    )
+        insert into @result
+        (
+            [constraint_name],
+            [child_table],
+            [child_column],
+            [parent_table],
+            [parent_column],
+            [delete_rule],
+            [update_rule]
+        )
+        select
+            obj.name,
+            mold.quote_name(null, sch.name, tch.name, null),
+            cfk.name,
+            mold.quote_name(null, sp.name, tp.name, null),
+            cpk.name,
+            fk.delete_referential_action_desc,
+            fk.update_referential_action_desc
+        from			sys.foreign_key_columns		fkc
+            inner join  sys.foreign_keys             fk     on fk.object_id = fkc.constraint_object_id
+            inner join  sys.objects					obj		on obj.object_id = fkc.constraint_object_id
+            inner join  sys.tables					tch		on tch.object_id = fkc.parent_object_id
+            inner join  sys.schemas					sch		on tch.schema_id = sch.schema_id
+            inner join  sys.columns					cfk		on cfk.column_id = fkc.parent_column_id and cfk.object_id = tch.object_id
+            inner join  sys.tables					tp		on tp.object_id = fkc.referenced_object_id
+            inner join  sys.schemas					sp		on tp.schema_id = sp.schema_id
+            inner join  sys.columns					cpk		on cpk.column_id = fkc.referenced_column_id and cpk.object_id = tp.object_id
+        where obj.name = @name
+    else
+    begin
+        insert into @result
+        (
+            [constraint_name],
+            [child_table],
+            [child_column],
+            [parent_table],
+            [parent_column],
+            [delete_rule],
+            [update_rule]
+        )
+        select
+            obj.name,
+            pcl.[table],
+            pcl.[column],
+            object_name(fk.referenced_object_id),
+            col_name(fkc.referenced_object_id, fkc.referenced_column_id),
+            fk.delete_referential_action_desc,
+            fk.update_referential_action_desc
+        from            sys.foreign_keys        fk
+            inner join  sys.foreign_key_columns fkc on fk.object_id = fkc.constraint_object_id
+            inner join  sys.objects				obj	on obj.object_id = fkc.constraint_object_id
+            inner join  mold.parse_column_list(@name) pcl on pcl.object_id = fk.parent_object_id
+        where col_name(fkc.parent_object_id, fkc.parent_column_id) = pcl.[column]
+    end
+
+	return
+end
+
+go
+
+
+-- ---------------------------------------------
+-- mold/foreign_key/create_foreign_key.sql
+-- ---------------------------------------------
+-- =============================================
+-- mold.create_foreign_key
+-- =============================================
+-- Creates or converges a FOREIGN key constraint from a JSON specification.
+-- Idempotent: re-running the same spec is safe.
+--
+-- Input (@spec nvarchar(max)):
+--   {
+--     "name":       "FK_OrderDetails_Orders",       -- optional constraint name
+--     "child":      "sales.OrderDetails.OrderId",   -- referencing column(s)
+--     "parent":     "sales.Orders.Id",              -- referenced column(s)
+--     "onDelete": "cascade",                      -- optional
+--     "onUpdate": "noaction",                     -- optional
+--     "dryRun":     false,
+--     "timeout":    10000
+--   }
+--
+--   "child" is the referencing (foreign-key) side; "parent" is the referenced
+--   (primary-key / unique) side. Both accept 'schema.table.column' or, for
+--   composite keys, 'schema.table(col1,col2)'.
+--   onDelete/onUpdate: noaction | cascade | setnull | setdefault.
+--
+-- Result: one row (status, detail).
+--   status  'CREATED' | 'ALTERED' | 'NO CHANGE' | 'DRY RUN'
+--   detail  human summary, or the SQL for a dry run.
+--
+-- Behavior:
+--   - Adds the FK when absent.
+--   - If an FK on the same columns already exists with the same rules (and
+--     name, when supplied), this is a no-op.
+--   - If the rules or name differ, the old constraint is dropped and a new
+--     one is created inside the same transaction (atomic: a failed re-add
+--     rolls back to the original constraint).
+--   - Owns a transaction and an application lock on the child table.
+--
+-- Depends on:
+--      mold.is_empty
+--      mold.parse_column_list
+-- =============================================
+create or alter procedure mold.create_foreign_key
+    @spec nvarchar(max)
+as
+begin
+    set nocount on;
+    set xact_abort off;
+
+    declare
+        @name           sysname,
+        @child          nvarchar(2000),
+        @parent         nvarchar(2000),
+        @delete_rule    nvarchar(20) = N'noaction',
+        @update_rule    nvarchar(20) = N'noaction',
+        @dry_run        bit = 0,
+        @timeout        int = 10000,
+        @vjr            int,
+        @_spec          nvarchar(max);
+
+    exec @vjr = mold._validate_json_spec N'create_foreign_key', N'object', @spec, @_spec out;
+
+    if @vjr = 0
+        return;
+
+    select
+        @name = j.[name],
+        @child = j.[child],
+        @parent = j.[parent],
+        @delete_rule = lower(isnull(j.[onDelete], N'noaction')),
+        @update_rule = lower(isnull(j.[onUpdate], N'noaction')),
+        @dry_run = isnull(try_cast(json_value(@_spec, N'$.dryRun') as bit), 0),
+        @timeout = isnull(try_cast(json_value(@_spec, N'$.timeout') as int), 10000)
+    from openjson(@_spec)
+    with
+    (
+        [name]       sysname        N'$.name',
+        [child]      nvarchar(2000) N'$.child',
+        [parent]     nvarchar(2000) N'$.parent',
+        [onDelete] nvarchar(20)   N'$.onDelete',
+        [onUpdate] nvarchar(20)   N'$.onUpdate'
+    ) j;
+
+    if mold.is_empty(@child) = 1
+        throw 50000, N'create_foreign_key: "child" is required.', 1;
+
+    if mold.is_empty(@parent) = 1
+        throw 50000, N'create_foreign_key: "parent" is required.', 1;
+
+    if @delete_rule not in (N'noaction', N'CASCADE', N'setnull', N'setdefault')
+        throw 50000, N'create_foreign_key: invalid "onDelete".', 1;
+
+    if @update_rule not in (N'noaction', N'CASCADE', N'setnull', N'setdefault')
+        throw 50000, N'create_foreign_key: invalid "onUpdate".', 1;
+
+    declare @child_cols table
+    (
+        [object_id] int,
+        [db]        sysname,
+        [schema]    sysname,
+        [table]     sysname,
+        [column]    sysname,
+        [ord]       int
+    );
+
+    declare @parent_cols table
+    (
+        [object_id] int,
+        [db]        sysname,
+        [schema]    sysname,
+        [table]     sysname,
+        [column]    sysname,
+        [ord]       int
+    );
+
+    insert into @child_cols
+    (
+        [object_id], [db], [schema], [table], [column], [ord]
+    )
+    select [object_id], [db], [schema], [table], [column], [ord]
+    from mold.parse_column_list(@child);
+
+    insert into @parent_cols
+    (
+        [object_id], [db], [schema], [table], [column], [ord]
+    )
+    select [object_id], [db], [schema], [table], [column], [ord]
+    from mold.parse_column_list(@parent);
+
+    if not exists (select 1 from @child_cols)
+        throw 50000, N'create_foreign_key: invalid "child" column list.', 1;
+
+    if not exists (select 1 from @parent_cols)
+        throw 50000, N'create_foreign_key: invalid "parent" column list.', 1;
+
+    declare
+        @child_table_id int,
+        @child_db sysname,
+        @child_schema sysname,
+        @child_table sysname,
+        @parent_table_id int,
+        @parent_db sysname,
+        @parent_schema sysname,
+        @parent_table sysname,
+        @child_count int,
+        @parent_count int;
+
+    select top (1)
+        @child_table_id = [object_id],
+        @child_db = [db],
+        @child_schema = [schema],
+        @child_table = [table]
+    from @child_cols;
+
+    select top (1)
+        @parent_table_id = [object_id],
+        @parent_db = [db],
+        @parent_schema = [schema],
+        @parent_table = [table]
+    from @parent_cols;
+
+    set @child_count = (select count(*) from @child_cols);
+    set @parent_count = (select count(*) from @parent_cols);
+
+    if @child_count <> @parent_count
+        throw 50000, N'create_foreign_key: child and parent column counts must match.', 1;
+
+    if @child_db <> db_name() or @parent_db <> db_name()
+        throw 50000, N'create_foreign_key: cross-database foreign keys are not supported.', 1;
+
+    if @child_table_id is null
+        throw 50001, N'create_foreign_key: child table does not exist.', 1;
+
+    if @parent_table_id is null
+        throw 50001, N'create_foreign_key: parent table does not exist.', 1;
+
+    if exists
+    (
+        select 1
+        from @child_cols c
+        where not exists
+        (
+            select 1
+            from sys.columns cc
+            where cc.object_id = @child_table_id
+                and cc.name = c.[column]
+        )
+    )
+        throw 50000, N'create_foreign_key: a child column does not exist.', 1;
+
+    if exists
+    (
+        select 1
+        from @parent_cols p
+        where not exists
+        (
+            select 1
+            from sys.columns pc
+            where pc.object_id = @parent_table_id
+                and pc.name = p.[column]
+        )
+    )
+        throw 50000, N'create_foreign_key: a parent column does not exist.', 1;
+
+    -- The referenced columns must form a primary key or UNIQUE constraint.
+    if not exists
+    (
+        select 1
+        from sys.key_constraints kc
+        where kc.parent_object_id = @parent_table_id
+            and kc.type in (N'PK', N'UQ')
+            and
+            (
+                select count(*)
+                from sys.index_columns ic
+                where ic.object_id = kc.parent_object_id
+                    and ic.index_id = kc.unique_index_id
+                    and ic.key_ordinal > 0
+            ) = @parent_count
+            and not exists
+            (
+                select 1
+                from @parent_cols p
+                where not exists
+                (
+                    select 1
+                    from sys.index_columns ic
+                        inner join sys.columns c
+                            on c.object_id = ic.object_id
+                            and c.column_id = ic.column_id
+                    where ic.object_id = kc.parent_object_id
+                        and ic.index_id = kc.unique_index_id
+                        and ic.key_ordinal = p.ord
+                        and c.name = p.[column]
+                )
+            )
+    )
+        throw 50000, N'create_foreign_key: parent columns must form a primary key or unique constraint.', 1;
+
+    declare
+        @delete_desc nvarchar(60) =
+            case @delete_rule
+                when N'CASCADE'    then N'CASCADE'
+                when N'setnull'    then N'SET_NULL'
+                when N'setdefault' then N'SET_DEFAULT'
+                else N'NO_ACTION'
+            end,
+        @update_desc nvarchar(60) =
+            case @update_rule
+                when N'CASCADE'    then N'CASCADE'
+                when N'setnull'    then N'SET_NULL'
+                when N'setdefault' then N'SET_DEFAULT'
+                else N'NO_ACTION'
+            end;
+
+    declare
+        @child_col_list nvarchar(max),
+        @parent_col_list nvarchar(max),
+        @constraint_name sysname,
+        @full_child_table nvarchar(1000),
+        @full_parent_table nvarchar(1000);
+
+    select @child_col_list = string_agg(convert(nvarchar(max), quotename([column])), N', ') within group (order by [ord])
+    from @child_cols;
+
+    select @parent_col_list = string_agg(convert(nvarchar(max), quotename([column])), N', ') within group (order by [ord])
+    from @parent_cols;
+
+    set @constraint_name = isnull(@name, N'FK_' + @child_table + N'_' + @parent_table);
+    set @full_child_table = quotename(@child_schema) + N'.' + quotename(@child_table);
+    set @full_parent_table = quotename(@parent_schema) + N'.' + quotename(@parent_table);
+
+    declare
+        @lock_resource nvarchar(255) =
+            N'create_foreign_key:' + quotename(@child_db) + N'.' + quotename(@child_schema) + N'.' + quotename(@child_table),
+        @lock_rc int,
+        @started_transaction bit = 0,
+        @savepoint_created bit = 0;
+
+    begin try
+        if @@trancount = 0
+        begin
+            begin transaction;
+            set @started_transaction = 1;
+        end
+        else
+        begin
+            if xact_state() <> 1
+                throw 50020, N'create_foreign_key: the caller transaction is not committable.', 1;
+
+            save transaction create_foreign_key_savepoint;
+            set @savepoint_created = 1;
+        end;
+
+        exec @lock_rc = sp_getapplock
+            @Resource    = @lock_resource,
+            @LockMode    = N'Exclusive',
+            @LockOwner   = N'Transaction',
+            @LockTimeout = @timeout;
+
+        if @lock_rc < 0
+            throw 50003, N'create_foreign_key: could not acquire lock within timeout.', 1;
+
+        -- Find an existing FK with the same child + parent columns.
+        declare
+            @existing_name sysname,
+            @existing_delete nvarchar(60),
+            @existing_update nvarchar(60);
+
+        select top (1)
+            @existing_name = fk.name,
+            @existing_delete = fk.delete_referential_action_desc,
+            @existing_update = fk.update_referential_action_desc
+        from sys.foreign_keys fk
+        where fk.parent_object_id = @child_table_id
+            and fk.referenced_object_id = @parent_table_id
+            and
+            (
+                select count(*)
+                from sys.foreign_key_columns ic
+                where ic.constraint_object_id = fk.object_id
+            ) = @child_count
+            and not exists
+            (
+                select 1
+                from @child_cols c
+                where not exists
+                (
+                    select 1
+                    from sys.foreign_key_columns ic
+                        inner join sys.columns cc
+                            on cc.object_id = ic.parent_object_id
+                            and cc.column_id = ic.parent_column_id
+                    where ic.constraint_object_id = fk.object_id
+                        and ic.constraint_column_id = c.ord
+                        and cc.name = c.[column]
+                )
+            )
+            and not exists
+            (
+                select 1
+                from @parent_cols p
+                where not exists
+                (
+                    select 1
+                    from sys.foreign_key_columns ic
+                        inner join sys.columns pc
+                            on pc.object_id = ic.referenced_object_id
+                            and pc.column_id = ic.referenced_column_id
+                    where ic.constraint_object_id = fk.object_id
+                        and ic.constraint_column_id = p.ord
+                        and pc.name = p.[column]
+                )
+            );
+
+        declare
+            @add_sql nvarchar(max),
+            @drop_sql nvarchar(max),
+            @status nvarchar(20),
+            @detail nvarchar(max);
+
+        set @add_sql =
+            N'alter table ' + @full_child_table
+            + N' ADD constraint ' + quotename(@constraint_name)
+            + N' FOREIGN key (' + @child_col_list + N')'
+            + N' REFERENCES ' + @full_parent_table + N' (' + @parent_col_list + N')'
+            + N' on delete ' + replace(@delete_desc, N'_', N' ')
+            + N' on update ' + replace(@update_desc, N'_', N' ');
+
+        if @existing_name is null
+        begin
+            if @dry_run = 1
+            begin
+                set @status = N'DRY RUN';
+                set @detail = @add_sql;
+            end
+            else
+            begin
+                exec sp_executesql @add_sql;
+
+                set @status = N'CREATED';
+                set @detail = N'foreign key created';
+            end;
+        end
+        else
+        begin
+            declare
+                @name_matches bit = case when @name is null or @name = @existing_name then 1 else 0 end,
+                @delete_matches bit = case when @delete_desc = @existing_delete then 1 else 0 end,
+                @update_matches bit = case when @update_desc = @existing_update then 1 else 0 end;
+
+            if @name_matches = 1 and @delete_matches = 1 and @update_matches = 1
+            begin
+                set @status = N'NO CHANGE';
+                set @detail = N'foreign key already matches spec';
+            end
+            else
+            begin
+                set @drop_sql = N'alter table ' + @full_child_table + N' drop constraint ' + quotename(@existing_name) + N';';
+
+                if @dry_run = 1
+                begin
+                    set @status = N'DRY RUN';
+                    set @detail = @drop_sql + char(13) + char(10) + @add_sql;
+                end
+                else
+                begin
+                    exec sp_executesql @drop_sql;
+                    exec sp_executesql @add_sql;
+
+                    set @status = N'ALTERED';
+                    set @detail = N'foreign key updated';
+                end;
+            end;
+        end;
+
+        if @started_transaction = 1
+            commit transaction;
+
+        select status = @status, detail = @detail;
+    end try
+    begin catch
+        if @started_transaction = 1
+        begin
+            if xact_state() <> 0
+                rollback transaction;
+        end
+        else if @savepoint_created = 1 and xact_state() = 1
+        begin
+            rollback transaction create_foreign_key_savepoint;
+        end;
+
+        throw;
+    end catch;
+end;
+go
+
+
+-- ---------------------------------------------
+-- mold/table/table_dependencies.sql
+-- ---------------------------------------------
+
+-- =============================================
+-- mold.table_dependencies
+-- =============================================
+-- Returns catalog-discoverable objects that depend on a table.
+--
+-- Input formats:
+--   'Table'                 -> dbo.Table
+--   'Schema.Table'          -> Schema.Table
+--   'Db.Schema.Table'       -> Db.Schema.Table
+--   '[sales].[My.Table]'    -> sales.[My.Table]
+--
+-- Parameters:
+--   @table             Table name.
+--   @dependency_type   Optional filter:
+--                        null       -> all dependencies
+--                        structural -> structural dependencies
+--                        logical    -> logical dependencies
+--
+-- Returns:
+--   dependency         nvarchar(1000) -- object name, schema-qualified
+--   type               nvarchar(64)   -- dependency object type
+--   dependency_type    nvarchar(10)   -- structural | logical
+--   direction          nvarchar(16)   -- incoming | outgoing | both |
+--                                     -- attached | references
+--   is_schema_bound    bit            -- schema-bound SQL reference
+--   object_id                int      -- dependent's object_id (null for constraints/indexes)
+--   type_desc                sysname  -- sys.objects.type_desc, when available
+--   is_dml_trigger_on_target bit      -- 1 for triggers attached to the target table
+--   references_old_name      bit          -- null when the dependent has no
+--                                         -- SQL body; otherwise 1 if the body
+--                                         -- contains the table name as a
+--                                         -- substring (case-insensitive,
+--                                         -- conservative: may over-report)
+--
+-- Dependency types:
+--   foreign key, default, check, primary key, unique,
+--   index, trigger, security policy, view, module
+--
+-- Structural dependencies:
+--   Objects represented by actual schema relationships or objects
+--   attached to the target table, including constraints, indexes,
+--   triggers, and schema-bound SQL references.
+--
+-- Logical dependencies:
+--   Non-schema-bound SQL references to the target table.
+--
+-- Direction:
+--   incoming   - foreign key references the target table.
+--   outgoing   - foreign key belongs to the target table.
+--   both       - self-referencing foreign key.
+--   attached   - object belongs to or is associated with the target table.
+--   references - SQL object references the target table.
+--
+-- Notes:
+--   - Foreign keys are reported once, identified by their child table
+--     and constraint name.
+--   - Primary keys and unique constraints are reported separately
+--     from ordinary indexes.
+--   - DML triggers attached to the table are reported as structural.
+--   - Triggers on other tables referencing the target are reported
+--     as logical dependencies.
+--   - SQL modules include views, procedures, functions, and triggers.
+--   - CLR modules are included where catalog dependency information
+--     is available.
+--   - Indexes, constraints, and triggers are structural associations,
+--     but do not necessarily prevent drop table.
+--   - Dynamic SQL references and application-level dependencies
+--     cannot be discovered reliably.
+--   - Synonyms and cross-database references are not resolved.
+--   - Only dependencies in the current database are reported.
+--   - Invalid @dependency_type values return no rows.
+--
+-- Depends on:
+--      mold.parse_table_name
+-- =============================================
+create or alter function mold.table_dependencies
+(
+    @table              mold.object_name,
+    @dependency_type    varchar(10) = null
+)
+returns table
+as
+return
+(
+    with
+    parsed as
+    (
+        select
+            [object_id],
+            [db],
+            [schema],
+            [table]
+        from mold.parse_table_name(@table)
+        where [db] = db_name() and [table] is not null
+    ),
+    -- Foreign keys: incoming, outgoing, and self-referencing.
+    foreign_keys as
+    (
+        select
+            dependency = quotename(OBJECT_SCHEMA_NAME(fk.parent_object_id))
+                       + N'.' + quotename(object_name(fk.parent_object_id))
+                       + N'.' + quotename(fk.name),
+            type            = N'foreign key',
+            dependency_type = N'structural',
+            direction       = case
+                                  when fk.parent_object_id = fk.referenced_object_id
+                                      then N'both'
+                                  when fk.referenced_object_id = p.object_id
+                                      then N'incoming'
+                                  else N'outgoing'
+                              end,
+            is_schema_bound = cast(0 as bit),
+            object_id       = cast(null as int),
+            type_desc       = cast(null as sysname),
+            is_dml_trigger_on_target = cast(0 as bit)
+        from            parsed              p
+            inner join  sys.foreign_keys    fk
+                on fk.referenced_object_id = p.object_id
+                or fk.parent_object_id = p.object_id
+    ),
+    -- Default constraints.
+    defaults as
+    (
+        select
+            dependency = quotename(OBJECT_SCHEMA_NAME(dc.parent_object_id))
+                       + N'.' + quotename(object_name(dc.parent_object_id))
+                       + N'.' + quotename(dc.name),
+            type            = N'default',
+            dependency_type = N'structural',
+            direction       = N'attached',
+            is_schema_bound = cast(0 as bit),
+            object_id       = cast(null as int),
+            type_desc       = cast(null as sysname),
+            is_dml_trigger_on_target = cast(0 as bit)
+        from            parsed                  p
+            inner join  sys.default_constraints dc
+                on dc.parent_object_id = p.object_id
+    ),
+    -- CHECK constraints.
+    checks as
+    (
+        select
+            dependency = quotename(OBJECT_SCHEMA_NAME(cc.parent_object_id))
+                       + N'.' + quotename(object_name(cc.parent_object_id))
+                       + N'.' + quotename(cc.name),
+            type            = N'check',
+            dependency_type = N'structural',
+            direction       = N'attached',
+            is_schema_bound = cast(0 as bit),
+            object_id       = cast(null as int),
+            type_desc       = cast(null as sysname),
+            is_dml_trigger_on_target = cast(0 as bit)
+        from            parsed              p
+            inner join  sys.check_constraints cc
+                on cc.parent_object_id = p.object_id
+    ),
+    -- Primary-key and unique constraints.
+    key_constraints as
+    (
+        select
+            dependency = quotename(OBJECT_SCHEMA_NAME(kc.parent_object_id))
+                       + N'.' + quotename(object_name(kc.parent_object_id))
+                       + N'.' + quotename(kc.name),
+            type            = case kc.type
+                                  when N'PK' then N'primary key'
+                                  when N'UQ' then N'unique'
+                              end,
+            dependency_type = N'structural',
+            direction       = N'attached',
+            is_schema_bound = cast(0 as bit),
+            object_id       = cast(null as int),
+            type_desc       = cast(null as sysname),
+            is_dml_trigger_on_target = cast(0 as bit)
+        from            parsed                  p
+            inner join  sys.key_constraints    kc
+                on kc.parent_object_id = p.object_id
+    ),
+    -- Ordinary indexes, excluding indexes backing PK/unique constraints.
+    indexes as
+    (
+        select
+            dependency = quotename(OBJECT_SCHEMA_NAME(i.object_id))
+                       + N'.' + quotename(object_name(i.object_id))
+                       + N'.' + quotename(i.name),
+            type            = N'index',
+            dependency_type = N'structural',
+            direction       = N'attached',
+            is_schema_bound = cast(0 as bit),
+            object_id       = cast(null as int),
+            type_desc       = cast(null as sysname),
+            is_dml_trigger_on_target = cast(0 as bit)
+        from            parsed          p
+            inner join  sys.indexes     i
+                on i.object_id = p.object_id
+        where i.index_id > 0
+          and i.is_hypothetical = 0
+          and i.is_primary_key = 0
+          and i.is_unique_constraint = 0
+    ),
+    -- DML triggers attached to the target table.
+    triggers as
+    (
+        select
+            dependency = quotename(OBJECT_SCHEMA_NAME(tr.parent_id))
+                       + N'.' + quotename(object_name(tr.parent_id))
+                       + N'.' + quotename(tr.name),
+            object_id       = tr.object_id,
+            type            = N'trigger',
+            type_desc       = o.type_desc,
+            dependency_type = N'structural',
+            direction       = N'attached',
+            is_schema_bound = cast(0 as bit),
+            is_dml_trigger_on_target = cast(1 as bit)
+        from            parsed          p
+            inner join  sys.triggers    tr
+                on tr.parent_id = p.object_id
+            inner join  sys.objects     o
+                on o.object_id = tr.object_id
+    ),
+    -- Security policies with predicates targeting the table.
+    security_policies as
+    (
+        select distinct
+            dependency = quotename(schema_name(sp.schema_id))
+                       + N'.' + quotename(sp.name),
+            type            = N'security policy',
+            dependency_type = N'structural',
+            direction       = N'attached',
+            is_schema_bound = cast(0 as bit),
+            object_id       = cast(null as int),
+            type_desc       = cast(null as sysname),
+            is_dml_trigger_on_target = cast(0 as bit)
+        from            parsed                  p
+            inner join  sys.security_predicates pred
+                on pred.target_object_id = p.object_id
+            inner join  sys.security_policies   sp
+                on sp.object_id = pred.object_id
+    ),
+    -- Views and other SQL modules referencing the target table.
+        -- Views and other SQL modules referencing the target table.
+    modules as
+    (
+        select distinct
+            dependency = quotename(OBJECT_SCHEMA_NAME(d.referencing_id))
+                       + N'.' + quotename(object_name(d.referencing_id)),
+            object_id       = d.referencing_id,
+            type            = case o.type
+                                  when N'V' then N'view'
+                                  when N'TR' then N'trigger'
+                                  when N'TA' then N'trigger'
+                                  else N'module'
+                              end,
+            type_desc       = o.type_desc,
+            dependency_type = case d.is_schema_bound_reference
+                                  when 1 then N'structural'
+                                  else N'logical'
+                              end,
+            direction       = N'references',
+            is_schema_bound = d.is_schema_bound_reference,
+            is_dml_trigger_on_target =
+                case when exists
+                     (
+                         select 1
+                         from sys.triggers tr
+                         where tr.object_id = d.referencing_id
+                           and tr.parent_id = p.object_id
+                     )
+                     then 1 else 0 end
+        from            parsed                           p
+            inner join  sys.sql_expression_dependencies d
+                on d.referenced_id = p.object_id
+               and d.referenced_class = 1
+            inner join  sys.objects                      o
+                on o.object_id = d.referencing_id
+        where o.type in
+              (
+                  N'V',   -- SQL view
+                  N'P',   -- SQL stored procedure
+                  N'FN',  -- SQL scalar function
+                  N'if',  -- SQL inline table-valued function
+                  N'TF',  -- SQL table-valued function
+                  N'PC',  -- CLR stored procedure
+                  N'FS',  -- CLR scalar function
+                  N'FT',  -- CLR table-valued function
+                  N'TR',  -- SQL DML trigger
+                  N'TA'   -- CLR DML trigger
+              )
+          -- Avoid reporting triggers attached to the target twice.
+          and not exists
+              (
+                  select 1
+                  from sys.triggers tr
+                  where tr.object_id = d.referencing_id
+                    and tr.parent_id = p.object_id
+              )
+    ),
+    all_deps as
+    (
+        select dependency, object_id, type, type_desc,
+               dependency_type, direction, is_schema_bound,
+               is_dml_trigger_on_target
+        from foreign_keys
+
+        union all
+
+        select dependency, object_id, type, type_desc,
+               dependency_type, direction, is_schema_bound,
+               is_dml_trigger_on_target
+        from defaults
+
+        union all
+
+        select dependency, object_id, type, type_desc,
+               dependency_type, direction, is_schema_bound,
+               is_dml_trigger_on_target
+        from checks
+
+        union all
+
+        select dependency, object_id, type, type_desc,
+               dependency_type, direction, is_schema_bound,
+               is_dml_trigger_on_target
+        from key_constraints
+
+        union all
+
+        select dependency, object_id, type, type_desc,
+               dependency_type, direction, is_schema_bound,
+               is_dml_trigger_on_target
+        from indexes
+
+        union all
+
+        select dependency, object_id, type, type_desc,
+               dependency_type, direction, is_schema_bound,
+               is_dml_trigger_on_target
+        from triggers
+
+        union all
+
+        select dependency, object_id, type, type_desc,
+               dependency_type, direction, is_schema_bound,
+               is_dml_trigger_on_target
+        from security_policies
+
+        union all
+
+        select dependency, object_id, type, type_desc,
+               dependency_type, direction, is_schema_bound,
+               is_dml_trigger_on_target
+        from modules
+    )
+    select
+        dependency               = cast(d.dependency as nvarchar(1000)),
+        object_id                = d.object_id,
+        type                     = cast(d.type as nvarchar(64)),
+        type_desc                = cast(d.type_desc as sysname),
+        dependency_type          = cast(d.dependency_type as nvarchar(10)),
+        direction                = cast(d.direction as nvarchar(16)),
+        is_schema_bound          = d.is_schema_bound,
+        is_dml_trigger_on_target = d.is_dml_trigger_on_target,
+        references_old_name      =
+            case
+                when m.definition is null then null
+                when m.definition collate Latin1_General_CI_AS
+                     like N'%' + p.[table] + N'%' collate Latin1_General_CI_AS
+                    then cast(1 as bit)
+                else cast(0 as bit)
+            end
+    from            all_deps        d
+        cross join  parsed          p
+        left join   sys.sql_modules m
+            on m.object_id = d.object_id
+    where d.dependency is not null
+      and
+      (
+             @dependency_type is null
+          or @dependency_type = ''
+          or d.dependency_type = @dependency_type
+      )
+);
+go
+
+
+-- ---------------------------------------------
+-- mold/table/table_exists.sql
+-- ---------------------------------------------
+-- =============================================
+-- mold.table_exists
+-- =============================================
+-- Returns 1 if the specified table exists, 0 otherwise.
+--
+-- Input formats:
+--   'Products'             -> dbo.Products
+--   'sales.Products'       -> sales.Products
+--   'db.sales.Products'    -> db.sales.Products
+--   '#tmp1'                -> tempdb..#tmp1
+--   '##tmp2'               -> tempdb..##tmp2
+--   '[sales].[My.Table]'   -> sales.[My.Table]
+--
+-- Unqualified names resolve to dbo (via parse_table_name).
+-- Only user tables (type 'U') are recognized.
+--
+-- Depends on:
+--      mold.parse_table_name
+-- =============================================
+create or alter function mold.table_exists
+(
+    @name mold.object_name
+)
+returns bit
+as
+begin
+    if @name is null or ltrim(rtrim(@name)) = ''
+        return 0;
+
+    declare @normalized nvarchar(1000) = ltrim(rtrim(@name));
+
+    -- Temp tables: parse_table_name returns schema = null and table = '#...'.
+    -- Resolve them in tempdb explicitly.
+    if left(@normalized, 1) = N'#'
+    begin
+        return case
+            when object_id(N'tempdb..' + @normalized, N'U') is not null then 1
+            else 0
+        end;
+    end
+
+    -- Regular tables.
+    declare @db sysname, @schema sysname, @table sysname;
+
+    select
+        @db     = isnull(p.[db], db_name()),
+        @schema = p.[schema],
+        @table  = p.[table]
+    from mold.parse_table_name(@normalized) p;
+
+    -- parse_table_name returns schema = null only for temp tables
+    -- (handled above). Any other null means an invalid input.
+    if @schema is null or @table is null
+        return 0;
+
+    declare @full_name nvarchar(1000) =
+        quotename(@db) + N'.' + quotename(@schema) + N'.' + quotename(@table);
+
+    return case
+        when object_id(@full_name, N'U') is not null then 1
+        else 0
+    end;
+end;
+go
+
+
+-- ---------------------------------------------
+-- mold/table/table_api.sql
+-- ---------------------------------------------
+create or alter function mold.has_incoming_foreign_key(@name mold.object_name)
+returns bit
+as
+begin
+    return case when exists (select 1 from mold.column_foreign_keys(@name, 'in')) then 1 else 0 end;
+end;
+go
+
+create or alter function mold.has_outgoing_foreign_key(@name mold.object_name)
+returns bit
+as
+begin
+    return case when exists (select 1 from mold.column_foreign_keys(@name, 'out')) then 1 else 0 end;
+end;
+go
+
+create or alter function mold.has_primary_key(@name mold.object_name)
+returns bit
+as
+begin
+    return case when exists (select 1 from mold.column_info(@name) where is_primary_key = 1) then 1 else 0 end;
+end;
+go
+
+create or alter function mold.has_identity(@name mold.object_name)
+returns bit
+as
+begin
+    return case when exists (select 1 from mold.column_info(@name) where is_identity = 1) then 1 else 0 end;
+end;
+go
+
+create or alter function mold.has_filestream(@name mold.object_name)
+returns bit
+as
+begin
+    return case when exists (select 1 from mold.column_info(@name) where is_filestream = 1) then 1 else 0 end;
+end;
+go
+
+create or alter function mold.has_xml(@name mold.object_name)
+returns bit
+as
+begin
+    return case when exists (select 1 from mold.column_info(@name) where is_xml = 1) then 1 else 0 end;
+end;
+go
+
+create or alter function mold.has_computed_columns(@name mold.object_name)
+returns bit
+as
+begin
+    return case when exists (select 1 from mold.column_info(@name) where is_computed = 1) then 1 else 0 end;
+end;
+go
+
+create or alter function mold.has_sparse_columns(@name mold.object_name)
+returns bit
+as
+begin
+    return case when exists (select 1 from mold.column_info(@name) where is_sparse = 1) then 1 else 0 end;
+end;
+go
+
+create or alter function mold.has_persisted_columns(@name mold.object_name)
+returns bit
+as
+begin
+    return case when exists (select 1 from mold.column_info(@name) where is_persisted = 1) then 1 else 0 end;
+end;
+go
+
+create or alter function mold.has_column_of_type(@name mold.object_name, @type sysname)
+returns bit
+as
+begin
+    return case when exists (select 1 from mold.column_info(@name) where type_name = @type) then 1 else 0 end;
+end;
+go
+
+create or alter function mold.table_summary(@name mold.object_name)
+returns table
+as
+    return
+    (
+        select * from mold.column_summary(@name)
+    );
+go
+
+
+-- ---------------------------------------------
+-- mold/table/drop_table.sql
 -- ---------------------------------------------
 -- =============================================
 -- mold.drop_table
@@ -15755,7 +15835,7 @@ go
 
 
 -- ---------------------------------------------
--- mold/procedures/table/create_table/_create_table_parse_spec.sql
+-- mold/table/create_table/_create_table_parse_spec.sql
 -- ---------------------------------------------
 
 -- Depends on: nothing
@@ -16003,7 +16083,7 @@ go
 
 
 -- ---------------------------------------------
--- mold/procedures/table/create_table/_create_table_validate_columns.sql
+-- mold/table/create_table/_create_table_validate_columns.sql
 -- ---------------------------------------------
 
 --
@@ -16495,7 +16575,7 @@ go
 
 
 -- ---------------------------------------------
--- mold/procedures/table/create_table/_create_table_validate_primary_key.sql
+-- mold/table/create_table/_create_table_validate_primary_key.sql
 -- ---------------------------------------------
 -- Depends on: nothing
 create or alter procedure mold._create_table_validate_primary_key
@@ -16969,7 +17049,7 @@ go
 
 
 -- ---------------------------------------------
--- mold/procedures/table/create_table/_create_table_validate_filegroups.sql
+-- mold/table/create_table/_create_table_validate_filegroups.sql
 -- ---------------------------------------------
 -- Depends on: nothing
 create or alter procedure mold._create_table_validate_filegroups
@@ -17150,7 +17230,7 @@ go
 
 
 -- ---------------------------------------------
--- mold/procedures/table/create_table/_create_table_inspect.sql
+-- mold/table/create_table/_create_table_inspect.sql
 -- ---------------------------------------------
 --
 -- Depends on: nothing
@@ -17372,7 +17452,7 @@ go
 
 
 -- ---------------------------------------------
--- mold/procedures/table/create_table/_create_table_validate_existing.sql
+-- mold/table/create_table/_create_table_validate_existing.sql
 -- ---------------------------------------------
 -- Depends on: nothing
 create or alter procedure mold._create_table_validate_existing
@@ -17602,7 +17682,7 @@ go
 
 
 -- ---------------------------------------------
--- mold/procedures/table/create_table/_create_table_build_sql.sql
+-- mold/table/create_table/_create_table_build_sql.sql
 -- ---------------------------------------------
 -- =============================================
 -- mold._create_table_build_sql
@@ -17830,7 +17910,7 @@ go
 
 
 -- ---------------------------------------------
--- mold/procedures/table/create_table/_create_table_apply_columns.sql
+-- mold/table/create_table/_create_table_apply_columns.sql
 -- ---------------------------------------------
 -- =============================================
 -- mold._create_table_apply_columns
@@ -17952,7 +18032,7 @@ go
 
 
 -- ---------------------------------------------
--- mold/procedures/table/create_table.sql
+-- mold/table/create_table.sql
 -- ---------------------------------------------
 -- =============================================
 -- mold.create_table
@@ -18271,87 +18351,7 @@ go
 
 
 -- ---------------------------------------------
--- mold/procedures/column/set_column_desc.sql
--- ---------------------------------------------
-set ansi_nulls on
-go
-set quoted_identifier on
-go
--- =============================================
--- mold.set_column_desc
--- =============================================
--- sets description for a column
---
--- Notes:
---	- temp tables are not supported.
---
--- Depends on:
---      mold.is_empty
---      mold.parse_column_name
--- =============================================
-create or alter PROC mold.set_column_desc
-(
-	@name			mold.object_name,
-	@description	nvarchar(4000)
-) as
-begin
-	set nocount on
-
-	declare
-		@schema		sysname,
-		@table		sysname,
-		@column		sysname
-
-	select
-		@schema		= [schema],
-		@table		= [table],
-		@column		= [column]
-	from mold.parse_column_name(@name)
-
-	if @schema is null or @table is null or @column is null
-		throw 50000, N'set_column_desc: column not found.', 1;
-
-	if not exists
-	(
-		select 
-			1
-		from			sys.extended_properties	ep
-			inner join	sys.columns				c on ep.major_id = c.object_id and ep.minor_id = c.column_id
-			inner join	sys.tables				t on c.object_id = t.object_id
-			inner join	sys.schemas				s on t.schema_id = s.schema_id
-		where 1 = 1
-			and ep.name = 'MS_Description'
-			and s.name = @schema
-			and t.name = @table
-			and c.name = @column
-	)
-	begin
-		exec sp_addextendedproperty 
-			@name = N'MS_Description', 
-			@value = @description, 
-			@level0type = N'schema', @level0name = @schema,
-			@level1type = N'table',  @level1name = @table,
-			@level2type = N'COLUMN', @level2name = @column;
-		
-		print @schema + '.' + @table + '.' + @column + ' : desciption added'
-	end
-	else
-	begin
-		exec sp_updateextendedproperty 
-			@name = N'MS_Description', 
-			@value = @description, 
-			@level0type = N'schema', @level0name = 'dbo',
-			@level1type = N'table',  @level1name = @table,
-			@level2type = N'COLUMN', @level2name = @column;
-
-		print @schema + '.' + @table + '.' + @column + ' : desciption updated'
-	end
-end
-go
-
-
--- ---------------------------------------------
--- mold/procedures/table/rename_table.sql
+-- mold/table/rename_table.sql
 -- ---------------------------------------------
 -- =============================================
 -- mold.rename_table
