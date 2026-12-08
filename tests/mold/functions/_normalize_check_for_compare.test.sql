@@ -6,7 +6,7 @@ as
 begin
     declare @in nvarchar(max) = N'Price > 0 and Qty >= 1';
     declare @e nvarchar(max) = $(SchemaName)._normalize_check_for_compare(@in);
-    exec Assert.MaxEquals @e, N'price > 0 and qty >= 1', 'norm-check: basic lowercase';
+        exec Assert.MaxEquals @e, N'price>0 and qty>=1', 'norm-check: basic lowercase';
 end;
 go
 

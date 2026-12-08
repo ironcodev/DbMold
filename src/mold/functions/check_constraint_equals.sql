@@ -12,6 +12,6 @@ begin
     declare @na nvarchar(max) = $(SchemaName)._normalize_check_for_compare(@a);
     declare @nb nvarchar(max) = $(SchemaName)._normalize_check_for_compare(@b);
 
-    return case when @na = @nb then 1 else 0 end;
+    return case when @na = @nb collate Latin1_General_BIN2 then 1 else 0 end;
 end
 go

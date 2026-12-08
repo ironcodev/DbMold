@@ -35,7 +35,17 @@ begin
         end
         else if @c in (N' ', Nchar(9), Nchar(10), Nchar(13))
         begin
-            if @inWs = 0 begin set @out += N' '; set @inWs = 1; end
+            -- Drop the space entirely if it is adjacent to an operator/paren/comma.
+            declare @prev nchar(1) = case when len(@out) > 0 then right(@out, 1) else N'' end;
+            declare @next nchar(1) = case when @i < @len then substring(@s, @i + 1, 1) else N'' end;
+            if @prev not in (N'>', N'<', N'=', N'!', N'+', N'-', N'*', N'/', N'%',
+                             N'(', N')', N',', N'')
+               and @next not in (N'>', N'<', N'=', N'!', N'+', N'-', N'*', N'/', N'%',
+                                 N'(', N')', N',')
+               and @inWs = 0
+            begin
+                set @out += N' '; set @inWs = 1;
+            end
             set @i += 1;
         end
         else

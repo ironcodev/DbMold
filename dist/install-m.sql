@@ -1707,7 +1707,17 @@ begin
         end
         else if @c in (N' ', Nchar(9), Nchar(10), Nchar(13))
         begin
-            if @inWs = 0 begin set @out += N' '; set @inWs = 1; end
+            -- Drop the space entirely if it is adjacent to an operator/paren/comma.
+            declare @prev nchar(1) = case when len(@out) > 0 then right(@out, 1) else N'' end;
+            declare @next nchar(1) = case when @i < @len then substring(@s, @i + 1, 1) else N'' end;
+            if @prev not in (N'>', N'<', N'=', N'!', N'+', N'-', N'*', N'/', N'%',
+                             N'(', N')', N',', N'')
+               and @next not in (N'>', N'<', N'=', N'!', N'+', N'-', N'*', N'/', N'%',
+                                 N'(', N')', N',')
+               and @inWs = 0
+            begin
+                set @out += N' '; set @inWs = 1;
+            end
             set @i += 1;
         end
         else
@@ -2050,7 +2060,7 @@ begin
     declare @na nvarchar(max) = m._normalize_check_for_compare(@a);
     declare @nb nvarchar(max) = m._normalize_check_for_compare(@b);
 
-    return case when @na = @nb then 1 else 0 end;
+    return case when @na = @nb collate Latin1_General_BIN2 then 1 else 0 end;
 end
 go
 
@@ -2072,7 +2082,7 @@ begin
     declare @na nvarchar(max) = m._normalize_default_for_compare(@a);
     declare @nb nvarchar(max) = m._normalize_default_for_compare(@b);
 
-    return case when @na = @nb then 1 else 0 end;
+    return case when @na = @nb collate Latin1_General_BIN2 then 1 else 0 end;
 end
 go
 
