@@ -1,0 +1,2 @@
+Put at the top of every prompt:
+    "Answer in under N words unless I ask for code. If N is not stated, default to 300 words of prose + code blocks only where necessary."

@@ -1,0 +1,46 @@
+REVIEW REQUEST — <helper name> (<UDF|SP>)
+
+"Answer in under N words unless I ask for code. If N is not stated, default to 300 words of prose + code blocks only where necessary."
+
+SCOPE
+- File: <attach or paste — see rule below>
+- Lines/sections to review: <"all" | "the dependency block" | "transaction handling">
+- Sibling helper to compare against: <name, if consistency matters>
+
+RULES FOR ATTACHING
+- If the file was attached earlier in this thread, do NOT re-attach it.
+  Say "same file as before; only <section> changed" and paste that section.
+- If this is the first attachment, attach once; do not paste the same content
+  in the message body.
+
+WHAT I WANT
+1. Compile-level bugs: undeclared variables, duplicate declarations,
+   unbalanced parens, undefined placeholders, type mismatches in
+   sp_executesql, unquoted identifiers.
+2. Contract bugs: behavior that contradicts the header comment, or the
+   INVARIANT I state below.
+3. Consistency bugs: output shape / error codes / naming that diverges from
+   the sibling helper named in SCOPE.
+4. Policy-in-the-wrong-place: facts computed in a caller that belong in a
+   *_dependencies TVF, or policy pushed into a TVF.
+5. Token-level review of any new dynamic SQL (injection surface).
+
+INVARIANT THIS HELPER MUST UPHOLD (one sentence)
+<e.g. "after rename_table returns RENAMED, no dependent object names the old
+ table; if any would, the proc throws 50010 and nothing changes">
+
+DO NOT
+- Rewrite the whole file.
+- Comment on style (indentation, casing) unless it hides a bug.
+- Propose new features; this is a review, not a redesign.
+
+DELIVERABLE
+1. A numbered list of findings, each tagged [BUG] [CONTRACT] [CONSISTENCY]
+   [POLICY] [SQLI], with the line/section and a one-line fix.
+2. At the end: a single "Verdict: safe to ship / needs changes / needs
+   redesign" line.
+3. Wait for my "apply the fixes" before producing any code.
+
+FOLLOW-UP RULE
+If I then say "fix it", produce ONLY the changed sections, with 2 lines of
+context before and after each. Do not re-paste unchanged code.

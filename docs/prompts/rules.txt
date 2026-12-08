@@ -1,0 +1,42 @@
+0. Paste real code, do not paraphrase.
+   Paste real errors, not descriptions of errors.
+   Don't assume the agent as a human and talk like a human to it.
+   Believe me, they are more happy you talk to them like a robot.
+   "Order, command", than "ask, request".
+Golden rule: prevent not-necessary roundtrips.
+
+"I get Invalid object name 'dbo.rt_src'" is worth more than "it says the table doesn't exist".
+
+1. attach files only once
+	if you intend to attach again, point directly to where the changes
+	in the new version are (say, line 110-115), to avoid a full file re-read.
+2. say "give me only the changed lines", instead of "give me full code",
+	unless the changes are too much that you think receive a full code is better
+
+  "Give me only the changed lines, with 2 lines of context before and after. Don't re-paste the unchanged parts."
+
+3. don't ask "is it ok to ...?", say "do this ..." to avoid extra not-neccessary round-trips.
+
+  "I want to extend table_dependencies to include body-text inspection so rename_table shrinks.
+  Critique this plan, then give me the full diff for both functions, only changed sections."
+
+4. Use "critique first, implement second". Separate review from fix.
+5. be specific. say "Fix only the bugs in section X; don't touch the rest yet" instead of
+ "Can you fix the issues?"
+ Scope the fix narrowly ("only the dependency block") rather than globally ("fix the procedure").
+6. Paste errors with context, not full tracebacks.
+if you forced to paste output more time, paste only the changed part in output and say so.
+
+Rule: for errors, paste the smallest snippet that distinguishes this error from the previous one. If you've already pasted the full output once, don't paste it again.
+
+7. Ask me to be shorter.
+I default to thorough because that's generally useful, but you can cap it:
+
+"Answer in under 200 words."
+"Give me the diff only, no explanation."
+"Just answer yes/no + one sentence."
+
+8. Push back. Object. Don't accept everything you receive.
+   Don't accept everything readily. Say "Is this complete?", "Are you sure about this?"
+
+   "Scan this for missing declarations, placeholders, and undefined variables" 

@@ -1,0 +1,46 @@
+CONTEXT
+DbMold is a SQL Server helper library. Conventions:
+- JSON spec input for SPs; TVF for *_dependencies / *_info; scalar bit for *_exists.
+- Idempotent: create-or-alter semantics, no side effects on missing objects.
+- Transaction + app lock owned by the proc; caller transaction supported via savepoint.
+- Error codes are documented in the header and are stable.
+- Depends on: parse_*, _validate_json_spec, *_exists, *_dependencies.
+
+INVARIANT (one sentence)
+<what must always be true after this helper runs, regardless of input — e.g.
+ "after drop_column returns, the column does not exist and no dependent object
+  names it; if a dependent names it, the proc throws 50010 and nothing changes">
+
+"Answer in under N words unless I ask for code. If N is not stated, default to 300 words of prose + code blocks only where necessary."
+
+OBJECT KIND
+<column | table | type | sequence | index | FK | PK | unique | check | default>
+
+REQUIREMENT
+<one paragraph: what the helper does, its inputs, its outputs, its error states.
+ Keep it short; do not restate DbMold conventions above.>
+
+RELATED HELPERS
+- exists:   <name>
+- info:     <name>
+- dependencies: <name>
+- drop:     <name>  (if this is a rename/alter helper)
+- rename:   <name>  (if this is a drop helper)
+
+OPEN QUESTIONS
+<decisions you want me to weigh in on, if any — e.g. "should a missing target
+ be a no-op or an error?" If none, write "none".>
+
+DELIVERABLE
+1. First: a 5-line design summary (signature, error states, which existing
+   helpers it calls). No code yet.
+2. Wait for my "go".
+3. Then: the full CREATE OR ALTER, and ONLY the sections that are new or
+   changed relative to a sibling helper I name — not the whole file.
+
+CONSTRAINTS
+- Do not introduce parameters that only one caller would use; state which
+  callers need each parameter, or drop it.
+- Do not add policy (is_blocker, severity, action) to a *_dependencies TVF.
+- Flag any placeholder, undefined variable, or type mismatch at the end of
+  your output under a "⚠ Review" heading.
