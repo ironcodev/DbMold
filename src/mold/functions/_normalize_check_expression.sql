@@ -32,26 +32,18 @@ create or alter function $(SchemaName)._normalize_check_expression
 returns nvarchar(max)
 as
 begin
-    if @expression is null
-        return null;
+    if @expression is null return null;
 
-    declare @result nvarchar(max) = lower(@expression);
+    -- First peel: one balanced outer wrapper (literal-aware helper)
+    declare @s1 nvarchar(max) = $(SchemaName)._strip_one_outer_paren(@expression);
 
-    -- Whitespace: space, tab, line feed, carriage return.
-    set @result = replace(@result, N' ',      N'');
-    set @result = replace(@result, nchar(9),  N'');
-    set @result = replace(@result, nchar(10), N'');
-    set @result = replace(@result, nchar(13), N'');
+    -- Second peel is allowed ONLY if the inner expression is a simple value.
+    -- This collapses ((1)) -> 1 but leaves ((A) OR (B)) -> (A) OR (B).
+    declare @s2 nvarchar(max) = $(SchemaName)._strip_one_outer_paren(@s1);
 
-    -- Identifier quoting.
-    set @result = replace(@result, N'[', N'');
-    set @result = replace(@result, N']', N'');
-    set @result = replace(@result, N'"', N'');
+    if @s2 <> @s1 and $(SchemaName)._is_simple_value(@s2) = 1
+        return @s2;
 
-    -- Parentheses (SQL Server adds redundant pairs when it normalizes).
-    set @result = replace(@result, N'(', N'');
-    set @result = replace(@result, N')', N'');
-
-    return @result;
+    return @s1;
 end;
 go

@@ -1,0 +1,17 @@
+create or alter function $(SchemaName).default_equals
+(
+    @a nvarchar(max),
+    @b nvarchar(max)
+)
+returns bit
+as
+begin
+    if @a is null or @b is null
+        return case when @a is null and @b is null then 1 else 0 end;
+
+    declare @na nvarchar(max) = $(SchemaName)._normalize_default_for_compare(@a);
+    declare @nb nvarchar(max) = $(SchemaName)._normalize_default_for_compare(@b);
+
+    return case when @na = @nb then 1 else 0 end;
+end
+go

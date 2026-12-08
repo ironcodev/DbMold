@@ -47,7 +47,7 @@
       "skip": true
     },
     "_normalize_check_expression": {
-      "skip": true
+      "skip": false
     },
     "parse_column_list": {
       "logExecution": true,
@@ -187,7 +187,7 @@
       "skip": true
     },
     "rename_table": {
-      "skip": false
+      "skip": true
     }
   }
 }

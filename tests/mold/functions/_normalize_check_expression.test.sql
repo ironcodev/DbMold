@@ -31,6 +31,7 @@ as
 begin
     declare @raw nvarchar(4000) = $(SchemaName)._normalize_check_expression(N'Price > 0 and Qty >= 1');
     declare @catalog nvarchar(4000) = $(SchemaName)._normalize_check_expression(N'([Price]>(0) AND [Qty]>=(1))');
-    exec Assert.Equals @raw, @catalog;
+    declare @eq bit = $(SchemaName).check_constraint_equals(@raw, @catalog)
+    exec Assert.IsTrue @eq;
 end
 go

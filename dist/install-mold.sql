@@ -1606,6 +1606,437 @@ go
 
 
 -- ---------------------------------------------
+-- mold/functions/_canon_ident_brackets.sql
+-- ---------------------------------------------
+create or alter function mold._canon_ident_brackets(@expr nvarchar(max))
+returns nvarchar(max)
+as
+begin
+    -- Remove [ ] and " " around simple identifiers so [price] == price.
+    -- Brackets/quotes around identifiers containing spaces or special
+    -- characters are preserved (removing them would change meaning).
+    if @expr is null return null;
+
+    declare @s nvarchar(max) = @expr, @out nvarchar(max) = N'';
+    declare @len int = len(@s), @i int = 1, @c nchar(1), @q nchar(1);
+
+    while @i <= @len
+    begin
+        set @c = substring(@s, @i, 1);
+
+        if @c in (N'[', N'"')
+        begin
+            set @q = case when @c = N'[' then N']' else N'"' end;
+            declare @start int = @i, @j int = @i + 1, @inner nvarchar(max) = N'';
+            declare @closed bit = 0;
+            while @j <= @len
+            begin
+                declare @cj nchar(1) = substring(@s, @j, 1);
+                if @cj = @q
+                begin
+                    if @q = N'"' and @j < @len and substring(@s, @j + 1, 1) = N'"'
+                    begin
+                        set @inner += N'"'; set @j += 2;
+                    end
+                    else begin set @closed = 1; set @j += 1; break; end
+                end
+                else begin set @inner += @cj; set @j += 1; end
+            end
+
+            if @closed = 1
+               and len(@inner) > 0
+               and @inner not like N'%[^a-zA-Z0-9_#$@]%'
+            begin
+                set @out += @inner;        -- simple identifier: drop brackets
+                set @i = @j;
+            end
+            else
+            begin
+                set @out += substring(@s, @start, @j - @start);
+                set @i = @j;
+            end
+        end
+        else
+        begin
+            set @out += @c;
+            set @i += 1;
+        end
+    end
+    return @out;
+end
+go
+
+
+-- ---------------------------------------------
+-- mold/functions/_collapse_ws_outside_literals.sql
+-- ---------------------------------------------
+create or alter function mold._collapse_ws_outside_literals(@expr nvarchar(max))
+returns nvarchar(max)
+as
+begin
+    if @expr is null return null;
+
+    declare @s nvarchar(max) = @expr, @out nvarchar(max) = N'';
+    declare @len int = len(@s), @i int = 1, @c nchar(1), @q nchar(1);
+    declare @inWs bit = 0;
+
+    while @i <= @len
+    begin
+        set @c = substring(@s, @i, 1);
+
+        if @c in (N'''', N'"', N'[')                 -- copy literal / ident verbatim
+        begin
+            set @q = case when @c = N'[' then N']' else @c end;
+            set @out += @c; set @i += 1; set @inWs = 0;
+            while @i <= @len
+            begin
+                set @c = substring(@s, @i, 1);
+                set @out += @c;
+                if @c = @q
+                begin
+                    if @q <> N']' and @i < @len
+                       and substring(@s, @i + 1, 1) = @q
+                    begin
+                        set @i += 1;
+                        set @out += substring(@s, @i, 1);
+                    end
+                    else begin set @i += 1; break; end
+                end
+                set @i += 1;
+            end
+        end
+        else if @c in (N' ', Nchar(9), Nchar(10), Nchar(13))
+        begin
+            if @inWs = 0 begin set @out += N' '; set @inWs = 1; end
+            set @i += 1;
+        end
+        else
+        begin
+            set @out += @c; set @i += 1; set @inWs = 0;
+        end
+    end
+    return ltrim(rtrim(@out));
+end
+go
+
+
+-- ---------------------------------------------
+-- mold/functions/_is_simple_value.sql
+-- ---------------------------------------------
+create or alter function mold._is_simple_value(@expr nvarchar(max))
+returns bit
+as
+begin
+    -- 1 = the expression has no top-level binary operator / comma
+    --     (i.e. it is a single value worth fully unwrapping)
+    -- 0 = it does (so keep any wrapping parens for clarity/safety)
+    declare @s nvarchar(max) = ltrim(rtrim(@expr));
+    declare @len int = len(@s), @i int = 1, @depth int = 0, @c nchar(1), @q nchar(1);
+
+    while @i <= @len
+    begin
+        set @c = substring(@s, @i, 1);
+
+        if @c in (N'''', N'"', N'[')
+        begin
+            set @q = case when @c = N'[' then N']' else @c end;
+            set @i += 1;
+            while @i <= @len
+            begin
+                set @c = substring(@s, @i, 1);
+                if @c = @q
+                begin
+                    if @q <> N']' and @i < @len
+                       and substring(@s, @i+1, 1) = @q
+                        set @i += 2;
+                    else begin set @i += 1; break; end
+                end
+                else set @i += 1;
+            end
+        end
+        else
+        begin
+            if @c = N'(' set @depth += 1;
+            else if @c = N')' set @depth -= 1;
+            else if @depth = 0
+                 and @c in (N'+', N'-', N'*', N'/', N'%', N'&', N'|', N'^',
+                            N'=', N'<', N'>', N',')
+                return 0;
+            set @i += 1;
+        end
+    end
+    return 1;
+end
+go
+
+
+-- ---------------------------------------------
+-- mold/functions/_lower_outside_literals.sql
+-- ---------------------------------------------
+create or alter function mold._lower_outside_literals(@expr nvarchar(max))
+returns nvarchar(max)
+as
+begin
+    -- Lowercases only text that is NOT inside '...', "...", or [...].
+    -- Quoted identifiers and literals keep their original case so that
+    -- [Price] vs [PRICE] and 'ABC' vs 'abc' are NOT considered equal.
+    if @expr is null return null;
+
+    declare @s nvarchar(max) = @expr, @out nvarchar(max) = N'';
+    declare @len int = len(@s), @i int = 1, @c nchar(1), @q nchar(1);
+
+    while @i <= @len
+    begin
+        set @c = substring(@s, @i, 1);
+
+        if @c in (N'''', N'"', N'[')                 -- copy literal / ident verbatim
+        begin
+            set @q = case when @c = N'[' then N']' else @c end;
+            set @out += @c;
+            set @i += 1;
+            while @i <= @len
+            begin
+                set @c = substring(@s, @i, 1);
+                set @out += @c;
+                if @c = @q
+                begin
+                    if @q <> N']' and @i < @len
+                       and substring(@s, @i + 1, 1) = @q
+                    begin
+                        set @i += 1;
+                        set @out += substring(@s, @i, 1);   -- escaped quote
+                    end
+                    else begin set @i += 1; break; end
+                end
+                set @i += 1;
+            end
+        end
+        else
+        begin
+            set @out += lower(@c);
+            set @i += 1;
+        end
+    end
+    return @out;
+end
+go
+
+
+-- ---------------------------------------------
+-- mold/functions/_strip_one_outer_paren.sql
+-- ---------------------------------------------
+create or alter function mold._strip_one_outer_paren(@expr nvarchar(max))
+returns nvarchar(max)
+as
+begin
+    -- Removes exactly one balanced outer pair of parens IF (and only if)
+    -- the leading '(' matches the trailing ')' and nothing closes earlier.
+    -- Skips over '...', N'...', "...", [...] so parens inside literals/
+    -- identifiers are not counted.
+    declare @s   nvarchar(max) = ltrim(rtrim(@expr));
+    declare @len int           = len(@s);
+    if @len < 2 or left(@s,1) <> N'(' or right(@s,1) <> N')' return @s;
+
+    declare @i int = 1, @depth int = 0, @c nchar(1), @q nchar(1);
+
+    while @i <= @len
+    begin
+        set @c = substring(@s, @i, 1);
+
+        if @c in (N'''', N'"', N'[')          -- enter literal / quoted identifier
+        begin
+            set @q = case when @c = N'[' then N']' else @c end;
+            set @i += 1;
+            while @i <= @len
+            begin
+                set @c = substring(@s, @i, 1);
+                if @c = @q
+                begin
+                    -- doubled quote = escaped quote, keep scanning
+                    if @q <> N']' and @i < @len
+                       and substring(@s, @i + 1, 1) = @q
+                        set @i += 2;
+                    else
+                    begin
+                        set @i += 1;
+                        break;
+                    end
+                end
+                else set @i += 1;
+            end
+        end
+        else
+        begin
+            if @c = N'(' set @depth += 1;
+            else if @c = N')'
+            begin
+                set @depth -= 1;
+                -- outer paren closes before the end -> not a wrapper
+                if @depth = 0 and @i < @len return @s;
+            end
+            set @i += 1;
+        end
+    end
+
+    if @depth = 0 return substring(@s, 2, @len - 2);
+    return @s;   -- unbalanced; leave untouched
+end
+
+go
+
+-- ---------------------------------------------
+-- mold/functions/_normalize_check_for_compare.sql
+-- ---------------------------------------------
+create or alter function mold._normalize_check_for_compare(@expr nvarchar(max))
+returns nvarchar(max)
+as
+begin
+    -- 1. Strip exactly one balanced outer wrapper.
+    --    ((A) OR (B)) -> (A) OR (B)   (stop; do NOT loop)
+    --    (Price > 10) -> Price > 10
+    --    [price] > 10 -> unchanged (no wrapper)
+    declare @s nvarchar(max) = mold._strip_one_outer_paren(@expr);
+
+    -- 2. Canonicalize for comparison.
+    set @s = mold._collapse_ws_outside_literals(@s);
+    set @s = mold._canon_ident_brackets(@s);
+    set @s = mold._lower_outside_literals(@s);
+    set @s = mold._collapse_ws_outside_literals(@s);
+    return @s;
+end
+go
+
+
+-- ---------------------------------------------
+-- mold/functions/_normalize_default_for_compare.sql
+-- ---------------------------------------------
+create or alter function mold._normalize_default_for_compare(@expr nvarchar(max))
+returns nvarchar(max)
+as
+begin
+    -- 1. Strip one balanced outer wrapper.
+    declare @s nvarchar(max) = mold._strip_one_outer_paren(@expr);
+
+    -- 2. Keep peeling while the inner expression is a simple value,
+    --    so ((42)) and (((42))) collapse to 42, but ((1)+(2)) stays
+    --    at (1)+(2) (never 1)+(2).
+    declare @next nvarchar(max) = mold._strip_one_outer_paren(@s);
+    while @next <> @s and mold._is_simple_value(@next) = 1
+    begin
+        set @s = @next;
+        set @next = mold._strip_one_outer_paren(@s);
+    end
+
+    -- 3. Canonicalize text for comparison: whitespace + case (outside
+    --    literals) + simple-identifier brackets.
+    set @s = mold._collapse_ws_outside_literals(@s);
+    set @s = mold._canon_ident_brackets(@s);
+    set @s = mold._lower_outside_literals(@s);
+    set @s = mold._collapse_ws_outside_literals(@s);
+    return @s;
+end
+go
+
+
+-- ---------------------------------------------
+-- mold/functions/check_constraint_equals.sql
+-- ---------------------------------------------
+create or alter function mold.check_constraint_equals
+(
+    @a nvarchar(max),
+    @b nvarchar(max)
+)
+returns bit
+as
+begin
+    if @a is null or @b is null
+        return case when @a is null and @b is null then 1 else 0 end;
+
+    declare @na nvarchar(max) = mold._normalize_check_for_compare(@a);
+    declare @nb nvarchar(max) = mold._normalize_check_for_compare(@b);
+
+    return case when @na = @nb then 1 else 0 end;
+end
+go
+
+
+-- ---------------------------------------------
+-- mold/functions/default_equals.sql
+-- ---------------------------------------------
+create or alter function mold.default_equals
+(
+    @a nvarchar(max),
+    @b nvarchar(max)
+)
+returns bit
+as
+begin
+    if @a is null or @b is null
+        return case when @a is null and @b is null then 1 else 0 end;
+
+    declare @na nvarchar(max) = mold._normalize_default_for_compare(@a);
+    declare @nb nvarchar(max) = mold._normalize_default_for_compare(@b);
+
+    return case when @na = @nb then 1 else 0 end;
+end
+go
+
+
+-- ---------------------------------------------
+-- mold/functions/_normalize_check_expression.sql
+-- ---------------------------------------------
+-- =============================================
+-- mold._normalize_check_expression
+-- =============================================
+-- Normalizes a CHECK constraint expression for structural comparison.
+-- sys.check_constraints.definition returns SQL Server's normalized form
+-- (bracketed identifiers, redundant parentheses around operands), which never
+-- equals the caller's raw expression text. This helper maps both sides to one
+-- canonical form: lowercase, no whitespace, no bracket / double-quote
+-- identifier quoting, and no parentheses.
+--
+-- Signature:
+--   create or alter function mold._normalize_check_expression
+--   (
+--       @expression nvarchar(max)
+--   )
+--   returns nvarchar(max)
+--
+-- Notes:
+--   - null -> null; the empty string -> N''.
+--   - The comparison is structural, not semantic: expressions that differ only
+--     in whitespace, identifier quoting, parentheses or letter case compare
+--     equal. Grouping parentheses are also collapsed (e.g. "a and (b or c)"
+--     vs "(a and b) or c"), so a caller must accept that edge case.
+--   - Whitespace inside string literals is removed too (N'a b' -> N'ab').
+--
+-- Depends on: nothing.
+-- =============================================
+create or alter function mold._normalize_check_expression
+(
+    @expression nvarchar(max)
+)
+returns nvarchar(max)
+as
+begin
+    if @expression is null return null;
+
+    -- First peel: one balanced outer wrapper (literal-aware helper)
+    declare @s1 nvarchar(max) = mold._strip_one_outer_paren(@expression);
+
+    -- Second peel is allowed ONLY if the inner expression is a simple value.
+    -- This collapses ((1)) -> 1 but leaves ((A) OR (B)) -> (A) OR (B).
+    declare @s2 nvarchar(max) = mold._strip_one_outer_paren(@s1);
+
+    if @s2 <> @s1 and mold._is_simple_value(@s2) = 1
+        return @s2;
+
+    return @s1;
+end;
+go
+
+
+-- ---------------------------------------------
 -- mold/functions/_normalize_default.sql
 -- ---------------------------------------------
 -- =============================================
@@ -1624,28 +2055,26 @@ go
 -- =============================================
 create or alter function mold._normalize_default
 (
-    @value nvarchar(max)
+    @default nvarchar(max)
 )
 returns nvarchar(max)
 as
 begin
-    if @value is null
-        return null;
+    if @default is null return null;
 
-    declare @v nvarchar(max) = ltrim(rtrim(@value));
-    declare @i int = 0;
+    -- Peel one balanced outer wrapper (trim is inside the helper)
+    declare @s1 nvarchar(max) = mold._strip_one_outer_paren(@default);
 
-    -- Strip wrapping parentheses up to 20 levels deep.
-    while @i < 20
-      and len(@v) >= 2
-      and left(@v, 1) = N'('
-      and right(@v, 1) = N')'
-    begin
-        set @v = ltrim(rtrim(substring(@v, 2, len(@v) - 2)));
-        set @i += 1;
-    end
+    -- Try a second peel
+    declare @s2 nvarchar(max) = mold._strip_one_outer_paren(@s1);
 
-    return @v;
+    -- If the second peel actually removed another wrapper AND the inner
+    -- expression is a simple value (no top-level binary operator), take it.
+    -- Otherwise keep the single-peel result.
+    if @s2 <> @s1 and mold._is_simple_value(@s2) = 1
+        return @s2;
+
+    return @s1;
 end;
 go
 
@@ -1703,68 +2132,6 @@ return
     ) p
     cross apply (select sort_norm = upper(ltrim(rtrim(p.raw_sort)))) sn
 );
-go
-
-
--- ---------------------------------------------
--- mold/functions/_normalize_check_expression.sql
--- ---------------------------------------------
--- =============================================
--- mold._normalize_check_expression
--- =============================================
--- Normalizes a CHECK constraint expression for structural comparison.
--- sys.check_constraints.definition returns SQL Server's normalized form
--- (bracketed identifiers, redundant parentheses around operands), which never
--- equals the caller's raw expression text. This helper maps both sides to one
--- canonical form: lowercase, no whitespace, no bracket / double-quote
--- identifier quoting, and no parentheses.
---
--- Signature:
---   create or alter function mold._normalize_check_expression
---   (
---       @expression nvarchar(max)
---   )
---   returns nvarchar(max)
---
--- Notes:
---   - null -> null; the empty string -> N''.
---   - The comparison is structural, not semantic: expressions that differ only
---     in whitespace, identifier quoting, parentheses or letter case compare
---     equal. Grouping parentheses are also collapsed (e.g. "a and (b or c)"
---     vs "(a and b) or c"), so a caller must accept that edge case.
---   - Whitespace inside string literals is removed too (N'a b' -> N'ab').
---
--- Depends on: nothing.
--- =============================================
-create or alter function mold._normalize_check_expression
-(
-    @expression nvarchar(max)
-)
-returns nvarchar(max)
-as
-begin
-    if @expression is null
-        return null;
-
-    declare @result nvarchar(max) = lower(@expression);
-
-    -- Whitespace: space, tab, line feed, carriage return.
-    set @result = replace(@result, N' ',      N'');
-    set @result = replace(@result, nchar(9),  N'');
-    set @result = replace(@result, nchar(10), N'');
-    set @result = replace(@result, nchar(13), N'');
-
-    -- Identifier quoting.
-    set @result = replace(@result, N'[', N'');
-    set @result = replace(@result, N']', N'');
-    set @result = replace(@result, N'"', N'');
-
-    -- Parentheses (SQL Server adds redundant pairs when it normalizes).
-    set @result = replace(@result, N'(', N'');
-    set @result = replace(@result, N')', N'');
-
-    return @result;
-end;
 go
 
 
@@ -10526,7 +10893,7 @@ begin
         if @disabled = 0 and isnull(@ex_is_not_trusted, 0) = 1
             set @diff = 1;
 
-        if @rebuild = 0 and @diff = 0
+        if @rebuild = 0 and @diff = 0 and @dry_run = 0
         begin
             if @started_transaction = 1
                 commit transaction;

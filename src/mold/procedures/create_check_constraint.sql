@@ -355,7 +355,7 @@ begin
         if @disabled = 0 and isnull(@ex_is_not_trusted, 0) = 1
             set @diff = 1;
 
-        if @rebuild = 0 and @diff = 0
+        if @rebuild = 0 and @diff = 0 and @dry_run = 0
         begin
             if @started_transaction = 1
                 commit transaction;
