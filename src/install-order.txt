@@ -5,6 +5,7 @@
 01_config.sql
 02_debug.sql
 
+helpers/init.sql
 helpers/functions/base64_to_varbinary.sql
 helpers/functions/hex_to_varbinary.sql
 helpers/functions/is_integer.sql
@@ -24,7 +25,9 @@ helpers/functions/is_whitespace.sql
 helpers/functions/json_array_equals.sql
 helpers/functions/json_object_equals.sql
 helpers/functions/json_equals.sql
+helpers/functions/list_collate_equals.sql
 helpers/functions/list_equals.sql
+helpers/functions/list_equals_ordinal.sql
 helpers/functions/pad_left.sql
 helpers/functions/pad_right.sql
 helpers/functions/quote.sql

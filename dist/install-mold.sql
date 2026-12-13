@@ -117,6 +117,47 @@ go
 
 
 -- ---------------------------------------------
+-- helpers/init.sql
+-- ---------------------------------------------
+create or alter function m.json_array_equals
+(
+    @JsonArray1 nvarchar(max),
+    @JsonArray2 nvarchar(max),
+    @case_sensitive bit = 0
+)
+returns bit
+as
+begin
+    return (0)
+end
+go
+create or alter function m.json_object_equals
+(
+    @Json1 nvarchar(max),
+    @Json2 nvarchar(max),
+    @case_sensitive bit = 0
+)
+returns bit
+as
+begin
+    return (0)
+end
+go
+create or alter function m.json_equals
+(
+    @Json1 nvarchar(max),
+    @Json2 nvarchar(max),
+    @case_sensitive bit = 0
+)
+returns bit
+as
+begin
+    return (0)
+end
+go
+
+
+-- ---------------------------------------------
 -- helpers/functions/base64_to_varbinary.sql
 -- ---------------------------------------------
 set ansi_nulls on
@@ -702,126 +743,158 @@ go
 -- ---------------------------------------------
 -- helpers/functions/json_array_equals.sql
 -- ---------------------------------------------
+-- =============================================
+-- mold.json_array_equals
+-- =============================================
+-- Notes:
+--  - equal items in both array should be at adjacent order.
+-- [10,20] <> [20,10]
+--  - uses case-insensitive equality for string items by default;
+--    pass @case_sensitive = 1 for case-sensitive string equality
+--  ["a", "b"] == ["A", "b"]           (default)
+--  ["a", "b"] <> ["A", "b"]           (@case_sensitive = 1)
+--  - calls json_object_equals/json_array_equals recursively
+--      for nested array/objects, forwarding @case_sensitive.
+-- json_array_equals('[{"a": 10, "b": true }]', '[{"a": 10, "b": true }]')
+--  returns 1
+-- =============================================
 create or alter function mold.json_array_equals
 (
     @JsonArray1 nvarchar(max),
-    @JsonArray2 nvarchar(max)
+    @JsonArray2 nvarchar(max),
+    @case_sensitive bit = 0
 )
 returns bit
 as
 begin
     declare @Result bit = 0
-    
+
     -- Handle null cases
     if (@JsonArray1 is null and @JsonArray2 is null)
         return 1
-    
+
     if (@JsonArray1 is null or @JsonArray2 is null)
         return 0
-    
+
     -- Handle empty strings
     declare @Trimmed1 nvarchar(max) = ltrim(rtrim(@JsonArray1))
     declare @Trimmed2 nvarchar(max) = ltrim(rtrim(@JsonArray2))
-    
+
     if (@Trimmed1 = '[]' and @Trimmed2 = '[]')
         return 1
-        
+
     if (@Trimmed1 = '[]' or @Trimmed2 = '[]')
         return 0
-    
+
     -- Validate JSON format
     if (ISJSON(@JsonArray1) = 0 or ISJSON(@JsonArray2) = 0)
         return 0
-    
+
     -- Create table variables for array items
     declare @Array1 table
-	(
+    (
         [position] int,
         [type] int,
         [value] nvarchar(max)
     )
-    
+
     declare @Array2 table
-	(
+    (
         [position] int,
         [type] int,
         [value] nvarchar(max)
     )
-    
+
     -- Parse arrays
     insert into @Array1 ([position], [value], [type])
-    select 
+    select
         [key],
         [value],
         [type]
     from openjson(@JsonArray1)
-    
+
     insert into @Array2 ([position], [value], [type])
-    select 
+    select
         [key],
         [value],
         [type]
     from openjson(@JsonArray2)
-    
+
     -- Check counts
     declare @Count1 int, @Count2 int
 
     select @Count1 = count(*) from @Array1
     select @Count2 = count(*) from @Array2
-    
+
     if (@Count1 != @Count2)
         return 0;
-    
-	-- Check count of items based on their type
+
+    -- Check count of items based on their type
     with
-		Counts1 as
-		(
-			select [type], count(*) as [count] from @Array1 group by [type]
-		),
-		Counts2 as
-		(
-			select [type], count(*) as [count] from @Array2 group by [type]
-		),
-		AllItems as
-		(
-			select * from Counts1
-			union
-			select * from Counts2
-		),
-		Comparison as
-		(
-			select 
-				AI.[type],
-				isnull(C1.[count], 0) as Count1,
-				isnull(C2.[count], 0) as Count2
-			from AllItems AI
-				left join Counts1 C1 on AI.[type] = C1.[type]
-				left join Counts2 C2 on AI.[type] = C2.[type]
-		)
-    select @Result = case 
-        when exists (select 1 from Comparison where Count1 != Count2) then 0 
-        else 1 
+        Counts1 as
+        (
+            select [type], count(*) as [count] from @Array1 group by [type]
+        ),
+        Counts2 as
+        (
+            select [type], count(*) as [count] from @Array2 group by [type]
+        ),
+        AllItems as
+        (
+            select * from Counts1
+            union
+            select * from Counts2
+        ),
+        Comparison as
+        (
+            select
+                AI.[type],
+                isnull(C1.[count], 0) as Count1,
+                isnull(C2.[count], 0) as Count2
+            from AllItems AI
+                left join Counts1 C1 on AI.[type] = C1.[type]
+                left join Counts2 C2 on AI.[type] = C2.[type]
+        )
+    select @Result = case
+        when exists (select 1 from Comparison where Count1 != Count2) then 0
+        else 1
     end;
 
-	if @Result = 1
-	with
-		Sorted1 as (select * from @Array1),
-		Sorted2 as (select * from @Array2)
-	select @Result = case 
-		when exists
-		(
-			select 1
-			from Sorted1 s1
-				inner join Sorted2 s2 on s1.[position] = s2.[position]
-			where s1.[type] != s2.[type]
-				or (s1.[type] in (0,1,2,3) and s1.[value] != s2.[value])	-- null, number, boolean, string
-				or (s1.[type] = 4 and mold.json_array_equals(s1.[value], s2.[value]) = 0)	-- array
-				or (s1.[type] = 5 and mold.json_object_equals(s1.[value], s2.[value]) = 0)	-- object
-		) then 0 
-		else 1 
-	end
-    
-    
+    if @Result = 1
+    with
+        Sorted1 as (select * from @Array1),
+        Sorted2 as (select * from @Array2)
+    select @Result = case
+        when exists
+        (
+            select 1
+            from Sorted1 s1
+                inner join Sorted2 s2 on s1.[position] = s2.[position]
+            where s1.[type] != s2.[type]
+                -- null, number, boolean: unaffected by case
+                or (s1.[type] in (0,1,2,3)
+                    and s1.[type] != 1
+                    and s1.[value] != s2.[value])
+                -- string: apply collation based on @case_sensitive
+                or (s1.[type] = 1
+                    and (
+                        (@case_sensitive = 1
+                            and s1.[value] COLLATE Latin1_General_100_BIN2
+                                != s2.[value] COLLATE Latin1_General_100_BIN2)
+                        or
+                        (@case_sensitive = 0
+                            and s1.[value] != s2.[value])
+                    ))
+                -- array
+                or (s1.[type] = 4
+                    and mold.json_array_equals(s1.[value], s2.[value], @case_sensitive) = 0)
+                -- object
+                or (s1.[type] = 5
+                    and mold.json_object_equals(s1.[value], s2.[value], @case_sensitive) = 0)
+        ) then 0
+        else 1
+    end
+
     return @Result
 end
 go
@@ -833,75 +906,102 @@ go
 create or alter function mold.json_object_equals
 (
     @Json1 nvarchar(max),
-    @Json2 nvarchar(max)
+    @Json2 nvarchar(max),
+    @case_sensitive bit = 0
 )
 returns bit
 as
 begin
     declare @Result bit = 0
-    
+
     -- Use table variables instead of temp tables
     declare @Object1 table
-	(
-		[position] int,
+    (
+        [position] int,
         [name] nvarchar(400),
         [type] int,
         [value] nvarchar(max)
     )
-    
+
     declare @Object2 table
-	(
-		[position] int,
+    (
+        [position] int,
         [name] nvarchar(400),
         [type] int,
         [value] nvarchar(max)
     )
-    
+
     -- Parse JSON objects
     insert into @Object1 ([position], [name], [type], [value])
     select
-		row_number() over (order by [key]),
-		[key],
-		[type],
-		[value]
+        row_number() over (order by [key]),
+        [key],
+        [type],
+        [value]
     from openjson(@Json1)
     order by [key]
-    
+
     insert into @Object2 ([position], [name], [type], [value])
     select
-		row_number() over (order by [key]),
-		[key],
-		[type],
-		[value]
+        row_number() over (order by [key]),
+        [key],
+        [type],
+        [value]
     from openjson(@Json2)
     order by [key]
-    
+
     -- Check property count
     declare @Count1 int, @Count2 int
 
     select @Count1 = count(*) from @Object1
     select @Count2 = count(*) from @Object2
-    
+
     if (@Count1 != @Count2)
         return 0;
-    
+
     with
-		Sorted1 as (select * from @Object1),
-		Sorted2 as (select * from @Object2)
-    select @Result = case 
+        Sorted1 as (select * from @Object1),
+        Sorted2 as (select * from @Object2)
+    select @Result = case
         when exists (
             select 1
             from Sorted1 s1
             inner join Sorted2 s2 on s1.[position] = s2.[position]
-            where s1.[name] != s2.[name] 
+            where
+                -- property names: case-sensitive only when requested
+                (
+                    (@case_sensitive = 1
+                        and s1.[name] COLLATE Latin1_General_100_BIN2
+                            != s2.[name] COLLATE Latin1_General_100_BIN2)
+                    or
+                    (@case_sensitive = 0
+                        and s1.[name] != s2.[name])
+                )
                 or s1.[type] != s2.[type]
-                or (s1.[type] in (0,1,2,3) and s1.[value] != s2.[value])	-- null, number, boolean, string
-				or (s1.[type] = 4 and mold.json_array_equals(s1.[value], s2.[value]) = 0)	-- array
-				or (s1.[type] = 5 and mold.json_object_equals(s1.[value], s2.[value]) = 0)	-- object
-        ) then 0 
-        else 1 
+                -- null, number, boolean: unaffected by case
+                or (s1.[type] in (0,1,2,3)
+                    and s1.[type] != 1
+                    and s1.[value] != s2.[value])
+                -- string: apply collation based on @case_sensitive
+                or (s1.[type] = 1
+                    and (
+                        (@case_sensitive = 1
+                            and s1.[value] COLLATE Latin1_General_100_BIN2
+                                != s2.[value] COLLATE Latin1_General_100_BIN2)
+                        or
+                        (@case_sensitive = 0
+                            and s1.[value] != s2.[value])
+                    ))
+                -- array
+                or (s1.[type] = 4
+                    and mold.json_array_equals(s1.[value], s2.[value], @case_sensitive) = 0)
+                -- object
+                or (s1.[type] = 5
+                    and mold.json_object_equals(s1.[value], s2.[value], @case_sensitive) = 0)
+        ) then 0
+        else 1
     end
-    
+
     return @Result
 end
 go
@@ -913,121 +1013,307 @@ go
 create or alter function mold.json_equals
 (
     @Json1 nvarchar(max),
-    @Json2 nvarchar(max)
+    @Json2 nvarchar(max),
+    @case_sensitive bit = 0
+)
+returns bit
+as
+begin
+    declare @Result bit = 0
+
+    -- Handle null cases
+    if (@Json1 is null and @Json2 is null)
+        return 1
+
+    if (@Json1 is null or @Json2 is null)
+        return 0
+
+    -- Handle empty strings
+    declare @TrimmedJson1 nvarchar(max) = ltrim(rtrim(@Json1))
+    declare @TrimmedJson2 nvarchar(max) = ltrim(rtrim(@Json2))
+
+    if (@TrimmedJson1 = '' and @TrimmedJson2 = '')
+        return 1
+
+    if (@TrimmedJson1 = '' or @TrimmedJson2 = '')
+        return 0
+
+    -- Validate JSON format
+    -- Scalars
+    if (ISJSON(@Json1) = 0 or ISJSON(@Json2) = 0)
+        return case
+            when @case_sensitive = 1
+                then case when @TrimmedJson1 COLLATE Latin1_General_100_BIN2
+                             = @TrimmedJson2 COLLATE Latin1_General_100_BIN2
+                          then 1 else 0 end
+            else case when @TrimmedJson1 = @TrimmedJson2 then 1 else 0 end
+        end
+
+    -- Fast path: identical strings
+    if (@case_sensitive = 1)
+    begin
+        if (@TrimmedJson1 COLLATE Latin1_General_100_BIN2
+            = @TrimmedJson2 COLLATE Latin1_General_100_BIN2)
+            return 1
+    end
+    else
+    begin
+        if (@TrimmedJson1 = @TrimmedJson2)
+            return 1
+    end
+
+    -- Check JSON types
+    declare @FirstChar1 char(1) = left(@TrimmedJson1, 1)
+    declare @FirstChar2 char(1) = left(@TrimmedJson2, 1)
+
+    -- Different JSON types
+    if (@FirstChar1 != @FirstChar2)
+        return 0
+
+    -- Arrays
+    if (@FirstChar1 = '[')
+        return mold.json_array_equals(@Json1, @Json2, @case_sensitive)
+
+    -- Objects
+    if (@FirstChar1 = '{')
+        return mold.json_object_equals(@Json1, @Json2, @case_sensitive)
+
+    return 0;
+end
+go
+
+
+-- ---------------------------------------------
+-- helpers/functions/list_collate_equals.sql
+-- ---------------------------------------------
+/*
+    Function: mold.list_collate_equals
+
+    Purpose:
+        Compares two delimited string lists using a requested collation and
+        returns 1 if they contain the same multiset of items (same items, same
+        counts, order-independent), otherwise returns 0.
+
+    Parameters:
+        @List1     - First delimited list (nvarchar(max)).
+        @List2     - Second delimited list (nvarchar(max)).
+        @separator - Single-character delimiter used to split both lists.
+        @collation - Collation to apply to item comparison. T-SQL functions
+                     cannot use dynamic SQL and COLLATE requires a literal, so
+                     only a fixed set of collations is supported (see below).
+                     Any other value raises an error.
+
+    Supported @collation values:
+        'Latin1_General_CS_AS'  - case- and accent-sensitive
+        'Latin1_General_CI_AS'  - case-insensitive, accent-sensitive
+        'Latin1_General_CS_AI'  - case-sensitive, accent-insensitive
+        'Latin1_General_CI_AI'  - case- and accent-insensitive
+
+    Behavior:
+        - NULL or whitespace-only inputs are treated as empty lists.
+        - Both empty  -> returns 1.
+        - One empty   -> returns 0.
+        - Items are trimmed of surrounding whitespace before comparison.
+        - Duplicate items are counted, so ('a,a,b') <> ('a,b,b').
+        - Comparison is order-independent.
+
+    Notes:
+        - Uses STRING_SPLIT (requires SQL Server 2016+ / compat level 130+).
+        - The collation is applied explicitly to every comparison, GROUP BY and
+          UNION so the database/column default cannot silently collapse or
+          distinguish items differently than requested.
+*/
+create or alter function dbo.__list_collate_equals_cte(@collation sysname)
+returns nvarchar(max)
+as
+begin
+    declare @list_collate_equals_cte nvarchar(max)
+
+    set @list_collate_equals_cte = N'
+	if @Result = 0 and @collation = N''' + @collation + N'''
+    begin
+        ;with CTE_List1 as (
+            select trim(value) collate ' + @collation + N' as Item
+            from string_split(@List1, @separator)
+        ),
+        CTE_List2 as (
+            select trim(value) collate ' + @collation + N' as Item
+            from string_split(@List2, @separator)
+        ),
+        CTE_List1_Counts as (
+            select Item collate ' + @collation + N' as Item, count(*) as Count
+            from CTE_List1
+            group by Item collate ' + @collation + N'
+        ),
+        CTE_List2_Counts as (
+            select Item collate ' + @collation + N' as Item, count(*) as Count
+            from CTE_List2
+            group by Item collate ' + @collation + N'
+        ),
+        CTE_AllItems as (
+            select Item collate ' + @collation + N' as Item from CTE_List1
+            union
+            select Item collate ' + @collation + N' as Item from CTE_List2
+        ),
+        CTE_Comparison as (
+            select 
+                AI.Item,
+                isnull(L1.Count, 0) as Count1,
+                isnull(L2.Count, 0) as Count2
+            from CTE_AllItems AI
+            left join CTE_List1_Counts L1
+                on AI.Item collate ' + @collation + N' = L1.Item collate ' + @collation + N'
+            left join CTE_List2_Counts L2
+                on AI.Item collate ' + @collation + N' = L2.Item collate ' + @collation + N'
+        )
+        select @Result = case 
+            when exists (
+                select 1 from CTE_Comparison 
+                where Count1 != Count2
+            ) then 0 
+            else 1 
+        end
+    end';
+
+    return @list_collate_equals_cte
+end
+go
+
+declare @list_collate_equals_query nvarchar(max)
+
+set @list_collate_equals_query = N'
+create or alter function mold.list_collate_equals
+(
+    @List1      nvarchar(max),
+    @List2      nvarchar(max),
+    @separator  nvarchar(1),
+    @collation  sysname
 )
 returns bit
 as
 begin
     declare @Result bit = 0
     
-    -- Handle null cases
-    if (@Json1 is null and @Json2 is null)
-        return 1
-    
-    if (@Json1 is null or @Json2 is null)
-        return 0
-    
-    -- Handle empty strings
-    declare @TrimmedJson1 nvarchar(max) = ltrim(rtrim(@Json1))
-    declare @TrimmedJson2 nvarchar(max) = ltrim(rtrim(@Json2))
-    
-    if (@TrimmedJson1 = '' and @TrimmedJson2 = '')
+    if @collation not in (
+        N''Latin1_General_CS_AS'',
+        N''Latin1_General_CI_AS'',
+        N''Latin1_General_CS_AI'',
+        N''Latin1_General_CI_AI''
+    )
+        return null;
+
+    if (trim(isnull(@List1, '''')) = '''' and trim(isnull(@List2, '''')) = '''')
         return 1
         
-    if (@TrimmedJson1 = '' or @TrimmedJson2 = '')
+    if (trim(isnull(@List1, '''')) = '''' or trim(isnull(@List2, '''')) = '''')
         return 0
+    '
+
+    set @list_collate_equals_query = @list_collate_equals_query + dbo.__list_collate_equals_cte('Latin1_General_CS_AS')
+    set @list_collate_equals_query = @list_collate_equals_query + dbo.__list_collate_equals_cte('Latin1_General_CI_AS')
+    set @list_collate_equals_query = @list_collate_equals_query + dbo.__list_collate_equals_cte('Latin1_General_CS_AI')
+    set @list_collate_equals_query = @list_collate_equals_query + dbo.__list_collate_equals_cte('Latin1_General_CI_AI')
+    set @list_collate_equals_query = @list_collate_equals_query + N'
     
-    -- Validate JSON format
-    if (ISJSON(@Json1) = 0 or ISJSON(@Json2) = 0)
-        return 0
-    
-    -- Fast path: identical strings
-    if (@TrimmedJson1 = @TrimmedJson2)
-        return 1
-    
-    -- Check JSON types
-    declare @FirstChar1 char(1) = left(@TrimmedJson1, 1)
-    declare @FirstChar2 char(1) = left(@TrimmedJson2, 1)
-    
-    -- Different JSON types
-    if (@FirstChar1 != @FirstChar2)
-        return 0
-    
-    -- Arrays
-    if (@FirstChar1 = '[')
-        return mold.json_array_equals(@Json1, @Json2)
-    
-    -- Objects
-    if (@FirstChar1 = '{')
-        return mold.json_object_equals(@Json1, @Json2)
-    
-    -- Scalars
-    return case when @TrimmedJson1 = @TrimmedJson2 then 1 else 0 end
-end
+    return @Result
+end'
+
+exec(@list_collate_equals_query)
+
+go
+
+drop function if exists dbo.__list_collate_equals_cte;
+
 go
 
 
 -- ---------------------------------------------
 -- helpers/functions/list_equals.sql
 -- ---------------------------------------------
+/*
+    Function: mold.list_equals
+
+    Purpose:
+        Compares two delimited string lists and returns 1 if they contain the
+        same multiset of items (same items, same counts, order-independent),
+        otherwise returns 0.
+
+    Parameters:
+        @List1          - First delimited list (nvarchar(max)).
+        @List2          - Second delimited list (nvarchar(max)).
+        @separator      - Single-character delimiter used to split both lists.
+
+    Behavior:
+        - NULL or whitespace-only inputs are treated as empty lists.
+        - Both empty  -> returns 1.
+        - One empty   -> returns 0.
+        - Items are trimmed of surrounding whitespace before comparison.
+        - Comparison is case-insensitive (using Latin1_General_CI_AS collation).
+        - Duplicate items are counted, so ('a,a,b') <> ('a,b,b').
+        - Comparison is order-independent.
+
+    Notes:
+        - Uses STRING_SPLIT (requires SQL Server 2016+ / compat level 130+).
+        - Collation is applied explicitly to avoid the default database/column
+          collation silently collapsing case-differing items in GROUP BY / UNION.
+*/
 create or alter function mold.list_equals
 (
     @List1 nvarchar(max),
-    @List2 nvarchar(max)
+    @List2 nvarchar(max),
+    @separator nvarchar(1)
 )
 returns bit
 as
 begin
-    declare @Result bit = 0
-    
-    if (trim(isnull(@List1, '')) = '' and trim(isnull(@List2, '')) = '')
-        return 1
-        
-    if (trim(isnull(@List1, '')) = '' or trim(isnull(@List2, '')) = '')
-        return 0
-    
-    -- Split strings into tables and compare
-    ;with CTE_List1 as (
-        select trim(value) as Item
-        from string_split(@List1, ',')
-    ),
-    CTE_List2 as (
-        select trim(value) as Item
-        from string_split(@List2, ',')
-    ),
-    CTE_List1_Counts as (
-        select Item, count(*) as Count
-        from CTE_List1
-        group by Item
-    ),
-    CTE_List2_Counts as (
-        select Item, count(*) as Count
-        from CTE_List2
-        group by Item
-    ),
-    CTE_AllItems as (
-        select Item from CTE_List1
-        union
-        select Item from CTE_List2
-    ),
-    CTE_Comparison as (
-        select 
-            AI.Item,
-            isnull(L1.Count, 0) as Count1,
-            isnull(L2.Count, 0) as Count2
-        from CTE_AllItems AI
-        left join CTE_List1_Counts L1 on AI.Item = L1.Item
-        left join CTE_List2_Counts L2 on AI.Item = L2.Item
-    )
-    select @Result = case 
-        when exists (
-            select 1 from CTE_Comparison 
-            where Count1 != Count2
-        ) then 0 
-        else 1 
-    end
-    
-    return @Result
+    return mold.list_collate_equals(@List1, @List2, @separator, N'Latin1_General_CI_AS')
+end
+
+go
+
+
+-- ---------------------------------------------
+-- helpers/functions/list_equals_ordinal.sql
+-- ---------------------------------------------
+/*
+    Function: mold.list_equals_ordinal
+
+    Purpose:
+        Compares two delimited string lists and returns 1 if they contain the
+        same multiset of items (same items, same counts, order-independent),
+        otherwise returns 0.
+
+    Parameters:
+        @List1          - First delimited list (nvarchar(max)).
+        @List2          - Second delimited list (nvarchar(max)).
+        @separator      - Single-character delimiter used to split both lists.
+        @case_sensitive - 1 = compare items case-sensitively (CS collation);
+                          0 = compare items case-insensitively (CI collation).
+
+    Behavior:
+        - NULL or whitespace-only inputs are treated as empty lists.
+        - Both empty  -> returns 1.
+        - One empty   -> returns 0.
+        - Items are trimmed of surrounding whitespace before comparison.
+        - Comparison is case-sensitive (using Latin1_General_CS_AS collation).
+        - Duplicate items are counted, so ('a,a,b') <> ('a,b,b').
+        - Comparison is order-independent.
+
+    Notes:
+        - Uses STRING_SPLIT (requires SQL Server 2016+ / compat level 130+).
+        - Collation is applied explicitly to avoid the default database/column
+          collation silently collapsing case-differing items in GROUP BY / UNION.
+*/
+create or alter function mold.list_equals_ordinal
+(
+    @List1 nvarchar(max),
+    @List2 nvarchar(max),
+    @separator nvarchar(1)
+)
+returns bit
+as
+begin
+    return mold.list_collate_equals(@List1, @List2, @separator, N'Latin1_General_CS_AS')
 end
 
 go
@@ -7881,55 +8167,88 @@ go
 -- ---------------------------------------------
 -- mold/functions/other/record_exists.sql
 -- ---------------------------------------------
-create or alter proc mold.record_exists(@table sysname, @json nvarchar(max))
+create or alter proc mold.record_exists(@table sysname, @json nvarchar(max), @result bit out)
 as
 begin
     set nocount on;
 
     if mold.table_exists(@table) = 0
-    begin
-        raiserror('record_exists failed: table does not exist', 16, 1);
-        return;
-    end
+        raiserror('record_exists: table does not exist', 16, 1);
+    
+    declare @query nvarchar(max)
 
-    declare @cnt int;
-
-    if @json is null or ltrim(rtrim(@json)) = N'' or ltrim(rtrim(@json)) = N'{}'
-    begin
-        declare @sql0 nvarchar(max) = N'select @cnt_out = count(*) from ' + @table;
-        exec sp_executesql @sql0, N'@cnt_out int output', @cnt output;
-    end
+    if mold.is_empty(@json) = 1 or trim(@json) = N'{}'
+        set @query = N'set @result = case when exists (select 1 from ' + @table + N') then 1 else 0 end)';
+    else
+    if isjson(@json) = 0
+        raiserror('record_exists: invalid json query.', 16, 1);
+    else
+    if left(@json, 1) <> '{'
+        raiserror('record_exists: json object expected.', 16, 1);
     else
     begin
-        declare @where nvarchar(max) = N'';
-        declare @key sysname, @val nvarchar(max);
+        declare @conditions nvarchar(max) = char(10)
+        declare @key sysname
+        declare @type int
+        declare @value nvarchar(max)
+        declare @_op sysname
+        declare @_fn sysname
+        declare @_value nvarchar(max)
+        declare @_type int
+        declare cx cursor for select [type], [key], [value] from openjson(@json)
 
-        declare cur cursor local fast_forward for
-            select [key], [value] from openjson(@json);
+        open cx
+        fetch next from cx into @type, @key, @value
 
-        open cur;
-        fetch next from cur into @key, @val;
         while @@fetch_status = 0
         begin
-            if @where <> N'' set @where += N' and ';
+            if @type = 4    -- skip arrays
+                continue;
 
-            if @val is null
-                set @where += quotename(@key) + N' is null';
-            else
-                set @where += quotename(@key) + N' = ' + quotename(@val, '''');
+            set @conditions = @conditions + N' and' +
+                case @type
+                    when 0 then -- NULL
+                        N' [' + @key + N'] is null'
+                    when 1 then -- string
+                        N' [' + @key + N'] = N''' + @value + N''''
+                    when 2 then -- number
+                        N' [' + @key + N'] = ' + @value
+                    when 3 then -- bool
+                        N' [' + @key + N'] = ' + (case when @value = 'true' then N'1' else N'0' end) + N''
+                    when 5 then -- object
+                        isnull(json_value(@value, '$.operator'), '=') +
+                        case
+                            (select [type] from openjson(@value) where [key] = 'value')
+                            when 0 then -- NULL
+                                N' null'
+                            when 1 then -- string
+                                N' N''' + json_value(@value, N'$.value') + N''''
+                            when 2 then -- number
+                                N' ' + json_value(@value, N'$.value')
+                            when 3 then -- bool
+                                N' ' + (case when json_value(@value, N'$.value') = 'true' then N'1' else N'0' end) + N''
+                            else    -- not supported
+                                N''
+                        end
+                    else
+                        N''
+                end
 
-            fetch next from cur into @key, @val;
+            fetch next from cx into @type, @key, @value
         end
-        close cur;
-        deallocate cur;
 
-        declare @sql nvarchar(max) =
-            N'select @cnt_out = count(*) from ' + @table + N' where ' + @where;
-        exec sp_executesql @sql, N'@cnt_out int output', @cnt output;
+        close cx
+        deallocate cx
+
+        set @query = N'
+set @result = case when exists
+(
+    select 1 from ' + @table + N'
+    where 1 = 1' + @conditions + N'
+) then 1 else 0 end';
     end
 
-    if @cnt = 0
-        raiserror('record_exists failed: no matching records found', 16, 1);
+    exec sp_executesql @query, N'@result bit out', @result out;
 end
 go
 
