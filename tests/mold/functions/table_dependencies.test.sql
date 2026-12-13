@@ -54,7 +54,7 @@ begin
         select 1
         from sys.security_policies
         where name = N'__sstr_tdep_policy'
-          and schema_id = SCHEMA_ID(N'dbo')
+          and schema_id = schema_id(N'dbo')
     )
         drop SECURITY POLICY dbo.__sstr_tdep_policy;
 

@@ -392,3 +392,13 @@ begin
     end catch;
 end;
 go
+
+create or alter procedure $(SchemaName).create_cc
+    @spec nvarchar(max)
+as
+begin
+    set nocount on;
+
+    exec $(SchemaName).create_cc @spec
+end
+go

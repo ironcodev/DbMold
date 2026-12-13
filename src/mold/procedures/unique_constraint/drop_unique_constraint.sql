@@ -301,3 +301,13 @@ begin
     end catch;
 end;
 go
+
+create or alter procedure $(SchemaName).drop_uc
+    @spec nvarchar(max)
+as
+begin
+    set nocount on;
+
+    exec $(SchemaName).drop_unique_constraint @spec;
+end
+go

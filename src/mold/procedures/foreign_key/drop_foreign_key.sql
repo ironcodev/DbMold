@@ -344,3 +344,13 @@ begin
     end catch;
 end;
 go
+
+create or alter procedure $(SchemaName).drop_fk
+    @spec nvarchar(max)
+as
+begin
+    set nocount on;
+
+    exec $(SchemaName).drop_foreign_key @spec
+end
+go

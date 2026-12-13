@@ -137,11 +137,11 @@ return
             select top (1) *
             from sys.types as t
             where t.name = a.base_clean
-              and (a.schema_part is null or t.schema_id = SCHEMA_ID(a.schema_part))
+              and (a.schema_part is null or t.schema_id = schema_id(a.schema_part))
             order by
                 t.is_user_defined ASC,
-                case when a.schema_part is not null and t.schema_id = SCHEMA_ID(a.schema_part) then 0 else 1 end,
-                case when t.schema_id = SCHEMA_ID(N'dbo') then 0 else 1 end
+                case when a.schema_part is not null and t.schema_id = schema_id(a.schema_part) then 0 else 1 end,
+                case when t.schema_id = schema_id(N'dbo') then 0 else 1 end
         ) as t
     ),
     interpreted as

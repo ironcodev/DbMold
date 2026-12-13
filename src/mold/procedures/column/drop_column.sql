@@ -161,21 +161,15 @@ begin
         -- Collect incoming + outgoing foreign keys on this column.
         declare @fks table
         (
-            [constraint_name] sysname,
-            [child_schema]    sysname,
-            [child_table]     sysname
+            [constraint_name] sysname
         );
 
         insert into @fks
         (
-            [constraint_name],
-            [child_schema],
-            [child_table]
+            [constraint_name]
         )
         select
-            [constraint_name],
-            [child_schema],
-            [child_table]
+            [constraint_name]
         from $(SchemaName).column_foreign_keys(@column_ref, null);
 
         if exists (select 1 from @fks) and @drop_fk = 0
@@ -196,7 +190,7 @@ begin
 
         if @drop_fk = 1 and exists (select 1 from @fks)
         begin
-            select @sql += N'alter table ' + quotename([child_schema]) + N'.' + quotename([child_table])
+            select @sql += N'alter table ' + $(SchemaName).quote_name(@db, @schema, @table, null)
                          + N' drop constraint ' + quotename([constraint_name]) + N';' + char(13) + char(10)
             from @fks;
         end;
@@ -233,4 +227,14 @@ begin
         throw;
     end catch;
 end;
+go
+
+create or alter procedure $(SchemaName).drop_col
+    @spec nvarchar(max)
+as
+begin
+    set nocount on;
+
+    exec $(SchemaName).drop_column @spec
+end
 go

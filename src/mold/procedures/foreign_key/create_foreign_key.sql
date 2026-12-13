@@ -9,8 +9,8 @@
 --     "name":       "FK_OrderDetails_Orders",       -- optional constraint name
 --     "child":      "sales.OrderDetails.OrderId",   -- referencing column(s)
 --     "parent":     "sales.Orders.Id",              -- referenced column(s)
---     "onDelete": "cascade",                      -- optional
---     "onUpdate": "noaction",                     -- optional
+--     "onDelete":   "cascade",                      -- optional
+--     "onUpdate":   "no_action",                    -- optional
 --     "dryRun":     false,
 --     "timeout":    10000
 --   }
@@ -18,7 +18,7 @@
 --   "child" is the referencing (foreign-key) side; "parent" is the referenced
 --   (primary-key / unique) side. Both accept 'schema.table.column' or, for
 --   composite keys, 'schema.table(col1,col2)'.
---   onDelete/onUpdate: noaction | cascade | setnull | setdefault.
+--   onDelete/onUpdate: no_action | cascade | set_null | set_default.
 --
 -- Result: one row (status, detail).
 --   status  'CREATED' | 'ALTERED' | 'NO CHANGE' | 'DRY RUN'
@@ -48,8 +48,8 @@ begin
         @name           sysname,
         @child          nvarchar(2000),
         @parent         nvarchar(2000),
-        @delete_rule    nvarchar(20) = N'noaction',
-        @update_rule    nvarchar(20) = N'noaction',
+        @delete_rule    nvarchar(20) = N'no_action',
+        @update_rule    nvarchar(20) = N'no_action',
         @dry_run        bit = 0,
         @timeout        int = 10000,
         @vjr            int,
@@ -64,8 +64,8 @@ begin
         @name = j.[name],
         @child = j.[child],
         @parent = j.[parent],
-        @delete_rule = lower(isnull(j.[onDelete], N'noaction')),
-        @update_rule = lower(isnull(j.[onUpdate], N'noaction')),
+        @delete_rule = lower(isnull(j.[onDelete], N'no_action')),
+        @update_rule = lower(isnull(j.[onUpdate], N'no_action')),
         @dry_run = isnull(try_cast(json_value(@_spec, N'$.dryRun') as bit), 0),
         @timeout = isnull(try_cast(json_value(@_spec, N'$.timeout') as int), 10000)
     from openjson(@_spec)
@@ -84,10 +84,10 @@ begin
     if $(SchemaName).is_empty(@parent) = 1
         throw 50000, N'create_foreign_key: "parent" is required.', 1;
 
-    if @delete_rule not in (N'noaction', N'CASCADE', N'setnull', N'setdefault')
+    if @delete_rule not in (N'no_action', N'cascade', N'set_null', N'set_default')
         throw 50000, N'create_foreign_key: invalid "onDelete".', 1;
 
-    if @update_rule not in (N'noaction', N'CASCADE', N'setnull', N'setdefault')
+    if @update_rule not in (N'no_action', N'cascade', N'set_null', N'set_default')
         throw 50000, N'create_foreign_key: invalid "onUpdate".', 1;
 
     declare @child_cols table
@@ -235,22 +235,6 @@ begin
         throw 50000, N'create_foreign_key: parent columns must form a primary key or unique constraint.', 1;
 
     declare
-        @delete_desc nvarchar(60) =
-            case @delete_rule
-                when N'CASCADE'    then N'CASCADE'
-                when N'setnull'    then N'SET_NULL'
-                when N'setdefault' then N'SET_DEFAULT'
-                else N'NO_ACTION'
-            end,
-        @update_desc nvarchar(60) =
-            case @update_rule
-                when N'CASCADE'    then N'CASCADE'
-                when N'setnull'    then N'SET_NULL'
-                when N'setdefault' then N'SET_DEFAULT'
-                else N'NO_ACTION'
-            end;
-
-    declare
         @child_col_list nvarchar(max),
         @parent_col_list nvarchar(max),
         @constraint_name sysname,
@@ -358,11 +342,11 @@ begin
 
         set @add_sql =
             N'alter table ' + @full_child_table
-            + N' ADD constraint ' + quotename(@constraint_name)
-            + N' FOREIGN key (' + @child_col_list + N')'
-            + N' REFERENCES ' + @full_parent_table + N' (' + @parent_col_list + N')'
-            + N' on delete ' + replace(@delete_desc, N'_', N' ')
-            + N' on update ' + replace(@update_desc, N'_', N' ');
+            + N' add constraint ' + quotename(@constraint_name)
+            + N' foreign key (' + @child_col_list + N')'
+            + N' references ' + @full_parent_table + N' (' + @parent_col_list + N')'
+            + N' on delete ' + @delete_rule
+            + N' on update ' + @update_rule;
 
         if @existing_name is null
         begin
@@ -383,8 +367,8 @@ begin
         begin
             declare
                 @name_matches bit = case when @name is null or @name = @existing_name then 1 else 0 end,
-                @delete_matches bit = case when @delete_desc = @existing_delete then 1 else 0 end,
-                @update_matches bit = case when @update_desc = @existing_update then 1 else 0 end;
+                @delete_matches bit = case when @delete_rule = @existing_delete then 1 else 0 end,
+                @update_matches bit = case when @update_rule = @existing_update then 1 else 0 end;
 
             if @name_matches = 1 and @delete_matches = 1 and @update_matches = 1
             begin
@@ -430,4 +414,14 @@ begin
         throw;
     end catch;
 end;
+go
+
+create or alter procedure $(SchemaName).create_fk
+    @spec nvarchar(max)
+as
+begin
+    set nocount on;
+
+    exec $(SchemaName).create_foreign_key @spec
+end
 go

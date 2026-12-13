@@ -58,15 +58,17 @@ mold/functions/other//computed_definition_equals.sql
 mold/functions/index/index_filter_equals.sql
 mold/functions/default/default_equals.sql
 
+mold/functions/other/string_length.sql
+mold/functions/other/string_max_length.sql
 mold/functions/_internals/_normalize_check_constraint.sql
 mold/functions/_internals/_normalize_default.sql
 mold/functions/_internals/_index_column_info.sql
-mold/functions/other/string_length.sql
-mold/functions/other/string_max_length.sql
+mold/functions/_internals/_column_type.sql
 mold/functions/_internals/_resolve_db.sql
 mold/functions/_internals/_resolve_schema.sql
 mold/functions/other/quote_name.sql
 mold/functions/other/object_id.sql
+mold/functions/parse/parse_object_name.sql
 mold/functions/parse/parse_table_name.sql
 mold/functions/parse/parse_type.sql
 mold/functions/parse/parse_column_name.sql
@@ -75,14 +77,12 @@ mold/functions/default/default_exists.sql
 mold/functions/foreign_key/foreign_key_exists.sql
 mold/functions/foreign_key/foreign_key_info.sql
 mold/functions/primary_key/primary_key_exists.sql
-mold/functions/column/column_default.sql
 mold/functions/column/column_constraints.sql
 mold/functions/column/column_check_constraints.sql
 mold/functions/column/column_info.sql
 mold/functions/column/column_foreign_keys.sql
 mold/functions/column/column_api.sql
-mold/functions/column/column_type.sql
-mold/functions/column/column_has_foreign_key.sql
+mold/functions/column/has_foreign_key.sql
 mold/functions/column/column_type_info.sql
 mold/functions/column/column_xml_info.sql
 mold/functions/column/column_summary.sql
@@ -93,6 +93,8 @@ mold/functions/_internals/_column_type_change.sql
 mold/functions/table/table_exists.sql
 mold/functions/table/table_api.sql
 mold/functions/index/index_info.sql
+mold/functions/table/table_primary_key.sql
+mold/functions/_shared/get_table_by_key_constraint.sql
 mold/functions/primary_key/primary_key_info.sql
 mold/functions/primary_key/primary_key_summary.sql
 mold/functions/index/index_exists.sql
@@ -135,5 +137,5 @@ mold/procedures/table/create_table/_create_table_validate_existing.sql
 mold/procedures/table/create_table/_create_table_build_sql.sql
 mold/procedures/table/create_table/_create_table_apply_columns.sql
 mold/procedures/table/create_table.sql
-mold/procedures/column/set_column_desc.sql
+mold/procedures/column/set_column_description.sql
 mold/procedures/table/rename_table.sql

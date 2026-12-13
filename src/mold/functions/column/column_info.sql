@@ -17,7 +17,7 @@ go
 --   '[sales].[My.Table].[My.Column]'-> sales.[My.Table].[My.Column]
 --
 -- Notes:
---   - does not support temp tables.
+--   - does not support cross database inquiery.
 --   - max_length is the raw sys.columns value, in bytes; -1 means (max).
 --   - length is the character count for nchar/nvarchar, the byte count
 --     for char/varchar/binary/varbinary, and -1 for (max). It is
@@ -127,6 +127,19 @@ return
         [original_column_name]            = p.[column],
         [column_name]                     = c.name,
         [column_id]                       = c.column_id,
+        [type]                            = $(SchemaName)._column_type
+                                                        (
+                                                            t.name                          ,
+                                                            c.max_length                    ,
+                                                            c.precision                     ,
+                                                            c.scale                         ,
+                                                            t.is_user_defined               ,
+                                                            schema_name(t.schema_id)        ,
+                                                            nullif(c.xml_collection_id, 0)  ,
+                                                            xsc.name                        ,
+                                                            schema_name(xsc.schema_id)      ,
+                                                            c.is_xml_document
+                                                        ),
         [type_name]                       = t.name,
         [type_schema_id]                  = t.schema_id,
         [type_schema_name]                = schema_name(t.schema_id),
@@ -213,4 +226,13 @@ return
     where p.object_id is not null
         and p.[db] = db_name()
 );
+go
+
+create or alter function $(SchemaName).col_info
+(
+    @column $(SchemaName).object_name
+)
+returns table
+as
+    return (select * from $(SchemaName).column_info(@column));
 go

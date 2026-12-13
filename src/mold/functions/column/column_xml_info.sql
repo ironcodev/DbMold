@@ -38,3 +38,12 @@ return
     from $(SchemaName).column_info(@column)
 );
 go
+
+create or alter function $(SchemaName).col_xml_info
+(
+    @column $(SchemaName).object_name
+)
+returns table
+as
+    return (select * from $(SchemaName).column_xml_info(@column));
+go

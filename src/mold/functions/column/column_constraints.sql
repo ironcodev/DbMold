@@ -11,6 +11,13 @@ return
     (
         select  p.object_id, p.[schema], p.[table], p.[column]
         from    $(SchemaName).parse_column_name(@column) p
+        where   p.[column] is not null
+
+        union all
+
+        select  p.object_id, p.[schema], p.[table], p.[column]
+        from    $(SchemaName).parse_table_name(@column) p
+        where   p.[column] is null
     ),
     t as
     (
@@ -38,38 +45,44 @@ return
                 columnproperty(p.object_id, p.[column], 'columnid') as column_id,
                 lower(p.[column]) as column_name
         from    parsed p
+        where   p.[column] is not null
     )
     -- Check constraints
-    select  'CC'                                as constraint_type,
-            cc.name                             as constraint_name,
-            cc.object_id                        as object_id,
-            $(SchemaName)._normalize_check_constraint(cc.definition) as definition,
-            cc.create_date, cc.modify_date,
-            cc.is_ms_shipped                    as ms_shipped,
-            cc.is_published                     as published,
-            cc.is_schema_published              as schema_published,
-            cc.is_disabled                      as disabled,
-            cc.is_not_for_replication           as not_for_replication,
-            cc.is_not_trusted                   as not_trusted,
-            cc.uses_database_collation          as uses_db_collation,
-            cc.is_system_named                  as system_named,
-            cast(null as int)                   as unique_index_id,
-            cast(null as int)                   as referenced_object_id,
-            cast(null as int)                   as key_index_id,
-            cast(null as tinyint)               as delete_referential_action,
-            cast(null as tinyint)               as update_referential_action
+    select  'CC'                                                as constraint_type      ,
+            cc.name                                             as constraint_name      ,
+            col_name(cc.parent_object_id, cc.parent_column_id)  as column_name          ,
+            cc.parent_column_id                                 as column_id            ,
+            cc.object_id                                        as object_id            ,
+            cc.definition                                       as definition           ,
+            cc.create_date                                      as create_date          ,
+            cc.modify_date                                      as modify_date          ,
+            cc.is_ms_shipped                                    as ms_shipped           ,
+            cc.is_published                                     as published            ,
+            cc.is_schema_published                              as schema_published     ,
+            cc.is_disabled                                      as disabled             ,
+            cc.is_not_for_replication                           as not_for_replication  ,
+            cc.is_not_trusted                                   as not_trusted          ,
+            cc.uses_database_collation                          as uses_db_collation    ,
+            cc.is_system_named                                  as system_named         ,
+            cast(null as int)                                   as unique_index_id
     from    sys.check_constraints cc
-    join    colid c on c.object_id = cc.parent_object_id
+    join    parsed p on p.object_id = cc.parent_object_id
     cross join want w
     where   w.cc = 1
-      and   (cc.parent_column_id = c.column_id
-             or (cc.parent_column_id = 0
-                 and $(SchemaName)._normalize_check_constraint(cc.definition) like N'%' + c.column_name + N'%'))
+      and   (
+                p.[column] is null
+                or cc.parent_column_id = columnproperty(p.object_id, p.[column], 'columnid')
+                or (cc.parent_column_id = 0
+                    and $(SchemaName)._normalize_check_constraint(cc.definition) like N'%' + lower(p.[column]) + N'%')
+            )
 
     union all
     -- Default constraints
-    select  'D', dc.name, dc.object_id,
-            $(SchemaName)._normalize_check_constraint(dc.definition),
+    select  'D', dc.name,
+            col_name(dc.parent_object_id, dc.parent_column_id) as column_name,
+            dc.parent_column_id                 as column_id,
+            dc.object_id,
+            dc.definition,
             dc.create_date, dc.modify_date,
             dc.is_ms_shipped, dc.is_published, dc.is_schema_published,
             cast(0 as bit) as disabled,
@@ -77,42 +90,70 @@ return
             cast(0 as bit) as not_trusted,
             cast(0 as bit) as uses_db_collation,
             dc.is_system_named,
-            null, null, null, null, null
+            null
     from    sys.default_constraints dc
-    join    colid c on c.object_id = dc.parent_object_id and c.column_id = dc.parent_column_id
+    join    parsed p on p.object_id = dc.parent_object_id
     cross join want w
     where   w.d = 1
+      and   (
+                p.[column] is null
+                or dc.parent_column_id = columnproperty(p.object_id, p.[column], 'columnid')
+            )
 
     union all
     -- Unique constraints (via their backing unique index)
-    select  'UC', kc.name, kc.object_id,
+    select  'UC', kc.name,
+            col_name(ic.object_id, ic.column_id) as column_name,
+            ic.column_id                        as column_id,
+            kc.object_id,
             cast(null as nvarchar(max)) as definition,
             kc.create_date, kc.modify_date,
             cast(0 as bit), cast(0 as bit), cast(0 as bit),
             cast(0 as bit), cast(0 as bit), cast(0 as bit), cast(0 as bit),
             kc.is_system_named,
-            kc.unique_index_id, null, null, null, null
+            kc.unique_index_id
     from    sys.key_constraints kc
     join    sys.index_columns ic on ic.object_id = kc.parent_object_id and ic.index_id = kc.unique_index_id
-    join    colid c on c.object_id = kc.parent_object_id and c.column_id = ic.column_id
+    join    parsed p on p.object_id = kc.parent_object_id
     cross join want w
     where   w.uc = 1
       and   kc.type = 'UQ'
       and   ic.key_ordinal > 0
+      and   (
+                p.[column] is null
+                or ic.column_id = columnproperty(p.object_id, p.[column], 'columnid')
+            )
 
     union all
     -- Foreign keys (as the referencing side)
-    select  'FKC', fk.name, fk.object_id,
+    select  'FKC', fk.name,
+            col_name(fkc.parent_object_id, fkc.parent_column_id) as column_name,
+            fkc.parent_column_id                as column_id,
+            fk.object_id,
             cast(null as nvarchar(max)) as definition,
             fk.create_date, fk.modify_date,
             cast(0 as bit), cast(0 as bit), cast(0 as bit),
             fk.is_disabled, fk.is_not_for_replication, fk.is_not_trusted, cast(0 as bit),
             fk.is_system_named,
-            null, fk.referenced_object_id, fk.key_index_id,
-            fk.delete_referential_action, fk.update_referential_action
+            null
     from    sys.foreign_keys fk
     join    sys.foreign_key_columns fkc on fkc.constraint_object_id = fk.object_id
-    join    colid c on c.object_id = fkc.parent_object_id and c.column_id = fkc.parent_column_id
+    join    parsed p on p.object_id = fkc.parent_object_id
     cross join want w
     where   w.fkc = 1
+      and   (
+                p.[column] is null
+                or fkc.parent_column_id = columnproperty(p.object_id, p.[column], 'columnid')
+            )
 );
+go
+
+create or alter function $(SchemaName).col_constraints
+(
+    @column $(SchemaName).object_name,
+    @type   varchar(200) = 'All'
+)
+returns table
+as
+    return (select * from $(SchemaName).column_constraints(@column, @type));
+go

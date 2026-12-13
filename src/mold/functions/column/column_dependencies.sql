@@ -154,3 +154,13 @@ return
     where dependency is not null
 );
 go
+
+create or alter function $(SchemaName).col_deps
+(
+    @column $(SchemaName).object_name
+)
+returns table
+as
+    return (select * from $(SchemaName).column_dependencies(@column));
+go
+

@@ -1,51 +1,84 @@
-create or alter proc $(SchemaName).record_exists(@table sysname, @json nvarchar(max))
+create or alter proc $(SchemaName).record_exists(@table sysname, @json nvarchar(max), @result bit out)
 as
 begin
     set nocount on;
 
     if $(SchemaName).table_exists(@table) = 0
-    begin
-        raiserror('record_exists failed: table does not exist', 16, 1);
-        return;
-    end
+        raiserror('record_exists: table does not exist', 16, 1);
+    
+    declare @query nvarchar(max)
 
-    declare @cnt int;
-
-    if @json is null or ltrim(rtrim(@json)) = N'' or ltrim(rtrim(@json)) = N'{}'
-    begin
-        declare @sql0 nvarchar(max) = N'select @cnt_out = count(*) from ' + @table;
-        exec sp_executesql @sql0, N'@cnt_out int output', @cnt output;
-    end
+    if $(SchemaName).is_empty(@json) = 1 or trim(@json) = N'{}'
+        set @query = N'set @result = case when exists (select 1 from ' + @table + N') then 1 else 0 end)';
+    else
+    if isjson(@json) = 0
+        raiserror('record_exists: invalid json query.', 16, 1);
+    else
+    if left(@json, 1) <> '{'
+        raiserror('record_exists: json object expected.', 16, 1);
     else
     begin
-        declare @where nvarchar(max) = N'';
-        declare @key sysname, @val nvarchar(max);
+        declare @conditions nvarchar(max) = char(10)
+        declare @key sysname
+        declare @type int
+        declare @value nvarchar(max)
+        declare @_op sysname
+        declare @_fn sysname
+        declare @_value nvarchar(max)
+        declare @_type int
+        declare cx cursor for select [type], [key], [value] from openjson(@json)
 
-        declare cur cursor local fast_forward for
-            select [key], [value] from openjson(@json);
+        open cx
+        fetch next from cx into @type, @key, @value
 
-        open cur;
-        fetch next from cur into @key, @val;
         while @@fetch_status = 0
         begin
-            if @where <> N'' set @where += N' and ';
+            if @type = 4    -- skip arrays
+                continue;
 
-            if @val is null
-                set @where += quotename(@key) + N' is null';
-            else
-                set @where += quotename(@key) + N' = ' + quotename(@val, '''');
+            set @conditions = @conditions + N' and' +
+                case @type
+                    when 0 then -- NULL
+                        N' [' + @key + N'] is null'
+                    when 1 then -- string
+                        N' [' + @key + N'] = N''' + @value + N''''
+                    when 2 then -- number
+                        N' [' + @key + N'] = ' + @value
+                    when 3 then -- bool
+                        N' [' + @key + N'] = ' + (case when @value = 'true' then N'1' else N'0' end) + N''
+                    when 5 then -- object
+                        isnull(json_value(@value, '$.operator'), '=') +
+                        case
+                            (select [type] from openjson(@value) where [key] = 'value')
+                            when 0 then -- NULL
+                                N' null'
+                            when 1 then -- string
+                                N' N''' + json_value(@value, N'$.value') + N''''
+                            when 2 then -- number
+                                N' ' + json_value(@value, N'$.value')
+                            when 3 then -- bool
+                                N' ' + (case when json_value(@value, N'$.value') = 'true' then N'1' else N'0' end) + N''
+                            else    -- not supported
+                                N''
+                        end
+                    else
+                        N''
+                end
 
-            fetch next from cur into @key, @val;
+            fetch next from cx into @type, @key, @value
         end
-        close cur;
-        deallocate cur;
 
-        declare @sql nvarchar(max) =
-            N'select @cnt_out = count(*) from ' + @table + N' where ' + @where;
-        exec sp_executesql @sql, N'@cnt_out int output', @cnt output;
+        close cx
+        deallocate cx
+
+        set @query = N'
+set @result = case when exists
+(
+    select 1 from ' + @table + N'
+    where 1 = 1' + @conditions + N'
+) then 1 else 0 end';
     end
 
-    if @cnt = 0
-        raiserror('record_exists failed: no matching records found', 16, 1);
+    exec sp_executesql @query, N'@result bit out', @result out;
 end
 go

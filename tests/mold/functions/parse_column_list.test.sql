@@ -105,3 +105,392 @@ begin
     exec dbo.parse_column_list_teardown
 end
 go
+
+create or alter procedure sstr.parse_column_list_test_1
+as
+begin
+    declare @info table
+    (
+        [object_id]		int null,
+        [db] 			sysname null,
+        [schema] 		sysname null,
+        [table] 		sysname null,
+        [column] 		sysname null,
+        [real_table]	sysname null,
+        [quoted_table]	$(SchemaName).object_name null,
+        [quoted_column]	$(SchemaName).object_name null,
+        [ord]           int null,
+        [sort]          varchar(4) null,
+        [sort_valid]    bit null
+    )
+
+    insert into @info
+    select
+        [object_id]     ,
+        [db] 			,
+        [schema] 		,
+        [table] 		,
+        [column] 		,
+        [real_table]	,
+        [quoted_table]	,
+        [quoted_column]	,
+        [ord]           ,
+        [sort]          ,
+        [sort_valid]
+    from $(SchemaName).parse_column_list('MyTable.MyColumn')
+
+    declare
+        @object_id		int,
+        @db 			sysname,
+        @schema 		sysname,
+        @table 		    sysname,
+        @column 		sysname,
+        @real_table	    sysname,
+        @quoted_table	$(SchemaName).object_name,
+        @quoted_column	$(SchemaName).object_name,
+        @ord            int,
+        @sort           varchar(4),
+        @sort_valid     bit;
+
+    select
+        @object_id		= [object_id],
+        @db 			= [db],
+        @schema 		= [schema],
+        @table 		    = [table],
+        @column 		= [column],
+        @real_table	    = [real_table],
+        @quoted_table	= [quoted_table],
+        @quoted_column	= [quoted_column],
+        @ord            = [ord],
+        @sort           = [sort],
+        @sort_valid     = [sort_valid]
+    from @info
+
+    declare @current_db sysname = db_name()
+
+    exec Assert.IsNull @object_id, 'object_id'
+    exec Assert.Equals @db, @current_db, 'db'
+    exec Assert.Equals @schema, 'dbo', 'schema'
+    exec Assert.Equals @table, 'MyTable', 'table'
+    exec Assert.Equals @column, 'MyColumn', 'column'
+    exec Assert.Equals @ord, 1, 'ord'
+    exec Assert.IsNull @sort, 'sort'
+    exec Assert.IsNull @sort_valid, 'sort-valid'
+end
+go
+
+create or alter procedure sstr.parse_column_list_test_2
+as
+begin
+    declare @info table
+    (
+        [object_id]		int null,
+        [db] 			sysname null,
+        [schema] 		sysname null,
+        [table] 		sysname null,
+        [column] 		sysname null,
+        [real_table]	sysname null,
+        [quoted_table]	$(SchemaName).object_name null,
+        [quoted_column]	$(SchemaName).object_name null,
+        [ord]           int null,
+        [sort]          varchar(4) null,
+        [sort_valid]    bit null
+    )
+
+    insert into @info
+    select
+        [object_id]     ,
+        [db] 			,
+        [schema] 		,
+        [table] 		,
+        [column] 		,
+        [real_table]	,
+        [quoted_table]	,
+        [quoted_column]	,
+        [ord]           ,
+        [sort]          ,
+        [sort_valid]
+    from $(SchemaName).parse_column_list('MyTable.MyColumn asc')
+
+    declare
+        @object_id		int,
+        @db 			sysname,
+        @schema 		sysname,
+        @table 		    sysname,
+        @column 		sysname,
+        @real_table	    sysname,
+        @quoted_table	$(SchemaName).object_name,
+        @quoted_column	$(SchemaName).object_name,
+        @ord           int,
+        @sort           varchar(4),
+        @sort_valid     bit;
+
+    select
+        @object_id		= [object_id],
+        @db 			= [db],
+        @schema 		= [schema],
+        @table 		    = [table],
+        @column 		= [column],
+        @real_table	    = [real_table],
+        @quoted_table	= [quoted_table],
+        @quoted_column	= [quoted_column],
+        @ord            = [ord],
+        @sort           = [sort],
+        @sort_valid     = [sort_valid]
+    from @info
+
+    declare @current_db sysname = db_name()
+    
+    exec Assert.IsNull @object_id, 'object_id'
+    exec Assert.Equals @db, @current_db, 'db'
+    exec Assert.Equals @schema, 'dbo', 'schema'
+    exec Assert.Equals @table, 'MyTable', 'table'
+    exec Assert.Equals @column, 'MyColumn', 'column'
+    exec Assert.Equals @ord, 1, 'ord'
+    exec Assert.Equals @sort, 'asc', 'sort'
+    exec Assert.Equals @sort_valid, 1, 'sort-valid'
+end
+go
+
+create or alter procedure sstr.parse_column_list_test_3
+as
+begin
+    declare @info table
+    (
+        [object_id]		int null,
+        [db] 			sysname null,
+        [schema] 		sysname null,
+        [table] 		sysname null,
+        [column] 		sysname null,
+        [real_table]	sysname null,
+        [quoted_table]	$(SchemaName).object_name null,
+        [quoted_column]	$(SchemaName).object_name null,
+        [ord]           int null,
+        [sort]          varchar(4) null,
+        [sort_valid]    bit null
+    )
+
+    insert into @info
+    select
+        [object_id]     ,
+        [db] 			,
+        [schema] 		,
+        [table] 		,
+        [column] 		,
+        [real_table]	,
+        [quoted_table]	,
+        [quoted_column]	,
+        [ord]           ,
+        [sort]          ,
+        [sort_valid]
+    from $(SchemaName).parse_column_list('MyTable.[MyColumn] desc')
+
+    declare
+        @object_id		int,
+        @db 			sysname,
+        @schema 		sysname,
+        @table 		    sysname,
+        @column 		sysname,
+        @real_table	    sysname,
+        @quoted_table	$(SchemaName).object_name,
+        @quoted_column	$(SchemaName).object_name,
+        @ord            int,
+        @sort           varchar(4),
+        @sort_valid     bit;
+
+    select
+        @object_id		= [object_id],
+        @db 			= [db],
+        @schema 		= [schema],
+        @table 		    = [table],
+        @column 		= [column],
+        @real_table	    = [real_table],
+        @quoted_table	= [quoted_table],
+        @quoted_column	= [quoted_column],
+        @ord            = [ord],
+        @sort           = [sort],
+        @sort_valid     = [sort_valid]
+    from @info
+
+    declare @current_db sysname = db_name()
+    
+    exec Assert.IsNull @object_id, 'object_id'
+    exec Assert.Equals @db, @current_db, 'db'
+    exec Assert.Equals @schema, 'dbo', 'schema'
+    exec Assert.Equals @table, 'MyTable', 'table'
+    exec Assert.Equals @column, 'MyColumn', 'column'
+    exec Assert.Equals @ord, 1, 'ord'
+    exec Assert.Equals @sort, 'desc', 'sort'
+    exec Assert.Equals @sort_valid, 1, 'sort-valid'
+end
+go
+
+create or alter procedure sstr.parse_column_list_test_4
+as
+begin
+    declare @info table
+    (
+        [object_id]		int null,
+        [db] 			sysname null,
+        [schema] 		sysname null,
+        [table] 		sysname null,
+        [column] 		sysname null,
+        [real_table]	sysname null,
+        [quoted_table]	$(SchemaName).object_name null,
+        [quoted_column]	$(SchemaName).object_name null,
+        [ord]           int null,
+        [sort]          varchar(4) null,
+        [sort_valid]    bit null
+    )
+
+    insert into @info
+    select
+        [object_id]     ,
+        [db] 			,
+        [schema] 		,
+        [table] 		,
+        [column] 		,
+        [real_table]	,
+        [quoted_table]	,
+        [quoted_column]	,
+        [ord]           ,
+        [sort]          ,
+        [sort_valid]
+    from $(SchemaName).parse_column_list('MyTable.MyColumn asc1')
+
+    declare
+        @object_id		int,
+        @db 			sysname,
+        @schema 		sysname,
+        @table 		    sysname,
+        @column 		sysname,
+        @real_table	    sysname,
+        @quoted_table	$(SchemaName).object_name,
+        @quoted_column	$(SchemaName).object_name,
+        @ord            int,
+        @sort           varchar(4),
+        @sort_valid     bit;
+
+    select
+        @object_id		= [object_id],
+        @db 			= [db],
+        @schema 		= [schema],
+        @table 		    = [table],
+        @column 		= [column],
+        @real_table	    = [real_table],
+        @quoted_table	= [quoted_table],
+        @quoted_column	= [quoted_column],
+        @ord            = [ord],
+        @sort           = [sort],
+        @sort_valid     = [sort_valid]
+    from @info
+
+    declare @current_db sysname = db_name()
+    
+    exec Assert.IsNull @object_id, 'object_id'
+    exec Assert.Equals @db, @current_db, 'db'
+    exec Assert.Equals @schema, 'dbo', 'schema'
+    exec Assert.Equals @table, 'MyTable', 'table'
+    exec Assert.Equals @column, 'MyColumn', 'column'
+    exec Assert.Equals @ord, 1, 'ord'
+    exec Assert.Equals @sort, 'asc1', 'sort'
+    exec Assert.Equals @sort_valid, 0, 'sort-valid'
+end
+go
+
+create or alter procedure sstr.parse_column_list_test_5
+as
+begin
+    declare @info table
+    (
+        [object_id]		int null,
+        [db] 			sysname null,
+        [schema] 		sysname null,
+        [table] 		sysname null,
+        [column] 		sysname null,
+        [real_table]	sysname null,
+        [quoted_table]	$(SchemaName).object_name null,
+        [quoted_column]	$(SchemaName).object_name null,
+        [ord]           int null,
+        [sort]          varchar(4) null,
+        [sort_valid]    bit null
+    )
+
+    insert into @info
+    select
+        [object_id]     ,
+        [db] 			,
+        [schema] 		,
+        [table] 		,
+        [column] 		,
+        [real_table]	,
+        [quoted_table]	,
+        [quoted_column]	,
+        [ord]           ,
+        [sort]          ,
+        [sort_valid]
+    from $(SchemaName).parse_column_list('MyTable(Col1,Col2 desc)')
+
+    declare
+        @object_id		int,
+        @db 			sysname,
+        @schema 		sysname,
+        @table 		    sysname,
+        @column 		sysname,
+        @real_table	    sysname,
+        @quoted_table	$(SchemaName).object_name,
+        @quoted_column	$(SchemaName).object_name,
+        @ord            int,
+        @sort           varchar(4),
+        @sort_valid     bit;
+    declare @current_db sysname = db_name()
+
+    select
+        @object_id		= [object_id],
+        @db 			= [db],
+        @schema 		= [schema],
+        @table 		    = [table],
+        @column 		= [column],
+        @real_table	    = [real_table],
+        @quoted_table	= [quoted_table],
+        @quoted_column	= [quoted_column],
+        @ord            = [ord],
+        @sort           = [sort],
+        @sort_valid     = [sort_valid]
+    from @info where [ord] = 1
+
+    exec Assert.IsNull @object_id, 'object_id'
+    exec Assert.Equals @db, @current_db, 'db'
+    exec Assert.Equals @schema, 'dbo', 'schema'
+    exec Assert.Equals @table, 'MyTable', 'table'
+    exec Assert.Equals @column, 'Col1', 'column'
+    exec Assert.Equals @ord, 1, 'ord'
+    exec Assert.Equals @sort, 'asc', 'sort'
+    exec Assert.Equals @sort_valid, 1, 'sort-valid'
+
+    -- ==============================
+    select
+        @object_id		= [object_id],
+        @db 			= [db],
+        @schema 		= [schema],
+        @table 		    = [table],
+        @column 		= [column],
+        @real_table	    = [real_table],
+        @quoted_table	= [quoted_table],
+        @quoted_column	= [quoted_column],
+        @ord            = [ord],
+        @sort           = [sort],
+        @sort_valid     = [sort_valid]
+    from @info where [ord] = 2
+
+    exec Assert.IsNull @object_id, 'object_id'
+    exec Assert.Equals @db, @current_db, 'db'
+    exec Assert.Equals @schema, 'dbo', 'schema'
+    exec Assert.Equals @table, 'MyTable', 'table'
+    exec Assert.Equals @column, 'Col2', 'column'
+    exec Assert.Equals @ord, 2, 'ord'
+    exec Assert.Equals @sort, 'desc', 'sort'
+    exec Assert.Equals @sort_valid, 1, 'sort-valid'
+end
+go
+

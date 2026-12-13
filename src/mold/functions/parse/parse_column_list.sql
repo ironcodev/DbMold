@@ -20,12 +20,16 @@
 --          '[sales].[My.Table].[My.Column]'-> {db_name()}.sales.[My.Table].[My.Column]
 --
 --      multiple columns:
---          'Table(Col1, Col2)'                  -> {db_name()}.dbo.Table(Col1, Col2)
---          '#Table(Col1, Col2)'                 -> tempdb.dbo.#Table(Col1, Col2)
---          '##Table(Col1, Col2)'                -> tempdb.dbo.##Table(Col1, Col2)
---          'Schema.Table(Col1, Col2)'           -> {db_name()}.Schema.Table(Col1, Col2)
---          'Db.Schema.Table(Col1, Col2)'        -> Db.Schema.Table(Col1, Col2)
---          '[sales].[My.Table].[My(Col1, Col2)]'-> {db_name()}.sales.[My.Table].[My(Col1, Col2)]
+--          'Table(Col1, Col2)'
+--          'Table([Col1], [Col2])'
+--          'Table(Col1, Col2 DESC)'
+--          'Table(Col1 ASC, [Col2])'
+--          'Table([Col1] ASC, [Col2] DESC)'
+--          '#Table(Col1, Col2)'
+--          '##Table(Col1, Col2)'
+--          'Schema.Table(Col1, Col2)'
+--          'Db.Schema.Table(Col1, Col2)'
+--          '[sales].[My.Table].[My(Col1, Col2)]'
 --
 -- Returned table:
 -- (
@@ -37,7 +41,9 @@
 --		[real_table]	sysname null,
 --		[quoted_table]	$(SchemaName).object_name null,
 --		[quoted_column]	$(SchemaName).object_name null,
---      [ord]           int
+--      [ord]           int,
+--      [sort]          varchar(4) null,
+--      [sort_valid]    bit null
 -- )
 --
 -- Dependens on:
@@ -56,15 +62,20 @@ return
         parsed as
         (
             select
+                name = ltrim(rtrim(@name))
+        ),
+        trimmed as
+        (
+            select
+                name,
+                len(name) as len_name,
                 ends_with_rparen =
-                    case
-                        when len(@name) >= 1 and right(@name, 1) = N')' then 1
-                        else 0
-                    end
+                    case when len(name) >= 1 and right(name, 1) = N')' then 1 else 0 end
+            from parsed
         ),
         nums as
         (
-            select top (len(@name))
+            select top ((select len(name) from trimmed))
                 n = row_number() over (order by (select null))
             from sys.all_objects a cross join sys.all_objects b
         ),
@@ -72,8 +83,9 @@ return
         (
             select
                 n = nums.n,
-                ch = substring(@name, nums.n, 1)
+                ch = substring(t.name, nums.n, 1)
             from nums
+            cross join trimmed t
         ),
         depth_calc as
         (
@@ -88,13 +100,13 @@ return
                 ) over (order by n rows between unbounded preceding and 1 preceding)
             from positions
         ),
-        matching_open as
+                matching_open as
         (
             select top (1) n as open_pos
             from depth_calc
             where ch = N'('
                 and isnull(depth, 0) = 0
-                and (select ends_with_rparen from parsed) = 1
+                and (select ends_with_rparen from trimmed) = 1
             order by n DESC
         ),
         parts as
@@ -104,19 +116,19 @@ return
                     case
                         when (select open_pos from matching_open) is not null then
                             $(SchemaName).trim_right(
-                                left(@name, (select open_pos from matching_open) - 1),
+                                left(t.name, (select open_pos from matching_open) - 1),
                                 N'.', 0)
-                        else @name
+                        else t.name
                     end,
                 column_part =
                     case
                         when (select open_pos from matching_open) is not null then
-                            substring(@name,
+                            substring(t.name,
                                 (select open_pos from matching_open) + 1,
-                                len(@name) - (select open_pos from matching_open) - 1)
+                                t.len_name - (select open_pos from matching_open) - 1)
                         else null
                     end
-            from parsed
+            from trimmed t
         ),
         tbl as
         (
@@ -131,26 +143,75 @@ return
                 pp.column_part
             from parts pp
             cross apply $(SchemaName).parse_table_name(pp.table_part) pt
+        ),
+        col_items as
+        (
+            select
+                t.[object_id],
+                t.[db],
+                t.[schema],
+                t.[table],
+                t.[real_table],
+                t.[quoted_table],
+                t.[quoted_column],
+                raw = ltrim(rtrim(j.[value])),
+                ord = j.[key] + 1
+            from tbl t
+            cross apply openjson(
+                N'[' + isnull(
+                    N'"' + replace(replace(t.column_part, N'"', N'""'), N',', N'","') + N'"',
+                    N'null'
+                ) + N']'
+            ) j
+            where t.column_part is not null
+        ),
+        col_split as
+        (
+            select
+                c.*,
+                sort =
+                    case
+                        when charindex(N' ', reverse(c.raw)) > 0
+                            then ltrim(rtrim(right(c.raw, charindex(N' ', reverse(c.raw)) - 1)))
+                        else N'asc'
+                    end,
+                [column] =
+                    case
+                        when charindex(N' ', reverse(c.raw)) > 0
+                            then ltrim(rtrim(left(c.raw, len(c.raw) - charindex(N' ', reverse(c.raw)))))
+                        else c.raw
+                    end
+            from col_items c
+        ),
+        col_final as
+        (
+            select
+                s.[object_id], s.[db], s.[schema], s.[table],
+                s.[real_table], s.[quoted_table], s.[quoted_column],
+                s.[ord],
+                s.[column],
+                s.[sort],
+                sort_valid =
+                    cast(case
+                             when lower(s.[sort]) in (N'asc', N'desc') then 1
+                             else 0
+                         end as bit)
+            from col_split s
         )
     -- Branch 1: multi-column form.
     select
-        [object_id]     = t.object_id,
-        [db]            = t.[db],
-        [schema]        = t.[schema],
-        [table]         = t.[table],
-        [column]        = ltrim(rtrim(j.[value])),
-        [real_table]    = t.[real_table],
-        [quoted_table]  = t.[quoted_table],
-        [quoted_column] = t.[quoted_column],
-        [ord]           = j.[key] + 1
-    from tbl t
-    cross apply openjson(
-        N'[' + isnull(
-            N'"' + replace(replace(t.column_part, N'"', N'""'), N',', N'","') + N'"',
-            N'null'
-        ) + N']'
-    ) j
-    where t.column_part is not null
+        [object_id]     = c.[object_id],
+        [db]            = c.[db],
+        [schema]        = c.[schema],
+        [table]         = c.[table],
+        [column]        = c.[column],
+        [real_table]    = c.[real_table],
+        [quoted_table]  = c.[quoted_table],
+        [quoted_column] = c.[quoted_column],
+        [ord]           = c.[ord],
+        [sort]          = c.[sort],
+        [sort_valid]    = c.[sort_valid]
+    from col_final c
 
     union all
 
@@ -164,8 +225,31 @@ return
         [real_table]    = pc.[real_table],
         [quoted_table]  = pc.[quoted_table],
         [quoted_column] = pc.[quoted_column],
-        [ord]           = 1
-    from $(SchemaName).parse_column_name(@name) pc
+        [ord]           = 1,
+        [sort]          = s.[sort],
+        [sort_valid]    = cast(case
+                                   when s.[sort] is null then null
+                                   when lower(s.[sort]) in (N'asc', N'desc') then 1
+                                   else 0
+                               end as bit)
+    from
+    (
+        select
+            base =
+                case
+                    when charindex(N' ', reverse(t.name)) > 0
+                        then ltrim(rtrim(left(t.name, len(t.name) - charindex(N' ', reverse(t.name)))))
+                    else t.name
+                end,
+            sort =
+                case
+                    when charindex(N' ', reverse(t.name)) > 0
+                        then ltrim(rtrim(right(t.name, charindex(N' ', reverse(t.name)) - 1)))
+                    else null
+                end
+        from trimmed t
+    ) s
+    cross apply $(SchemaName).parse_column_name(s.base) pc
     where not exists (select 1 from parts where column_part is not null)
-        and pc.[column] is not null;
+        and pc.[column] is not null
 go

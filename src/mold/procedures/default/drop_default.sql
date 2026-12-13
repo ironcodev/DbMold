@@ -188,3 +188,13 @@ begin
     end catch;
 end;
 go
+
+create or alter procedure $(SchemaName).drop_def
+    @spec nvarchar(max)
+as
+begin
+    set nocount on;
+
+    exec $(SchemaName).drop_default @spec
+end
+go

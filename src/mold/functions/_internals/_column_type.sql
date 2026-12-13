@@ -1,5 +1,5 @@
 -- =============================================
--- $(SchemaName).column_type
+-- $(SchemaName)._column_type
 -- =============================================
 -- Returns complete type name of a column together with its length,
 --  precision, scale, or other supplimentary info.
@@ -14,7 +14,7 @@
 --   - does not support temp tables.
 --
 -- Example:
---      select $(SchemaName).column_type('MyTable.MyColumn')
+--      select $(SchemaName)._column_type('MyTable.MyColumn')
 --   results:
 --      'varchar(100)'
 --      'decimal(10, 2)'
@@ -23,41 +23,25 @@
 --      'datetime2(5)'
 --
 -- Dependens on:
---      $(SchemaName).column_info
 --      $(SchemaName).string_max_length
 -- =============================================
-create or alter function $(SchemaName).column_type
+create or alter function $(SchemaName)._column_type
 (
-    @column $(SchemaName).object_name
+    @type_name                          sysname     ,
+    @max_length                         int         ,
+    @precision                          tinyint     ,
+    @scale                              tinyint     ,
+    @has_user_defined_type              bit         ,
+    @type_schema_name                   sysname     ,
+    @xml_schema_collection_id           int         ,
+    @xml_schema_collection_name         sysname     ,
+    @xml_schema_collection_schema_name  sysname     ,
+    @is_xml_document                    bit
 )
 returns nvarchar(517)
 as
 begin
-    declare @type_name sysname;
-    declare @length int;
-    declare @max_length int;
-    declare @precision tinyint;
-    declare @scale tinyint;
-    declare @has_user_defined_type bit;
     declare @type_length nvarchar(35);
-    declare @type_schema_name sysname;
-    declare @xml_schema_collection_id int;
-    declare @xml_schema_collection_name sysname;
-    declare @xml_schema_collection_schema_name sysname;
-    declare @is_xml_document bit;
-
-    select
-        @type_name = type_name,
-        @length = length,
-        @precision = precision,
-        @scale = scale,
-        @has_user_defined_type = has_user_defined_type,
-        @type_schema_name = type_schema_name,
-        @xml_schema_collection_id = xml_schema_collection_id,
-        @xml_schema_collection_name = xml_schema_collection_name,
-        @xml_schema_collection_schema_name = xml_schema_collection_schema_name,
-        @is_xml_document = is_xml_document
-    from $(SchemaName).column_info(@column);
 
     if @type_name is null
         return null;
@@ -81,8 +65,6 @@ begin
 
     if @type_name in (N'char', N'varchar', N'nchar', N'nvarchar', N'binary', N'varbinary')
     begin
-        set @max_length = $(SchemaName).string_max_length(@type_name, @length);
-
         if @max_length = -1
             set @type_length = N'(max)';
         else
@@ -108,3 +90,4 @@ begin
     return @type_name;
 end;
 go
+

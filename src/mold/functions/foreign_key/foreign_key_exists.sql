@@ -109,3 +109,15 @@ begin
     end;
 end;
 go
+
+create or alter function $(SchemaName).fk_exists
+(
+    @fk_column nvarchar(2000),
+    @pk_column nvarchar(2000)
+)
+returns bit
+as
+begin
+    return $(SchemaName).foreign_key_exists(@fk_column, @pk_column);
+end
+go

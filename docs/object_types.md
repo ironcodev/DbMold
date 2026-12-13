@@ -10,3 +10,6 @@
 | TF	| SQL table-valued function         |
 | TR	| SQL trigger                       |
 | SN	| Synonym                           |
+| PK	| Primary Key Constraint            |
+| F	    | Foreign Key Constraint            |
+| UQ	| Unique Constraint                 |

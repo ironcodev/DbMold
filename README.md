@@ -283,7 +283,7 @@ Naming of schema management procedures/functions follows a simple rule:
 | `column_default` | `nvarchar(max)` | returns default value of a column. |
 | `column_dependencies` | `table` | returns all dependencies a column as a table (`dependency`, `type`). |
 | `column_foreign_keys` | `table` | returns list of `incoming` and/or `outgoing` foreign keys of a column. |
-| `column_has_foreign_key` | `bit` | returns `true` if column participates in a foreign key relationship, otherwise `false`. |
+| `has_foreign_key` | `bit` | returns `true` if column participates in a foreign key relationship, otherwise `false`. |
 
 #### Table api
 | Name                       | Returns | Purpose                            |

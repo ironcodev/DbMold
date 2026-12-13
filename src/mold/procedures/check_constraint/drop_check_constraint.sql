@@ -273,3 +273,13 @@ begin
     end catch;
 end;
 go
+
+create or alter procedure $(SchemaName).drop_cc
+    @spec nvarchar(max)
+as
+begin
+    set nocount on;
+
+    exec $(SchemaName).drop_check_constraint @spec
+end
+go

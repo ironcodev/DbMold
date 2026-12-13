@@ -608,3 +608,13 @@ begin
     end catch;
 end;
 go
+
+create or alter procedure $(SchemaName).create_pk
+    @spec nvarchar(max)
+as
+begin
+    set nocount on;
+
+    exec $(SchemaName).create_primary_key @spec
+end
+go

@@ -31,3 +31,12 @@ return
 );
 
 go
+
+create or alter function $(SchemaName).type_deps
+(
+	@type nvarchar(150)
+)
+returns table
+as
+    return (select * from $(SchemaName).type_dependencies(@type));
+go

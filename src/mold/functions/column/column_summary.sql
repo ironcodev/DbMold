@@ -72,3 +72,12 @@ return
     from $(SchemaName).column_info(@column) c
 );
 go
+
+create or alter function $(SchemaName).col_summary
+(
+    @column $(SchemaName).object_name
+)
+returns table
+as
+    return (select * from $(SchemaName).column_summary(@column));
+go

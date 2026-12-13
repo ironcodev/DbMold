@@ -40,3 +40,12 @@ return
     from $(SchemaName).column_info(@column)
 );
 go
+
+create or alter function $(SchemaName).col_type_info
+(
+    @column $(SchemaName).object_name
+)
+returns table
+as
+    return (select * from $(SchemaName).column_type_info(@column));
+go

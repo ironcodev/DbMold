@@ -98,34 +98,32 @@ begin
 
     declare @info table
     (
-        direction varchar(8),
-        constraint_name nvarchar(500),
-        child_schema sysname,
-        child_table sysname,
-        child_column sysname,
+        direction               varchar(8),
+        constraint_name         nvarchar(500),
+        child_column            sysname,
         parent_schema sysname,
         parent_table sysname,
-        parent_column sysname,
-        constraint_column_id int,
-        is_disabled bit,
-        is_not_trusted bit,
-        delete_rule nvarchar(60),
-        update_rule nvarchar(60)
+        parent_column           sysname,
+        key_index_id            int,
+        constraint_column_id    int,
+        disabled                bit,
+        not_trusted             bit,
+        delete_rule             nvarchar(60),
+        update_rule             nvarchar(60)
     )
     
     insert into @info
     select
         direction,
         constraint_name,
-        child_schema,
-        child_table,
         child_column,
         parent_schema,
         parent_table,
         parent_column,
+        key_index_id,
         constraint_column_id,
-        is_disabled,
-        is_not_trusted,
+        disabled,
+        not_trusted,
         delete_rule,
         update_rule
     from $(SchemaName).column_foreign_keys(N'dbo.__sstr_cfk_child.ParentId', 'out');
@@ -134,15 +132,14 @@ begin
         @count                  int,
         @direction              varchar(8),
         @constraint_name        nvarchar(500),
-        @child_schema           sysname,
-        @child_table            sysname,
         @child_column           sysname,
         @parent_schema          sysname,
         @parent_table           sysname,
         @parent_column          sysname,
+        @key_index_id           int,
         @constraint_column_id   int,
-        @is_disabled            bit,
-        @is_not_trusted         bit,
+        @disabled               bit,
+        @not_trusted            bit,
         @delete_rule            nvarchar(60),
         @update_rule            nvarchar(60)
 
@@ -152,31 +149,28 @@ begin
     select
         @direction              = [direction],
         @constraint_name        = [constraint_name],
-        @child_schema           = [child_schema],
-        @child_table            = [child_table],
         @child_column           = [child_column],
         @parent_schema          = [parent_schema],
         @parent_table           = [parent_table],
         @parent_column          = [parent_column],
+        @key_index_id           = [key_index_id],
         @constraint_column_id   = [constraint_column_id],
-        @is_disabled            = [is_disabled],
-        @is_not_trusted         = [is_not_trusted],
+        @disabled               = [disabled],
+        @not_trusted            = [not_trusted],
         @delete_rule            = [delete_rule],
         @update_rule            = [update_rule]
     from @info
 
     exec Assert.Equals @direction       , 'outgoing'            , 'direction';
     exec Assert.Equals @constraint_name , 'FK_cfk_child_tbl_id' , 'constraint_name';
-    exec Assert.Equals @child_schema    , 'dbo'                 , 'child_schema';
-    exec Assert.Equals @child_table     , '__sstr_cfk_child'    , 'child_table';
     exec Assert.Equals @child_column    , 'ParentId'            , 'child_column';
     exec Assert.Equals @parent_schema   , 'dbo'                 , 'parent_schema';
     exec Assert.Equals @parent_table    , '__sstr_cfk_parent'   , 'parent_table';
     exec Assert.Equals @parent_column   , 'Id'                  , 'parent_column';
-    exec Assert.Equals @is_disabled     , 0                     , 'is_disabled';
-    exec Assert.Equals @is_not_trusted  , 0                     , 'is_not_trusted';
-    exec Assert.Equals @delete_rule     , 'CASCADE'             , 'delete_rule';
-    exec Assert.Equals @update_rule     , 'NO_ACTION'           , 'update_rule';
+    exec Assert.Equals @disabled        , 0                     , 'disabled';
+    exec Assert.Equals @not_trusted     , 0                     , 'not_trusted';
+    exec Assert.Equals @delete_rule     , 'cascade'             , 'delete_rule';
+    exec Assert.Equals @update_rule     , 'no_action'           , 'update_rule';
 
     exec dbo.column_foreign_keys_teardown;
 end
@@ -191,15 +185,14 @@ begin
     (
         direction varchar(8),
         constraint_name nvarchar(500),
-        child_schema sysname,
-        child_table sysname,
         child_column sysname,
         parent_schema sysname,
         parent_table sysname,
         parent_column sysname,
+        key_index_id int,
         constraint_column_id int,
-        is_disabled bit,
-        is_not_trusted bit,
+        disabled bit,
+        not_trusted bit,
         delete_rule nvarchar(60),
         update_rule nvarchar(60)
     )
@@ -208,15 +201,14 @@ begin
     select
         direction,
         constraint_name,
-        child_schema,
-        child_table,
         child_column,
         parent_schema,
         parent_table,
         parent_column,
+        key_index_id,
         constraint_column_id,
-        is_disabled,
-        is_not_trusted,
+        disabled,
+        not_trusted,
         delete_rule,
         update_rule
     from $(SchemaName).column_foreign_keys(N'dbo.__sstr_cfk_multi_fk.RefId', 'out');
@@ -225,15 +217,14 @@ begin
         @count                  int,
         @direction              varchar(8),
         @constraint_name        nvarchar(500),
-        @child_schema           sysname,
-        @child_table            sysname,
         @child_column           sysname,
         @parent_schema          sysname,
         @parent_table           sysname,
         @parent_column          sysname,
+        @key_index_id           int,
         @constraint_column_id   int,
-        @is_disabled            bit,
-        @is_not_trusted         bit,
+        @disabled               bit,
+        @not_trusted            bit,
         @delete_rule            nvarchar(60),
         @update_rule            nvarchar(60)
 
@@ -244,15 +235,14 @@ begin
     select
         @direction              = [direction],
         @constraint_name        = [constraint_name],
-        @child_schema           = [child_schema],
-        @child_table            = [child_table],
         @child_column           = [child_column],
         @parent_schema          = [parent_schema],
         @parent_table           = [parent_table],
         @parent_column          = [parent_column],
+        @key_index_id           = [key_index_id],
         @constraint_column_id   = [constraint_column_id],
-        @is_disabled            = [is_disabled],
-        @is_not_trusted         = [is_not_trusted],
+        @disabled               = [disabled],
+        @not_trusted            = [not_trusted],
         @delete_rule            = [delete_rule],
         @update_rule            = [update_rule]
     from @info
@@ -260,28 +250,25 @@ begin
 
     exec Assert.Equals @direction       , 'outgoing'            , 'a: direction';
     exec Assert.Equals @constraint_name , 'FK_cfk_multi_fk_a'   , 'a: constraint_name';
-    exec Assert.Equals @child_schema    , 'dbo'                 , 'a: child_schema';
-    exec Assert.Equals @child_table     , '__sstr_cfk_multi_fk' , 'a: child_table';
     exec Assert.Equals @child_column    , 'RefId'               , 'a: child_column';
     exec Assert.Equals @parent_schema   , 'dbo'                 , 'a: parent_schema';
     exec Assert.Equals @parent_column   , 'Id'                  , 'a: parent_column';
-    exec Assert.Equals @is_disabled     , 0                     , 'a: is_disabled';
-    exec Assert.Equals @is_not_trusted  , 0                     , 'a: is_not_trusted';
-    exec Assert.Equals @delete_rule     , 'CASCADE'             , 'a: delete_rule';
-    exec Assert.Equals @update_rule     , 'CASCADE'             , 'a: update_rule';
+    exec Assert.Equals @disabled        , 0                     , 'a: disabled';
+    exec Assert.Equals @not_trusted     , 0                     , 'a: not_trusted';
+    exec Assert.Equals @delete_rule     , 'cascade'             , 'a: delete_rule';
+    exec Assert.Equals @update_rule     , 'cascade'             , 'a: update_rule';
 
     select
         @direction              = [direction],
         @constraint_name        = [constraint_name],
-        @child_schema           = [child_schema],
-        @child_table            = [child_table],
         @child_column           = [child_column],
         @parent_schema          = [parent_schema],
         @parent_table           = [parent_table],
         @parent_column          = [parent_column],
+        @key_index_id           = [key_index_id],
         @constraint_column_id   = [constraint_column_id],
-        @is_disabled            = [is_disabled],
-        @is_not_trusted         = [is_not_trusted],
+        @disabled               = [disabled],
+        @not_trusted            = [not_trusted],
         @delete_rule            = [delete_rule],
         @update_rule            = [update_rule]
     from @info
@@ -289,15 +276,13 @@ begin
 
     exec Assert.Equals @direction       , 'outgoing'            , 'b: direction';
     exec Assert.Equals @constraint_name , 'FK_cfk_multi_fk_b'   , 'b: constraint_name';
-    exec Assert.Equals @child_schema    , 'dbo'                 , 'b: child_schema';
-    exec Assert.Equals @child_table     , '__sstr_cfk_multi_fk' , 'b: child_table';
     exec Assert.Equals @child_column    , 'RefId'               , 'b: child_column';
     exec Assert.Equals @parent_schema   , 'dbo'                 , 'b: parent_schema';
     exec Assert.Equals @parent_column   , 'Id'                  , 'b: parent_column';
-    exec Assert.Equals @is_disabled     , 0                     , 'b: is_disabled';
-    exec Assert.Equals @is_not_trusted  , 0                     , 'b: is_not_trusted';
-    exec Assert.Equals @delete_rule     , 'NO_ACTION'           , 'b: delete_rule';
-    exec Assert.Equals @update_rule     , 'SET_NULL'            , 'b: update_rule';
+    exec Assert.Equals @disabled        , 0                     , 'b: disabled';
+    exec Assert.Equals @not_trusted     , 0                     , 'b: not_trusted';
+    exec Assert.Equals @delete_rule     , 'no_action'           , 'b: delete_rule';
+    exec Assert.Equals @update_rule     , 'set_null'            , 'b: update_rule';
 
     exec dbo.column_foreign_keys_teardown;
 end

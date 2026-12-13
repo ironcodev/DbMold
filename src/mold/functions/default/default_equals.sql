@@ -15,3 +15,15 @@ begin
     return case when @na = @nb collate Latin1_General_BIN2 then 1 else 0 end;
 end
 go
+
+create or alter function $(SchemaName).def_equals
+(
+    @a nvarchar(max),
+    @b nvarchar(max)
+)
+returns bit
+as
+begin
+    return $(SchemaName).default_equals(@a, @b);
+end
+go

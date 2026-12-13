@@ -6,6 +6,11 @@
 --
 -- Notes:
 --	- Supports temp tables as well.
+--	- each segment must either have no brackets or enclosed with brackets.
+--	- no whitespace is allowed before/after dot separator.
+--	- mixed bracketed and non-bracketed values are not supported, e.g. '[a]b', 'a [b]'.
+--	- missing closing/opening bracket causes all segments to be null, e.g. '[a' , 'b]'
+--		(these are all the built-in PARSENAME limitation).
 --
 -- Input formats:
 --   'Table.Column'                  -> {db_name()}.dbo.Table.Column

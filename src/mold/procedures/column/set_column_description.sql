@@ -3,7 +3,7 @@ go
 set quoted_identifier on
 go
 -- =============================================
--- $(SchemaName).set_column_desc
+-- $(SchemaName).set_column_description
 -- =============================================
 -- sets description for a column
 --
@@ -14,7 +14,7 @@ go
 --      $(SchemaName).is_empty
 --      $(SchemaName).parse_column_name
 -- =============================================
-create or alter PROC $(SchemaName).set_column_desc
+create or alter proc $(SchemaName).set_column_description
 (
 	@name			$(SchemaName).object_name,
 	@description	nvarchar(4000)
@@ -34,7 +34,7 @@ begin
 	from $(SchemaName).parse_column_name(@name)
 
 	if @schema is null or @table is null or @column is null
-		throw 50000, N'set_column_desc: column not found.', 1;
+		throw 50000, N'set_column_description: column not found.', 1;
 
 	if not exists
 	(
@@ -71,5 +71,17 @@ begin
 
 		print @schema + '.' + @table + '.' + @column + ' : desciption updated'
 	end
+end
+go
+
+create or alter proc $(SchemaName).set_col_desc
+(
+	@name	$(SchemaName).object_name,
+	@desc	nvarchar(4000)
+) as
+begin
+	set nocount on
+
+	exec $(SchemaName).set_column_description @name, @desc
 end
 go

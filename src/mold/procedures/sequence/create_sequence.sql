@@ -772,3 +772,13 @@ begin
     end catch;
 end;
 go
+
+create or alter procedure $(SchemaName).create_seq
+    @spec nvarchar(max)
+as
+begin
+    set nocount on;
+
+    exec $(SchemaName).create_sequence @spec
+end
+go

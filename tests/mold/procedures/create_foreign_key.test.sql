@@ -128,7 +128,7 @@ begin
     from sys.foreign_keys
     where parent_object_id = object_id(N'sstr.create_fk_child_test');
 
-    exec Assert.Equals @rule, N'NO_ACTION', 'delete rule converged';
+    exec Assert.Equals @rule, N'no_action', 'delete rule converged';
 
     exec dbo.create_foreign_key_teardown;
 end

@@ -2110,6 +2110,18 @@ begin
 end
 go
 
+create or alter function mold.cc_equals
+(
+    @a nvarchar(max),
+    @b nvarchar(max)
+)
+returns bit
+as
+begin
+    return mold.check_constraint_equals(@a, @b);
+end
+go
+
 
 -- ---------------------------------------------
 -- mold/functions/other//computed_definition_equals.sql
@@ -2174,6 +2186,154 @@ begin
 
     return case when @na = @nb collate Latin1_General_BIN2 then 1 else 0 end;
 end
+go
+
+create or alter function mold.def_equals
+(
+    @a nvarchar(max),
+    @b nvarchar(max)
+)
+returns bit
+as
+begin
+    return mold.default_equals(@a, @b);
+end
+go
+
+
+-- ---------------------------------------------
+-- mold/functions/other/string_length.sql
+-- ---------------------------------------------
+create or alter function mold._string_length
+(
+    @system_type_id int,
+    @max_length int
+)
+returns int
+as
+begin
+    if @system_type_id is null
+        return null;
+
+    declare @size int = 0;
+
+    ;with string_type_families as
+    (
+        select
+            system_type_id,
+            case
+                when name in (N'varchar', N'char', N'varbinary', N'binary')
+                    then N'bytes'
+
+                when name in (N'nvarchar', N'nchar')
+                    then N'unicode'
+
+                when name in (N'text', N'ntext', N'xml', N'image')
+                    then N'max'
+            end as size_family
+        from sys.types
+        where user_type_id = system_type_id
+          and is_user_defined = 0
+    )
+    select @size =
+        case size_family
+            when N'bytes'   then @max_length
+            when N'unicode' then case when @max_length = -1 then -1 else @max_length / 2 end
+            when N'max'     then -1
+            else 0
+        end
+    from string_type_families
+    where system_type_id = @system_type_id;
+
+    return @size;
+end;
+go
+
+create or alter function mold.string_length
+(
+    @type       sysname,
+    @max_length int
+)
+returns int
+as
+begin
+    return (
+        select mold._string_length(bt.system_type_id, @max_length)
+        from            sys.types as rt -- requested type
+            inner join  sys.types as bt -- base type
+                on bt.user_type_id = rt.system_type_id and bt.user_type_id = bt.system_type_id
+        where rt.user_type_id = TYPE_ID(@type)
+    )
+end;
+go
+
+
+-- ---------------------------------------------
+-- mold/functions/other/string_max_length.sql
+-- ---------------------------------------------
+create or alter function mold._string_max_length
+(
+    @system_type_id int,
+    @length int
+)
+returns int
+as
+begin
+    if @system_type_id is null
+        return null;
+
+    declare @max_length int = 0;
+
+    ;with string_type_families as
+    (
+        select
+            system_type_id,
+            case
+                when name in (N'varchar', N'char', N'varbinary', N'binary')
+                    then N'bytes'
+
+                when name in (N'nvarchar', N'nchar')
+                    then N'unicode'
+
+                when name in (N'text', N'ntext', N'xml', N'image')
+                    then N'max'
+            end size_family
+        from sys.types
+        where user_type_id = system_type_id
+            and is_user_defined = 0
+    )
+    select @max_length =
+        case size_family
+            when N'bytes'   then @length
+            when N'unicode' then case when @length = -1 then -1 else @length * 2 end
+            when N'max'     then -1
+            else 0
+        end
+    from string_type_families
+    where system_type_id = @system_type_id;
+
+    return @max_length;
+end;
+go
+
+create or alter function mold.string_max_length
+(
+    @type sysname,
+    @length int
+)
+returns int
+as
+begin
+    return
+    (
+        select mold._string_max_length(bt.system_type_id, @length)
+        from            sys.types rt -- requested type
+            inner join  sys.types bt
+                on  bt.user_type_id = rt.system_type_id
+                    and bt.user_type_id = bt.system_type_id
+        where rt.user_type_id = type_id(@type)
+    );
+end;
 go
 
 
@@ -2331,137 +2491,98 @@ go
 
 
 -- ---------------------------------------------
--- mold/functions/other/string_length.sql
+-- mold/functions/_internals/_column_type.sql
 -- ---------------------------------------------
-create or alter function mold._string_length
+-- =============================================
+-- mold._column_type
+-- =============================================
+-- Returns complete type name of a column together with its length,
+--  precision, scale, or other supplimentary info.
+--
+-- Input formats:
+--   'Table.Column'
+--   'Schema.Table.Column'
+--   'Db.Schema.Table.Column'
+--   '[sales].[My.Table].[My.Column]'
+--
+-- Notes:
+--   - does not support temp tables.
+--
+-- Example:
+--      select mold._column_type('MyTable.MyColumn')
+--   results:
+--      'varchar(100)'
+--      'decimal(10, 2)'
+--      'nvarchar(max)'
+--      'time(4)'
+--      'datetime2(5)'
+--
+-- Dependens on:
+--      mold.string_max_length
+-- =============================================
+create or alter function mold._column_type
 (
-    @system_type_id int,
-    @max_length int
+    @type_name                          sysname     ,
+    @max_length                         int         ,
+    @precision                          tinyint     ,
+    @scale                              tinyint     ,
+    @has_user_defined_type              bit         ,
+    @type_schema_name                   sysname     ,
+    @xml_schema_collection_id           int         ,
+    @xml_schema_collection_name         sysname     ,
+    @xml_schema_collection_schema_name  sysname     ,
+    @is_xml_document                    bit
 )
-returns int
+returns nvarchar(517)
 as
 begin
-    if @system_type_id is null
+    declare @type_length nvarchar(35);
+
+    if @type_name is null
         return null;
 
-    declare @size int = 0;
+    if @has_user_defined_type = 1
+        return quotename(@type_schema_name) + N'.' + quotename(@type_name);
 
-    ;with string_type_families as
-    (
-        select
-            system_type_id,
-            case
-                when name in (N'varchar', N'char', N'varbinary', N'binary')
-                    then N'bytes'
+    if @type_name = N'xml'
+    begin
+        if @xml_schema_collection_id is null
+            return N'xml';
 
-                when name in (N'nvarchar', N'nchar')
-                    then N'unicode'
+        return
+            N'xml('
+            + case when @is_xml_document = 1 then N'DOCUMENT ' else N'CONTENT ' end
+            + quotename(@xml_schema_collection_schema_name)
+            + N'.'
+            + quotename(@xml_schema_collection_name)
+            + N')';
+    end;
 
-                when name in (N'text', N'ntext', N'xml', N'image')
-                    then N'max'
-            end as size_family
-        from sys.types
-        where user_type_id = system_type_id
-          and is_user_defined = 0
-    )
-    select @size =
-        case size_family
-            when N'bytes'   then @max_length
-            when N'unicode' then case when @max_length = -1 then -1 else @max_length / 2 end
-            when N'max'     then -1
-            else 0
-        end
-    from string_type_families
-    where system_type_id = @system_type_id;
+    if @type_name in (N'char', N'varchar', N'nchar', N'nvarchar', N'binary', N'varbinary')
+    begin
+        if @max_length = -1
+            set @type_length = N'(max)';
+        else
+            set @type_length = N'(' + convert(nvarchar(10), @max_length) + N')';
 
-    return @size;
-end;
-go
+        return @type_name + @type_length;
+    end;
 
-create or alter function mold.string_length
-(
-    @type       sysname,
-    @max_length int
-)
-returns int
-as
-begin
-    return (
-        select mold._string_length(bt.system_type_id, @max_length)
-        from            sys.types as rt -- requested type
-            inner join  sys.types as bt -- base type
-                on bt.user_type_id = rt.system_type_id and bt.user_type_id = bt.system_type_id
-        where rt.user_type_id = TYPE_ID(@type)
-    )
-end;
-go
+    if @type_name in (N'decimal', N'numeric')
+        return @type_name
+            + N'(' + convert(nvarchar(3), @precision)
+            + N',' + convert(nvarchar(3), @scale) + N')';
 
+    if @type_name in (N'time', N'datetime2', N'datetimeoffset', N'float')
+        return @type_name
+            + N'(' + convert(nvarchar(3),
+                case
+                    when @type_name = N'float' then @precision
+                    else @scale
+                end
+            ) + N')';
 
--- ---------------------------------------------
--- mold/functions/other/string_max_length.sql
--- ---------------------------------------------
-create or alter function mold._string_max_length
-(
-    @system_type_id int,
-    @length int
-)
-returns int
-as
-begin
-    if @system_type_id is null
-        return null;
-
-    declare @max_length int = 0;
-
-    ;with string_type_families as
-    (
-        select
-            system_type_id,
-            case
-                when name in (N'varchar', N'char', N'varbinary', N'binary')
-                    then N'bytes'
-
-                when name in (N'nvarchar', N'nchar')
-                    then N'unicode'
-
-                when name in (N'text', N'ntext', N'xml', N'image')
-                    then N'max'
-            end size_family
-        from sys.types
-        where user_type_id = system_type_id
-            and is_user_defined = 0
-    )
-    select @max_length =
-        case size_family
-            when N'bytes'   then @length
-            when N'unicode' then case when @length = -1 then -1 else @length * 2 end
-            when N'max'     then -1
-            else 0
-        end
-    from string_type_families
-    where system_type_id = @system_type_id;
-
-    return @max_length;
-end;
-go
-
-create or alter function mold.string_max_length
-(
-    @type sysname,
-    @length int
-)
-returns int
-as
-begin
-    return
-    (
-        select mold._string_max_length(bt.system_type_id, @length)
-        from            sys.types rt -- requested type
-            inner join  sys.types bt
-                on  bt.user_type_id = rt.system_type_id
-                    and bt.user_type_id = bt.system_type_id
-        where rt.user_type_id = type_id(@type)
-    );
+    return @type_name;
 end;
 go
 
@@ -2638,6 +2759,124 @@ returns int
 as
 begin
 	return object_id(mold.quote_name(@db, @schema, @name, null), @type)
+end
+go
+
+
+-- ---------------------------------------------
+-- mold/functions/parse/parse_object_name.sql
+-- ---------------------------------------------
+-- =============================================
+-- mold.parse_object_name
+-- =============================================
+-- parses a string assuming it contains an object name,
+-- and returns its db, schema, name parts as a row.
+-- Can be used for parsing names of primary keys, foreign keys,
+-- indexes, constraints, procedures, functions, etc.,
+-- but not for tables and columns, since they can have more than 2 parts.
+--
+-- Input formats:
+--   'Suffix_Name'            -> {db_name()}.dbo.Suffix_Name
+--   'Schema.Suffix_Name'     -> {db_name()}.Schema.Suffix_Name
+--   'Db.Schema.Suffix_Name'  -> {db_name()}.Db.Schema.Suffix_Name
+--   '[sales].[My.Object]'	  -> {db_name()}.sales.[My.Object]
+--
+-- Returned table:
+-- (
+--		[object_id]		int null,
+--		[db] 			sysname null,
+--		[schema] 		sysname null,
+--		[name] 			sysname null,
+--		[quoted_name]	mold.object_name null
+-- )
+--
+-- Dependens on:
+--      mold.is_null_or_empty
+--      mold.object_id
+--      mold.quote_name
+--      mold._resolve_db
+--      mold._resolve_schema
+-- =============================================
+create or alter function mold.parse_object_name
+(
+	@object_name 	mold.object_name,
+	@type			nvarchar(2)
+)
+returns @result table 
+(
+	[object_id]		int null,
+	[db] 			sysname null,
+	[schema] 		sysname null,
+	[name] 			sysname null,
+	[quoted_name]	mold.object_name null
+)
+as
+begin
+	if mold.is_null_or_empty(@object_name) = 1
+		return
+	
+	declare @object_id 	int
+	declare @db 		sysname
+	declare @schema 	sysname
+	declare @name 		sysname
+
+	declare @part1 sysname
+	declare @part2 sysname
+	declare @part3 sysname
+	declare @part4 sysname
+
+	select
+		@part1 = parsename(@object_name, 4),
+		@part2 = parsename(@object_name, 3),
+		@part3 = parsename(@object_name, 2),
+		@part4 = parsename(@object_name, 1)
+
+	if @part1 is null and @part2 is null and @part3 is null
+	begin
+		set @name = @part4
+	end
+	else
+	if @part1 is null and @part2 is null
+	begin
+		set @schema = @part3
+		set @name = @part4
+	end
+	else
+	if @part1 is null
+	begin
+		set @db = @part2
+		set @schema = @part3
+		set @name = @part4
+	end
+	else
+	begin
+		set @db = @part1
+		set @schema = @part2
+		set @name = @part3
+	end
+
+	set @object_id = mold.object_id(@db, @schema, @name, @type)
+	set @db = mold._resolve_db(@db, @name)
+	set @schema = mold._resolve_schema(@db, @schema, @name);
+
+	insert into @result
+	(
+		[object_id],
+		[db],
+		[schema],
+		[name],
+		[quoted_name]
+	)
+	values
+	(
+		@object_id,
+		@db,
+    	@schema,
+		@name,
+		mold.quote_name(@db, @schema, @name, null)
+	)
+	
+	return
 end
 go
 
@@ -2921,11 +3160,11 @@ return
             select top (1) *
             from sys.types as t
             where t.name = a.base_clean
-              and (a.schema_part is null or t.schema_id = SCHEMA_ID(a.schema_part))
+              and (a.schema_part is null or t.schema_id = schema_id(a.schema_part))
             order by
                 t.is_user_defined ASC,
-                case when a.schema_part is not null and t.schema_id = SCHEMA_ID(a.schema_part) then 0 else 1 end,
-                case when t.schema_id = SCHEMA_ID(N'dbo') then 0 else 1 end
+                case when a.schema_part is not null and t.schema_id = schema_id(a.schema_part) then 0 else 1 end,
+                case when t.schema_id = schema_id(N'dbo') then 0 else 1 end
         ) as t
     ),
     interpreted as
@@ -3142,6 +3381,11 @@ go
 --
 -- Notes:
 --	- Supports temp tables as well.
+--	- each segment must either have no brackets or enclosed with brackets.
+--	- no whitespace is allowed before/after dot separator.
+--	- mixed bracketed and non-bracketed values are not supported, e.g. '[a]b', 'a [b]'.
+--	- missing closing/opening bracket causes all segments to be null, e.g. '[a' , 'b]'
+--		(these are all the built-in PARSENAME limitation).
 --
 -- Input formats:
 --   'Table.Column'                  -> {db_name()}.dbo.Table.Column
@@ -3296,12 +3540,16 @@ go
 --          '[sales].[My.Table].[My.Column]'-> {db_name()}.sales.[My.Table].[My.Column]
 --
 --      multiple columns:
---          'Table(Col1, Col2)'                  -> {db_name()}.dbo.Table(Col1, Col2)
---          '#Table(Col1, Col2)'                 -> tempdb.dbo.#Table(Col1, Col2)
---          '##Table(Col1, Col2)'                -> tempdb.dbo.##Table(Col1, Col2)
---          'Schema.Table(Col1, Col2)'           -> {db_name()}.Schema.Table(Col1, Col2)
---          'Db.Schema.Table(Col1, Col2)'        -> Db.Schema.Table(Col1, Col2)
---          '[sales].[My.Table].[My(Col1, Col2)]'-> {db_name()}.sales.[My.Table].[My(Col1, Col2)]
+--          'Table(Col1, Col2)'
+--          'Table([Col1], [Col2])'
+--          'Table(Col1, Col2 DESC)'
+--          'Table(Col1 ASC, [Col2])'
+--          'Table([Col1] ASC, [Col2] DESC)'
+--          '#Table(Col1, Col2)'
+--          '##Table(Col1, Col2)'
+--          'Schema.Table(Col1, Col2)'
+--          'Db.Schema.Table(Col1, Col2)'
+--          '[sales].[My.Table].[My(Col1, Col2)]'
 --
 -- Returned table:
 -- (
@@ -3313,7 +3561,9 @@ go
 --		[real_table]	sysname null,
 --		[quoted_table]	mold.object_name null,
 --		[quoted_column]	mold.object_name null,
---      [ord]           int
+--      [ord]           int,
+--      [sort]          varchar(4) null,
+--      [sort_valid]    bit null
 -- )
 --
 -- Dependens on:
@@ -3332,15 +3582,20 @@ return
         parsed as
         (
             select
+                name = ltrim(rtrim(@name))
+        ),
+        trimmed as
+        (
+            select
+                name,
+                len(name) as len_name,
                 ends_with_rparen =
-                    case
-                        when len(@name) >= 1 and right(@name, 1) = N')' then 1
-                        else 0
-                    end
+                    case when len(name) >= 1 and right(name, 1) = N')' then 1 else 0 end
+            from parsed
         ),
         nums as
         (
-            select top (len(@name))
+            select top ((select len(name) from trimmed))
                 n = row_number() over (order by (select null))
             from sys.all_objects a cross join sys.all_objects b
         ),
@@ -3348,8 +3603,9 @@ return
         (
             select
                 n = nums.n,
-                ch = substring(@name, nums.n, 1)
+                ch = substring(t.name, nums.n, 1)
             from nums
+            cross join trimmed t
         ),
         depth_calc as
         (
@@ -3364,13 +3620,13 @@ return
                 ) over (order by n rows between unbounded preceding and 1 preceding)
             from positions
         ),
-        matching_open as
+                matching_open as
         (
             select top (1) n as open_pos
             from depth_calc
             where ch = N'('
                 and isnull(depth, 0) = 0
-                and (select ends_with_rparen from parsed) = 1
+                and (select ends_with_rparen from trimmed) = 1
             order by n DESC
         ),
         parts as
@@ -3380,19 +3636,19 @@ return
                     case
                         when (select open_pos from matching_open) is not null then
                             mold.trim_right(
-                                left(@name, (select open_pos from matching_open) - 1),
+                                left(t.name, (select open_pos from matching_open) - 1),
                                 N'.', 0)
-                        else @name
+                        else t.name
                     end,
                 column_part =
                     case
                         when (select open_pos from matching_open) is not null then
-                            substring(@name,
+                            substring(t.name,
                                 (select open_pos from matching_open) + 1,
-                                len(@name) - (select open_pos from matching_open) - 1)
+                                t.len_name - (select open_pos from matching_open) - 1)
                         else null
                     end
-            from parsed
+            from trimmed t
         ),
         tbl as
         (
@@ -3407,26 +3663,75 @@ return
                 pp.column_part
             from parts pp
             cross apply mold.parse_table_name(pp.table_part) pt
+        ),
+        col_items as
+        (
+            select
+                t.[object_id],
+                t.[db],
+                t.[schema],
+                t.[table],
+                t.[real_table],
+                t.[quoted_table],
+                t.[quoted_column],
+                raw = ltrim(rtrim(j.[value])),
+                ord = j.[key] + 1
+            from tbl t
+            cross apply openjson(
+                N'[' + isnull(
+                    N'"' + replace(replace(t.column_part, N'"', N'""'), N',', N'","') + N'"',
+                    N'null'
+                ) + N']'
+            ) j
+            where t.column_part is not null
+        ),
+        col_split as
+        (
+            select
+                c.*,
+                sort =
+                    case
+                        when charindex(N' ', reverse(c.raw)) > 0
+                            then ltrim(rtrim(right(c.raw, charindex(N' ', reverse(c.raw)) - 1)))
+                        else N'asc'
+                    end,
+                [column] =
+                    case
+                        when charindex(N' ', reverse(c.raw)) > 0
+                            then ltrim(rtrim(left(c.raw, len(c.raw) - charindex(N' ', reverse(c.raw)))))
+                        else c.raw
+                    end
+            from col_items c
+        ),
+        col_final as
+        (
+            select
+                s.[object_id], s.[db], s.[schema], s.[table],
+                s.[real_table], s.[quoted_table], s.[quoted_column],
+                s.[ord],
+                s.[column],
+                s.[sort],
+                sort_valid =
+                    cast(case
+                             when lower(s.[sort]) in (N'asc', N'desc') then 1
+                             else 0
+                         end as bit)
+            from col_split s
         )
     -- Branch 1: multi-column form.
     select
-        [object_id]     = t.object_id,
-        [db]            = t.[db],
-        [schema]        = t.[schema],
-        [table]         = t.[table],
-        [column]        = ltrim(rtrim(j.[value])),
-        [real_table]    = t.[real_table],
-        [quoted_table]  = t.[quoted_table],
-        [quoted_column] = t.[quoted_column],
-        [ord]           = j.[key] + 1
-    from tbl t
-    cross apply openjson(
-        N'[' + isnull(
-            N'"' + replace(replace(t.column_part, N'"', N'""'), N',', N'","') + N'"',
-            N'null'
-        ) + N']'
-    ) j
-    where t.column_part is not null
+        [object_id]     = c.[object_id],
+        [db]            = c.[db],
+        [schema]        = c.[schema],
+        [table]         = c.[table],
+        [column]        = c.[column],
+        [real_table]    = c.[real_table],
+        [quoted_table]  = c.[quoted_table],
+        [quoted_column] = c.[quoted_column],
+        [ord]           = c.[ord],
+        [sort]          = c.[sort],
+        [sort_valid]    = c.[sort_valid]
+    from col_final c
 
     union all
 
@@ -3440,10 +3745,33 @@ return
         [real_table]    = pc.[real_table],
         [quoted_table]  = pc.[quoted_table],
         [quoted_column] = pc.[quoted_column],
-        [ord]           = 1
-    from mold.parse_column_name(@name) pc
+        [ord]           = 1,
+        [sort]          = s.[sort],
+        [sort_valid]    = cast(case
+                                   when s.[sort] is null then null
+                                   when lower(s.[sort]) in (N'asc', N'desc') then 1
+                                   else 0
+                               end as bit)
+    from
+    (
+        select
+            base =
+                case
+                    when charindex(N' ', reverse(t.name)) > 0
+                        then ltrim(rtrim(left(t.name, len(t.name) - charindex(N' ', reverse(t.name)))))
+                    else t.name
+                end,
+            sort =
+                case
+                    when charindex(N' ', reverse(t.name)) > 0
+                        then ltrim(rtrim(right(t.name, charindex(N' ', reverse(t.name)) - 1)))
+                    else null
+                end
+        from trimmed t
+    ) s
+    cross apply mold.parse_column_name(s.base) pc
     where not exists (select 1 from parts where column_part is not null)
-        and pc.[column] is not null;
+        and pc.[column] is not null
 go
 
 
@@ -3494,6 +3822,18 @@ begin
 
     return mold.default_equals(@existing_default, @expected_value);
 end;
+go
+
+create or alter function mold.def_exists
+(
+    @name           mold.object_name,
+    @expected_value nvarchar(max) = null
+)
+returns bit
+as
+begin
+    return mold.default_exists(@name, @expected_value);
+end
 go
 
 
@@ -3612,6 +3952,18 @@ begin
 end;
 go
 
+create or alter function mold.fk_exists
+(
+    @fk_column nvarchar(2000),
+    @pk_column nvarchar(2000)
+)
+returns bit
+as
+begin
+    return mold.foreign_key_exists(@fk_column, @pk_column);
+end
+go
+
 
 -- ---------------------------------------------
 -- mold/functions/foreign_key/foreign_key_info.sql
@@ -3650,85 +4002,195 @@ go
 -- =============================================
 create or alter function mold.foreign_key_info
 (
-	@name mold.object_name
+	@name mold.object_name,
+    @dir    varchar(8)
 )
 returns @result table
 (
-    [constraint_name]   sysname null,
-    [child_table]       sysname null,
-    [child_column]      sysname null,
-	[parent_table]	    sysname null,
-	[parent_column]	    sysname null,
-    [delete_rule]       nvarchar(120),
-    [update_rule]       nvarchar(120)
+    direction               varchar(8) null ,
+    constraint_name         sysname null    ,
+    constraint_object_id    int null        ,
+
+    child_schema            sysname null    ,
+    child_table             sysname null    ,
+    child_column            sysname null    ,
+
+    parent_schema           sysname null    ,
+    parent_table            sysname null    ,
+    parent_column           sysname null    ,
+
+    key_index_id            int null        ,
+    constraint_column_id    int null        ,
+    create_date             datetime null   ,
+    modify_date             datetime null   ,
+    ms_shipped              bit null        ,
+    disabled                bit null        ,
+    not_for_replication     bit null        ,
+    not_trusted             bit null        ,
+    published               bit null        ,
+    system_named            bit null        ,
+    delete_rule             varchar(12) null,
+    update_rule             varchar(12) null
 )
 as
 begin
-    if exists
-    (
-        select 1
-        from           sys.foreign_key_columns		fkc
-		    inner join sys.objects					obj	on obj.object_id = fkc.constraint_object_id
-        where obj.name = @name
-    )
-        insert into @result
-        (
-            [constraint_name],
-            [child_table],
-            [child_column],
-            [parent_table],
-            [parent_column],
-            [delete_rule],
-            [update_rule]
-        )
-        select
-            obj.name,
-            mold.quote_name(null, sch.name, tch.name, null),
-            cfk.name,
-            mold.quote_name(null, sp.name, tp.name, null),
-            cpk.name,
-            fk.delete_referential_action_desc,
-            fk.update_referential_action_desc
-        from			sys.foreign_key_columns		fkc
-            inner join  sys.foreign_keys             fk     on fk.object_id = fkc.constraint_object_id
-            inner join  sys.objects					obj		on obj.object_id = fkc.constraint_object_id
-            inner join  sys.tables					tch		on tch.object_id = fkc.parent_object_id
-            inner join  sys.schemas					sch		on tch.schema_id = sch.schema_id
-            inner join  sys.columns					cfk		on cfk.column_id = fkc.parent_column_id and cfk.object_id = tch.object_id
-            inner join  sys.tables					tp		on tp.object_id = fkc.referenced_object_id
-            inner join  sys.schemas					sp		on tp.schema_id = sp.schema_id
-            inner join  sys.columns					cpk		on cpk.column_id = fkc.referenced_column_id and cpk.object_id = tp.object_id
-        where obj.name = @name
-    else
-    begin
-        insert into @result
-        (
-            [constraint_name],
-            [child_table],
-            [child_column],
-            [parent_table],
-            [parent_column],
-            [delete_rule],
-            [update_rule]
-        )
-        select
-            obj.name,
-            pcl.[table],
-            pcl.[column],
-            object_name(fk.referenced_object_id),
-            col_name(fkc.referenced_object_id, fkc.referenced_column_id),
-            fk.delete_referential_action_desc,
-            fk.update_referential_action_desc
-        from            sys.foreign_keys        fk
-            inner join  sys.foreign_key_columns fkc on fk.object_id = fkc.constraint_object_id
-            inner join  sys.objects				obj	on obj.object_id = fkc.constraint_object_id
-            inner join  mold.parse_column_list(@name) pcl on pcl.object_id = fk.parent_object_id
-        where col_name(fkc.parent_object_id, fkc.parent_column_id) = pcl.[column]
-    end
+    declare @constraint_object_id int
 
-	return
+    select @constraint_object_id = object_id from mold.parse_object_name(@name, 'F')
+
+    if @constraint_object_id is not null
+        insert into @result
+        select
+            direction               = cast('outgoing' as varchar(8)),
+            constraint_name         = fk.name,
+            constraint_object_id    = fk.object_id,
+            child_schema            = object_schema_name(fk.parent_object_id),
+            child_table             = object_name(fk.parent_object_id),
+            child_column            = pc.name,
+
+            parent_schema           = object_schema_name(fk.referenced_object_id),
+            parent_table            = object_name(fk.referenced_object_id),
+            parent_column           = rc.name,
+
+            key_index_id            = fk.key_index_id,
+            constraint_column_id    = fkc.constraint_column_id,
+            create_date             = fk.create_date,
+            modify_date             = fk.modify_date,
+            ms_shipped              = fk.is_ms_shipped,
+            disabled                = fk.is_disabled,
+            not_for_replication     = fk.is_not_for_replication,
+            not_trusted             = fk.is_not_trusted,
+            published               = fk.is_published,
+            system_named            = fk.is_system_named,
+            delete_rule             = fk.delete_referential_action_desc,
+            update_rule             = fk.update_referential_action_desc
+        from            sys.foreign_key_columns fkc
+            inner join  sys.foreign_keys        fk  on  fk.object_id = fkc.constraint_object_id
+            inner join  sys.columns             pc  on  pc.object_id = fkc.parent_object_id and pc.column_id = fkc.parent_column_id
+            inner join  sys.columns             rc  on  rc.object_id = fkc.referenced_object_id and rc.column_id = fkc.referenced_column_id
+        where fk.object_id = @constraint_object_id
+
+        union all
+
+        select
+            direction               = cast('incoming' as varchar(8)),
+            constraint_name         = fk.name,
+            constraint_object_id    = fk.object_id,
+            child_schema            = object_schema_name(fk.parent_object_id),
+            child_table             = object_name(fk.parent_object_id),
+            child_column            = pc.name,
+
+            parent_schema           = object_schema_name(fk.referenced_object_id),
+            parent_table            = object_name(fk.referenced_object_id),
+            parent_column           = rc.name,
+
+            key_index_id            = fk.key_index_id,
+            constraint_column_id    = fkc.constraint_column_id,
+            create_date             = fk.create_date,
+            modify_date             = fk.modify_date,
+            ms_shipped              = fk.is_ms_shipped,
+            disabled                = fk.is_disabled,
+            not_for_replication     = fk.is_not_for_replication,
+            not_trusted             = fk.is_not_trusted,
+            published               = fk.is_published,
+            system_named            = fk.is_system_named,
+            delete_rule             = fk.delete_referential_action_desc,
+            update_rule             = fk.update_referential_action_desc
+        from            sys.foreign_key_columns fkc
+            inner join  sys.foreign_keys        fk  on  fk.object_id = fkc.constraint_object_id
+            inner join  sys.columns             pc  on  pc.object_id = fkc.parent_object_id and pc.column_id = fkc.parent_column_id
+            inner join  sys.columns             rc  on  rc.object_id = fkc.referenced_object_id and rc.column_id = fkc.referenced_column_id
+        where fk.object_id = @constraint_object_id
+    else
+        insert into @result
+        select
+            direction               = cast('outgoing' as varchar(8)),
+            constraint_name         = fk.name,
+            constraint_object_id    = fk.object_id,
+            child_schema            = object_schema_name(fk.parent_object_id),
+            child_table             = object_name(fk.parent_object_id),
+            child_column            = pc.name,
+
+            parent_schema           = object_schema_name(fk.referenced_object_id),
+            parent_table            = object_name(fk.referenced_object_id),
+            parent_column           = rc.name,
+
+            key_index_id            = fk.key_index_id,
+            constraint_column_id    = fkc.constraint_column_id,
+            create_date             = fk.create_date,
+            modify_date             = fk.modify_date,
+            ms_shipped              = fk.is_ms_shipped,
+            disabled                = fk.is_disabled,
+            not_for_replication     = fk.is_not_for_replication,
+            not_trusted             = fk.is_not_trusted,
+            published               = fk.is_published,
+            system_named            = fk.is_system_named,
+            delete_rule             = fk.delete_referential_action_desc,
+            update_rule             = fk.update_referential_action_desc
+        from            sys.foreign_key_columns fkc
+            inner join  sys.foreign_keys        fk  on  fk.object_id = fkc.constraint_object_id
+            inner join  sys.columns             pc  on  pc.object_id = fkc.parent_object_id and pc.column_id = fkc.parent_column_id
+            inner join  sys.columns             rc  on  rc.object_id = fkc.referenced_object_id and rc.column_id = fkc.referenced_column_id
+            inner join  mold.parse_column_list(@name)
+                                                pcl on  fkc.parent_object_id = pcl.object_id
+                                                            and object_name(fk.parent_object_id) = pcl.[table]
+                                                            and pc.name = pcl.[column]
+
+        union all
+
+        select
+            direction               = cast('incoming' as varchar(8)),
+            constraint_name         = fk.name,
+            constraint_object_id    = fk.object_id,
+            child_schema            = object_schema_name(fk.parent_object_id),
+            child_table             = object_name(fk.parent_object_id),
+            child_column            = pc.name,
+
+            parent_schema           = object_schema_name(fk.referenced_object_id),
+            parent_table            = object_name(fk.referenced_object_id),
+            parent_column           = rc.name,
+
+            key_index_id            = fk.key_index_id,
+            constraint_column_id    = fkc.constraint_column_id,
+            create_date             = fk.create_date,
+            modify_date             = fk.modify_date,
+            ms_shipped              = fk.is_ms_shipped,
+            disabled                = fk.is_disabled,
+            not_for_replication     = fk.is_not_for_replication,
+            not_trusted             = fk.is_not_trusted,
+            published               = fk.is_published,
+            system_named            = fk.is_system_named,
+            delete_rule             = fk.delete_referential_action_desc,
+            update_rule             = fk.update_referential_action_desc
+        from            sys.foreign_key_columns fkc
+            inner join  sys.foreign_keys        fk  on  fk.object_id = fkc.constraint_object_id
+            inner join  sys.columns             pc  on  pc.object_id = fkc.parent_object_id and pc.column_id = fkc.parent_column_id
+            inner join  sys.columns             rc  on  rc.object_id = fkc.referenced_object_id and rc.column_id = fkc.referenced_column_id
+            inner join  mold.parse_column_list(@name)
+                                                pcl on  fkc.referenced_object_id = pcl.object_id
+                                                            and object_name(fk.referenced_object_id) = pcl.[table]
+                                                            and rc.name = pcl.[column]
+	
+    if @dir is not null and @dir <> '' and @dir in ('in', 'out', 'incoming', 'outgoing')
+        delete from @result
+        where
+            (@dir in ('in', 'incoming') and [direction] <> 'incoming')
+            or
+            (@dir in ('out', 'outgoing') and [direction] <> 'outgoing');
+
+    return
 end
 
+go
+
+create or alter function mold.fk_info
+(
+	@name mold.object_name,
+    @dir    varchar(8)
+)
+returns table
+as
+    return (select * from mold.foreign_key_info(@name, @dir));
 go
 
 
@@ -3880,53 +4342,15 @@ begin
 end
 go
 
-
--- ---------------------------------------------
--- mold/functions/column/column_default.sql
--- ---------------------------------------------
--- =============================================
--- mold.column_default
--- =============================================
--- Returns the default-constraint definition for a column, or null if
--- the column has no default constraint (or the table/column does not
--- exist).
---
--- The returned value is the normalized default value, i.e., is not
--- enclosed in paranthesis, compared to the definition from sys.default_constraints
--- that is enclosed in paranthesis (e.g. '((0))', '(getdate())', 'N''hello''').
---
--- Input formats:
---   'Products.IsShipped'
---   'sales.Products.IsShipped'
---   'db.sales.Products.IsShipped'
---   '[sales].[My.Table].[IsShipped]'
---
--- Notes:
---   - does not support temp tables.
---
--- Dependens on:
---      mold.column_info
--- =============================================
-create or alter function mold.column_default
+create or alter function mold.pk_exists
 (
-    @column mold.object_name
+    @name nvarchar(1000)
 )
-returns nvarchar(max)
+returns bit
 as
 begin
-    declare @object_id  int
-    declare @default_value nvarchar(max)
-
-    select
-        @object_id = [object_id],
-        @default_value = [default_value]
-    from mold.column_info(@column);
-
-    if @object_id is null
-        return null;
-
-    return @default_value;
-end;
+    return mold.primary_key_exists(@name);
+end
 go
 
 
@@ -3946,6 +4370,13 @@ return
     (
         select  p.object_id, p.[schema], p.[table], p.[column]
         from    mold.parse_column_name(@column) p
+        where   p.[column] is not null
+
+        union all
+
+        select  p.object_id, p.[schema], p.[table], p.[column]
+        from    mold.parse_table_name(@column) p
+        where   p.[column] is null
     ),
     t as
     (
@@ -3973,38 +4404,44 @@ return
                 columnproperty(p.object_id, p.[column], 'columnid') as column_id,
                 lower(p.[column]) as column_name
         from    parsed p
+        where   p.[column] is not null
     )
     -- Check constraints
-    select  'CC'                                as constraint_type,
-            cc.name                             as constraint_name,
-            cc.object_id                        as object_id,
-            mold._normalize_check_constraint(cc.definition) as definition,
-            cc.create_date, cc.modify_date,
-            cc.is_ms_shipped                    as ms_shipped,
-            cc.is_published                     as published,
-            cc.is_schema_published              as schema_published,
-            cc.is_disabled                      as disabled,
-            cc.is_not_for_replication           as not_for_replication,
-            cc.is_not_trusted                   as not_trusted,
-            cc.uses_database_collation          as uses_db_collation,
-            cc.is_system_named                  as system_named,
-            cast(null as int)                   as unique_index_id,
-            cast(null as int)                   as referenced_object_id,
-            cast(null as int)                   as key_index_id,
-            cast(null as tinyint)               as delete_referential_action,
-            cast(null as tinyint)               as update_referential_action
+    select  'CC'                                                as constraint_type      ,
+            cc.name                                             as constraint_name      ,
+            col_name(cc.parent_object_id, cc.parent_column_id)  as column_name          ,
+            cc.parent_column_id                                 as column_id            ,
+            cc.object_id                                        as object_id            ,
+            cc.definition                                       as definition           ,
+            cc.create_date                                      as create_date          ,
+            cc.modify_date                                      as modify_date          ,
+            cc.is_ms_shipped                                    as ms_shipped           ,
+            cc.is_published                                     as published            ,
+            cc.is_schema_published                              as schema_published     ,
+            cc.is_disabled                                      as disabled             ,
+            cc.is_not_for_replication                           as not_for_replication  ,
+            cc.is_not_trusted                                   as not_trusted          ,
+            cc.uses_database_collation                          as uses_db_collation    ,
+            cc.is_system_named                                  as system_named         ,
+            cast(null as int)                                   as unique_index_id
     from    sys.check_constraints cc
-    join    colid c on c.object_id = cc.parent_object_id
+    join    parsed p on p.object_id = cc.parent_object_id
     cross join want w
     where   w.cc = 1
-      and   (cc.parent_column_id = c.column_id
-             or (cc.parent_column_id = 0
-                 and mold._normalize_check_constraint(cc.definition) like N'%' + c.column_name + N'%'))
+      and   (
+                p.[column] is null
+                or cc.parent_column_id = columnproperty(p.object_id, p.[column], 'columnid')
+                or (cc.parent_column_id = 0
+                    and mold._normalize_check_constraint(cc.definition) like N'%' + lower(p.[column]) + N'%')
+            )
 
     union all
     -- Default constraints
-    select  'D', dc.name, dc.object_id,
-            mold._normalize_check_constraint(dc.definition),
+    select  'D', dc.name,
+            col_name(dc.parent_object_id, dc.parent_column_id) as column_name,
+            dc.parent_column_id                 as column_id,
+            dc.object_id,
+            dc.definition,
             dc.create_date, dc.modify_date,
             dc.is_ms_shipped, dc.is_published, dc.is_schema_published,
             cast(0 as bit) as disabled,
@@ -4012,47 +4449,74 @@ return
             cast(0 as bit) as not_trusted,
             cast(0 as bit) as uses_db_collation,
             dc.is_system_named,
-            null, null, null, null, null
+            null
     from    sys.default_constraints dc
-    join    colid c on c.object_id = dc.parent_object_id and c.column_id = dc.parent_column_id
+    join    parsed p on p.object_id = dc.parent_object_id
     cross join want w
     where   w.d = 1
+      and   (
+                p.[column] is null
+                or dc.parent_column_id = columnproperty(p.object_id, p.[column], 'columnid')
+            )
 
     union all
     -- Unique constraints (via their backing unique index)
-    select  'UC', kc.name, kc.object_id,
+    select  'UC', kc.name,
+            col_name(ic.object_id, ic.column_id) as column_name,
+            ic.column_id                        as column_id,
+            kc.object_id,
             cast(null as nvarchar(max)) as definition,
             kc.create_date, kc.modify_date,
             cast(0 as bit), cast(0 as bit), cast(0 as bit),
             cast(0 as bit), cast(0 as bit), cast(0 as bit), cast(0 as bit),
             kc.is_system_named,
-            kc.unique_index_id, null, null, null, null
+            kc.unique_index_id
     from    sys.key_constraints kc
     join    sys.index_columns ic on ic.object_id = kc.parent_object_id and ic.index_id = kc.unique_index_id
-    join    colid c on c.object_id = kc.parent_object_id and c.column_id = ic.column_id
+    join    parsed p on p.object_id = kc.parent_object_id
     cross join want w
     where   w.uc = 1
       and   kc.type = 'UQ'
       and   ic.key_ordinal > 0
+      and   (
+                p.[column] is null
+                or ic.column_id = columnproperty(p.object_id, p.[column], 'columnid')
+            )
 
     union all
     -- Foreign keys (as the referencing side)
-    select  'FKC', fk.name, fk.object_id,
+    select  'FKC', fk.name,
+            col_name(fkc.parent_object_id, fkc.parent_column_id) as column_name,
+            fkc.parent_column_id                as column_id,
+            fk.object_id,
             cast(null as nvarchar(max)) as definition,
             fk.create_date, fk.modify_date,
             cast(0 as bit), cast(0 as bit), cast(0 as bit),
             fk.is_disabled, fk.is_not_for_replication, fk.is_not_trusted, cast(0 as bit),
             fk.is_system_named,
-            null, fk.referenced_object_id, fk.key_index_id,
-            fk.delete_referential_action, fk.update_referential_action
+            null
     from    sys.foreign_keys fk
     join    sys.foreign_key_columns fkc on fkc.constraint_object_id = fk.object_id
-    join    colid c on c.object_id = fkc.parent_object_id and c.column_id = fkc.parent_column_id
+    join    parsed p on p.object_id = fkc.parent_object_id
     cross join want w
     where   w.fkc = 1
+      and   (
+                p.[column] is null
+                or fkc.parent_column_id = columnproperty(p.object_id, p.[column], 'columnid')
+            )
 );
-
 go
+
+create or alter function mold.col_constraints
+(
+    @column mold.object_name,
+    @type   varchar(200) = 'All'
+)
+returns table
+as
+    return (select * from mold.column_constraints(@column, @type));
+go
+
 
 -- ---------------------------------------------
 -- mold/functions/column/column_check_constraints.sql
@@ -4065,13 +4529,32 @@ returns table
 as
 return
 (
-    select  constraint_name, definition, object_id, create_date, modify_date,
-            ms_shipped, published, schema_published, disabled,
-            not_for_replication, not_trusted, uses_db_collation, system_named
+    select
+        constraint_name     ,
+        definition          ,
+        object_id           ,
+        create_date         ,
+        modify_date         ,
+        ms_shipped          ,
+        published           ,
+        schema_published    ,
+        disabled            ,
+        not_for_replication ,
+        not_trusted         ,
+        uses_db_collation   ,
+        system_named
     from    mold.column_constraints(@column, 'CC')
 );
-
 go
+create or alter function mold.col_check_constraints
+(
+    @column mold.object_name
+)
+returns table
+as
+    return (select * from mold.column_check_constraints(@column));
+go
+
 
 -- ---------------------------------------------
 -- mold/functions/column/column_info.sql
@@ -4095,7 +4578,7 @@ go
 --   '[sales].[My.Table].[My.Column]'-> sales.[My.Table].[My.Column]
 --
 -- Notes:
---   - does not support temp tables.
+--   - does not support cross database inquiery.
 --   - max_length is the raw sys.columns value, in bytes; -1 means (max).
 --   - length is the character count for nchar/nvarchar, the byte count
 --     for char/varchar/binary/varbinary, and -1 for (max). It is
@@ -4205,6 +4688,19 @@ return
         [original_column_name]            = p.[column],
         [column_name]                     = c.name,
         [column_id]                       = c.column_id,
+        [type]                            = mold._column_type
+                                                        (
+                                                            t.name                          ,
+                                                            c.max_length                    ,
+                                                            c.precision                     ,
+                                                            c.scale                         ,
+                                                            t.is_user_defined               ,
+                                                            schema_name(t.schema_id)        ,
+                                                            nullif(c.xml_collection_id, 0)  ,
+                                                            xsc.name                        ,
+                                                            schema_name(xsc.schema_id)      ,
+                                                            c.is_xml_document
+                                                        ),
         [type_name]                       = t.name,
         [type_schema_id]                  = t.schema_id,
         [type_schema_name]                = schema_name(t.schema_id),
@@ -4293,6 +4789,15 @@ return
 );
 go
 
+create or alter function mold.col_info
+(
+    @column mold.object_name
+)
+returns table
+as
+    return (select * from mold.column_info(@column));
+go
+
 
 -- ---------------------------------------------
 -- mold/functions/column/column_foreign_keys.sql
@@ -4335,7 +4840,7 @@ go
 create or alter function mold.column_foreign_keys
 (
     @column mold.object_name,
-    @dir varchar(8)
+    @dir    varchar(8)
 )
 returns table
 as
@@ -4358,39 +4863,45 @@ return
     target_columns as
     (
         select
-            c.object_id,
-            c.column_id
+            c.[object_id],
+            c.[column_id],
+            p.[column]
         from            parsed      p
             inner join  sys.columns c   on  c.object_id = p.object_id
                                             and (c.name = p.[column] or p.[column] is null)
-        where p.object_id is not null
-            and p.[db] = db_name()
+        where p.object_id is not null and p.[db] = db_name()
     )
     select
         direction               = cast('outgoing' as varchar(8)),
         constraint_name         = fk.name,
-
+        constraint_object_id    = fk.object_id,
+        original_child_column   = tc.[column],
         child_schema            = object_schema_name(fk.parent_object_id),
         child_table             = object_name(fk.parent_object_id),
         child_column            = pc.name,
 
         parent_schema           = object_schema_name(fk.referenced_object_id),
         parent_table            = object_name(fk.referenced_object_id),
+        original_parent_column  = null,
         parent_column           = rc.name,
 
+        key_index_id            = fk.key_index_id,
         constraint_column_id    = fkc.constraint_column_id,
-        is_disabled             = fk.is_disabled,
-        is_not_trusted          = fk.is_not_trusted,
+        create_date             = fk.create_date,
+        modify_date             = fk.modify_date,
+        ms_shipped              = fk.is_ms_shipped,
+        disabled                = fk.is_disabled,
+        not_for_replication     = fk.is_not_for_replication,
+        not_trusted             = fk.is_not_trusted,
+        published               = fk.is_published,
+        system_named            = fk.is_system_named,
         delete_rule             = fk.delete_referential_action_desc,
         update_rule             = fk.update_referential_action_desc
     from            target_columns          tc
-        inner join  sys.foreign_key_columns fkc on  fkc.parent_object_id = tc.object_id
-                                                    and fkc.parent_column_id = tc.column_id
+        inner join  sys.foreign_key_columns fkc on  fkc.parent_object_id = tc.object_id and fkc.parent_column_id = tc.column_id
         inner join  sys.foreign_keys        fk  on  fk.object_id = fkc.constraint_object_id
-        inner join  sys.columns             pc  on  pc.object_id = fkc.parent_object_id
-                                                    and pc.column_id = fkc.parent_column_id
-        inner join  sys.columns             rc  on  rc.object_id = fkc.referenced_object_id
-                                                    and rc.column_id = fkc.referenced_column_id
+        inner join  sys.columns             pc  on  pc.object_id = fkc.parent_object_id and pc.column_id = fkc.parent_column_id
+        inner join  sys.columns             rc  on  rc.object_id = fkc.referenced_object_id and rc.column_id = fkc.referenced_column_id
     where @dir is null or @dir = '' or @dir in ('out', 'outgoing')
 
     union all
@@ -4398,30 +4909,46 @@ return
     select
         direction               = cast('incoming' as varchar(8)),
         constraint_name         = fk.name,
-
+        constraint_object_id    = fk.object_id,
+        original_child_column   = null,
         child_schema            = object_schema_name(fk.parent_object_id),
         child_table             = object_name(fk.parent_object_id),
         child_column            = pc.name,
 
         parent_schema           = object_schema_name(fk.referenced_object_id),
         parent_table            = object_name(fk.referenced_object_id),
+        original_parent_column  = tc.[column],
         parent_column           = rc.name,
 
+        key_index_id            = fk.key_index_id,
         constraint_column_id    = fkc.constraint_column_id,
-        is_disabled             = fk.is_disabled,
-        is_not_trusted          = fk.is_not_trusted,
+        create_date             = fk.create_date,
+        modify_date             = fk.modify_date,
+        ms_shipped              = fk.is_ms_shipped,
+        disabled                = fk.is_disabled,
+        not_for_replication     = fk.is_not_for_replication,
+        not_trusted             = fk.is_not_trusted,
+        published               = fk.is_published,
+        system_named            = fk.is_system_named,
         delete_rule             = fk.delete_referential_action_desc,
         update_rule             = fk.update_referential_action_desc
     from            target_columns          tc
-        inner join  sys.foreign_key_columns fkc on  fkc.referenced_object_id = tc.object_id
-                                                    and fkc.referenced_column_id = tc.column_id
+        inner join  sys.foreign_key_columns fkc on  fkc.referenced_object_id = tc.object_id and fkc.referenced_column_id = tc.column_id
         inner join  sys.foreign_keys        fk  on  fk.object_id = fkc.constraint_object_id
-        inner join  sys.columns             pc  on  pc.object_id = fkc.parent_object_id
-                                                    and pc.column_id = fkc.parent_column_id
-        inner join  sys.columns             rc  on  rc.object_id = fkc.referenced_object_id
-                                                    and rc.column_id = fkc.referenced_column_id
+        inner join  sys.columns             pc  on  pc.object_id = fkc.parent_object_id and pc.column_id = fkc.parent_column_id
+        inner join  sys.columns             rc  on  rc.object_id = fkc.referenced_object_id and rc.column_id = fkc.referenced_column_id
     where @dir is null or @dir = '' or @dir in ('in', 'incoming')
 );
+go
+
+create or alter function mold.col_fks
+(
+    @column mold.object_name,
+    @dir varchar(8)
+)
+returns table
+as
+    return (select * from mold.column_foreign_keys(@column, @dir))
 go
 
 
@@ -4446,7 +4973,7 @@ create or alter function mold.is_nullable(@column mold.object_name)
 returns bit
 as
 begin
-    return (select is_nullable from mold.column_info(@column));
+    return (select is_nullable from mold.column_info(@column) where [original_column_name] is not null);
 end;
 go
 
@@ -4454,7 +4981,7 @@ create or alter function mold.is_identity(@column mold.object_name)
 returns bit
 as
 begin
-    return (select is_identity from mold.column_info(@column));
+    return (select is_identity from mold.column_info(@column) where [original_column_name] is not null);
 end;
 go
 
@@ -4462,7 +4989,7 @@ create or alter function mold.is_sparse(@column mold.object_name)
 returns bit
 as
 begin
-    return (select is_sparse from mold.column_info(@column));
+    return (select is_sparse from mold.column_info(@column) where [original_column_name] is not null);
 end;
 go
 
@@ -4470,7 +4997,7 @@ create or alter function mold.is_computed(@column mold.object_name)
 returns bit
 as
 begin
-    return (select is_computed from mold.column_info(@column));
+    return (select is_computed from mold.column_info(@column) where [original_column_name] is not null);
 end;
 go
 
@@ -4478,7 +5005,7 @@ create or alter function mold.is_filestream(@column mold.object_name)
 returns bit
 as
 begin
-    return (select is_filestream from mold.column_info(@column));
+    return (select is_filestream from mold.column_info(@column) where [original_column_name] is not null);
 end;
 go
 
@@ -4486,7 +5013,15 @@ create or alter function mold.is_xml(@column mold.object_name)
 returns bit
 as
 begin
-    return (select is_xml from mold.column_info(@column));
+    return (select is_xml from mold.column_info(@column) where [original_column_name] is not null);
+end;
+go
+
+create or alter function mold.is_persisted(@column mold.object_name)
+returns bit
+as
+begin
+    return (select is_persisted from mold.column_info(@column) where [original_column_name] is not null);
 end;
 go
 
@@ -4494,20 +5029,45 @@ create or alter function mold.is_rowguidcol(@column mold.object_name)
 returns bit
 as
 begin
-    return (select is_rowguidcol from mold.column_info(@column));
+    return (select is_rowguidcol from mold.column_info(@column) where [original_column_name] is not null);
 end;
 go
-
 
 -- ---------------------------------------------
 -- String / scalar properties
 -- ---------------------------------------------
+create or alter function mold.column_type(@column mold.object_name)
+returns nvarchar(517)
+as
+begin
+    return (select [type] from mold.column_info(@column) where [original_column_name] is not null)
+end;
+go
+
+create or alter function mold.col_type
+(
+    @column mold.object_name
+)
+returns nvarchar(517)
+as
+begin
+    return mold.column_type(@column);
+end
+go
 
 create or alter function mold.column_typename(@column mold.object_name)
 returns sysname
 as
 begin
-    return (select type_name from mold.column_info(@column));
+    return (select type_name from mold.column_info(@column) where [original_column_name] is not null);
+end;
+go
+
+create or alter function mold.col_typename(@column mold.object_name)
+returns sysname
+as
+begin
+    return mold.column_typename(@column);
 end;
 go
 
@@ -4515,7 +5075,15 @@ create or alter function mold.column_collation(@column mold.object_name)
 returns sysname
 as
 begin
-    return (select collation_name from mold.column_info(@column));
+    return (select collation_name from mold.column_info(@column) where [original_column_name] is not null);
+end;
+go
+
+create or alter function mold.col_collate(@column mold.object_name)
+returns sysname
+as
+begin
+    return mold.column_collation(@column);
 end;
 go
 
@@ -4523,7 +5091,31 @@ create or alter function mold.column_desc(@column mold.object_name)
 returns nvarchar(max)
 as
 begin
-    return (select column_description from mold.column_info(@column));
+    return (select column_description from mold.column_info(@column) where [original_column_name] is not null);
+end;
+go
+
+create or alter function mold.col_desc(@column mold.object_name)
+returns nvarchar(max)
+as
+begin
+    return mold.column_desc(@column);
+end;
+go
+
+create or alter function mold.column_default(@column mold.object_name)
+returns nvarchar(max)
+as
+begin
+    return (select [default_value] from mold.column_info(@column) where [original_column_name] is not null);
+end;
+go
+
+create or alter function mold.col_default(@column mold.object_name)
+returns nvarchar(max)
+as
+begin
+    return mold.column_default(@column);
 end;
 go
 
@@ -4531,7 +5123,15 @@ create or alter function mold.column_scale(@column mold.object_name)
 returns tinyint
 as
 begin
-    return (select scale from mold.column_info(@column));
+    return (select scale from mold.column_info(@column) where [original_column_name] is not null);
+end;
+go
+
+create or alter function mold.col_scale(@column mold.object_name)
+returns tinyint
+as
+begin
+    return mold.column_scale(@column);
 end;
 go
 
@@ -4539,7 +5139,15 @@ create or alter function mold.column_precision(@column mold.object_name)
 returns tinyint
 as
 begin
-    return (select [precision] from mold.column_info(@column));
+    return (select [precision] from mold.column_info(@column) where [original_column_name] is not null);
+end;
+go
+
+create or alter function mold.col_precision(@column mold.object_name)
+returns tinyint
+as
+begin
+    return mold.column_precision(@column);
 end;
 go
 
@@ -4547,7 +5155,15 @@ create or alter function mold.column_formula(@column mold.object_name)
 returns nvarchar(max)
 as
 begin
-    return (select computed_definition from mold.column_info(@column));
+    return (select computed_definition from mold.column_info(@column) where [original_column_name] is not null);
+end;
+go
+
+create or alter function mold.col_formula(@column mold.object_name)
+returns nvarchar(max)
+as
+begin
+    return mold.column_formula(@column);
 end;
 go
 
@@ -4555,7 +5171,15 @@ create or alter function mold.is_primary_key(@column mold.object_name)
 returns bit
 as
 begin
-    return (select is_primary_key from mold.column_info(@column));
+    return (select is_primary_key from mold.column_info(@column) where [original_column_name] is not null);
+end;
+go
+
+create or alter function mold.is_pk(@column mold.object_name)
+returns bit
+as
+begin
+    return mold.is_primary_key(@column);
 end;
 go
 
@@ -4563,7 +5187,15 @@ create or alter function mold.is_foreign_key(@column mold.object_name)
 returns bit
 as
 begin
-    return case when (select parent_column from mold.column_info(@column)) is null then 0 else 1 end;
+    return case when (select parent_column from mold.column_info(@column) where [original_column_name] is not null) is null then 0 else 1 end;
+end;
+go
+
+create or alter function mold.is_fk(@column mold.object_name)
+returns bit
+as
+begin
+    return mold.is_foreign_key(@column);
 end;
 go
 
@@ -4571,7 +5203,35 @@ create or alter function mold.column_parent(@column mold.object_name)
 returns nvarchar(max)
 as
 begin
-    return (select parent_column from mold.column_info(@column));
+    return (select parent_column from mold.column_info(@column) where [original_column_name] is not null);
+end;
+go
+
+create or alter function mold.col_parent(@column mold.object_name)
+returns nvarchar(max)
+as
+begin
+    return mold.column_parent(@column);
+end;
+go
+
+create or alter function mold.column_default_name(@column mold.object_name)
+returns sysname
+as
+begin
+    return (
+        select [default_name]
+        from mold.column_info(@column)
+        where [original_column_name] is not null
+    );
+end;
+go
+
+create or alter function mold.col_def_name(@column mold.object_name)
+returns sysname
+as
+begin
+    return mold.column_default_name(@column);
 end;
 go
 
@@ -4593,7 +5253,16 @@ begin
     (
         select string_agg(constraint_name, ',')
         from mold.column_foreign_keys(@column, 'out')
+        where [original_child_column] is not null
     );
+end;
+go
+
+create or alter function mold.col_fk_name(@column mold.object_name)
+returns nvarchar(max)
+as
+begin
+    return mold.column_fk_name(@column);
 end;
 go
 
@@ -4610,7 +5279,16 @@ begin
     return (
         select primary_key_constraint
         from mold.column_info(@column)
+        where [original_column_name] is not null
     );
+end;
+go
+
+create or alter function mold.col_pk_name(@column mold.object_name)
+returns sysname
+as
+begin
+    return mold.column_pk_name(@column);
 end;
 go
 
@@ -4621,7 +5299,15 @@ create or alter function mold.column_max_length(@column mold.object_name)
 returns int
 as
 begin
-    return (select max_length from mold.column_info(@column));
+    return (select max_length from mold.column_info(@column) where [original_column_name] is not null);
+end;
+go
+
+create or alter function mold.col_max_length(@column mold.object_name)
+returns int
+as
+begin
+    return mold.column_max_length(@column);
 end;
 go
 
@@ -4640,160 +5326,135 @@ create or alter function mold.column_length
 returns int
 as
 begin
-    return (select [length] from mold.column_info(@column));
+    return (select [length] from mold.column_info(@column) where [original_column_name] is not null);
 end;
 go
 
-
--- ---------------------------------------------
--- mold/functions/column/column_type.sql
--- ---------------------------------------------
--- =============================================
--- mold.column_type
--- =============================================
--- Returns complete type name of a column together with its length,
---  precision, scale, or other supplimentary info.
---
--- Input formats:
---   'Table.Column'
---   'Schema.Table.Column'
---   'Db.Schema.Table.Column'
---   '[sales].[My.Table].[My.Column]'
---
--- Notes:
---   - does not support temp tables.
---
--- Example:
---      select mold.column_type('MyTable.MyColumn')
---   results:
---      'varchar(100)'
---      'decimal(10, 2)'
---      'nvarchar(max)'
---      'time(4)'
---      'datetime2(5)'
---
--- Dependens on:
---      mold.column_info
---      mold.string_max_length
--- =============================================
-create or alter function mold.column_type
+create or alter function mold.col_length
 (
     @column mold.object_name
 )
-returns nvarchar(517)
+returns int
 as
 begin
-    declare @type_name sysname;
-    declare @length int;
-    declare @max_length int;
-    declare @precision tinyint;
-    declare @scale tinyint;
-    declare @has_user_defined_type bit;
-    declare @type_length nvarchar(35);
-    declare @type_schema_name sysname;
-    declare @xml_schema_collection_id int;
-    declare @xml_schema_collection_name sysname;
-    declare @xml_schema_collection_schema_name sysname;
-    declare @is_xml_document bit;
-
-    select
-        @type_name = type_name,
-        @length = length,
-        @precision = precision,
-        @scale = scale,
-        @has_user_defined_type = has_user_defined_type,
-        @type_schema_name = type_schema_name,
-        @xml_schema_collection_id = xml_schema_collection_id,
-        @xml_schema_collection_name = xml_schema_collection_name,
-        @xml_schema_collection_schema_name = xml_schema_collection_schema_name,
-        @is_xml_document = is_xml_document
-    from mold.column_info(@column);
-
-    if @type_name is null
-        return null;
-
-    if @has_user_defined_type = 1
-        return quotename(@type_schema_name) + N'.' + quotename(@type_name);
-
-    if @type_name = N'xml'
-    begin
-        if @xml_schema_collection_id is null
-            return N'xml';
-
-        return
-            N'xml('
-            + case when @is_xml_document = 1 then N'DOCUMENT ' else N'CONTENT ' end
-            + quotename(@xml_schema_collection_schema_name)
-            + N'.'
-            + quotename(@xml_schema_collection_name)
-            + N')';
-    end;
-
-    if @type_name in (N'char', N'varchar', N'nchar', N'nvarchar', N'binary', N'varbinary')
-    begin
-        set @max_length = mold.string_max_length(@type_name, @length);
-
-        if @max_length = -1
-            set @type_length = N'(max)';
-        else
-            set @type_length = N'(' + convert(nvarchar(10), @max_length) + N')';
-
-        return @type_name + @type_length;
-    end;
-
-    if @type_name in (N'decimal', N'numeric')
-        return @type_name
-            + N'(' + convert(nvarchar(3), @precision)
-            + N',' + convert(nvarchar(3), @scale) + N')';
-
-    if @type_name in (N'time', N'datetime2', N'datetimeoffset', N'float')
-        return @type_name
-            + N'(' + convert(nvarchar(3),
-                case
-                    when @type_name = N'float' then @precision
-                    else @scale
-                end
-            ) + N')';
-
-    return @type_name;
+    return mold.column_length(@column);
 end;
+go
+
+create or alter function mold.has_user_defined_type(@column mold.object_name)
+returns bit
+as
+begin
+    return case when exists (select 1 from mold.column_info(@column) where has_user_defined_type = 1) then 1 else 0 end;
+end;
+go
+
+create or alter function mold.has_udt(@column mold.object_name)
+returns bit
+as
+begin
+    return mold.has_user_defined_type(@column);
+end;
+go
+
+create or alter function mold.col_filter(@name mold.object_name, @filter varchar(200))
+returns table
+as
+    return
+    (
+        with filters as
+        (
+            select
+                [is_computed]   ,
+                [is_sparse]     ,
+                [is_xml]        ,
+                [is_identity]   ,
+                [is_rowguid]    ,
+                [is_persisted]  ,
+                [is_filestream],
+                [type]
+            from openjson(case when mold.is_empty(@filter) = 1 then N'{ "a": null }' else @filter end)
+            with
+            (
+                [is_computed]   bit             N'$.computed'       ,
+                [is_sparse]     bit             N'$.sparse'         ,
+                [is_xml]        bit             N'$.xml'            ,
+                [is_identity]   bit             N'$.identity'       ,
+                [is_rowguid]    bit             N'$.rowguid'        ,
+                [is_persisted]  bit             N'$.persisted'      ,
+                [is_filestream] bit             N'$.is_filestream'  ,
+                [type]          nvarchar(517)   N'$.type'
+            )
+        )
+        select u.* from mold.column_info(@name) u
+            cross join filters f
+        where 1 = 1
+            and (u.is_computed      = f.is_computed      or f.is_computed     is null)
+            and (u.is_sparse        = f.is_sparse        or f.is_sparse       is null)
+            and (u.is_xml           = f.is_xml           or f.is_xml          is null)
+            and (u.is_identity      = f.is_identity      or f.is_identity     is null)
+            and (u.is_rowguidcol    = f.is_rowguid       or f.is_rowguid      is null)
+            and (u.is_persisted     = f.is_persisted     or f.is_persisted    is null)
+            and (u.is_filestream    = f.is_filestream    or f.is_filestream   is null)
+            and (u.[type]           = f.type             or f.type            is null)
+    )
 go
 
 
 -- ---------------------------------------------
--- mold/functions/column/column_has_foreign_key.sql
+-- mold/functions/column/has_foreign_key.sql
 -- ---------------------------------------------
 -- =============================================
--- mold.column_has_foreign_key
+-- mold.has_foreign_key
 -- =============================================
 -- Returns bit
 -- checks whether a column involves in a foreign key or not.
 -- it expects a single column
 -- for exmaple if UserRoles has a fk on UserId and RoleId
--- mold.column_has_foreign_key('UserRoles.UserId') will return 1
+-- mold.has_foreign_key('UserRoles.UserId') will return 1
 --
 -- Notes:
 --   - does not support temp tables.
 --
 -- Dependens on:
 --      mold.column_foreign_keys
---      mold.parse_column_name
 -- =============================================
-create or alter function mold.column_has_foreign_key(@column mold.object_name)
+create or alter function mold.has_foreign_key(@table_or_column_name mold.object_name, @dir varchar(8))
 returns bit
 as
 begin
-    return
-    case when exists
-        (
-            select 1
-            from mold.column_foreign_keys(@column, 'out') cfk
-                inner join mold.parse_column_name(@column) pcn on
-                        cfk.[child_schema]    = pcn.[schema]
-                    and cfk.[child_table]     = pcn.[table]
-                    and cfk.[child_column]    = pcn.[column]
-        )
-    then 1 else 0 end;
+    return (
+        case when exists
+            (
+                select 1
+                from mold.column_foreign_keys(@table_or_column_name, @dir) cfk
+            )
+        then 1 else 0 end
+    );
+end;
+go
+
+create or alter function mold.has_fk(@table_or_column_name mold.object_name)
+returns bit
+as
+begin
+    return mold.has_foreign_key(@table_or_column_name, null);
+end;
+go
+
+create or alter function mold.has_fk_out(@table_or_column_name mold.object_name)
+returns bit
+as
+begin
+    return mold.has_foreign_key(@table_or_column_name, 'out');
+end;
+go
+
+create or alter function mold.has_fk_in(@table_or_column_name mold.object_name)
+returns bit
+as
+begin
+    return mold.has_foreign_key(@table_or_column_name, 'in');
 end;
 go
 
@@ -4844,6 +5505,15 @@ return
 );
 go
 
+create or alter function mold.col_type_info
+(
+    @column mold.object_name
+)
+returns table
+as
+    return (select * from mold.column_type_info(@column));
+go
+
 
 -- ---------------------------------------------
 -- mold/functions/column/column_xml_info.sql
@@ -4887,6 +5557,15 @@ return
         [xml_schema_collection_schema_name]
     from mold.column_info(@column)
 );
+go
+
+create or alter function mold.col_xml_info
+(
+    @column mold.object_name
+)
+returns table
+as
+    return (select * from mold.column_xml_info(@column));
 go
 
 
@@ -4968,6 +5647,15 @@ return
 );
 go
 
+create or alter function mold.col_summary
+(
+    @column mold.object_name
+)
+returns table
+as
+    return (select * from mold.column_summary(@column));
+go
+
 
 -- ---------------------------------------------
 -- mold/functions/column/column_exists.sql
@@ -4996,42 +5684,31 @@ create or alter function mold.column_exists
 returns bit
 as
 begin
-    declare @object_id              int,
-            @column_id              int,
-            @db                     sysname,
-            @table                  sysname,
-            @column_name            sysname,
-            @original_column_name   sysname;
-
-    select top(1)
-        @object_id              = p.[object_id],
-        @db                     = p.[db],
-        @table                  = p.[table_name],
-        @column_id              = p.[column_id],
-        @column_name            = p.[column_name],
-        @original_column_name   = p.[original_column_name]
-    from mold.column_info(@column) p;
-
-    -- Current database only
-    if @db <> db_name()
-        return 0;
-
-    -- Object and column must exist
-    if @object_id is null
-        or @original_column_name is null
-        or @column_name is null
-        or @column_name <> @original_column_name
-        or datalength(@column_name) <> datalength(@original_column_name)
-        or @column_id is null
-        return 0;
-
-    -- For temp tables, parse_column_name returns schema = null and
-    -- table = '#...'. Reject them (UDFs cannot access temp tables).
-    if left(@table, 1) = N'#'   -- we can't support temp tables in a UDF, so reject them
-        return 0;
-
-    return 1;
+    return
+    (
+        case when exists
+        (
+            select 1
+            from mold.column_info(@column) p
+            where 1 = 1
+                and [object_id] is not null
+                and [original_column_name] is not null -- must be a column request, not a table request
+                and [original_column_name] = [column_name]
+                and datalength([original_column_name]) = datalength([column_name])  -- prevent [a] = [a ] equality
+        ) then 1 else 0 end
+    )
 end;
+go
+
+create or alter function mold.col_exists
+(
+    @column mold.object_name
+)
+returns bit
+as
+begin
+    return mold.column_exists(@column);
+end
 go
 
 
@@ -5193,6 +5870,15 @@ return
     from all_deps
     where dependency is not null
 );
+go
+
+create or alter function mold.col_deps
+(
+    @column mold.object_name
+)
+returns table
+as
+    return (select * from mold.column_dependencies(@column));
 go
 
 
@@ -5581,6 +6267,16 @@ return
           or d.dependency_type = @dependency_type
       )
 );
+go
+
+create or alter function mold.table_deps
+(
+    @table              mold.object_name,
+    @dependency_type    varchar(10) = null
+)
+returns table
+as
+    return (select * from mold.table_dependencies(@table, @dependency_type));
 go
 
 
@@ -5984,22 +6680,6 @@ go
 -- ---------------------------------------------
 -- mold/functions/table/table_api.sql
 -- ---------------------------------------------
-create or alter function mold.has_incoming_foreign_key(@name mold.object_name)
-returns bit
-as
-begin
-    return case when exists (select 1 from mold.column_foreign_keys(@name, 'in')) then 1 else 0 end;
-end;
-go
-
-create or alter function mold.has_outgoing_foreign_key(@name mold.object_name)
-returns bit
-as
-begin
-    return case when exists (select 1 from mold.column_foreign_keys(@name, 'out')) then 1 else 0 end;
-end;
-go
-
 create or alter function mold.has_primary_key(@name mold.object_name)
 returns bit
 as
@@ -6008,11 +6688,38 @@ begin
 end;
 go
 
+create or alter function mold.has_pk(@name mold.object_name)
+returns bit
+as
+begin
+    return mold.has_primary_key(@name);
+end;
+go
+
+create or alter function mold.has_columns(@name mold.object_name, @filter varchar(200))
+returns bit
+as
+begin
+    return case when exists
+    (
+        select 1 from mold.col_filter(@name, @filter)
+    ) then 1 else 0 end;
+end;
+go
+
+create or alter function mold.has_cols(@name mold.object_name, @filter varchar(200))
+returns bit
+as
+begin
+    return mold.has_columns(@name, @filter);
+end
+go
+
 create or alter function mold.has_identity(@name mold.object_name)
 returns bit
 as
 begin
-    return case when exists (select 1 from mold.column_info(@name) where is_identity = 1) then 1 else 0 end;
+    return mold.has_columns(@name, N'{ "identity": true }');
 end;
 go
 
@@ -6020,7 +6727,7 @@ create or alter function mold.has_filestream(@name mold.object_name)
 returns bit
 as
 begin
-    return case when exists (select 1 from mold.column_info(@name) where is_filestream = 1) then 1 else 0 end;
+    return mold.has_columns(@name, N'{ "filestream": true }');
 end;
 go
 
@@ -6028,39 +6735,39 @@ create or alter function mold.has_xml(@name mold.object_name)
 returns bit
 as
 begin
-    return case when exists (select 1 from mold.column_info(@name) where is_xml = 1) then 1 else 0 end;
+    return mold.has_columns(@name, N'{ "xml": true }');
 end;
 go
 
-create or alter function mold.has_computed_columns(@name mold.object_name)
+create or alter function mold.has_sparse(@name mold.object_name)
 returns bit
 as
 begin
-    return case when exists (select 1 from mold.column_info(@name) where is_computed = 1) then 1 else 0 end;
+    return mold.has_columns(@name, N'{ "sparse": true }');
 end;
 go
 
-create or alter function mold.has_sparse_columns(@name mold.object_name)
+create or alter function mold.has_persisted(@name mold.object_name)
 returns bit
 as
 begin
-    return case when exists (select 1 from mold.column_info(@name) where is_sparse = 1) then 1 else 0 end;
+    return mold.has_columns(@name, N'{ "persisted": true }');
 end;
 go
 
-create or alter function mold.has_persisted_columns(@name mold.object_name)
+create or alter function mold.has_rowguid(@name mold.object_name)
 returns bit
 as
 begin
-    return case when exists (select 1 from mold.column_info(@name) where is_persisted = 1) then 1 else 0 end;
+    return mold.has_columns(@name, N'{ "rowguid": true }');
 end;
 go
 
-create or alter function mold.has_column_of_type(@name mold.object_name, @type sysname)
+create or alter function mold.has_col_of_type(@name mold.object_name, @type nvarchar(517))
 returns bit
 as
 begin
-    return case when exists (select 1 from mold.column_info(@name) where type_name = @type) then 1 else 0 end;
+    return mold.has_columns(@name, N'{ "type": ' + isnull(@type, '') + ' }');
 end;
 go
 
@@ -6070,6 +6777,53 @@ as
     return
     (
         select * from mold.column_summary(@name)
+    );
+go
+
+create or alter function mold.table_foreign_keys
+(
+    @table mold.object_name,
+    @dir    varchar(8)
+)
+returns table
+as
+    return (select * from mold.column_foreign_keys(@table, @dir));
+go
+
+create or alter function mold.table_fks
+(
+    @table mold.object_name,
+    @dir    varchar(8)
+)
+returns table
+as
+    return (select * from mold.column_foreign_keys(@table, @dir));
+go
+
+create or alter function mold.table_constraints(@name mold.object_name, @type varchar(200) = 'All')
+returns table
+as
+    return
+    (
+        select * from mold.column_constraints(@name, @type)
+    );
+go
+
+create or alter function mold.table_default_constraints(@name mold.object_name)
+returns table
+as
+    return
+    (
+        select * from mold.column_constraints(@name, 'D')
+    );
+go
+
+create or alter function mold.table_check_constraints(@name mold.object_name)
+returns table
+as
+    return
+    (
+        select * from mold.column_constraints(@name, 'CC')
     );
 go
 
@@ -6244,10 +6998,10 @@ go
 
 
 -- ---------------------------------------------
--- mold/functions/primary_key/primary_key_info.sql
+-- mold/functions/table/table_primary_key.sql
 -- ---------------------------------------------
 -- =============================================
--- mold.primary_key_info
+-- mold.table_primary_key
 -- =============================================
 -- Returns information about the primary key of a table, one row per primary
 -- key (0 or 1 row).
@@ -6260,7 +7014,7 @@ go
 --
 -- Returns (one row per primary key):
 --   object_id, db, schema_name, table_name,
---   constraint_name, index_id, type, type_desc,
+--   constraint_object_id, constraint_name, index_id, type, type_desc,
 --   is_clustered, is_system_named, is_disabled,
 --   key_columns,
 --   fill_factor, is_padded, ignore_dup_key,
@@ -6270,8 +7024,6 @@ go
 --
 -- Notes:
 --   - Only sys.key_constraints rows of type 'PK' participate.
---   - Returns 0 rows when the table is absent, has no primary key, or the
---     table spec is invalid.
 --   - key_columns is a quotename'd, comma+space separated list ordered by
 --     key_ordinal. Descending key columns carry a trailing ' DESC' marker.
 --   - no_recompute comes from sys.stats (statistics_norecompute) on the
@@ -6285,9 +7037,9 @@ go
 --      mold.parse_table_name
 --      mold._is_minimum_supported_server
 -- =============================================
-declare @_primary_key_info_query nvarchar(max)
+declare @_table_primary_key_query nvarchar(max)
 
-set @_primary_key_info_query = N'create or alter function mold.primary_key_info
+set @_table_primary_key_query = N'create or alter function mold.table_primary_key
 (
     @table mold.object_name
 )
@@ -6304,16 +7056,16 @@ as
                 p.[schema],
                 p.[table]
             from mold.parse_table_name(@table) p
-            where p.[db] = db_name()
-            and p.[table] is not null
+            where p.[db] = db_name() and p.[table] is not null
         )'
-set @_primary_key_info_query = @_primary_key_info_query + N'
+set @_table_primary_key_query = @_table_primary_key_query + N'
         select
             [object_id]                     = p.[object_id],
             [db]                            = p.[db],
             [schema_name]                   = p.[schema],
             [table_name]                    = p.[table],
 
+            [constraint_object_id]          = kc.object_id,
             [constraint_name]               = kc.name,
             [index_id]                      = i.index_id,
             [type]                          = i.[type],
@@ -6335,42 +7087,130 @@ set @_primary_key_info_query = @_primary_key_info_query + N'
             [no_recompute]                  = st.no_recompute,
             [data_space_name]               = ds.name,
             [data_compression]              = cmp.data_compression'
-set @_primary_key_info_query = @_primary_key_info_query + N'
+set @_table_primary_key_query = @_table_primary_key_query + N'
         from            parsed              p
-            inner join  sys.key_constraints kc   on kc.parent_object_id = p.[object_id]
-                                                 and kc.[type] = ''PK''
-            inner join  sys.indexes         i    on i.object_id = kc.parent_object_id
-                                                 and i.index_id = kc.unique_index_id
-            left join   sys.stats           st   on st.object_id = i.object_id
-                                                 and st.stats_id = i.index_id
+            inner join  sys.key_constraints kc   on kc.parent_object_id = p.[object_id] and kc.[type] = ''PK''
+            inner join  sys.indexes         i    on i.object_id = kc.parent_object_id and i.index_id = kc.unique_index_id
+            left join   sys.stats           st   on st.object_id = i.object_id and st.stats_id = i.index_id
             left join   sys.data_spaces     ds   on ds.data_space_id = i.data_space_id
             outer apply
             (
-                select data_compression = max(pd.data_compression)
+                select
+                    data_compression = max(pd.data_compression)
                 from sys.partitions pd
-                where pd.object_id = i.object_id
-                and pd.index_id  = i.index_id
+                where pd.object_id = i.object_id and pd.index_id  = i.index_id
                 having count(distinct pd.data_compression) = 1
             ) cmp
             outer apply
             (
                 select key_columns = string_agg(
                         cast(quotename(c.name)
-                        + case when ic.is_descending_key = 1 then N'' DESC'' else N'''' end as nvarchar(max)),
+                        + case when ic.is_descending_key = 1 then N'' DESC'' else N'' ASC'' end as nvarchar(max)),
                         N'', '') within group (order by ic.key_ordinal)
-                from            sys.index_columns ic
-                    inner join  sys.columns      c
-                        on c.object_id = ic.object_id
-                    and c.column_id = ic.column_id
-                where ic.object_id = i.object_id
-                and ic.index_id  = i.index_id
-                and ic.is_included_column = 0
-                and ic.key_ordinal > 0
+                from            sys.index_columns   ic
+                    inner join  sys.columns         c on c.object_id = ic.object_id and c.column_id = ic.column_id
+                where   ic.object_id = i.object_id
+                    and ic.index_id  = i.index_id
+                    and ic.is_included_column = 0
+                    and ic.key_ordinal > 0
             ) kc_cols
     );'
 
-exec(@_primary_key_info_query);
+exec(@_table_primary_key_query);
 
+go
+
+create or alter function mold.table_pk
+(
+    @table mold.object_name
+)
+returns table
+as
+    return (select * from mold.table_primary_key(@table));
+go
+
+
+-- ---------------------------------------------
+-- mold/functions/_shared/get_table_by_key_constraint.sql
+-- ---------------------------------------------
+create or alter function mold.get_table_by_key_constraint(@constraint_name sysname, @constraint_type varchar(2))
+returns mold.object_name
+as
+begin
+    return
+    (
+        select quotename(s.name) + '.' + quotename(t.name)
+        from            sys.key_constraints     kc
+            inner join  sys.tables              t   on kc.parent_object_id = t.object_id
+            inner join  sys.schemas             s   on t.schema_id = s.schema_id
+            inner join  mold.parse_object_name(@constraint_name, @constraint_type)
+                                                pon on kc.object_id = pon.object_id
+        where pon.object_id is not null
+    )
+end
+go
+
+
+-- ---------------------------------------------
+-- mold/functions/primary_key/primary_key_info.sql
+-- ---------------------------------------------
+-- =============================================
+-- mold.primary_key_info
+-- =============================================
+-- Returns information about the primary key by its name
+--
+-- Input formats:
+--   'PK_Products'            -> {db_name()}.dbo.PK_Products
+--   'Schema.PK_Products'     -> {db_name()}.Schema.PK_Products
+--   'Db.Schema.PK_Products'  -> {db_name()}.Db.Schema.PK_Products
+--   '[keys].[PK.Products]'	  -> {db_name()}.keys.[PK.Products]
+--
+-- Returns (one row per primary key):
+--   object_id, constraint_name, table, columns, index_id,
+--   type_desc, disabled, fill_factor, options, filegroup, compression
+--
+-- Notes:
+--   - Only sys.key_constraints rows of type 'PK' participate.
+--   - columns is a quotename'd, comma+space separated list ordered by
+--     key_ordinal. Descending key columns carry a trailing ' DESC' marker.
+--   - no_recompute comes from sys.stats (statistics_norecompute) on the
+--     primary key's backing index.
+--   - compression is null when the index's partitions disagree, and
+--     is the tinyint from sys.partitions otherwise (0 = NONE, 1 = ROW,
+--     2 = PAGE).
+--   - Catalog metadata is read from the current database only.
+--
+-- Depends on:
+--      mold.table_primary_key
+--      mold.get_table_by_primary_key
+-- =============================================
+create or alter function mold.primary_key_info
+(
+    @pk_name sysname
+)
+returns table
+as
+    return
+    (
+        select * from
+        mold.table_primary_key
+        (
+            isnull
+            (
+                mold.get_table_by_key_constraint(@pk_name, 'PK'),
+                (select quoted_table from mold.parse_table_name(@pk_name))
+            )
+        )
+    );
+go
+
+create or alter function mold.pk_info
+(
+    @pk_name mold.object_name
+)
+returns table
+as
+    return (select * from mold.primary_key_info(@pk_name));
 go
 
 
@@ -6380,52 +7220,43 @@ go
 -- =============================================
 -- mold.primary_key_summary
 -- =============================================
--- Returns information about the primary key of a table, one row per primary
--- key (0 or 1 row).
+-- Returns summary information about the primary key by its name
 --
--- Input formats for @table:
---   'Table'                 -> dbo.Table
---   'Schema.Table'          -> Schema.Table
---   'Db.Schema.Table'       -> Db.Schema.Table
---   '[sales].[My.Table]'    -> sales.[My.Table]
+-- Input formats:
+--   'PK_Products'            -> {db_name()}.dbo.PK_Products
+--   'Schema.PK_Products'     -> {db_name()}.Schema.PK_Products
+--   'Db.Schema.PK_Products'  -> {db_name()}.Db.Schema.PK_Products
+--   '[keys].[PK.Products]'	  -> {db_name()}.keys.[PK.Products]
 --
 -- Returns (one row per primary key):
---   object_id, db, schema_name, table_name,
---   constraint_name, index_id, type, type_desc,
---   is_clustered, is_system_named, is_disabled,
---   key_columns,
---   fill_factor, is_padded, ignore_dup_key,
---   allow_row_locks, allow_page_locks,
---   optimize_for_sequential_key (works in SQL Server 2019+; 0 in SQL Server 2017),
---   no_recompute, data_space_name, data_compression
+--   object_id, constraint_name, table, columns, index_id,
+--   type_desc, disabled, fill_factor, options, filegroup, compression
 --
 -- Notes:
 --   - Only sys.key_constraints rows of type 'PK' participate.
---   - Returns 0 rows when the table is absent, has no primary key, or the
---     table spec is invalid.
---   - key_columns is a quotename'd, comma+space separated list ordered by
+--   - columns is a quotename'd, comma+space separated list ordered by
 --     key_ordinal. Descending key columns carry a trailing ' DESC' marker.
 --   - no_recompute comes from sys.stats (statistics_norecompute) on the
 --     primary key's backing index.
---   - data_compression is null when the index's partitions disagree, and
+--   - compression is null when the index's partitions disagree, and
 --     is the tinyint from sys.partitions otherwise (0 = NONE, 1 = ROW,
 --     2 = PAGE).
 --   - Catalog metadata is read from the current database only.
 --
 -- Depends on:
---      mold.parse_table_name
---      mold._is_minimum_supported_server
+--      mold.quote_name
+--      mold.primary_key_info
 -- =============================================
 create or alter function mold.primary_key_summary
 (
-    @table mold.object_name
+    @pk_name mold.object_name
 )
 returns table
 as
     return
     (
         select
-            [object_id]         = u.[object_id],
+            [object_id]         = u.[constraint_object_id],
             [constraint_name]   = u.[constraint_name],
             [table]				= mold.quote_name(u.[db], u.[schema_name], u.[table_name], null),
             [columns]           = u.[key_columns],
@@ -6433,18 +7264,27 @@ as
             [type_desc]         = u.[type_desc],
             [disabled]          = u.[is_disabled],
             [fill_factor]       = u.[fill_factor],
-            [options] = N'{
-"is_padded":' + case when u.[is_padded] = 1 then 'true' else 'false' end + N',
-"ignore_dup_key":' + case when u.[ignore_dup_key] = 1 then 'true' else 'false' end + N',
-"allow_row_locks":' + case when u.[allow_row_locks] = 1 then 'true' else 'false' end + N',
-"allow_page_locks":' + case when u.[allow_page_locks] = 1 then 'true' else 'false' end + N',
-"optimize_for_sequential_key":' + case when u.[optimize_for_sequential_key] = 1 then 'true' else 'false' end + N',
-"no_recompute":' + case when u.[no_recompute] = 1 then 'true' else 'false' end + N'
-}',
+            [options] = N'{ ' +
+                '"is_padded":'                   + case when u.[is_padded]                      = 1 then 'true' else 'false' end + N', ' +
+                '"ignore_dup_key":'              + case when u.[ignore_dup_key]                 = 1 then 'true' else 'false' end + N', ' +
+                '"allow_row_locks":'             + case when u.[allow_row_locks]                = 1 then 'true' else 'false' end + N', ' +
+                '"allow_page_locks":'            + case when u.[allow_page_locks]               = 1 then 'true' else 'false' end + N', ' +
+                '"optimize_for_sequential_key":' + case when u.[optimize_for_sequential_key]    = 1 then 'true' else 'false' end + N', ' +
+                '"no_recompute":'                + case when u.[no_recompute]                   = 1 then 'true' else 'false' end + N' ' +
+            '}',
             [filegroup]         = u.[data_space_name],
             [compression]       = u.[data_compression]
-        from mold.primary_key_info(@table) u
+        from mold.primary_key_info(@pk_name) u
     )
+go
+
+create or alter function mold.pk_summary
+(
+    @pk_name mold.object_name
+)
+returns table
+as
+    return (select * from mold.primary_key_summary(@pk_name));
 go
 
 
@@ -6861,6 +7701,19 @@ begin
 end
 go
 
+create or alter function mold.cc_exists
+(
+    @table      mold.object_name,
+    @definition nvarchar(max) = null,
+    @name       sysname = null
+)
+returns bit
+as
+begin
+    return mold.check_constraint_exists(@table, @definition, @name);
+end
+go
+
 
 -- ---------------------------------------------
 -- mold/functions/type/type_info.sql
@@ -6926,6 +7779,15 @@ return
     where sed.referenced_class_desc = 'TYPE'
 );
 
+go
+
+create or alter function mold.type_deps
+(
+	@type nvarchar(150)
+)
+returns table
+as
+    return (select * from mold.type_dependencies(@type));
 go
 
 
@@ -7172,6 +8034,15 @@ return
 );
 go
 
+create or alter function mold.seq_info
+(
+    @name mold.object_name
+)
+returns table
+as
+    return (select * from mold.sequence_info(@name));
+go
+
 
 -- ---------------------------------------------
 -- mold/functions/sequence/sequence_exists.sql
@@ -7215,6 +8086,17 @@ begin
         else 0
     end;
 end;
+go
+
+create or alter function mold.seq_exists
+(
+    @name mold.object_name
+)
+returns bit
+as
+begin
+    return mold.sequence_exists(@name);
+end
 go
 
 
@@ -7423,6 +8305,20 @@ begin
 end;
 go
 
+create or alter procedure mold.create_def
+(
+    @column mold.object_name,
+    @value  nvarchar(max),
+    @name   sysname = null
+)
+as
+begin
+    set nocount on;
+
+    exec mold.create_default @column, @value, @name
+end
+go
+
 
 -- ---------------------------------------------
 -- mold/procedures/default/drop_default.sql
@@ -7616,6 +8512,16 @@ begin
         throw;
     end catch;
 end;
+go
+
+create or alter procedure mold.drop_def
+    @spec nvarchar(max)
+as
+begin
+    set nocount on;
+
+    exec mold.drop_default @spec
+end
 go
 
 
@@ -8382,6 +9288,18 @@ begin
     begin catch
         ;throw;
     end catch
+end
+go
+
+create or alter procedure mold.create_col
+(
+    @spec nvarchar(max)
+)
+as
+begin
+    set nocount on;
+
+    exec mold.create_column @spec
 end
 go
 
@@ -9240,6 +10158,16 @@ begin
 end;
 go
 
+create or alter procedure mold.rename_col
+    @spec nvarchar(1000)
+as
+begin
+    set nocount on;
+
+    exec mold.rename_column @spec
+end
+go
+
 
 -- ---------------------------------------------
 -- mold/procedures/foreign_key/create_foreign_key.sql
@@ -9255,8 +10183,8 @@ go
 --     "name":       "FK_OrderDetails_Orders",       -- optional constraint name
 --     "child":      "sales.OrderDetails.OrderId",   -- referencing column(s)
 --     "parent":     "sales.Orders.Id",              -- referenced column(s)
---     "onDelete": "cascade",                      -- optional
---     "onUpdate": "noaction",                     -- optional
+--     "onDelete":   "cascade",                      -- optional
+--     "onUpdate":   "no_action",                    -- optional
 --     "dryRun":     false,
 --     "timeout":    10000
 --   }
@@ -9264,7 +10192,7 @@ go
 --   "child" is the referencing (foreign-key) side; "parent" is the referenced
 --   (primary-key / unique) side. Both accept 'schema.table.column' or, for
 --   composite keys, 'schema.table(col1,col2)'.
---   onDelete/onUpdate: noaction | cascade | setnull | setdefault.
+--   onDelete/onUpdate: no_action | cascade | set_null | set_default.
 --
 -- Result: one row (status, detail).
 --   status  'CREATED' | 'ALTERED' | 'NO CHANGE' | 'DRY RUN'
@@ -9294,8 +10222,8 @@ begin
         @name           sysname,
         @child          nvarchar(2000),
         @parent         nvarchar(2000),
-        @delete_rule    nvarchar(20) = N'noaction',
-        @update_rule    nvarchar(20) = N'noaction',
+        @delete_rule    nvarchar(20) = N'no_action',
+        @update_rule    nvarchar(20) = N'no_action',
         @dry_run        bit = 0,
         @timeout        int = 10000,
         @vjr            int,
@@ -9310,8 +10238,8 @@ begin
         @name = j.[name],
         @child = j.[child],
         @parent = j.[parent],
-        @delete_rule = lower(isnull(j.[onDelete], N'noaction')),
-        @update_rule = lower(isnull(j.[onUpdate], N'noaction')),
+        @delete_rule = lower(isnull(j.[onDelete], N'no_action')),
+        @update_rule = lower(isnull(j.[onUpdate], N'no_action')),
         @dry_run = isnull(try_cast(json_value(@_spec, N'$.dryRun') as bit), 0),
         @timeout = isnull(try_cast(json_value(@_spec, N'$.timeout') as int), 10000)
     from openjson(@_spec)
@@ -9330,10 +10258,10 @@ begin
     if mold.is_empty(@parent) = 1
         throw 50000, N'create_foreign_key: "parent" is required.', 1;
 
-    if @delete_rule not in (N'noaction', N'CASCADE', N'setnull', N'setdefault')
+    if @delete_rule not in (N'no_action', N'cascade', N'set_null', N'set_default')
         throw 50000, N'create_foreign_key: invalid "onDelete".', 1;
 
-    if @update_rule not in (N'noaction', N'CASCADE', N'setnull', N'setdefault')
+    if @update_rule not in (N'no_action', N'cascade', N'set_null', N'set_default')
         throw 50000, N'create_foreign_key: invalid "onUpdate".', 1;
 
     declare @child_cols table
@@ -9481,22 +10409,6 @@ begin
         throw 50000, N'create_foreign_key: parent columns must form a primary key or unique constraint.', 1;
 
     declare
-        @delete_desc nvarchar(60) =
-            case @delete_rule
-                when N'CASCADE'    then N'CASCADE'
-                when N'setnull'    then N'SET_NULL'
-                when N'setdefault' then N'SET_DEFAULT'
-                else N'NO_ACTION'
-            end,
-        @update_desc nvarchar(60) =
-            case @update_rule
-                when N'CASCADE'    then N'CASCADE'
-                when N'setnull'    then N'SET_NULL'
-                when N'setdefault' then N'SET_DEFAULT'
-                else N'NO_ACTION'
-            end;
-
-    declare
         @child_col_list nvarchar(max),
         @parent_col_list nvarchar(max),
         @constraint_name sysname,
@@ -9604,11 +10516,11 @@ begin
 
         set @add_sql =
             N'alter table ' + @full_child_table
-            + N' ADD constraint ' + quotename(@constraint_name)
-            + N' FOREIGN key (' + @child_col_list + N')'
-            + N' REFERENCES ' + @full_parent_table + N' (' + @parent_col_list + N')'
-            + N' on delete ' + replace(@delete_desc, N'_', N' ')
-            + N' on update ' + replace(@update_desc, N'_', N' ');
+            + N' add constraint ' + quotename(@constraint_name)
+            + N' foreign key (' + @child_col_list + N')'
+            + N' references ' + @full_parent_table + N' (' + @parent_col_list + N')'
+            + N' on delete ' + @delete_rule
+            + N' on update ' + @update_rule;
 
         if @existing_name is null
         begin
@@ -9629,8 +10541,8 @@ begin
         begin
             declare
                 @name_matches bit = case when @name is null or @name = @existing_name then 1 else 0 end,
-                @delete_matches bit = case when @delete_desc = @existing_delete then 1 else 0 end,
-                @update_matches bit = case when @update_desc = @existing_update then 1 else 0 end;
+                @delete_matches bit = case when @delete_rule = @existing_delete then 1 else 0 end,
+                @update_matches bit = case when @update_rule = @existing_update then 1 else 0 end;
 
             if @name_matches = 1 and @delete_matches = 1 and @update_matches = 1
             begin
@@ -9676,6 +10588,16 @@ begin
         throw;
     end catch;
 end;
+go
+
+create or alter procedure mold.create_fk
+    @spec nvarchar(max)
+as
+begin
+    set nocount on;
+
+    exec mold.create_foreign_key @spec
+end
 go
 
 
@@ -10640,6 +11562,16 @@ begin
 end;
 go
 
+create or alter procedure mold.create_cc
+    @spec nvarchar(max)
+as
+begin
+    set nocount on;
+
+    exec mold.create_cc @spec
+end
+go
+
 
 -- ---------------------------------------------
 -- mold/procedures/sequence/create_sequence.sql
@@ -11417,6 +12349,16 @@ begin
         throw;
     end catch;
 end;
+go
+
+create or alter procedure mold.create_seq
+    @spec nvarchar(max)
+as
+begin
+    set nocount on;
+
+    exec mold.create_sequence @spec
+end
 go
 
 
@@ -13308,6 +14250,16 @@ begin
 end;
 go
 
+create or alter procedure mold.create_uc
+    @spec nvarchar(max)
+as
+begin
+    set nocount on;
+
+    exec mold.create_unique_constraint @spec;
+end
+go
+
 
 -- ---------------------------------------------
 -- mold/procedures/unique_constraint/drop_unique_constraint.sql
@@ -13616,6 +14568,16 @@ begin
 end;
 go
 
+create or alter procedure mold.drop_uc
+    @spec nvarchar(max)
+as
+begin
+    set nocount on;
+
+    exec mold.drop_unique_constraint @spec;
+end
+go
+
 
 -- ---------------------------------------------
 -- mold/procedures/check_constraint/drop_check_constraint.sql
@@ -13894,6 +14856,16 @@ begin
         throw;
     end catch;
 end;
+go
+
+create or alter procedure mold.drop_cc
+    @spec nvarchar(max)
+as
+begin
+    set nocount on;
+
+    exec mold.drop_check_constraint @spec
+end
 go
 
 
@@ -14511,6 +15483,16 @@ begin
 end;
 go
 
+create or alter procedure mold.create_pk
+    @spec nvarchar(max)
+as
+begin
+    set nocount on;
+
+    exec mold.create_primary_key @spec
+end
+go
+
 
 -- ---------------------------------------------
 -- mold/procedures/primary_key/drop_primary_key.sql
@@ -14691,6 +15673,16 @@ begin
 end;
 go
 
+create or alter procedure mold.drop_pk
+    @spec nvarchar(max)
+as
+begin
+    set nocount on;
+
+    exec mold.drop_primary_key @spec
+end
+go
+
 
 -- ---------------------------------------------
 -- mold/procedures/sequence/drop_sequence.sql
@@ -14837,6 +15829,16 @@ begin
         throw;
     end catch;
 end;
+go
+
+create or alter procedure mold.drop_seq
+    @spec nvarchar(max)
+as
+begin
+    set nocount on;
+
+    exec mold.drop_sequence @spec
+end
 go
 
 
@@ -15175,21 +16177,15 @@ begin
         -- Collect incoming + outgoing foreign keys on this column.
         declare @fks table
         (
-            [constraint_name] sysname,
-            [child_schema]    sysname,
-            [child_table]     sysname
+            [constraint_name] sysname
         );
 
         insert into @fks
         (
-            [constraint_name],
-            [child_schema],
-            [child_table]
+            [constraint_name]
         )
         select
-            [constraint_name],
-            [child_schema],
-            [child_table]
+            [constraint_name]
         from mold.column_foreign_keys(@column_ref, null);
 
         if exists (select 1 from @fks) and @drop_fk = 0
@@ -15210,7 +16206,7 @@ begin
 
         if @drop_fk = 1 and exists (select 1 from @fks)
         begin
-            select @sql += N'alter table ' + quotename([child_schema]) + N'.' + quotename([child_table])
+            select @sql += N'alter table ' + mold.quote_name(@db, @schema, @table, null)
                          + N' drop constraint ' + quotename([constraint_name]) + N';' + char(13) + char(10)
             from @fks;
         end;
@@ -15247,6 +16243,16 @@ begin
         throw;
     end catch;
 end;
+go
+
+create or alter procedure mold.drop_col
+    @spec nvarchar(max)
+as
+begin
+    set nocount on;
+
+    exec mold.drop_column @spec
+end
 go
 
 
@@ -15598,6 +16604,16 @@ begin
         throw;
     end catch;
 end;
+go
+
+create or alter procedure mold.drop_fk
+    @spec nvarchar(max)
+as
+begin
+    set nocount on;
+
+    exec mold.drop_foreign_key @spec
+end
 go
 
 
@@ -18414,14 +19430,14 @@ go
 
 
 -- ---------------------------------------------
--- mold/procedures/column/set_column_desc.sql
+-- mold/procedures/column/set_column_description.sql
 -- ---------------------------------------------
 set ansi_nulls on
 go
 set quoted_identifier on
 go
 -- =============================================
--- mold.set_column_desc
+-- mold.set_column_description
 -- =============================================
 -- sets description for a column
 --
@@ -18432,7 +19448,7 @@ go
 --      mold.is_empty
 --      mold.parse_column_name
 -- =============================================
-create or alter PROC mold.set_column_desc
+create or alter proc mold.set_column_description
 (
 	@name			mold.object_name,
 	@description	nvarchar(4000)
@@ -18452,7 +19468,7 @@ begin
 	from mold.parse_column_name(@name)
 
 	if @schema is null or @table is null or @column is null
-		throw 50000, N'set_column_desc: column not found.', 1;
+		throw 50000, N'set_column_description: column not found.', 1;
 
 	if not exists
 	(
@@ -18489,6 +19505,18 @@ begin
 
 		print @schema + '.' + @table + '.' + @column + ' : desciption updated'
 	end
+end
+go
+
+create or alter proc mold.set_col_desc
+(
+	@name	mold.object_name,
+	@desc	nvarchar(4000)
+) as
+begin
+	set nocount on
+
+	exec mold.set_column_description @name, @desc
 end
 go
 

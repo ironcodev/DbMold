@@ -618,3 +618,13 @@ begin
     end catch;
 end;
 go
+
+create or alter procedure $(SchemaName).create_uc
+    @spec nvarchar(max)
+as
+begin
+    set nocount on;
+
+    exec $(SchemaName).create_unique_constraint @spec;
+end
+go

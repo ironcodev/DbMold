@@ -381,3 +381,13 @@ return
       )
 );
 go
+
+create or alter function $(SchemaName).table_deps
+(
+    @table              $(SchemaName).object_name,
+    @dependency_type    varchar(10) = null
+)
+returns table
+as
+    return (select * from $(SchemaName).table_dependencies(@table, @dependency_type));
+go

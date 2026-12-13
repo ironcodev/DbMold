@@ -848,3 +848,13 @@ begin
     end catch;
 end;
 go
+
+create or alter procedure $(SchemaName).rename_col
+    @spec nvarchar(1000)
+as
+begin
+    set nocount on;
+
+    exec $(SchemaName).rename_column @spec
+end
+go

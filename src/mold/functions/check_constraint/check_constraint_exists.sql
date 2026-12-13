@@ -144,3 +144,16 @@ begin
     return @result;
 end
 go
+
+create or alter function $(SchemaName).cc_exists
+(
+    @table      $(SchemaName).object_name,
+    @definition nvarchar(max) = null,
+    @name       sysname = null
+)
+returns bit
+as
+begin
+    return $(SchemaName).check_constraint_exists(@table, @definition, @name);
+end
+go

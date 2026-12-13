@@ -143,3 +143,17 @@ begin
         + @full_name + N'.' + quotename(@col) + '.';
 end;
 go
+
+create or alter procedure $(SchemaName).create_def
+(
+    @column $(SchemaName).object_name,
+    @value  nvarchar(max),
+    @name   sysname = null
+)
+as
+begin
+    set nocount on;
+
+    exec $(SchemaName).create_default @column, @value, @name
+end
+go

@@ -38,3 +38,14 @@ begin
     end;
 end;
 go
+
+create or alter function $(SchemaName).seq_exists
+(
+    @name $(SchemaName).object_name
+)
+returns bit
+as
+begin
+    return $(SchemaName).sequence_exists(@name);
+end
+go

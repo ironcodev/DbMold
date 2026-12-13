@@ -142,3 +142,14 @@ begin
     return 0;
 end
 go
+
+create or alter function $(SchemaName).pk_exists
+(
+    @name nvarchar(1000)
+)
+returns bit
+as
+begin
+    return $(SchemaName).primary_key_exists(@name);
+end
+go

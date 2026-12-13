@@ -94,3 +94,12 @@ return
         left join   sys.types       ty  on  ty.[user_type_id] = s.[user_type_id]
 );
 go
+
+create or alter function $(SchemaName).seq_info
+(
+    @name $(SchemaName).object_name
+)
+returns table
+as
+    return (select * from $(SchemaName).sequence_info(@name));
+go

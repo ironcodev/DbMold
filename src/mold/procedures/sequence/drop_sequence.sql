@@ -141,3 +141,13 @@ begin
     end catch;
 end;
 go
+
+create or alter procedure $(SchemaName).drop_seq
+    @spec nvarchar(max)
+as
+begin
+    set nocount on;
+
+    exec $(SchemaName).drop_sequence @spec
+end
+go

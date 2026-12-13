@@ -43,3 +43,15 @@ begin
     return $(SchemaName).default_equals(@existing_default, @expected_value);
 end;
 go
+
+create or alter function $(SchemaName).def_exists
+(
+    @name           $(SchemaName).object_name,
+    @expected_value nvarchar(max) = null
+)
+returns bit
+as
+begin
+    return $(SchemaName).default_exists(@name, @expected_value);
+end
+go

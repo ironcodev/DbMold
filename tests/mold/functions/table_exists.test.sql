@@ -43,7 +43,7 @@ go
 create or alter procedure sstr.table_exists_should_return_1_for_custom_schema_table
 as
 begin
-    if SCHEMA_ID('__sstr_schema') is null exec('create schema __sstr_schema');
+    if schema_id('__sstr_schema') is null exec('create schema __sstr_schema');
     if object_id('__sstr_schema.__sstr_test_tbl', 'U') is not null drop table __sstr_schema.__sstr_test_tbl;
     exec('create table __sstr_schema.__sstr_test_tbl (Id int)');
 
@@ -86,7 +86,7 @@ go
 create or alter procedure sstr.table_exists_should_handle_quote_name_with_dot
 as
 begin
-    if SCHEMA_ID('__sstr_schema') is null exec('create schema __sstr_schema');
+    if schema_id('__sstr_schema') is null exec('create schema __sstr_schema');
     if object_id('__sstr_schema.[__sstr.dotted.tbl]', 'U') is not null
         drop table __sstr_schema.[__sstr.dotted.tbl];
     exec('create table __sstr_schema.[__sstr.dotted.tbl] (Id int)');

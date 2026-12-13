@@ -760,3 +760,15 @@ begin
     end catch
 end
 go
+
+create or alter procedure $(SchemaName).create_col
+(
+    @spec nvarchar(max)
+)
+as
+begin
+    set nocount on;
+
+    exec $(SchemaName).create_column @spec
+end
+go
