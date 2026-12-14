@@ -340,13 +340,31 @@ begin
             @status nvarchar(20),
             @detail nvarchar(max);
 
+        declare
+            @delete_sql nvarchar(20),
+            @update_sql nvarchar(20);
+
+        set @delete_sql = case @delete_rule
+            when N'no_action'   then N'no action'
+            when N'cascade'     then N'cascade'
+            when N'set_null'    then N'set null'
+            when N'set_default' then N'set default'
+        end;
+
+        set @update_sql = case @update_rule
+            when N'no_action'   then N'no action'
+            when N'cascade'     then N'cascade'
+            when N'set_null'    then N'set null'
+            when N'set_default' then N'set default'
+        end;
+
         set @add_sql =
             N'alter table ' + @full_child_table
             + N' add constraint ' + quotename(@constraint_name)
             + N' foreign key (' + @child_col_list + N')'
             + N' references ' + @full_parent_table + N' (' + @parent_col_list + N')'
-            + N' on delete ' + @delete_rule
-            + N' on update ' + @update_rule;
+            + N' on delete ' + @delete_sql
+            + N' on update ' + @update_sql;
 
         if @existing_name is null
         begin
@@ -367,8 +385,8 @@ begin
         begin
             declare
                 @name_matches bit = case when @name is null or @name = @existing_name then 1 else 0 end,
-                @delete_matches bit = case when @delete_rule = @existing_delete then 1 else 0 end,
-                @update_matches bit = case when @update_rule = @existing_update then 1 else 0 end;
+                @delete_matches bit = case when @delete_sql = @existing_delete then 1 else 0 end,
+                @update_matches bit = case when @update_sql = @existing_update then 1 else 0 end;
 
             if @name_matches = 1 and @delete_matches = 1 and @update_matches = 1
             begin

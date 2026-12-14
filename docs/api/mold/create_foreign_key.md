@@ -37,7 +37,7 @@ On error, no row is returned; the procedure `throw`s instead.
   "child":      "sales.OrderDetails.OrderId",
   "parent":     "sales.Orders.Id",
   "onDelete": "cascade",
-  "onUpdate": "noaction",
+  "onUpdate": "no_action",
   "dryRun":     false,
   "timeout":    10000
 }
@@ -48,8 +48,8 @@ On error, no row is returned; the procedure `throw`s instead.
 | `name`       | string  | no       | `FK_<child>_<parent>` | Constraint name.                                   |
 | `child`      | string  | yes      | —                     | Referencing column(s).                             |
 | `parent`     | string  | yes      | —                     | Referenced column(s).                              |
-| `onDelete` | string  | no       | `noaction`            | `noaction` · `cascade` · `setnull` · `setdefault`. |
-| `onUpdate` | string  | no       | `noaction`            | `noaction` · `cascade` · `setnull` · `setdefault`. |
+| `onDelete` | string  | no       | `no_action`            | `no_action` · `cascade` · `set_null` · `set_default`. |
+| `onUpdate` | string  | no       | `no_action`            | `no_action` · `cascade` · `set_null` · `set_default`. |
 | `dryRun`     | boolean | no       | `false`               | Generate SQL without executing it.                 |
 | `timeout`    | integer | no       | `10000`               | App-lock timeout in ms.                            |
 

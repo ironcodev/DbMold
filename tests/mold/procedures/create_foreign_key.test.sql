@@ -119,7 +119,7 @@ begin
     exec $(SchemaName).create_foreign_key @spec = N'{
         "child": "sstr.create_fk_child_test.ParentId",
         "parent": "sstr.create_fk_parent_test.Id",
-        "onDelete": "noaction"
+        "onDelete": "no_action"
     }';
 
     declare @rule nvarchar(60);
