@@ -197,7 +197,7 @@ begin
                              and ic.index_id   = kc.unique_index_id
                              and ic.key_ordinal = requested.[ord]
                              and c.name         = requested.[column]
-                             and cast(case when ic.is_descending_key = 1 then N'DESC' else N'' end as nvarchar(20)) = requested.[sort_order]
+                             and cast(case when ic.is_descending_key = 1 then N'DESC' else N'ASC' end as nvarchar(20)) = requested.[sort_order]
                        )
                    ))
         )
