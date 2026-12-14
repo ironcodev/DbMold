@@ -5,7 +5,10 @@
 01_config.sql
 02_debug.sql
 
-helpers/init.sql
+helpers/_start.sql
+helpers/procedures/_json_equals_init.sql
+helpers/procedures/printl.sql
+
 helpers/functions/trim_whitespace.sql
 helpers/functions/trim_invisible_characters.sql
 helpers/functions/trim_left.sql
@@ -145,3 +148,5 @@ mold/procedures/table/create_table/_create_table_apply_columns.sql
 mold/procedures/table/create_table.sql
 mold/procedures/column/set_column_description.sql
 mold/procedures/table/rename_table.sql
+
+helpers/_end.sql

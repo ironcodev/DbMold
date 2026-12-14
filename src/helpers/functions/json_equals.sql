@@ -1,54 +1,51 @@
+create or alter function $(SchemaName).__json_equals_scalar(@collation sysname)
+returns nvarchar(max)
+as
+begin
+    declare @result nvarchar(max)
+    declare @collation_name sysname
+    declare @collation_short_name sysname
+    
+    select
+        @collation_name = [left],
+        @collation_short_name = [right]
+    from $(SchemaName).split_pair(@collation, N':')
+    where len(trim(isnull([left] + [right], N''))) > 0
+
+    if @collation_name is not null and @collation_short_name is not null
+        set @result = N'
+            when @cv in (N''' + @collation_name + ''', N''' + @collation_short_name + ''')
+                then case when @TrimmedJson1 COLLATE ' + @collation_name + '
+                             = @TrimmedJson2 COLLATE ' + @collation_name + '
+                          then 1 else 0 end'
+    return @result
+end
+go
+
+declare @_json_equals_query nvarchar(max) = N'
 create or alter function $(SchemaName).json_equals
 (
     @Json1 nvarchar(max),
     @Json2 nvarchar(max),
-    @case_sensitive bit = 0
+    @prop_collation sysname,
+    @value_collation sysname
 )
 returns bit
 as
-begin
-    declare @Result bit = 0
-
-    -- Handle null cases
-    if (@Json1 is null and @Json2 is null)
-        return 1
-
-    if (@Json1 is null or @Json2 is null)
-        return 0
-
-    -- Handle empty strings
-    declare @TrimmedJson1 nvarchar(max) = ltrim(rtrim(@Json1))
-    declare @TrimmedJson2 nvarchar(max) = ltrim(rtrim(@Json2))
-
-    if (@TrimmedJson1 = '' and @TrimmedJson2 = '')
-        return 1
-
-    if (@TrimmedJson1 = '' or @TrimmedJson2 = '')
-        return 0
-
+begin';
+    
+exec $(SchemaName)._json_equals_init null, null, 'values', @_json_equals_query out
+    
+set @_json_equals_query = @_json_equals_query + N'
     -- Validate JSON format
     -- Scalars
-    if (ISJSON(@Json1) = 0 or ISJSON(@Json2) = 0)
-        return case
-            when @case_sensitive = 1
-                then case when @TrimmedJson1 COLLATE Latin1_General_100_BIN2
-                             = @TrimmedJson2 COLLATE Latin1_General_100_BIN2
-                          then 1 else 0 end
-            else case when @TrimmedJson1 = @TrimmedJson2 then 1 else 0 end
-        end
-
-    -- Fast path: identical strings
-    if (@case_sensitive = 1)
-    begin
-        if (@TrimmedJson1 COLLATE Latin1_General_100_BIN2
-            = @TrimmedJson2 COLLATE Latin1_General_100_BIN2)
-            return 1
-    end
-    else
-    begin
-        if (@TrimmedJson1 = @TrimmedJson2)
-            return 1
-    end
+    if ISJSON(@TrimmedJson1) = 0 or ISJSON(@TrimmedJson2) = 0
+        return case';
+exec $(SchemaName)._build_collation_based_query N'$(SchemaName).__json_equals_scalar', @_json_equals_query out
+    
+set @_json_equals_query = @_json_equals_query + N'
+                else null   -- unknown value collation
+            end
 
     -- Check JSON types
     declare @FirstChar1 char(1) = left(@TrimmedJson1, 1)
@@ -59,13 +56,18 @@ begin
         return 0
 
     -- Arrays
-    if (@FirstChar1 = '[')
-        return $(SchemaName).json_array_equals(@Json1, @Json2, @case_sensitive)
+    if (@FirstChar1 = ''['')
+        return $(SchemaName).json_array_equals(@TrimmedJson1, @TrimmedJson2, @prop_collation, @cv)
 
     -- Objects
-    if (@FirstChar1 = '{')
-        return $(SchemaName).json_object_equals(@Json1, @Json2, @case_sensitive)
+    if (@FirstChar1 = ''{'')
+        return $(SchemaName).json_object_equals(@TrimmedJson1, @TrimmedJson2, @prop_collation, @cv)
 
     return 0;
-end
+end';
+
+exec(@_json_equals_query);
+go
+
+drop function if exists $(SchemaName).__json_equals_scalar;
 go

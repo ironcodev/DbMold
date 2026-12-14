@@ -1,4 +1,4 @@
-create or alter function $(SchemaName)._get_collation(@collation sysname)
+create or alter function $(SchemaName)._get_collation(@collation sysname, @default_collation sysname)
 returns @result table
 ([name] sysname null, [valid] bit)
 as
@@ -18,7 +18,7 @@ begin
         from $(SchemaName)._collation_map()
         where [name] = @c or [short_name] = @c
     else
-        set @name = N'Latin1_General_100_CI_AS_SC';
+        set @name = isnull(@default_collation, N'Latin1_General_100_CI_AS_SC');
     
     insert into @result
     values (@name, case when @name is null then 0 else 1 end)

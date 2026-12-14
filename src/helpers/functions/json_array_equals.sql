@@ -5,46 +5,55 @@
 --  - equal items in both array should be at adjacent order.
 -- [10,20] <> [20,10]
 --  - uses case-insensitive equality for string items by default;
---    pass @case_sensitive = 1 for case-sensitive string equality
+--    pass a supported collation for case-sensitive string equality
+-- Examples:
 --  ["a", "b"] == ["A", "b"]           (default)
---  ["a", "b"] <> ["A", "b"]           (@case_sensitive = 1)
+--  ["a", "b"] <> ["A", "b"]           (@value_collation = 'cs', 'cs-ai', 'cs-as')
 --  - calls json_object_equals/json_array_equals recursively
---      for nested array/objects, forwarding @case_sensitive.
+--      for nested array/objects, forwarding @prop_collation, @value_collation.
 -- json_array_equals('[{"a": 10, "b": true }]', '[{"a": 10, "b": true }]')
 --  returns 1
 -- =============================================
+create or alter function $(SchemaName).__json_array_equals_case(@collation sysname)
+returns nvarchar(max)
+as
+begin
+    declare @result nvarchar(max)
+    declare @collation_name sysname
+    declare @collation_short_name sysname
+    
+    select
+        @collation_name = [left],
+        @collation_short_name = [right]
+    from $(SchemaName).split_pair(@collation, N':')
+    where len(trim(isnull([left] + [right], N''))) > 0
+
+    if @collation_name is not null and @collation_short_name is not null
+        set @result = N'
+                        (@cv in (N''' + @collation_name + ''', N''' + @collation_short_name + ''')
+                            and    s1.[value] COLLATE ' + @collation_name + '
+                                != s2.[value] COLLATE ' + @collation_name + '
+                        )
+                        or'
+    return @result
+end
+go
+
+declare @_json_array_equals_query nvarchar(max) = N'
 create or alter function $(SchemaName).json_array_equals
 (
-    @JsonArray1 nvarchar(max),
-    @JsonArray2 nvarchar(max),
-    @case_sensitive bit = 0
+    @Json1 nvarchar(max),
+    @Json2 nvarchar(max),
+    @prop_collation sysname,
+    @value_collation sysname
 )
 returns bit
 as
-begin
-    declare @Result bit = 0
-
-    -- Handle null cases
-    if (@JsonArray1 is null and @JsonArray2 is null)
-        return 1
-
-    if (@JsonArray1 is null or @JsonArray2 is null)
-        return 0
-
-    -- Handle empty strings
-    declare @Trimmed1 nvarchar(max) = ltrim(rtrim(@JsonArray1))
-    declare @Trimmed2 nvarchar(max) = ltrim(rtrim(@JsonArray2))
-
-    if (@Trimmed1 = '[]' and @Trimmed2 = '[]')
-        return 1
-
-    if (@Trimmed1 = '[]' or @Trimmed2 = '[]')
-        return 0
-
-    -- Validate JSON format
-    if (ISJSON(@JsonArray1) = 0 or ISJSON(@JsonArray2) = 0)
-        return 0
-
+begin';
+    
+exec $(SchemaName)._json_equals_init '[]', '{}', 'values', @_json_array_equals_query out
+    
+set @_json_array_equals_query = @_json_array_equals_query + N'
     -- Create table variables for array items
     declare @Array1 table
     (
@@ -66,14 +75,14 @@ begin
         [key],
         [value],
         [type]
-    from openjson(@JsonArray1)
+    from openjson(@TrimmedJson1)
 
     insert into @Array2 ([position], [value], [type])
     select
         [key],
         [value],
         [type]
-    from openjson(@JsonArray2)
+    from openjson(@TrimmedJson2)
 
     -- Check counts
     declare @Count1 int, @Count2 int
@@ -130,26 +139,30 @@ begin
                 or (s1.[type] in (0,1,2,3)
                     and s1.[type] != 1
                     and s1.[value] != s2.[value])
-                -- string: apply collation based on @case_sensitive
+                -- string: apply collation based on @value_collation
                 or (s1.[type] = 1
-                    and (
-                        (@case_sensitive = 1
-                            and s1.[value] COLLATE Latin1_General_100_BIN2
-                                != s2.[value] COLLATE Latin1_General_100_BIN2)
-                        or
-                        (@case_sensitive = 0
-                            and s1.[value] != s2.[value])
-                    ))
+                    and (';
+exec $(SchemaName)._build_collation_based_query N'$(SchemaName).__json_array_equals_case', @_json_array_equals_query out
+    
+set @_json_array_equals_query = @_json_array_equals_query + N'
+                        1 = 0
+                    )
+                )
                 -- array
                 or (s1.[type] = 4
-                    and $(SchemaName).json_array_equals(s1.[value], s2.[value], @case_sensitive) = 0)
+                    and $(SchemaName).json_array_equals(s1.[value], s2.[value], @prop_collation, @cv) = 0)
                 -- object
                 or (s1.[type] = 5
-                    and $(SchemaName).json_object_equals(s1.[value], s2.[value], @case_sensitive) = 0)
+                    and $(SchemaName).json_object_equals(s1.[value], s2.[value], @prop_collation, @cv) = 0)
         ) then 0
         else 1
     end
 
     return @Result
-end
+end';
+
+exec(@_json_array_equals_query);
+go
+
+drop function if exists $(SchemaName).__json_array_equals_case;
 go

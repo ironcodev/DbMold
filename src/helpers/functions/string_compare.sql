@@ -73,7 +73,7 @@ begin
 
     declare @c sysname, @valid bit
 
-    select @c = [name], @valid = [valid] from $(SchemaName)._get_collation(@collation)
+    select @c = [name], @valid = [valid] from $(SchemaName)._get_collation(@collation, null)
     
     if @valid = 0
         return null;

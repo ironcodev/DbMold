@@ -65,20 +65,6 @@ go
 -- ---------------------------------------------
 -- 02_debug.sql
 -- ---------------------------------------------
-create or alter proc mold.set_debugging(@category varchar(50), @value bit)
-as
-begin
-    set nocount on;
-
-    if @category = '*'
-        set @category = 'all'
-
-    set @category = 'debug.' + @category
-    set @value = isnull(cast(@value as varchar(1)), '0')
-
-    exec mold.set_config @category, @value
-end
-go
 
 /*
     debugging levels:
@@ -100,6 +86,80 @@ go
         procedure,p:  procedures
         all   , * :  everything
 */
+create or alter function mold._debug_map()
+returns table
+as
+    return
+    (
+        select 'query'      as category, 'q'    as code, 'dynamic queries' as description
+        union all
+        select 'nquery'     as category, 'qn'   as code, 'nested queries' as description
+        union all
+        select 'dquery'     as category, 'qd'   as code, 'deep queries' as description
+        union all
+        select 'lquery'     as category, 'ql'   as code, 'loop queries' as description
+        union all
+        select 'vars'       as category, 'v'    as code, 'local variables' as description
+        union all
+        select 'dvars'      as category, 'vd'   as code, 'deep variables' as description
+        union all
+        select 'lvars'      as category, 'vl'   as code, 'loop variables' as description
+        union all
+        select 'debug'      as category, 'd'    as code, 'debug' as description
+        union all
+        select 'log'        as category, 'l'    as code, 'log' as description
+        union all
+        select 'warning'    as category, 'w'    as code, 'warnings' as description
+        union all
+        select 'trace'      as category, 't'    as code, 'trace' as description
+        union all
+        select 'errors'     as category, 'e'    as code, 'show error_message()' as description
+        union all
+        select 'result'     as category, 'r'    as code, 'results' as description
+        union all
+        select 'config'     as category, 'c'    as code, 'configs' as description
+        union all
+        select 'setting'    as category, 's'    as code, 'settings' as description
+        union all
+        select 'procedure'  as category, 'p'    as code, 'procedures' as description
+        union all
+        select 'all'        as category, '*'    as code, 'everything' as description
+    );
+go
+
+create or alter proc mold.set_debugging(@category varchar(50), @value bit = null)
+as
+begin
+    set nocount on;
+
+    if @category = '*'
+        set @category = 'all'
+
+    set @category = 'debug.' + @category
+    set @value = isnull(cast(@value as varchar(1)), '0')
+
+    exec mold.set_config @category, @value
+end
+go
+
+create or alter proc mold.enable_debugging(@category varchar(50))
+as
+begin
+    set nocount on;
+
+    exec mold.set_debugging @category, 1
+end
+go
+
+create or alter proc mold.disable_debugging(@category varchar(50))
+as
+begin
+    set nocount on;
+
+    exec mold.set_debugging @category, 0
+end
+go
+
 create or alter function mold.get_debugging(@category varchar(50))
 returns bit
 as
@@ -128,15 +188,30 @@ begin
 end
 go
 
+create or alter procedure mold.print_if
+(
+    @category varchar(500),
+    @data nvarchar(max) = null
+)
+as
+begin
+    set nocount on
+
+    if mold.is_debugging(@category) = 1
+        exec mold.printl @data
+end
+go
+
 
 -- ---------------------------------------------
--- helpers/init.sql
+-- helpers/_start.sql
 -- ---------------------------------------------
-create or alter function m.json_array_equals
+create or alter function mold.json_array_equals
 (
     @JsonArray1 nvarchar(max),
     @JsonArray2 nvarchar(max),
-    @case_sensitive bit = 0
+    @prop_collation sysname,
+    @value_collation sysname
 )
 returns bit
 as
@@ -144,11 +219,12 @@ begin
     return (0)
 end
 go
-create or alter function m.json_object_equals
+create or alter function mold.json_object_equals
 (
     @Json1 nvarchar(max),
     @Json2 nvarchar(max),
-    @case_sensitive bit = 0
+    @prop_collation sysname,
+    @value_collation sysname
 )
 returns bit
 as
@@ -156,16 +232,124 @@ begin
     return (0)
 end
 go
-create or alter function m.json_equals
+create or alter function mold.json_equals
 (
     @Json1 nvarchar(max),
     @Json2 nvarchar(max),
-    @case_sensitive bit = 0
+    @prop_collation sysname,
+    @value_collation sysname
 )
 returns bit
 as
 begin
     return (0)
+end
+go
+
+
+-- ---------------------------------------------
+-- helpers/procedures/_json_equals_init.sql
+-- ---------------------------------------------
+create or alter proc mold._json_equals_init
+(
+    @valid_empty_json       varchar(2),
+    @invalid_empty_json     varchar(2),
+    @collation_validation   varchar(6),   -- props, values, both
+    @query                  nvarchar(max) out
+)
+as
+begin
+    if @query is null
+        set @query = N''
+    
+    set @query = @query + N'
+    declare @Result bit = 0
+
+    -- Handle null cases
+    if @Json1 is null and @Json2 is null
+        return 1
+
+    if @Json1 is null or @Json2 is null
+        return 0
+
+    declare @TrimmedJson1 nvarchar(max) = mold.trim_whitespace(@Json1)
+    declare @TrimmedJson2 nvarchar(max) = mold.trim_whitespace(@Json2)
+
+    -- Handle empty strings
+    if @TrimmedJson1 = '''' and @TrimmedJson2 = ''''
+        return 1
+
+    if @TrimmedJson1 = '''' or @TrimmedJson2 = ''''
+        return 0
+    ';
+    if @valid_empty_json is not null
+        set @query = @query + N'
+    if @TrimmedJson1 = ''' + @valid_empty_json + ''' and @TrimmedJson2 = ''' + @valid_empty_json + '''
+        return 1
+    ';
+    if @invalid_empty_json is not null
+        set @query = @query + N'
+    if @TrimmedJson1 = ''' + @invalid_empty_json + ''' or @TrimmedJson2 = ''' + @invalid_empty_json + '''
+        return 0
+    ';
+    if @valid_empty_json is not null
+        set @query = @query + N'
+    -- Validate JSON format
+    if ISJSON(@TrimmedJson1) = 0 or ISJSON(@TrimmedJson2) = 0
+        return 0
+    
+    if left(@TrimmedJson1, 1) <> ''' + left(@valid_empty_json, 1) + ''' or left(@TrimmedJson2, 1) <> ''' + left(@valid_empty_json, 1) + '''
+        return 0';
+
+    if @collation_validation in ('props', 'both')
+    set @query = @query + N'
+    declare @cp sysname, @cp_valid bit
+
+    select @cp = [name], @cp_valid = [valid] from mold._get_collation(@prop_collation, ''Latin1_General_100_CS_AI_SC'')
+    
+    if @cp_valid = 0
+        return null;';
+
+    if @collation_validation in ('values', 'both')
+    set @query = @query + N'
+    declare @cv sysname, @cv_valid bit
+
+    select @cv = [name], @cv_valid = [valid] from mold._get_collation(@value_collation, ''Latin1_General_100_CI_AS_SC'')
+    
+    if @cv_valid = 0
+        return null;
+    ';
+end
+go
+
+
+-- ---------------------------------------------
+-- helpers/procedures/printl.sql
+-- ---------------------------------------------
+create or alter procedure mold.printl
+    @InputString nvarchar(max),
+    @ChunkSize   int = 4000
+as
+begin
+    set nocount on;
+
+    if @InputString is null
+    begin
+        print null;
+        return;
+    end
+
+    if @ChunkSize <= 0 or @ChunkSize > 4000
+        set @ChunkSize = 4000;
+
+    declare @Len int = datalength(@InputString) / 2; -- nvarchar: 2 bytes per char
+    declare @Pos int = 1;
+
+    while @Pos <= @Len
+    begin
+        print substring(@InputString, @Pos, @ChunkSize);
+        set @Pos += @ChunkSize;
+    end
 end
 go
 
@@ -579,7 +763,7 @@ go
 -- ---------------------------------------------
 -- helpers/functions/_get_collation.sql
 -- ---------------------------------------------
-create or alter function mold._get_collation(@collation sysname)
+create or alter function mold._get_collation(@collation sysname, @default_collation sysname)
 returns @result table
 ([name] sysname null, [valid] bit)
 as
@@ -599,7 +783,7 @@ begin
         from mold._collation_map()
         where [name] = @c or [short_name] = @c
     else
-        set @name = N'Latin1_General_100_CI_AS_SC';
+        set @name = isnull(@default_collation, N'Latin1_General_100_CI_AS_SC');
     
     insert into @result
     values (@name, case when @name is null then 0 else 1 end)
@@ -892,46 +1076,55 @@ go
 --  - equal items in both array should be at adjacent order.
 -- [10,20] <> [20,10]
 --  - uses case-insensitive equality for string items by default;
---    pass @case_sensitive = 1 for case-sensitive string equality
+--    pass a supported collation for case-sensitive string equality
+-- Examples:
 --  ["a", "b"] == ["A", "b"]           (default)
---  ["a", "b"] <> ["A", "b"]           (@case_sensitive = 1)
+--  ["a", "b"] <> ["A", "b"]           (@value_collation = 'cs', 'cs-ai', 'cs-as')
 --  - calls json_object_equals/json_array_equals recursively
---      for nested array/objects, forwarding @case_sensitive.
+--      for nested array/objects, forwarding @prop_collation, @value_collation.
 -- json_array_equals('[{"a": 10, "b": true }]', '[{"a": 10, "b": true }]')
 --  returns 1
 -- =============================================
+create or alter function mold.__json_array_equals_case(@collation sysname)
+returns nvarchar(max)
+as
+begin
+    declare @result nvarchar(max)
+    declare @collation_name sysname
+    declare @collation_short_name sysname
+    
+    select
+        @collation_name = [left],
+        @collation_short_name = [right]
+    from mold.split_pair(@collation, N':')
+    where len(trim(isnull([left] + [right], N''))) > 0
+
+    if @collation_name is not null and @collation_short_name is not null
+        set @result = N'
+                        (@cv in (N''' + @collation_name + ''', N''' + @collation_short_name + ''')
+                            and    s1.[value] COLLATE ' + @collation_name + '
+                                != s2.[value] COLLATE ' + @collation_name + '
+                        )
+                        or'
+    return @result
+end
+go
+
+declare @_json_array_equals_query nvarchar(max) = N'
 create or alter function mold.json_array_equals
 (
-    @JsonArray1 nvarchar(max),
-    @JsonArray2 nvarchar(max),
-    @case_sensitive bit = 0
+    @Json1 nvarchar(max),
+    @Json2 nvarchar(max),
+    @prop_collation sysname,
+    @value_collation sysname
 )
 returns bit
 as
-begin
-    declare @Result bit = 0
-
-    -- Handle null cases
-    if (@JsonArray1 is null and @JsonArray2 is null)
-        return 1
-
-    if (@JsonArray1 is null or @JsonArray2 is null)
-        return 0
-
-    -- Handle empty strings
-    declare @Trimmed1 nvarchar(max) = ltrim(rtrim(@JsonArray1))
-    declare @Trimmed2 nvarchar(max) = ltrim(rtrim(@JsonArray2))
-
-    if (@Trimmed1 = '[]' and @Trimmed2 = '[]')
-        return 1
-
-    if (@Trimmed1 = '[]' or @Trimmed2 = '[]')
-        return 0
-
-    -- Validate JSON format
-    if (ISJSON(@JsonArray1) = 0 or ISJSON(@JsonArray2) = 0)
-        return 0
-
+begin';
+    
+exec mold._json_equals_init '[]', '{}', 'values', @_json_array_equals_query out
+    
+set @_json_array_equals_query = @_json_array_equals_query + N'
     -- Create table variables for array items
     declare @Array1 table
     (
@@ -953,14 +1146,14 @@ begin
         [key],
         [value],
         [type]
-    from openjson(@JsonArray1)
+    from openjson(@TrimmedJson1)
 
     insert into @Array2 ([position], [value], [type])
     select
         [key],
         [value],
         [type]
-    from openjson(@JsonArray2)
+    from openjson(@TrimmedJson2)
 
     -- Check counts
     declare @Count1 int, @Count2 int
@@ -1017,45 +1210,103 @@ begin
                 or (s1.[type] in (0,1,2,3)
                     and s1.[type] != 1
                     and s1.[value] != s2.[value])
-                -- string: apply collation based on @case_sensitive
+                -- string: apply collation based on @value_collation
                 or (s1.[type] = 1
-                    and (
-                        (@case_sensitive = 1
-                            and s1.[value] COLLATE Latin1_General_100_BIN2
-                                != s2.[value] COLLATE Latin1_General_100_BIN2)
-                        or
-                        (@case_sensitive = 0
-                            and s1.[value] != s2.[value])
-                    ))
+                    and (';
+exec mold._build_collation_based_query N'mold.__json_array_equals_case', @_json_array_equals_query out
+    
+set @_json_array_equals_query = @_json_array_equals_query + N'
+                        1 = 0
+                    )
+                )
                 -- array
                 or (s1.[type] = 4
-                    and mold.json_array_equals(s1.[value], s2.[value], @case_sensitive) = 0)
+                    and mold.json_array_equals(s1.[value], s2.[value], @prop_collation, @cv) = 0)
                 -- object
                 or (s1.[type] = 5
-                    and mold.json_object_equals(s1.[value], s2.[value], @case_sensitive) = 0)
+                    and mold.json_object_equals(s1.[value], s2.[value], @prop_collation, @cv) = 0)
         ) then 0
         else 1
     end
 
     return @Result
-end
+end';
+
+exec(@_json_array_equals_query);
+go
+
+drop function if exists mold.__json_array_equals_case;
 go
 
 
 -- ---------------------------------------------
 -- helpers/functions/json_object_equals.sql
 -- ---------------------------------------------
+create or alter function mold.__json_object_equals_prop(@collation sysname)
+returns nvarchar(max)
+as
+begin
+    declare @result nvarchar(max)
+    declare @collation_name sysname
+    declare @collation_short_name sysname
+    
+    select
+        @collation_name = [left],
+        @collation_short_name = [right]
+    from mold.split_pair(@collation, N':')
+    where len(trim(isnull([left] + [right], N''))) > 0
+
+    if @collation_name is not null and @collation_short_name is not null
+        set @result = N'
+                        (@cp in (N''' + @collation_name + ''', N''' + @collation_short_name + ''')
+                            and    s1.[name] COLLATE ' + @collation_name + '
+                                != s2.[name] COLLATE ' + @collation_name + '
+                        )
+                        or'
+    return @result
+end
+go
+
+create or alter function mold.__json_object_equals_value(@collation sysname)
+returns nvarchar(max)
+as
+begin
+    declare @result nvarchar(max)
+    declare @collation_name sysname
+    declare @collation_short_name sysname
+    
+    select
+        @collation_name = [left],
+        @collation_short_name = [right]
+    from mold.split_pair(@collation, N':')
+    where len(trim(isnull([left] + [right], N''))) > 0
+
+    if @collation_name is not null and @collation_short_name is not null
+        set @result = N'
+                        (@cv in (N''' + @collation_name + ''', N''' + @collation_short_name + ''')
+                            and    s1.[value] COLLATE ' + @collation_name + '
+                                != s2.[value] COLLATE ' + @collation_name + '
+                        )
+                        or'
+    return @result
+end
+go
+
+declare @_json_object_equals_query nvarchar(max) = N'
 create or alter function mold.json_object_equals
 (
     @Json1 nvarchar(max),
     @Json2 nvarchar(max),
-    @case_sensitive bit = 0
+    @prop_collation sysname,
+    @value_collation sysname
 )
 returns bit
 as
-begin
-    declare @Result bit = 0
-
+begin';
+    
+exec mold._json_equals_init '{}', '[]', 'both', @_json_object_equals_query out
+    
+set @_json_object_equals_query = @_json_object_equals_query + N'
     -- Use table variables instead of temp tables
     declare @Object1 table
     (
@@ -1080,7 +1331,7 @@ begin
         [key],
         [type],
         [value]
-    from openjson(@Json1)
+    from openjson(@TrimmedJson1)
     order by [key]
 
     insert into @Object2 ([position], [name], [type], [value])
@@ -1089,7 +1340,7 @@ begin
         [key],
         [type],
         [value]
-    from openjson(@Json2)
+    from openjson(@TrimmedJson2)
     order by [key]
 
     -- Check property count
@@ -1111,98 +1362,98 @@ begin
             inner join Sorted2 s2 on s1.[position] = s2.[position]
             where
                 -- property names: case-sensitive only when requested
-                (
-                    (@case_sensitive = 1
-                        and s1.[name] COLLATE Latin1_General_100_BIN2
-                            != s2.[name] COLLATE Latin1_General_100_BIN2)
-                    or
-                    (@case_sensitive = 0
-                        and s1.[name] != s2.[name])
+                (';
+exec mold._build_collation_based_query N'mold.__json_object_equals_prop', @_json_object_equals_query out
+    
+set @_json_object_equals_query = @_json_object_equals_query + N'
+                    1 = 0
                 )
                 or s1.[type] != s2.[type]
                 -- null, number, boolean: unaffected by case
                 or (s1.[type] in (0,1,2,3)
                     and s1.[type] != 1
                     and s1.[value] != s2.[value])
-                -- string: apply collation based on @case_sensitive
+                -- string: apply collation based on @cv (@value_collation)
                 or (s1.[type] = 1
-                    and (
-                        (@case_sensitive = 1
-                            and s1.[value] COLLATE Latin1_General_100_BIN2
-                                != s2.[value] COLLATE Latin1_General_100_BIN2)
-                        or
-                        (@case_sensitive = 0
-                            and s1.[value] != s2.[value])
+                    and (';
+exec mold._build_collation_based_query N'mold.__json_object_equals_value', @_json_object_equals_query out
+    
+set @_json_object_equals_query = @_json_object_equals_query + N'
+                        1 = 0
                     ))
                 -- array
                 or (s1.[type] = 4
-                    and mold.json_array_equals(s1.[value], s2.[value], @case_sensitive) = 0)
+                    and mold.json_array_equals(s1.[value], s2.[value], @cp, @cv) = 0)
                 -- object
                 or (s1.[type] = 5
-                    and mold.json_object_equals(s1.[value], s2.[value], @case_sensitive) = 0)
+                    and mold.json_object_equals(s1.[value], s2.[value], @cp, @cv) = 0)
         ) then 0
         else 1
     end
 
     return @Result
-end
+end';
+
+exec(@_json_object_equals_query);
+go
+
+drop function if exists mold.__json_object_equals_prop;
+drop function if exists mold.__json_object_equals_value;
 go
 
 
 -- ---------------------------------------------
 -- helpers/functions/json_equals.sql
 -- ---------------------------------------------
+create or alter function mold.__json_equals_scalar(@collation sysname)
+returns nvarchar(max)
+as
+begin
+    declare @result nvarchar(max)
+    declare @collation_name sysname
+    declare @collation_short_name sysname
+    
+    select
+        @collation_name = [left],
+        @collation_short_name = [right]
+    from mold.split_pair(@collation, N':')
+    where len(trim(isnull([left] + [right], N''))) > 0
+
+    if @collation_name is not null and @collation_short_name is not null
+        set @result = N'
+            when @cv in (N''' + @collation_name + ''', N''' + @collation_short_name + ''')
+                then case when @TrimmedJson1 COLLATE ' + @collation_name + '
+                             = @TrimmedJson2 COLLATE ' + @collation_name + '
+                          then 1 else 0 end'
+    return @result
+end
+go
+
+declare @_json_equals_query nvarchar(max) = N'
 create or alter function mold.json_equals
 (
     @Json1 nvarchar(max),
     @Json2 nvarchar(max),
-    @case_sensitive bit = 0
+    @prop_collation sysname,
+    @value_collation sysname
 )
 returns bit
 as
-begin
-    declare @Result bit = 0
-
-    -- Handle null cases
-    if (@Json1 is null and @Json2 is null)
-        return 1
-
-    if (@Json1 is null or @Json2 is null)
-        return 0
-
-    -- Handle empty strings
-    declare @TrimmedJson1 nvarchar(max) = ltrim(rtrim(@Json1))
-    declare @TrimmedJson2 nvarchar(max) = ltrim(rtrim(@Json2))
-
-    if (@TrimmedJson1 = '' and @TrimmedJson2 = '')
-        return 1
-
-    if (@TrimmedJson1 = '' or @TrimmedJson2 = '')
-        return 0
-
+begin';
+    
+exec mold._json_equals_init null, null, 'values', @_json_equals_query out
+    
+set @_json_equals_query = @_json_equals_query + N'
     -- Validate JSON format
     -- Scalars
-    if (ISJSON(@Json1) = 0 or ISJSON(@Json2) = 0)
+    if ISJSON(@TrimmedJson1) = 0 or ISJSON(@TrimmedJson2) = 0
         return case
-            when @case_sensitive = 1
-                then case when @TrimmedJson1 COLLATE Latin1_General_100_BIN2
-                             = @TrimmedJson2 COLLATE Latin1_General_100_BIN2
-                          then 1 else 0 end
-            else case when @TrimmedJson1 = @TrimmedJson2 then 1 else 0 end
-        end
-
-    -- Fast path: identical strings
-    if (@case_sensitive = 1)
-    begin
-        if (@TrimmedJson1 COLLATE Latin1_General_100_BIN2
-            = @TrimmedJson2 COLLATE Latin1_General_100_BIN2)
-            return 1
-    end
-    else
-    begin
-        if (@TrimmedJson1 = @TrimmedJson2)
-            return 1
-    end
+    ';
+exec mold._build_collation_based_query N'mold.__json_equals_scalar', @_json_equals_query out
+    
+set @_json_equals_query = @_json_equals_query + N'
+                else null   -- unknown value collation
+            end
 
     -- Check JSON types
     declare @FirstChar1 char(1) = left(@TrimmedJson1, 1)
@@ -1213,15 +1464,20 @@ begin
         return 0
 
     -- Arrays
-    if (@FirstChar1 = '[')
-        return mold.json_array_equals(@Json1, @Json2, @case_sensitive)
+    if (@FirstChar1 = ''['')
+        return mold.json_array_equals(@TrimmedJson1, @TrimmedJson2, @prop_collation, @cv)
 
     -- Objects
-    if (@FirstChar1 = '{')
-        return mold.json_object_equals(@Json1, @Json2, @case_sensitive)
+    if (@FirstChar1 = ''{'')
+        return mold.json_object_equals(@TrimmedJson1, @TrimmedJson2, @prop_collation, @cv)
 
     return 0;
-end
+end';
+
+exec(@_json_equals_query);
+go
+
+drop function if exists mold.__json_equals_scalar;
 go
 
 
@@ -1365,7 +1621,7 @@ begin
 
     declare @c sysname, @valid bit
 
-    select @c = [name], @valid = [valid] from mold._get_collation(@collation)
+    select @c = [name], @valid = [valid] from mold._get_collation(@collation, null)
     
     if @valid = 0 or @separator is null
         return null;
@@ -1710,7 +1966,7 @@ begin
 
     declare @c sysname, @valid bit
 
-    select @c = [name], @valid = [valid] from mold._get_collation(@collation)
+    select @c = [name], @valid = [valid] from mold._get_collation(@collation, null)
     
     if @valid = 0
         return null;
@@ -20329,3 +20585,10 @@ begin
 end
 go
 
+
+-- ---------------------------------------------
+-- helpers/_end.sql
+-- ---------------------------------------------
+drop proc if exists mold._json_equals_init;
+
+go
