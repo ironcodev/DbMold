@@ -1,43 +1,3 @@
-/*
-    Function: $(SchemaName).list_equals
-
-    Purpose:
-        Compares two delimited string lists using a requested separator and collation
-        and returns 1 if they contain the same multiset of items (same items, same
-        counts, order-independent), otherwise returns 0.
-
-    Parameters:
-        @List1     - First delimited list (nvarchar(max)).
-        @List2     - Second delimited list (nvarchar(max)).
-        @separator - Single-character delimiter used to split both lists.
-        @trim       - should items be trimmed or not
-        @collation - Collation to apply to item comparison.
-                    default is Latin1_General_100_CI_AS_SC.
-
-    Supported @collation values:
-        'cs-as'  - case- and accent-sensitive
-        'ci-as'  - case-insensitive, accent-sensitive
-        'cs-ai'  - case-sensitive, accent-insensitive
-        'ci-ai'  - case- and accent-insensitive
-        'bin'    - ordinal, case-sensitive
-        'bin-ci' - ordinal, case-insensitive
-
-        case-insensitive means ignore-case.
-        case-sensitive means do not ignore-case.
-
-    Behavior:
-        - NULL or whitespace-only inputs are treated as empty lists.
-        - Both empty  -> returns 1.
-        - One empty   -> returns 0.
-        - Duplicate items are counted, so ('a,a,b') <> ('a,b,b').
-        - Comparison is order-independent, so ('a,b') = ('b,a').
-
-    Notes:
-        - Uses STRING_SPLIT (requires SQL Server 2016+ / compat level 130+).
-        - The collation is applied explicitly to every comparison, GROUP BY and
-          UNION so the database/column default cannot silently collapse or
-          distinguish items differently than requested.
-*/
 create or alter function dbo.__list_collate_equals_cte(@collation sysname)
 returns nvarchar(max)
 as
@@ -116,6 +76,44 @@ go
 declare @list_equals_query nvarchar(max)
 
 set @list_equals_query = N'
+--    Function: $(SchemaName).list_equals
+--
+--    Purpose:
+--        Compares two delimited string lists using a requested separator and collation
+--        and returns 1 if they contain the same multiset of items (same items, same
+--        counts, order-independent), otherwise returns 0.
+--
+--    Parameters:
+--        @List1     - First delimited list (nvarchar(max)).
+--        @List2     - Second delimited list (nvarchar(max)).
+--        @separator - Single-character delimiter used to split both lists.
+--        @trim       - should items be trimmed or not
+--        @collation - Collation to apply to item comparison.
+--                    default is Latin1_General_100_CI_AS_SC.
+--
+--    Supported @collation values:
+--        ''cs-as''  - case- and accent-sensitive
+--        ''ci-as''  - case-insensitive, accent-sensitive
+--        ''cs-ai''  - case-sensitive, accent-insensitive
+--        ''ci-ai''  - case- and accent-insensitive
+--        ''bin''    - ordinal, case-sensitive
+--        ''bin-ci'' - ordinal, case-insensitive
+--
+--        case-insensitive means ignore-case.
+--        case-sensitive means do not ignore-case.
+--
+--    Behavior:
+--        - NULL or whitespace-only inputs are treated as empty lists.
+--        - Both empty  -> returns 1.
+--        - One empty   -> returns 0.
+--        - Duplicate items are counted, so (''a,a,b'') <> (''a,b,b'').
+--        - Comparison is order-independent, so (''a,b'') = (''b,a'').
+--
+--    Notes:
+--        - Uses STRING_SPLIT (requires SQL Server 2016+ / compat level 130+).
+--        - The collation is applied explicitly to every comparison, GROUP BY and
+--          UNION so the database/column default cannot silently collapse or
+--          distinguish items differently than requested.
 create or alter function $(SchemaName).list_equals
 (
     @List1      nvarchar(max),

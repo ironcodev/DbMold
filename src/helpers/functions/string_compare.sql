@@ -1,25 +1,3 @@
--- =============================================
--- $(SchemaName).string_compare
--- =============================================
--- Based on given collation returns:
---       0 if @a and @b are equal
---       1 if @a is greater than @b
---      -1 if @a is lower than @b
---      NULL if @collation is not recognized
---
--- @trim        1 = trim both values before comparing
--- @collation   a collation to perfrm comparison based on it (default is Latin1_General_100_CI_AS_SC)
---
--- Null is treated as the empty string, so string_compare(null, '', ...) = 0.
--- That matches the two-value semantics of a string comparison; if a
--- caller needs null to be distinct from '', check @a is null and @b is
--- null before calling.
---
--- Examples:
---   string_compare(N' a ',   N'a', 1,    null) -> 1 -- trim, case-insensitive
---   string_compare(N'a'  ,   N'A', 0,      '') -> 1 -- no trim, case-insensitive
---   string_compare(N'a'  ,   N'A', 0, 'cs-as') -> 0 -- no trim, case-sensitive
--- =============================================
 create or alter function dbo.__string_compare_case(@collation sysname)
 returns nvarchar(max)
 as
@@ -52,6 +30,28 @@ go
 declare @_string_compare_query nvarchar(max)
 
 set @_string_compare_query = N'
+-- =============================================
+-- $(SchemaName).string_compare
+-- =============================================
+-- Based on given collation returns:
+--       0 if @a and @b are equal
+--       1 if @a is greater than @b
+--      -1 if @a is lower than @b
+--      NULL if @collation is not recognized
+--
+-- @trim        1 = trim both values before comparing
+-- @collation   a collation to perfrm comparison based on it (default is Latin1_General_100_CI_AS_SC)
+--
+-- Null is treated as the empty string, so string_compare(null, '''', ...) = 0.
+-- That matches the two-value semantics of a string comparison; if a
+-- caller needs null to be distinct from '''', check @a is null and @b is
+-- null before calling.
+--
+-- Examples:
+--   string_compare(N'' a '',   N''a'', 1,    null) -> 1 -- trim, case-insensitive
+--   string_compare(N''a''  ,   N''A'', 0,      '''') -> 1 -- no trim, case-insensitive
+--   string_compare(N''a''  ,   N''A'', 0, ''cs-as'') -> 0 -- no trim, case-sensitive
+-- =============================================
 create or alter function $(SchemaName).string_compare
 (
     @a         nvarchar(max),

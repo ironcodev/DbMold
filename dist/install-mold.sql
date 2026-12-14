@@ -1447,8 +1447,7 @@ set @_json_equals_query = @_json_equals_query + N'
     -- Validate JSON format
     -- Scalars
     if ISJSON(@TrimmedJson1) = 0 or ISJSON(@TrimmedJson2) = 0
-        return case
-    ';
+        return case';
 exec mold._build_collation_based_query N'mold.__json_equals_scalar', @_json_equals_query out
     
 set @_json_equals_query = @_json_equals_query + N'
@@ -1484,46 +1483,6 @@ go
 -- ---------------------------------------------
 -- helpers/functions/list_equals.sql
 -- ---------------------------------------------
-/*
-    Function: mold.list_equals
-
-    Purpose:
-        Compares two delimited string lists using a requested separator and collation
-        and returns 1 if they contain the same multiset of items (same items, same
-        counts, order-independent), otherwise returns 0.
-
-    Parameters:
-        @List1     - First delimited list (nvarchar(max)).
-        @List2     - Second delimited list (nvarchar(max)).
-        @separator - Single-character delimiter used to split both lists.
-        @trim       - should items be trimmed or not
-        @collation - Collation to apply to item comparison.
-                    default is Latin1_General_100_CI_AS_SC.
-
-    Supported @collation values:
-        'cs-as'  - case- and accent-sensitive
-        'ci-as'  - case-insensitive, accent-sensitive
-        'cs-ai'  - case-sensitive, accent-insensitive
-        'ci-ai'  - case- and accent-insensitive
-        'bin'    - ordinal, case-sensitive
-        'bin-ci' - ordinal, case-insensitive
-
-        case-insensitive means ignore-case.
-        case-sensitive means do not ignore-case.
-
-    Behavior:
-        - NULL or whitespace-only inputs are treated as empty lists.
-        - Both empty  -> returns 1.
-        - One empty   -> returns 0.
-        - Duplicate items are counted, so ('a,a,b') <> ('a,b,b').
-        - Comparison is order-independent, so ('a,b') = ('b,a').
-
-    Notes:
-        - Uses STRING_SPLIT (requires SQL Server 2016+ / compat level 130+).
-        - The collation is applied explicitly to every comparison, GROUP BY and
-          UNION so the database/column default cannot silently collapse or
-          distinguish items differently than requested.
-*/
 create or alter function dbo.__list_collate_equals_cte(@collation sysname)
 returns nvarchar(max)
 as
@@ -1602,6 +1561,44 @@ go
 declare @list_equals_query nvarchar(max)
 
 set @list_equals_query = N'
+--    Function: mold.list_equals
+--
+--    Purpose:
+--        Compares two delimited string lists using a requested separator and collation
+--        and returns 1 if they contain the same multiset of items (same items, same
+--        counts, order-independent), otherwise returns 0.
+--
+--    Parameters:
+--        @List1     - First delimited list (nvarchar(max)).
+--        @List2     - Second delimited list (nvarchar(max)).
+--        @separator - Single-character delimiter used to split both lists.
+--        @trim       - should items be trimmed or not
+--        @collation - Collation to apply to item comparison.
+--                    default is Latin1_General_100_CI_AS_SC.
+--
+--    Supported @collation values:
+--        ''cs-as''  - case- and accent-sensitive
+--        ''ci-as''  - case-insensitive, accent-sensitive
+--        ''cs-ai''  - case-sensitive, accent-insensitive
+--        ''ci-ai''  - case- and accent-insensitive
+--        ''bin''    - ordinal, case-sensitive
+--        ''bin-ci'' - ordinal, case-insensitive
+--
+--        case-insensitive means ignore-case.
+--        case-sensitive means do not ignore-case.
+--
+--    Behavior:
+--        - NULL or whitespace-only inputs are treated as empty lists.
+--        - Both empty  -> returns 1.
+--        - One empty   -> returns 0.
+--        - Duplicate items are counted, so (''a,a,b'') <> (''a,b,b'').
+--        - Comparison is order-independent, so (''a,b'') = (''b,a'').
+--
+--    Notes:
+--        - Uses STRING_SPLIT (requires SQL Server 2016+ / compat level 130+).
+--        - The collation is applied explicitly to every comparison, GROUP BY and
+--          UNION so the database/column default cannot silently collapse or
+--          distinguish items differently than requested.
 create or alter function mold.list_equals
 (
     @List1      nvarchar(max),
@@ -1891,28 +1888,6 @@ go
 -- ---------------------------------------------
 -- helpers/functions/string_compare.sql
 -- ---------------------------------------------
--- =============================================
--- mold.string_compare
--- =============================================
--- Based on given collation returns:
---       0 if @a and @b are equal
---       1 if @a is greater than @b
---      -1 if @a is lower than @b
---      NULL if @collation is not recognized
---
--- @trim        1 = trim both values before comparing
--- @collation   a collation to perfrm comparison based on it (default is Latin1_General_100_CI_AS_SC)
---
--- Null is treated as the empty string, so string_compare(null, '', ...) = 0.
--- That matches the two-value semantics of a string comparison; if a
--- caller needs null to be distinct from '', check @a is null and @b is
--- null before calling.
---
--- Examples:
---   string_compare(N' a ',   N'a', 1,    null) -> 1 -- trim, case-insensitive
---   string_compare(N'a'  ,   N'A', 0,      '') -> 1 -- no trim, case-insensitive
---   string_compare(N'a'  ,   N'A', 0, 'cs-as') -> 0 -- no trim, case-sensitive
--- =============================================
 create or alter function dbo.__string_compare_case(@collation sysname)
 returns nvarchar(max)
 as
@@ -1945,6 +1920,28 @@ go
 declare @_string_compare_query nvarchar(max)
 
 set @_string_compare_query = N'
+-- =============================================
+-- mold.string_compare
+-- =============================================
+-- Based on given collation returns:
+--       0 if @a and @b are equal
+--       1 if @a is greater than @b
+--      -1 if @a is lower than @b
+--      NULL if @collation is not recognized
+--
+-- @trim        1 = trim both values before comparing
+-- @collation   a collation to perfrm comparison based on it (default is Latin1_General_100_CI_AS_SC)
+--
+-- Null is treated as the empty string, so string_compare(null, '''', ...) = 0.
+-- That matches the two-value semantics of a string comparison; if a
+-- caller needs null to be distinct from '''', check @a is null and @b is
+-- null before calling.
+--
+-- Examples:
+--   string_compare(N'' a '',   N''a'', 1,    null) -> 1 -- trim, case-insensitive
+--   string_compare(N''a''  ,   N''A'', 0,      '''') -> 1 -- no trim, case-insensitive
+--   string_compare(N''a''  ,   N''A'', 0, ''cs-as'') -> 0 -- no trim, case-sensitive
+-- =============================================
 create or alter function mold.string_compare
 (
     @a         nvarchar(max),
