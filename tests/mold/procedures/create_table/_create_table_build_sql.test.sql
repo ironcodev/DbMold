@@ -357,7 +357,7 @@ begin
               + N'TEXTIMAGE_ON [primary];'
         end;
 
-    set @equal = $(SchemaName).string_equals(@actual, @expected, 0, 0);
+    set @equal = $(SchemaName).string_equals(@actual, @expected, 1, '');
 
     exec Assert.Equals @equal, 1, 'generated SQL';
 end

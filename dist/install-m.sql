@@ -7769,7 +7769,7 @@ set @_table_primary_key_query = @_table_primary_key_query + N'
             (
                 select key_columns = string_agg(
                         cast(quotename(c.name)
-                        + case when ic.is_descending_key = 1 then N'' DESC'' else N'' ASC'' end as nvarchar(max)),
+                        + case when ic.is_descending_key = 1 then N'' DESC'' else N'''' end as nvarchar(max)),
                         N'', '') within group (order by ic.key_ordinal)
                 from            sys.index_columns   ic
                     inner join  sys.columns         c on c.object_id = ic.object_id and c.column_id = ic.column_id
@@ -8202,7 +8202,7 @@ begin
                              and ic.index_id   = kc.unique_index_id
                              and ic.key_ordinal = requested.[ord]
                              and c.name         = requested.[column]
-                             and cast(case when ic.is_descending_key = 1 then N'DESC' else N'ASC' end as nvarchar(20)) = requested.[sort_order]
+                             and cast(case when ic.is_descending_key = 1 then N'DESC' else N'' end as nvarchar(20)) = requested.[sort_order]
                        )
                    ))
         )

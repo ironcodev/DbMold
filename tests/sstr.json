@@ -47,7 +47,7 @@
       "skip": true
     },
     "parse_column_list": {
-      "skip": false
+      "skip": true
     },
     "column_dependencies": {
       "skip": true
@@ -134,7 +134,7 @@
       "skip": true
     },
     "_create_table_build_sql": {
-      "skip": true
+      "skip": false
     },
     "_create_table_apply_columns": {
       "skip": true

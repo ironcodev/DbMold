@@ -51,7 +51,8 @@ begin
                 "name": "Id",
                 "type": "int"
             }
-        ]'
+        ]',
+        '', ''
     );
 
     exec Assert.Equals @table_name, N'sales.Products', 'table_name';

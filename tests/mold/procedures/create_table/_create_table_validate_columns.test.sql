@@ -392,7 +392,8 @@ begin
     set @identity_equals = $(SchemaName).json_equals
     (
         @actual_identity,
-        N'{ "seed": 10, "increment": 5 }'
+        N'{ "seed": 10, "increment": 5 }',
+        '', ''
     );
 
     exec Assert.Equals @identity_equals, 1, 'identity specification';

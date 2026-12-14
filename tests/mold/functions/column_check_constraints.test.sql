@@ -175,7 +175,8 @@ begin
          from   $(SchemaName).column_check_constraints(@col) t
          where  t.constraint_name = N'ck_cc_price_positive');
 
-    exec Assert.MaxEquals @actual, @expected, 'definition: normalized';
+    declare @eq bit = $(SchemaName).check_constraint_equals(@actual, @expected);
+    exec Assert.IsTrue @eq, 'definition: normalized';
 
     exec dbo.column_check_constraints_teardown
 end;
