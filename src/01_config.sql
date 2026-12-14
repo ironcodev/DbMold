@@ -1,4 +1,4 @@
-create or alter proc $(SchemaName).set_config(@key varchar(50), @value nvarchar(1000))
+create or alter proc $(SchemaName).set_config(@key nvarchar(150), @value nvarchar(max))
 as
 begin
     set nocount on;
@@ -16,10 +16,23 @@ begin
 end
 go
 
-create or alter function $(SchemaName).get_config(@key varchar(50))
-returns nvarchar(1000)
+create or alter function $(SchemaName).get_config(@key nvarchar(150))
+returns nvarchar(max)
 as
 begin
     return (select [value] from $(SchemaName).config where [key] = @key)
 end
+go
+
+-- ================== compare collations ===================
+declare @collations nvarchar(max) =
+    N'Latin1_General_100_CS_AS_SC:cs-as,' +
+    N'Latin1_General_100_CI_AS_SC:ci-as,' +
+    N'Latin1_General_100_CS_AI_SC:cs-ai,' +
+    N'Latin1_General_100_CI_AI_SC:ci-ai,' +
+    N'Latin1_General_100_BIN2:bin,' +
+    N'Latin1_General_100_BIN2:bin-ci'
+
+exec $(SchemaName).set_config 'compare-collations', @collations
+
 go

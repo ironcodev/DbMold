@@ -9,8 +9,8 @@
 if not exists (select 1 from sys.schemas where name = N'm')
     exec(N'create schema [m]');
 go
-if 'm' = 'mold' and not exists (select 1 from sys.tables where name = 'config' and schema_id = schema_id('m'))
-    create table m.config([key] varchar(100) primary key, [value] nvarchar(1000));
+if not exists (select 1 from sys.tables where name = 'config' and schema_id = schema_id('m'))
+    create table m.config([key] nvarchar(150) primary key, [value] nvarchar(max));
 go
 
 if not exists (select 1 from sys.types where name = 'object_name' and schema_id = schema_id('m'))
@@ -22,7 +22,7 @@ go
 -- ---------------------------------------------
 -- 01_config.sql
 -- ---------------------------------------------
-create or alter proc m.set_config(@key varchar(50), @value nvarchar(1000))
+create or alter proc m.set_config(@key nvarchar(150), @value nvarchar(max))
 as
 begin
     set nocount on;
@@ -40,12 +40,25 @@ begin
 end
 go
 
-create or alter function m.get_config(@key varchar(50))
-returns nvarchar(1000)
+create or alter function m.get_config(@key nvarchar(150))
+returns nvarchar(max)
 as
 begin
     return (select [value] from m.config where [key] = @key)
 end
+go
+
+-- ================== compare collations ===================
+declare @collations nvarchar(max) =
+    N'Latin1_General_100_CS_AS_SC:cs-as,' +
+    N'Latin1_General_100_CI_AS_SC:ci-as,' +
+    N'Latin1_General_100_CS_AI_SC:cs-ai,' +
+    N'Latin1_General_100_CI_AI_SC:ci-ai,' +
+    N'Latin1_General_100_BIN2:bin,' +
+    N'Latin1_General_100_BIN2:bin-ci'
+
+exec m.set_config 'compare-collations', @collations
+
 go
 
 
@@ -158,187 +171,80 @@ go
 
 
 -- ---------------------------------------------
--- helpers/functions/base64_to_varbinary.sql
+-- helpers/functions/trim_whitespace.sql
 -- ---------------------------------------------
-set ansi_nulls on
-go
-
-set quoted_identifier on
-go
--- =============================================
--- m.base64_to_varbinary
--- =============================================
--- Decodes a base64 string to varbinary.
---
--- Examples:
---   base64_to_varbinary(N'aGVsbG8=') -> 0x68656C6C6F
---   base64_to_varbinary(N'')         -> 0x
---   base64_to_varbinary(null)        -> null
--- =============================================
-create or alter function [m].[base64_to_varbinary]
+create or alter function m.ltrim_whitespace
 (
-	 @s		varchar(max)
-) 
-returns varbinary(max)
-as
-begin
-	if @s is null return null;
-
-    -- SQL Server 2022+: return cast(N'' as xml).value('xs:base64Binary(sql:variable("@s"))', 'varbinary(max)');
-    return cast(N'' as xml).value('xs:base64Binary(sql:variable("@s"))', 'varbinary(max)');
-end
-
-go
-
-
--- ---------------------------------------------
--- helpers/functions/hex_to_varbinary.sql
--- ---------------------------------------------
-set ansi_nulls on
-go
-
-set quoted_identifier on
-go
--- =============================================
--- m.hex_to_varbinary
--- =============================================
--- Decodes a hexadecimal string to varbinary.
---
--- The input is the hex digits without the 0x prefix (the format produced
--- by varbinary_to_hex). Case-insensitive: 'AB' and 'ab' decode to the
--- same byte. An odd number of hex digits is rejected by xs:hexBinary.
---
--- Examples:
---   hex_to_varbinary(N'AB')      -> 0xAB
---   hex_to_varbinary(N'ABCD')    -> 0xABCD
---   hex_to_varbinary(N'abcd')    -> 0xABCD
---   hex_to_varbinary(N'')        -> 0x
---   hex_to_varbinary(null)       -> null
---   hex_to_varbinary(N'ABC')     -> error: xs:hexBinary requires an even number of digits
--- =============================================
-create or alter function m.hex_to_varbinary
-(
-    @s nvarchar(max)
+    @value nvarchar(max)
 )
-returns varbinary(max)
+returns nvarchar(max)
 as
 begin
-    if @s is null return null;
+    if @value is null
+        return null;
 
-    return cast(N'' as xml).value(
-        'xs:hexBinary(sql:variable("@s"))',
-        'varbinary(max)'
+    declare @codepoint int;
+
+    while datalength(@value) > 0
+    begin
+        set @codepoint = unicode(left(@value, 1));
+
+        if not
+        (
+            @codepoint between 9 and 13
+            or @codepoint in
+            (
+                32,       -- U+0020 SPACE
+                133,      -- U+0085 next LINE
+                160,      -- U+00A0 NO-break SPACE
+                5760,     -- U+1680 OGHAM SPACE MARK
+                8232,     -- U+2028 LINE SEPARATOR
+                8233,     -- U+2029 PARAGRAPH SEPARATOR
+                8239,     -- U+202F NARROW NO-break SPACE
+                8287,     -- U+205F MEDIUM MATHEMATICAL SPACE
+                12288     -- U+3000 IDEOGRAPHIC SPACE
+            )
+            or @codepoint between 8192 and 8202
+        )
+            break;
+
+        set @value = substring(
+            @value,
+            2,
+            datalength(@value) / 2
+        );
+    end;
+
+    return @value;
+end;
+go
+
+create or alter function m.rtrim_whitespace
+(
+    @value nvarchar(max)
+)
+returns nvarchar(max)
+as
+begin
+    return REVERSE(
+        m.ltrim_whitespace(
+            REVERSE(@value)
+        )
     );
-end
+end;
 go
 
-
--- ---------------------------------------------
--- helpers/functions/is_integer.sql
--- ---------------------------------------------
-create or alter function m.[is_integer]
+create or alter function m.trim_whitespace
 (
-    @x varchar(30)
+    @value nvarchar(max)
 )
-returns bit
+returns nvarchar(max)
 as
 begin
-    declare @digits varchar(30) =
-        case
-            when @x like '[+-]%' then substring(@x, 2, 30)
-            else @x
-        end;
-
-    return
-    (
-        select isnull(
-            (select 0
-             where @digits like '%[^0-9]%'
-                or @digits = ''
-            ), 1)
-    )
-end
-go
-
-
--- ---------------------------------------------
--- helpers/functions/is_decimal.sql
--- ---------------------------------------------
-create or alter function m.is_decimal
-(
-	@x varchar(50)
-)
-returns bit
-as
-begin
-	declare @result bit
-
-	set @result = m.is_empty(@x)
-
-	if @result = 0
-	begin
-		declare @i int
-
-		set @i = charindex('.', @x)
-
-		if @i > 0
-		begin
-			declare @left varchar(50)
-			declare @right varchar(50)
-
-			set @left = case when @i > 1 then ltrim(left(@x, @i - 1)) else '' end
-			set @right = ltrim(right(@x, len(@x) - @i))
-
-			if @left = '' and @right = ''
-				set @result = 0
-			else
-			if @left = ''
-				set @result = m.is_integer(@right)
-			else
-			if @right = ''
-				set @result = m.is_integer(@left)
-			else
-				set @result = m.is_integer(@left) & m.is_integer(@right)
-		end
-		else
-			set @result = m.is_integer(@x)
-	end
-	else
-		set @result = 0
-
-	return @result
-end
-go
-
-
--- ---------------------------------------------
--- helpers/functions/is_zero.sql
--- ---------------------------------------------
-create or alter function m.is_zero
-(
-    @x varchar(50)
-)
-returns bit
-as
-begin
-    return
-        m.is_decimal(@x)
-        & case
-            when trim(
-                replace(
-                    replace(
-                        replace(
-                            replace(trim(@x), '+', ''),
-                            '-', ''
-                        ),
-                        '.', ''
-                    ),
-                    '0', ''
-                )
-            ) = '' then 1
-            else 0
-          end;
-end
+    return m.ltrim_whitespace(
+        m.rtrim_whitespace(@value)
+    );
+end;
 go
 
 
@@ -551,84 +457,6 @@ go
 
 
 -- ---------------------------------------------
--- helpers/functions/trim_whitespace.sql
--- ---------------------------------------------
-create or alter function m.ltrim_whitespace
-(
-    @value nvarchar(max)
-)
-returns nvarchar(max)
-as
-begin
-    if @value is null
-        return null;
-
-    declare @codepoint int;
-
-    while datalength(@value) > 0
-    begin
-        set @codepoint = unicode(left(@value, 1));
-
-        if not
-        (
-            @codepoint between 9 and 13
-            or @codepoint in
-            (
-                32,       -- U+0020 SPACE
-                133,      -- U+0085 next LINE
-                160,      -- U+00A0 NO-break SPACE
-                5760,     -- U+1680 OGHAM SPACE MARK
-                8232,     -- U+2028 LINE SEPARATOR
-                8233,     -- U+2029 PARAGRAPH SEPARATOR
-                8239,     -- U+202F NARROW NO-break SPACE
-                8287,     -- U+205F MEDIUM MATHEMATICAL SPACE
-                12288     -- U+3000 IDEOGRAPHIC SPACE
-            )
-            or @codepoint between 8192 and 8202
-        )
-            break;
-
-        set @value = substring(
-            @value,
-            2,
-            datalength(@value) / 2
-        );
-    end;
-
-    return @value;
-end;
-go
-
-create or alter function m.rtrim_whitespace
-(
-    @value nvarchar(max)
-)
-returns nvarchar(max)
-as
-begin
-    return REVERSE(
-        m.ltrim_whitespace(
-            REVERSE(@value)
-        )
-    );
-end;
-go
-
-create or alter function m.trim_whitespace
-(
-    @value nvarchar(max)
-)
-returns nvarchar(max)
-as
-begin
-    return m.ltrim_whitespace(
-        m.rtrim_whitespace(@value)
-    );
-end;
-go
-
-
--- ---------------------------------------------
 -- helpers/functions/is_empty.sql
 -- ---------------------------------------------
 create or alter function m.is_empty
@@ -680,6 +508,320 @@ begin
         else 0
     end;
 end;
+go
+
+
+-- ---------------------------------------------
+-- helpers/functions/split_pair.sql
+-- ---------------------------------------------
+create or alter function m.split_pair(@value nvarchar(4000), @separator nvarchar(1))
+returns table
+as
+    return
+    (
+        with parsed as
+        (
+            select charindex(@separator, @value) as colon_index
+        )
+        select
+            case when colon_index > 0
+                then rtrim(ltrim(left(@value, colon_index - 1)))
+                else @value
+            end as [left],
+            case when colon_index > 0
+                then rtrim(ltrim(right(@value, len(@value) - colon_index)))
+                else null
+            end as [right]
+        from parsed
+    );
+go
+
+
+-- ---------------------------------------------
+-- helpers/functions/_collator.sql
+-- ---------------------------------------------
+create or alter function m._collator(@arg sysname, @collation_short_name sysname)
+returns nvarchar(256)
+as
+begin
+    return
+    (
+        case when @collation_short_name = 'bin-ci'
+            then 'upper(' + @arg + ')'
+            else @arg
+        end
+    );
+end
+go
+
+
+-- ---------------------------------------------
+-- helpers/functions/_collation_map.sql
+-- ---------------------------------------------
+create or alter function m._collation_map()
+returns table
+as
+return
+(
+    select
+        p.[left]  as [name],
+        p.[right] as [short_name]
+    from string_split(
+             m.get_config('compare-collations'),
+             N','
+         ) s
+    cross apply m.split_pair(s.[value], N':') p
+    where len(trim(isnull(p.[left] + p.[right], N''))) > 0
+);
+go
+
+
+-- ---------------------------------------------
+-- helpers/functions/_get_collation.sql
+-- ---------------------------------------------
+create or alter function m._get_collation(@collation sysname)
+returns @result table
+([name] sysname null, [valid] bit)
+as
+begin
+    declare @c sysname = isnull(trim(@collation), N'');
+
+    if @c = 'cs'
+        set @c = 'cs-as'
+    else
+    if @c = 'ci'
+        set @c = 'ci-ai'
+    
+    declare @name sysname
+
+    if datalength(@c) > 0
+        select @name = [name]
+        from m._collation_map()
+        where [name] = @c or [short_name] = @c
+    else
+        set @name = N'Latin1_General_100_CI_AS_SC';
+    
+    insert into @result
+    values (@name, case when @name is null then 0 else 1 end)
+    
+    return;
+end
+go
+
+
+-- ---------------------------------------------
+-- helpers/procedures/_build_collation_based_query.sql
+-- ---------------------------------------------
+create or alter proc m._build_collation_based_query(@fn_query_builder sysname, @query nvarchar(max) out)
+as
+begin
+    if @fn_query_builder is null or @fn_query_builder = N'' or len(@fn_query_builder) = 0
+        return;
+
+    if object_id(@fn_query_builder) is not null
+    begin
+        declare @query_builder nvarchar(max)
+        declare @collations nvarchar(1000)
+
+        set @collations = m.get_config('compare-collations')
+
+        if len(trim(isnull(@collations, ''))) > 0
+        begin
+            set @query_builder = (
+                select string_agg(N'set @query = isnull(@query, N'''') + ' + @fn_query_builder + N'(''' + trim([value]) + ''');', char(10))
+                from string_split(@collations, N',')
+            )
+
+            if len(trim(isnull(@query_builder, ''))) > 0
+                exec sp_executesql @query_builder, N'@query nvarchar(max) out', @query out
+        end
+    end
+end
+go
+
+
+-- ---------------------------------------------
+-- helpers/functions/base64_to_varbinary.sql
+-- ---------------------------------------------
+set ansi_nulls on
+go
+
+set quoted_identifier on
+go
+-- =============================================
+-- m.base64_to_varbinary
+-- =============================================
+-- Decodes a base64 string to varbinary.
+--
+-- Examples:
+--   base64_to_varbinary(N'aGVsbG8=') -> 0x68656C6C6F
+--   base64_to_varbinary(N'')         -> 0x
+--   base64_to_varbinary(null)        -> null
+-- =============================================
+create or alter function [m].[base64_to_varbinary]
+(
+	 @s		varchar(max)
+) 
+returns varbinary(max)
+as
+begin
+	if @s is null return null;
+
+    -- SQL Server 2022+: return cast(N'' as xml).value('xs:base64Binary(sql:variable("@s"))', 'varbinary(max)');
+    return cast(N'' as xml).value('xs:base64Binary(sql:variable("@s"))', 'varbinary(max)');
+end
+
+go
+
+
+-- ---------------------------------------------
+-- helpers/functions/hex_to_varbinary.sql
+-- ---------------------------------------------
+set ansi_nulls on
+go
+
+set quoted_identifier on
+go
+-- =============================================
+-- m.hex_to_varbinary
+-- =============================================
+-- Decodes a hexadecimal string to varbinary.
+--
+-- The input is the hex digits without the 0x prefix (the format produced
+-- by varbinary_to_hex). Case-insensitive: 'AB' and 'ab' decode to the
+-- same byte. An odd number of hex digits is rejected by xs:hexBinary.
+--
+-- Examples:
+--   hex_to_varbinary(N'AB')      -> 0xAB
+--   hex_to_varbinary(N'ABCD')    -> 0xABCD
+--   hex_to_varbinary(N'abcd')    -> 0xABCD
+--   hex_to_varbinary(N'')        -> 0x
+--   hex_to_varbinary(null)       -> null
+--   hex_to_varbinary(N'ABC')     -> error: xs:hexBinary requires an even number of digits
+-- =============================================
+create or alter function m.hex_to_varbinary
+(
+    @s nvarchar(max)
+)
+returns varbinary(max)
+as
+begin
+    if @s is null return null;
+
+    return cast(N'' as xml).value(
+        'xs:hexBinary(sql:variable("@s"))',
+        'varbinary(max)'
+    );
+end
+go
+
+
+-- ---------------------------------------------
+-- helpers/functions/is_integer.sql
+-- ---------------------------------------------
+create or alter function m.[is_integer]
+(
+    @x varchar(30)
+)
+returns bit
+as
+begin
+    declare @digits varchar(30) =
+        case
+            when @x like '[+-]%' then substring(@x, 2, 30)
+            else @x
+        end;
+
+    return
+    (
+        select isnull(
+            (select 0
+             where @digits like '%[^0-9]%'
+                or @digits = ''
+            ), 1)
+    )
+end
+go
+
+
+-- ---------------------------------------------
+-- helpers/functions/is_decimal.sql
+-- ---------------------------------------------
+create or alter function m.is_decimal
+(
+	@x varchar(50)
+)
+returns bit
+as
+begin
+	declare @result bit
+
+	set @result = m.is_empty(@x)
+
+	if @result = 0
+	begin
+		declare @i int
+
+		set @i = charindex('.', @x)
+
+		if @i > 0
+		begin
+			declare @left varchar(50)
+			declare @right varchar(50)
+
+			set @left = case when @i > 1 then ltrim(left(@x, @i - 1)) else '' end
+			set @right = ltrim(right(@x, len(@x) - @i))
+
+			if @left = '' and @right = ''
+				set @result = 0
+			else
+			if @left = ''
+				set @result = m.is_integer(@right)
+			else
+			if @right = ''
+				set @result = m.is_integer(@left)
+			else
+				set @result = m.is_integer(@left) & m.is_integer(@right)
+		end
+		else
+			set @result = m.is_integer(@x)
+	end
+	else
+		set @result = 0
+
+	return @result
+end
+go
+
+
+-- ---------------------------------------------
+-- helpers/functions/is_zero.sql
+-- ---------------------------------------------
+create or alter function m.is_zero
+(
+    @x varchar(50)
+)
+returns bit
+as
+begin
+    return
+        m.is_decimal(@x)
+        & case
+            when trim(
+                replace(
+                    replace(
+                        replace(
+                            replace(trim(@x), '+', ''),
+                            '-', ''
+                        ),
+                        '.', ''
+                    ),
+                    '0', ''
+                )
+            ) = '' then 1
+            else 0
+          end;
+end
 go
 
 
@@ -1084,38 +1226,41 @@ go
 
 
 -- ---------------------------------------------
--- helpers/functions/list_collate_equals.sql
+-- helpers/functions/list_equals.sql
 -- ---------------------------------------------
 /*
-    Function: m.list_collate_equals
+    Function: m.list_equals
 
     Purpose:
-        Compares two delimited string lists using a requested collation and
-        returns 1 if they contain the same multiset of items (same items, same
+        Compares two delimited string lists using a requested separator and collation
+        and returns 1 if they contain the same multiset of items (same items, same
         counts, order-independent), otherwise returns 0.
 
     Parameters:
         @List1     - First delimited list (nvarchar(max)).
         @List2     - Second delimited list (nvarchar(max)).
         @separator - Single-character delimiter used to split both lists.
-        @collation - Collation to apply to item comparison. T-SQL functions
-                     cannot use dynamic SQL and COLLATE requires a literal, so
-                     only a fixed set of collations is supported (see below).
-                     Any other value raises an error.
+        @trim       - should items be trimmed or not
+        @collation - Collation to apply to item comparison.
+                    default is Latin1_General_100_CI_AS_SC.
 
     Supported @collation values:
-        'Latin1_General_CS_AS'  - case- and accent-sensitive
-        'Latin1_General_CI_AS'  - case-insensitive, accent-sensitive
-        'Latin1_General_CS_AI'  - case-sensitive, accent-insensitive
-        'Latin1_General_CI_AI'  - case- and accent-insensitive
+        'cs-as'  - case- and accent-sensitive
+        'ci-as'  - case-insensitive, accent-sensitive
+        'cs-ai'  - case-sensitive, accent-insensitive
+        'ci-ai'  - case- and accent-insensitive
+        'bin'    - ordinal, case-sensitive
+        'bin-ci' - ordinal, case-insensitive
+
+        case-insensitive means ignore-case.
+        case-sensitive means do not ignore-case.
 
     Behavior:
         - NULL or whitespace-only inputs are treated as empty lists.
         - Both empty  -> returns 1.
         - One empty   -> returns 0.
-        - Items are trimmed of surrounding whitespace before comparison.
         - Duplicate items are counted, so ('a,a,b') <> ('a,b,b').
-        - Comparison is order-independent.
+        - Comparison is order-independent, so ('a,b') = ('b,a').
 
     Notes:
         - Uses STRING_SPLIT (requires SQL Server 2016+ / compat level 130+).
@@ -1127,33 +1272,52 @@ create or alter function dbo.__list_collate_equals_cte(@collation sysname)
 returns nvarchar(max)
 as
 begin
-    declare @list_collate_equals_cte nvarchar(max)
+    declare @result nvarchar(max)
+    declare @collation_name sysname
+    declare @collation_short_name sysname
+    
+    select
+        @collation_name = [left],
+        @collation_short_name = [right]
+    from m.split_pair(@collation, N':')
+    where len(trim(isnull([left] + [right], N''))) > 0
 
-    set @list_collate_equals_cte = N'
-	if @Result = 0 and @collation = N''' + @collation + N'''
+    if @collation_name is not null and @collation_short_name is not null
+        set @result = N'
+    if @Result = 0 and @c in (N''' + @collation_name + ''', N''' + @collation_short_name + ''')
     begin
         ;with CTE_List1 as (
-            select trim(value) collate ' + @collation + N' as Item
+            select
+                case when @trim = 0 then
+                    ' + m._collator('value', @collation_short_name) + '
+                else
+                    trim(' + m._collator('value', @collation_short_name) + ')
+                end collate ' + @collation_name + N' as Item
             from string_split(@List1, @separator)
         ),
         CTE_List2 as (
-            select trim(value) collate ' + @collation + N' as Item
+            select
+                case when @trim = 0 then
+                    ' + m._collator('value', @collation_short_name) + '
+                else
+                    trim(' + m._collator('value', @collation_short_name) + ')
+                end collate ' + @collation_name + N' as Item
             from string_split(@List2, @separator)
         ),
         CTE_List1_Counts as (
-            select Item collate ' + @collation + N' as Item, count(*) as Count
+            select Item as Item, count(*) as Count
             from CTE_List1
-            group by Item collate ' + @collation + N'
+            group by Item
         ),
         CTE_List2_Counts as (
-            select Item collate ' + @collation + N' as Item, count(*) as Count
+            select Item as Item, count(*) as Count
             from CTE_List2
-            group by Item collate ' + @collation + N'
+            group by Item
         ),
         CTE_AllItems as (
-            select Item collate ' + @collation + N' as Item from CTE_List1
+            select Item as Item from CTE_List1
             union
-            select Item collate ' + @collation + N' as Item from CTE_List2
+            select Item as Item from CTE_List2
         ),
         CTE_Comparison as (
             select 
@@ -1162,9 +1326,9 @@ begin
                 isnull(L2.Count, 0) as Count2
             from CTE_AllItems AI
             left join CTE_List1_Counts L1
-                on AI.Item collate ' + @collation + N' = L1.Item collate ' + @collation + N'
+                on AI.Item = L1.Item
             left join CTE_List2_Counts L2
-                on AI.Item collate ' + @collation + N' = L2.Item collate ' + @collation + N'
+                on AI.Item = L2.Item
         )
         select @Result = case 
             when exists (
@@ -1175,146 +1339,52 @@ begin
         end
     end';
 
-    return @list_collate_equals_cte
+    return @result
 end
 go
 
-declare @list_collate_equals_query nvarchar(max)
+declare @list_equals_query nvarchar(max)
 
-set @list_collate_equals_query = N'
-create or alter function m.list_collate_equals
+set @list_equals_query = N'
+create or alter function m.list_equals
 (
     @List1      nvarchar(max),
     @List2      nvarchar(max),
     @separator  nvarchar(1),
+    @trim       bit,
     @collation  sysname
 )
 returns bit
 as
 begin
-    declare @Result bit = 0
-    
-    if @collation not in (
-        N''Latin1_General_CS_AS'',
-        N''Latin1_General_CI_AS'',
-        N''Latin1_General_CS_AI'',
-        N''Latin1_General_CI_AI''
-    )
-        return null;
-
     if (trim(isnull(@List1, '''')) = '''' and trim(isnull(@List2, '''')) = '''')
         return 1
         
     if (trim(isnull(@List1, '''')) = '''' or trim(isnull(@List2, '''')) = '''')
         return 0
+
+    declare @c sysname, @valid bit
+
+    select @c = [name], @valid = [valid] from m._get_collation(@collation)
+    
+    if @valid = 0 or @separator is null
+        return null;
+
+    declare @Result bit = 0
     '
 
-    set @list_collate_equals_query = @list_collate_equals_query + dbo.__list_collate_equals_cte('Latin1_General_CS_AS')
-    set @list_collate_equals_query = @list_collate_equals_query + dbo.__list_collate_equals_cte('Latin1_General_CI_AS')
-    set @list_collate_equals_query = @list_collate_equals_query + dbo.__list_collate_equals_cte('Latin1_General_CS_AI')
-    set @list_collate_equals_query = @list_collate_equals_query + dbo.__list_collate_equals_cte('Latin1_General_CI_AI')
-    set @list_collate_equals_query = @list_collate_equals_query + N'
+    exec m._build_collation_based_query N'dbo.__list_collate_equals_cte', @list_equals_query out
+
+    set @list_equals_query = @list_equals_query + N'
     
     return @Result
 end'
 
-exec(@list_collate_equals_query)
+exec(@list_equals_query)
 
 go
 
 drop function if exists dbo.__list_collate_equals_cte;
-
-go
-
-
--- ---------------------------------------------
--- helpers/functions/list_equals.sql
--- ---------------------------------------------
-/*
-    Function: m.list_equals
-
-    Purpose:
-        Compares two delimited string lists and returns 1 if they contain the
-        same multiset of items (same items, same counts, order-independent),
-        otherwise returns 0.
-
-    Parameters:
-        @List1          - First delimited list (nvarchar(max)).
-        @List2          - Second delimited list (nvarchar(max)).
-        @separator      - Single-character delimiter used to split both lists.
-
-    Behavior:
-        - NULL or whitespace-only inputs are treated as empty lists.
-        - Both empty  -> returns 1.
-        - One empty   -> returns 0.
-        - Items are trimmed of surrounding whitespace before comparison.
-        - Comparison is case-insensitive (using Latin1_General_CI_AS collation).
-        - Duplicate items are counted, so ('a,a,b') <> ('a,b,b').
-        - Comparison is order-independent.
-
-    Notes:
-        - Uses STRING_SPLIT (requires SQL Server 2016+ / compat level 130+).
-        - Collation is applied explicitly to avoid the default database/column
-          collation silently collapsing case-differing items in GROUP BY / UNION.
-*/
-create or alter function m.list_equals
-(
-    @List1 nvarchar(max),
-    @List2 nvarchar(max),
-    @separator nvarchar(1)
-)
-returns bit
-as
-begin
-    return m.list_collate_equals(@List1, @List2, @separator, N'Latin1_General_CI_AS')
-end
-
-go
-
-
--- ---------------------------------------------
--- helpers/functions/list_equals_ordinal.sql
--- ---------------------------------------------
-/*
-    Function: m.list_equals_ordinal
-
-    Purpose:
-        Compares two delimited string lists and returns 1 if they contain the
-        same multiset of items (same items, same counts, order-independent),
-        otherwise returns 0.
-
-    Parameters:
-        @List1          - First delimited list (nvarchar(max)).
-        @List2          - Second delimited list (nvarchar(max)).
-        @separator      - Single-character delimiter used to split both lists.
-        @case_sensitive - 1 = compare items case-sensitively (CS collation);
-                          0 = compare items case-insensitively (CI collation).
-
-    Behavior:
-        - NULL or whitespace-only inputs are treated as empty lists.
-        - Both empty  -> returns 1.
-        - One empty   -> returns 0.
-        - Items are trimmed of surrounding whitespace before comparison.
-        - Comparison is case-sensitive (using Latin1_General_CS_AS collation).
-        - Duplicate items are counted, so ('a,a,b') <> ('a,b,b').
-        - Comparison is order-independent.
-
-    Notes:
-        - Uses STRING_SPLIT (requires SQL Server 2016+ / compat level 130+).
-        - Collation is applied explicitly to avoid the default database/column
-          collation silently collapsing case-differing items in GROUP BY / UNION.
-*/
-create or alter function m.list_equals_ordinal
-(
-    @List1 nvarchar(max),
-    @List2 nvarchar(max),
-    @separator nvarchar(1)
-)
-returns bit
-as
-begin
-    return m.list_collate_equals(@List1, @List2, @separator, N'Latin1_General_CS_AS')
-end
 
 go
 
@@ -1565,46 +1635,99 @@ go
 -- ---------------------------------------------
 -- helpers/functions/string_compare.sql
 -- ---------------------------------------------
+-- =============================================
+-- m.string_compare
+-- =============================================
+-- Based on given collation returns:
+--       0 if @a and @b are equal
+--       1 if @a is greater than @b
+--      -1 if @a is lower than @b
+--      NULL if @collation is not recognized
+--
+-- @trim        1 = trim both values before comparing
+-- @collation   a collation to perfrm comparison based on it (default is Latin1_General_100_CI_AS_SC)
+--
+-- Null is treated as the empty string, so string_compare(null, '', ...) = 0.
+-- That matches the two-value semantics of a string comparison; if a
+-- caller needs null to be distinct from '', check @a is null and @b is
+-- null before calling.
+--
+-- Examples:
+--   string_compare(N' a ',   N'a', 1,    null) -> 1 -- trim, case-insensitive
+--   string_compare(N'a'  ,   N'A', 0,      '') -> 1 -- no trim, case-insensitive
+--   string_compare(N'a'  ,   N'A', 0, 'cs-as') -> 0 -- no trim, case-sensitive
+-- =============================================
+create or alter function dbo.__string_compare_case(@collation sysname)
+returns nvarchar(max)
+as
+begin
+    declare @result nvarchar(max)
+    declare @collation_name sysname
+    declare @collation_short_name sysname
+    
+    select
+        @collation_name = [left],
+        @collation_short_name = [right]
+    from m.split_pair(@collation, N':')
+    where len(trim(isnull([left] + [right], N''))) > 0
+
+    if @collation_name is not null and @collation_short_name is not null
+        set @result = N'
+    if @c in (N''' + @collation_name + ''', N''' + @collation_short_name + ''')
+        return case
+                 when ' + m._collator('@a', @collation_short_name) + ' collate ' + @collation_name + '
+                    = ' + m._collator('@b', @collation_short_name) + ' collate ' + @collation_name + ' then 0
+                 when ' + m._collator('@a', @collation_short_name) + ' collate ' + @collation_name + '
+                    < ' + m._collator('@b', @collation_short_name) + ' collate ' + @collation_name + ' then -1
+                 else 1
+               end;
+'
+    return @result
+end
+go
+
+declare @_string_compare_query nvarchar(max)
+
+set @_string_compare_query = N'
 create or alter function m.string_compare
 (
-    @a          nvarchar(max),
-    @b          nvarchar(max),
-    @trim       bit,
-    @ignoreCase bit
+    @a         nvarchar(max),
+    @b         nvarchar(max),
+    @trim      bit,
+    @collation sysname
 )
 returns smallint
 as
 begin
-    set @a = isnull(@a, N'');
-    set @b = isnull(@b, N'');
+    set @a = isnull(case when @trim = 1 then m.trim_whitespace(@a) else @a end, N'''');
+    set @b = isnull(case when @trim = 1 then m.trim_whitespace(@b) else @b end, N'''');
 
-    if @trim = 1
-    begin
-        set @a = m.trim_whitespace(@a);
-        set @b = m.trim_whitespace(@b);
-    end
+    if @a = N'''' and @b = N''''
+        return 1;
+    
+    if @a = N'''' or @b = N''''
+        return 0;
 
-    if @ignoreCase = 1
-        return
-            case
-                when datalength(@a) = datalength(@b)
-                 and @a collate Latin1_General_CI_AS
-                   = @b collate Latin1_General_CI_AS then 0
-                when @a collate Latin1_General_CI_AS
-                   < @b collate Latin1_General_CI_AS then -1
-                else 1
-            end;
+    declare @c sysname, @valid bit
 
-    return
-        case
-            when datalength(@a) = datalength(@b)
-             and @a collate Latin1_General_CS_AS
-               = @b collate Latin1_General_CS_AS then 0
-            when @a collate Latin1_General_CS_AS
-               < @b collate Latin1_General_CS_AS then -1
-            else 1
-        end;
-end
+    select @c = [name], @valid = [valid] from m._get_collation(@collation)
+    
+    if @valid = 0
+        return null;
+';
+
+    exec m._build_collation_based_query N'dbo.__string_compare_case', @_string_compare_query out
+    
+    set @_string_compare_query = @_string_compare_query + N'
+    -- Unreachable if _is_valid_collation and the branches stay in sync,
+    -- but belt-and-braces:
+    return null;
+end'
+
+exec(@_string_compare_query);
+go
+
+drop function if exists dbo.__string_compare_case;
 go
 
 
@@ -1614,34 +1737,36 @@ go
 -- =============================================
 -- m.string_equals
 -- =============================================
--- Returns 1 if @a and @b are equal under the requested options.
+-- Based on given collation returns:
+--      0 if @a and @b are not equal
+--      1 if @a and @b are equal
+--      NULL if @collation is not recognized
 --
--- @trim       1 = trim both values before comparing
--- @ignoreCase 1 = case-insensitive comparison
---             0 = case-sensitive comparison
+-- @trim        1 = trim both values before comparing
+-- @collation   a collation to perfrm comparison on it (default is Latin1_General_100_CI_AS_SC)
 --
--- Null is treated as the empty string, so string_equals(null, '') = 1.
+-- Null is treated as the empty string, so string_equals(null, '', ...) = 1.
 -- That matches the two-value semantics of a string comparison; if a
 -- caller needs null to be distinct from '', check @a is null and @b is
 -- null before calling.
 --
 -- Examples:
---   string_equals(N' a ', N'a',   1, 1) -> 1   -- trim + CI
---   string_equals(N'a',   N'A',   0, 1) -> 1
---   string_equals(N'a',   N'A',   0, 0) -> 0
+--   string_equals(N' a ',   N'a', 1,    null) -> 1 -- trim, case-insensitive
+--   string_equals(N'a'  ,   N'A', 0,      '') -> 1 -- no trim, case-insensitive
+--   string_equals(N'a'  ,   N'A', 0, 'cs-as') -> 0 -- no trim, case-sensitive
 -- =============================================
 create or alter function m.string_equals
 (
     @a          nvarchar(max),
     @b          nvarchar(max),
     @trim       bit,
-    @ignoreCase bit
+    @collation sysname
 )
 returns bit
 as
 begin
     return case
-        when m.string_compare(@a, @b, @trim, @ignoreCase) = 0
+        when m.string_compare(@a, @b, @trim, @collation) = 0
             then 1
         else 0
     end;
