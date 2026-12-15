@@ -1,27 +1,24 @@
 -- =============================================
 -- $(SchemaName).check_constraint_exists
 -- =============================================
--- Returns 1 if the table has a CHECK CONSTRAINT matching the given filters,
--- 0 otherwise.
+-- Returns 1 if given table has a CHECK CONSTRAINT matching given definition,
+-- and/or constraint name, otherwise returns 0.
 --
--- Signature:
---   create or alter function $(SchemaName).check_constraint_exists
---   (
---       @table      $(SchemaName).object_name,
---       @definition nvarchar(max) = null,
---       @name       sysname = null
---   )
---   returns bit
+--  Input
+--      name                type                    desc
+-- ===================== ========================= ============================
+--      @table          $(SchemaName).object_name   table name
+--      @definition     nvarchar(max)               check constraint definition
+--      @name           sysname                     constraint name (optional)
 --
--- @table accepts the same forms as index_info/table_exists:
---   'Table', 'Schema.Table', 'Db.Schema.Table', '[sales].[My.Table]'.
---
--- @definition (optional) is a raw CHECK expression string (not JSON), e.g.
+-- Notes:
+--  - @definition is a CHECK expression string, e.g.
 --   N'Age >= 0' or N'StartDate <= EndDate'. It is compared with
 --   check_constraint_equals(cc.definition, @definition). A @definition that normalizes
 --   to the empty string (blank / whitespace only) is treated as
 --   "no definition filter".
--- @name (optional) is a check-constraint name.
+--  - @name is a check-constraint name. if provided, check constraint must also
+--   match @name.
 --
 -- Filters:
 --   @definition only  -> 1 if any check constraint on the table has an equal
@@ -42,17 +39,14 @@
 --   $(SchemaName).check_constraint_exists(N'dbo.Users', null, null)
 --
 -- Notes:
---   - Never raises: any input yields 0 or 1, never an error.
---   - Current database only: a scalar UDF cannot use dynamic SQL to inspect
---     another database, so a specification for another database yields 0.
---     Temp tables (#t) therefore always yield 0.
---   - The comparison is structural, not semantic: expressions that differ
+--  - Never raises: any input yields 0 or 1, never an error.
+--  - Current database only.
+--  - Temp tables (#t) not supported.
+--  - The comparison is structural, not semantic: expressions that differ
 --     only in whitespace, identifier quoting, parentheses or letter case
 --     compare equal, and grouping parentheses are collapsed (e.g.
 --     'a and (b or c)' vs '(a and b) or c'). See
---     check_constraint_equals for the exact rules.
---   - Only rows in sys.check_constraints are considered; a DEFAULT or FOREIGN
---     KEY constraint with the same name never satisfies this predicate.
+--   - Check is done against rows in sys.check_constraints.
 --
 -- Depends on:
 --      $(SchemaName).is_empty
