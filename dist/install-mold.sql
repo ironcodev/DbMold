@@ -2756,19 +2756,42 @@ go
 -- ---------------------------------------------
 -- mold/functions/check_constraint/check_constraint_equals.sql
 -- ---------------------------------------------
+-- =============================================
+-- mold.check_constraint_equals
+-- =============================================
+-- Returns 1 if the two given check constraint definitions are equal,
+-- 0 otherwise.
+--
+--   Input
+--      name                type            desc
+-- ===================== =============== ==================
+--      @cc_definition_a  nvarchar(max)  definition 1
+--      @cc_definition_b  nvarchar(max)  definition 2
+--
+--  Output: bit
+--
+-- Examples:
+--   mold.check_constraint_equals(N'Price > 0', '[Price] > (0)') ==> returns 1
+--   mold.check_constraint_equals(N'Price > 0', 'Price >= 0') ==> returns 0
+--
+-- Depends on:
+--      mold._normalize_check_constraint_for_compare
+--
+-- Alternate name: mold.cc_equals
+-- =============================================
 create or alter function mold.check_constraint_equals
 (
-    @a nvarchar(max),
-    @b nvarchar(max)
+    @cc_definition_a nvarchar(max),
+    @cc_definition_b nvarchar(max)
 )
 returns bit
 as
 begin
-    if @a is null or @b is null
-        return case when @a is null and @b is null then 1 else 0 end;
+    if @cc_definition_a is null or @cc_definition_b is null
+        return case when @cc_definition_a is null and @cc_definition_b is null then 1 else 0 end;
 
-    declare @na nvarchar(max) = mold._normalize_check_constraint_for_compare(@a);
-    declare @nb nvarchar(max) = mold._normalize_check_constraint_for_compare(@b);
+    declare @na nvarchar(max) = mold._normalize_check_constraint_for_compare(@cc_definition_a);
+    declare @nb nvarchar(max) = mold._normalize_check_constraint_for_compare(@cc_definition_b);
 
     return case when @na = @nb collate Latin1_General_BIN2 then 1 else 0 end;
 end
@@ -2776,13 +2799,13 @@ go
 
 create or alter function mold.cc_equals
 (
-    @a nvarchar(max),
-    @b nvarchar(max)
+    @cc_definition_a nvarchar(max),
+    @cc_definition_b nvarchar(max)
 )
 returns bit
 as
 begin
-    return mold.check_constraint_equals(@a, @b);
+    return mold.check_constraint_equals(@cc_definition_a, @cc_definition_b);
 end
 go
 
@@ -5514,7 +5537,7 @@ return
     (
         select
             [object_id], [db], [schema], [table], [column]
-        from mold.parse_column_name(@column)
+        from mold.parse_column_list(@column)
         where [column] is not null
 
         union all
@@ -5743,7 +5766,7 @@ begin
 end;
 go
 
-create or alter function mold.col_collate(@column mold.object_name)
+create or alter function mold.col_collation(@column mold.object_name)
 returns sysname
 as
 begin
@@ -5771,11 +5794,11 @@ create or alter function mold.column_default(@column mold.object_name)
 returns nvarchar(max)
 as
 begin
-    return (select [default_value] from mold.column_info(@column) where [original_column_name] is not null);
+    return (select mold._normalize_default_for_compare([default_value]) from mold.column_info(@column) where [original_column_name] is not null);
 end;
 go
 
-create or alter function mold.col_default(@column mold.object_name)
+create or alter function mold.col_def(@column mold.object_name)
 returns nvarchar(max)
 as
 begin
@@ -5819,7 +5842,7 @@ create or alter function mold.column_formula(@column mold.object_name)
 returns nvarchar(max)
 as
 begin
-    return (select computed_definition from mold.column_info(@column) where [original_column_name] is not null);
+    return (select mold._normalize_computed_definition_for_compare(computed_definition) from mold.column_info(@column) where [original_column_name] is not null);
 end;
 go
 
@@ -5851,7 +5874,9 @@ create or alter function mold.is_foreign_key(@column mold.object_name)
 returns bit
 as
 begin
-    return case when (select parent_column from mold.column_info(@column) where [original_column_name] is not null) is null then 0 else 1 end;
+    return case when (select parent_column from mold.column_info(@column) where [original_column_name] is not null) is null
+    and not exists (select 1 from mold.foreign_key_info(@column, 'out'))
+    then 0 else 1 end;
 end;
 go
 
@@ -5867,7 +5892,14 @@ create or alter function mold.column_parent(@column mold.object_name)
 returns nvarchar(max)
 as
 begin
-    return (select parent_column from mold.column_info(@column) where [original_column_name] is not null);
+    return isnull((select parent_column from mold.column_info(@column) where [original_column_name] is not null),
+    (select string_agg(
+            quotename(parent_schema) + '.' +
+            quotename(parent_table) + '.' +
+            quotename(parent_column), ','
+        )
+    from mold.foreign_key_info(@column, 'out')
+    ));
 end;
 go
 
@@ -6158,6 +6190,7 @@ as
 return
 (
     select
+        [type],
         [type_name],
         [type_schema_id],
         [type_schema_name],
@@ -6303,8 +6336,8 @@ return
         [sparse]        = c.is_sparse,
         [filestream]    = c.is_filestream,
         [xml]           = c.is_xml,
-        [default]       = c.default_value,
-        [formula]       = c.computed_definition,
+        [default]       = mold._normalize_default_for_compare(c.default_value),
+        [formula]       = mold._normalize_computed_definition_for_compare(c.computed_definition),
         [description]   = c.column_description,
         [parent]        = c.parent_column
     from mold.column_info(@column) c
@@ -8221,27 +8254,24 @@ go
 -- =============================================
 -- mold.check_constraint_exists
 -- =============================================
--- Returns 1 if the table has a CHECK CONSTRAINT matching the given filters,
--- 0 otherwise.
+-- Returns 1 if given table has a CHECK CONSTRAINT matching given definition,
+-- and/or constraint name, otherwise returns 0.
 --
--- Signature:
---   create or alter function mold.check_constraint_exists
---   (
---       @table      mold.object_name,
---       @definition nvarchar(max) = null,
---       @name       sysname = null
---   )
---   returns bit
+--  Input
+--      name                type                    desc
+-- ===================== ========================= ============================
+--      @table          mold.object_name   table name
+--      @definition     nvarchar(max)               check constraint definition
+--      @name           sysname                     constraint name (optional)
 --
--- @table accepts the same forms as index_info/table_exists:
---   'Table', 'Schema.Table', 'Db.Schema.Table', '[sales].[My.Table]'.
---
--- @definition (optional) is a raw CHECK expression string (not JSON), e.g.
+-- Notes:
+--  - @definition is a CHECK expression string, e.g.
 --   N'Age >= 0' or N'StartDate <= EndDate'. It is compared with
 --   check_constraint_equals(cc.definition, @definition). A @definition that normalizes
 --   to the empty string (blank / whitespace only) is treated as
 --   "no definition filter".
--- @name (optional) is a check-constraint name.
+--  - @name is a check-constraint name. if provided, check constraint must also
+--   match @name.
 --
 -- Filters:
 --   @definition only  -> 1 if any check constraint on the table has an equal
@@ -8262,17 +8292,14 @@ go
 --   mold.check_constraint_exists(N'dbo.Users', null, null)
 --
 -- Notes:
---   - Never raises: any input yields 0 or 1, never an error.
---   - Current database only: a scalar UDF cannot use dynamic SQL to inspect
---     another database, so a specification for another database yields 0.
---     Temp tables (#t) therefore always yield 0.
---   - The comparison is structural, not semantic: expressions that differ
+--  - Never raises: any input yields 0 or 1, never an error.
+--  - Current database only.
+--  - Temp tables (#t) not supported.
+--  - The comparison is structural, not semantic: expressions that differ
 --     only in whitespace, identifier quoting, parentheses or letter case
 --     compare equal, and grouping parentheses are collapsed (e.g.
 --     'a and (b or c)' vs '(a and b) or c'). See
---     check_constraint_equals for the exact rules.
---   - Only rows in sys.check_constraints are considered; a DEFAULT or FOREIGN
---     KEY constraint with the same name never satisfies this predicate.
+--   - Check is done against rows in sys.check_constraints.
 --
 -- Depends on:
 --      mold.is_empty

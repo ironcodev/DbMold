@@ -122,7 +122,7 @@ begin
 end;
 go
 
-create or alter function $(SchemaName).col_collate(@column $(SchemaName).object_name)
+create or alter function $(SchemaName).col_collation(@column $(SchemaName).object_name)
 returns sysname
 as
 begin
@@ -150,11 +150,11 @@ create or alter function $(SchemaName).column_default(@column $(SchemaName).obje
 returns nvarchar(max)
 as
 begin
-    return (select [default_value] from $(SchemaName).column_info(@column) where [original_column_name] is not null);
+    return (select $(SchemaName)._normalize_default_for_compare([default_value]) from $(SchemaName).column_info(@column) where [original_column_name] is not null);
 end;
 go
 
-create or alter function $(SchemaName).col_default(@column $(SchemaName).object_name)
+create or alter function $(SchemaName).col_def(@column $(SchemaName).object_name)
 returns nvarchar(max)
 as
 begin
@@ -198,7 +198,7 @@ create or alter function $(SchemaName).column_formula(@column $(SchemaName).obje
 returns nvarchar(max)
 as
 begin
-    return (select computed_definition from $(SchemaName).column_info(@column) where [original_column_name] is not null);
+    return (select $(SchemaName)._normalize_computed_definition_for_compare(computed_definition) from $(SchemaName).column_info(@column) where [original_column_name] is not null);
 end;
 go
 
@@ -230,7 +230,9 @@ create or alter function $(SchemaName).is_foreign_key(@column $(SchemaName).obje
 returns bit
 as
 begin
-    return case when (select parent_column from $(SchemaName).column_info(@column) where [original_column_name] is not null) is null then 0 else 1 end;
+    return case when (select parent_column from $(SchemaName).column_info(@column) where [original_column_name] is not null) is null
+    and not exists (select 1 from $(SchemaName).foreign_key_info(@column, 'out'))
+    then 0 else 1 end;
 end;
 go
 
@@ -246,7 +248,14 @@ create or alter function $(SchemaName).column_parent(@column $(SchemaName).objec
 returns nvarchar(max)
 as
 begin
-    return (select parent_column from $(SchemaName).column_info(@column) where [original_column_name] is not null);
+    return isnull((select parent_column from $(SchemaName).column_info(@column) where [original_column_name] is not null),
+    (select string_agg(
+            quotename(parent_schema) + '.' +
+            quotename(parent_table) + '.' +
+            quotename(parent_column), ','
+        )
+    from $(SchemaName).foreign_key_info(@column, 'out')
+    ));
 end;
 go
 

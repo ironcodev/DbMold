@@ -30,6 +30,7 @@ as
 return
 (
     select
+        [type],
         [type_name],
         [type_schema_id],
         [type_schema_name],

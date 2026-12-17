@@ -65,8 +65,8 @@ return
         [sparse]        = c.is_sparse,
         [filestream]    = c.is_filestream,
         [xml]           = c.is_xml,
-        [default]       = c.default_value,
-        [formula]       = c.computed_definition,
+        [default]       = $(SchemaName)._normalize_default_for_compare(c.default_value),
+        [formula]       = $(SchemaName)._normalize_computed_definition_for_compare(c.computed_definition),
         [description]   = c.column_description,
         [parent]        = c.parent_column
     from $(SchemaName).column_info(@column) c
