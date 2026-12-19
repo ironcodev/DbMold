@@ -121,7 +121,7 @@ begin
 end
 go
 
-create or alter procedure $(SchemaName).print_if
+create or alter procedure $(SchemaName).printd
 (
     @category varchar(500),
     @data nvarchar(max) = null

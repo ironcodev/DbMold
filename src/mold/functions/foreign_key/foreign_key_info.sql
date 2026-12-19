@@ -58,6 +58,7 @@ returns @result table
     not_for_replication     bit null        ,
     not_trusted             bit null        ,
     published               bit null        ,
+    schema_published        bit null        ,
     system_named            bit null        ,
     delete_rule             varchar(12) null,
     update_rule             varchar(12) null
@@ -91,6 +92,7 @@ begin
             not_for_replication     = fk.is_not_for_replication,
             not_trusted             = fk.is_not_trusted,
             published               = fk.is_published,
+            schema_published        = fk.is_schema_published,
             system_named            = fk.is_system_named,
             delete_rule             = fk.delete_referential_action_desc,
             update_rule             = fk.update_referential_action_desc
@@ -123,6 +125,7 @@ begin
             not_for_replication     = fk.is_not_for_replication,
             not_trusted             = fk.is_not_trusted,
             published               = fk.is_published,
+            schema_published        = fk.is_schema_published,
             system_named            = fk.is_system_named,
             delete_rule             = fk.delete_referential_action_desc,
             update_rule             = fk.update_referential_action_desc
@@ -154,6 +157,7 @@ begin
             not_for_replication     = fk.is_not_for_replication,
             not_trusted             = fk.is_not_trusted,
             published               = fk.is_published,
+            schema_published        = fk.is_schema_published,
             system_named            = fk.is_system_named,
             delete_rule             = fk.delete_referential_action_desc,
             update_rule             = fk.update_referential_action_desc
@@ -189,6 +193,7 @@ begin
             not_for_replication     = fk.is_not_for_replication,
             not_trusted             = fk.is_not_trusted,
             published               = fk.is_published,
+            schema_published        = fk.is_schema_published,
             system_named            = fk.is_system_named,
             delete_rule             = fk.delete_referential_action_desc,
             update_rule             = fk.update_referential_action_desc

@@ -109,6 +109,8 @@ mold/functions/primary_key/primary_key_summary.sql
 mold/functions/index/index_exists.sql
 mold/functions/unique_constraint/unique_constraint_exists.sql
 mold/functions/check_constraint/check_constraint_exists.sql
+mold/functions/check_constraint/check_constraint_info.sql
+mold/functions/check_constraint/check_constraint_summary.sql
 mold/functions/type/type_info.sql
 mold/functions/type/type_dependencies.sql
 mold/functions/type/type_exists.sql
