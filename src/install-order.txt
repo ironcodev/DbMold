@@ -85,6 +85,7 @@ mold/functions/parse/parse_column_list.sql
 mold/functions/default/default_exists.sql
 mold/functions/foreign_key/foreign_key_exists.sql
 mold/functions/foreign_key/foreign_key_info.sql
+mold/functions/foreign_key/foreign_key_summary.sql
 mold/functions/primary_key/primary_key_exists.sql
 mold/functions/column/column_constraints.sql
 mold/functions/column/column_info.sql
@@ -104,6 +105,7 @@ mold/functions/_internals/_column_type_change.sql
 mold/functions/table/table_exists.sql
 mold/functions/table/table_api.sql
 mold/functions/index/index_info.sql
+mold/functions/index/index_summary.sql
 mold/functions/table/table_primary_key.sql
 mold/functions/_shared/get_table_by_key_constraint.sql
 mold/functions/primary_key/primary_key_info.sql

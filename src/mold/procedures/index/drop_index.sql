@@ -141,7 +141,16 @@ begin
         -- Delegate key-column matching to index_info.
         insert @matched (schema_name, table_name, index_name, is_primary_key, is_unique_constraint)
         select schema_name, table_name, index_name, is_primary_key, is_unique_constraint
-        from $(SchemaName).index_info(@table, JSON_QUERY(@_spec, N'$.columns'), null)
+        from $(SchemaName).index_info(@table + N'(' + (
+                select string_agg(
+                    case
+                        when ci.sort_order = N'DESC' then ci.[name] + N' DESC'
+                        else ci.[name]
+                    end,
+                    N', ') within group (order by convert(int, k.[key]))
+                from openjson(@_spec, N'$.columns') k
+                cross apply $(SchemaName)._index_column_info(k.[value]) ci
+            ) + N')')
         where [type] in (1, 2);
     end
     else if @has_name = 1 and @has_table = 1
@@ -154,7 +163,8 @@ begin
 
         insert @matched (schema_name, table_name, index_name, is_primary_key, is_unique_constraint)
         select schema_name, table_name, index_name, is_primary_key, is_unique_constraint
-        from $(SchemaName).index_info(@table, null, @name);
+        from $(SchemaName).index_info(@schema + N'.' + @name)
+        where [table_name] = @tbl;
     end
     else -- name only: search the whole database
     begin

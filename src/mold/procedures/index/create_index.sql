@@ -381,7 +381,7 @@ begin
             include_columns                nvarchar(max)
         );
 
-        insert @existing
+                insert @existing
         select
             [type],
             is_unique,
@@ -401,7 +401,7 @@ begin
             data_compression,
             key_columns,
             include_columns
-        from $(SchemaName).index_info(@table, null, @name);
+        from $(SchemaName).index_info(@name);
 
         ------------------------------------------------------------------
         -- 9. create path

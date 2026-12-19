@@ -4887,6 +4887,88 @@ go
 
 
 -- ---------------------------------------------
+-- mold/functions/foreign_key/foreign_key_summary.sql
+-- ---------------------------------------------
+create or alter function m.foreign_key_summary
+(
+	@name m.object_name,
+    @dir    varchar(8)
+)
+returns table
+as
+    return
+    (
+        select
+            direction,
+            constraint_object_id,
+            constraint_name,
+            child,
+            case when charindex(N',', child_column) > 0 then N'(' + child_column + N')' else child_column end as child_column,
+            parent,
+            case when charindex(N',', parent_column) > 0 then N'(' + parent_column + N')' else parent_column end as parent_column,
+            disabled,
+            options,
+            delete_rule,
+            update_rule
+        from
+        (
+            select
+                direction,
+                constraint_object_id,
+                constraint_name,
+                child                   = child_schema + '.' + child_table,
+                string_agg(child_column, ', ') as child_column,
+
+                parent                  = parent_schema + '.' + parent_table,
+                string_agg(parent_column, ', ') as parent_column,
+
+                disabled,
+
+                options                 = N'{' +
+                    N' "ms_shipped": '          + case when ms_shipped = 1          then 'true' else 'false' end +
+                    N',"not_for_replication": ' + case when not_for_replication = 1 then 'true' else 'false' end +
+                    N',"not_trusted": '         + case when not_trusted = 1         then 'true' else 'false' end +
+                    N',"published": '           + case when published = 1           then 'true' else 'false' end +
+                    N',"schema_published": '    + case when schema_published = 1    then 'true' else 'false' end +
+                    N',"system_named": '        + case when system_named = 1        then 'true' else 'false' end +
+                N' }',
+                delete_rule,
+                update_rule
+            from    m.foreign_key_info(@name, @dir)
+            group by
+                direction,
+                constraint_object_id,
+                constraint_name,
+                child_schema,
+                child_table,
+                parent_schema,
+                parent_table,
+                disabled,
+                ms_shipped,
+                not_for_replication,
+                not_trusted,
+                published,
+                schema_published,
+                system_named,
+                delete_rule,
+                update_rule
+        ) q
+    )
+
+go
+
+create or alter function m.fk_summary
+(
+	@name m.object_name,
+    @dir    varchar(8)
+)
+returns table
+as
+    return (select * from m.foreign_key_summary(@name, @dir));
+go
+
+
+-- ---------------------------------------------
 -- mold/functions/primary_key/primary_key_exists.sql
 -- ---------------------------------------------
 -- =============================================
@@ -7889,22 +7971,24 @@ go
 -- =============================================
 -- Returns detailed information for the indexes of a table, one row per index.
 --
--- Input formats for @table:
---   'Table'                 -> dbo.Table
---   'Schema.Table'          -> Schema.Table
---   'Db.Schema.Table'       -> Db.Schema.Table
---   '[sales].[My.Table]'    -> sales.[My.Table]
+-- Input format for @name (single parameter):
+--   The argument is first interpreted as an index name via
+--   m.parse_object_name. If that resolves to an index object,
+--   information for that index is returned.
 --
--- @columns (optional) is a JSON array of key columns. Each entry is a plain
--- name (ascending) or an object {"name": ..., "sort": "asc"|"desc"}, e.g.
--- N'["Code", {"name":"Price","sort":"desc"}]'. When supplied, only indexes
--- whose key columns match (in order) are returned.
+--   Otherwise, the argument is interpreted as a table (or table + column list)
+--   via m.parse_column_list:
+--     'Table'                          -> dbo.Table, all indexes
+--     'Schema.Table'                   -> Schema.Table, all indexes
+--     'Db.Schema.Table'                -> Db.Schema.Table, all indexes
+--     '[sales].[My.Table]'             -> sales.[My.Table], all indexes
+--     'Table(Col1, Col2)'              -> indexes whose key columns match
+--     'Table(Col1 ASC, [Col2] DESC)'   -> indexes whose key columns match
+--     'Schema.Table(Col1, Col2)'       -> indexes whose key columns match
+--     'Db.Schema.Table(Col1, Col2)'    -> indexes whose key columns match
 --
--- @index_name (optional) is an index name. When supplied, only that index is
--- returned.
---
--- When both @columns and @index_name are supplied, both filters apply. When
--- neither is supplied, every index of the table is returned.
+--   When a column list is supplied, only indexes whose key columns match
+--   (in order) are returned.
 --
 -- Returns (one row per index):
 --   object_id, db, schema_name, table_name,
@@ -7927,49 +8011,115 @@ go
 --     2 = PAGE).
 --   - no_recompute comes from sys.stats (statistics_norecompute).
 --   - Catalog metadata is read from the current database only.
+--   - optimize_for_sequential_key is only emitted when the server is
+--     SQL Server 2019+; otherwise 0 is returned. This requires the function
+--     body to be built via dynamic SQL (dynamic SQL is not allowed inside a
+--     UDF body, hence the exec wrapper).
 --
 -- Depends on:
---      m.parse_table_name
---      m._index_column_info
+--      m.parse_column_list
+--      m._is_minimum_supported_server
 -- =============================================
 declare @_index_info_query nvarchar(max)
 
 set @_index_info_query = N'create or alter function m.index_info
 (
-    @table      m.object_name,
-    @columns    nvarchar(max) = null,
-    @index_name sysname = null
+    @name nvarchar(4000)
 )
 returns table
 as
     return
     (
         with
-        parsed as
+        as_index as
+        (
+            select
+                [object_id]     = i.object_id,
+                [db]            = db_name(),
+                [schema]        = s.name,
+                [index_name]    = i.name
+            from sys.indexes i
+            inner join sys.objects o on o.object_id = i.object_id and o.type = N''U''
+            inner join sys.schemas s on s.schema_id = o.schema_id
+            where i.name = @name
+              and i.index_id > 0
+              and i.is_hypothetical = 0
+        ),
+        as_table as
         (
             select
                 p.[object_id],
                 p.[db],
                 p.[schema],
-                p.[table]
-            from m.parse_table_name(@table) p
-            where p.[db] = db_name()
-            and p.[table] is not null
+                p.[table],
+                spec.key_columns
+            from
+            (
+                select top (1)
+                    pcl.[object_id],
+                    pcl.[db],
+                    pcl.[schema],
+                    pcl.[table]
+                from m.parse_column_list(@name) pcl
+                where pcl.[object_id] is not null
+                union all
+                select
+                    pt.[object_id],
+                    pt.[db],
+                    pt.[schema],
+                    pt.[table]
+                from m.parse_table_name(@name) pt
+                where pt.[object_id] is not null
+                  and not exists (select 1 from m.parse_column_list(@name) pcl
+                                  where pcl.[object_id] is not null)
+            ) p
+            outer apply
+            (
+                select key_columns = string_agg(
+                        quotename(pcl.[column])
+                        + case when pcl.sort_valid = 1 and lower(pcl.[sort]) = N''desc'' then N'' DESC'' else N'''' end,
+                        N'', '') within group (order by pcl.[ord])
+                from m.parse_column_list(@name) pcl
+                where pcl.[object_id] = p.[object_id]
+            ) spec
+            where not exists (select 1 from as_index)
         ),
-        spec as
+        target as
         (
-            select key_columns = string_agg(
-                    quotename(ci.[name]) + case when ci.sort_order = N''DESC'' then N'' DESC'' else N'''' end,
-                    N'', '') within group (order by convert(int, k.[key]))
-            from openjson(@columns) k
-            cross apply m._index_column_info(k.[value]) ci
+            select
+                t.[object_id],
+                t.[db],
+                t.[schema],
+                t.[table],
+                t.[index_name],
+                t.[key_columns]
+            from
+            (
+                select
+                    [object_id]     = a.[object_id],
+                    [db]            = a.[db],
+                    [schema]        = a.[schema],
+                    [table]         = null,
+                    [index_name]    = a.[index_name],
+                    [key_columns]   = null
+                from as_index a
+                union all
+                select
+                    [object_id]     = b.[object_id],
+                    [db]            = b.[db],
+                    [schema]        = b.[schema],
+                    [table]         = b.[table],
+                    [index_name]    = null,
+                    [key_columns]   = b.[key_columns]
+                from as_table b
+            ) t
         )'
 set @_index_info_query = @_index_info_query + N'
         select
-            [object_id]                     = p.[object_id],
-            [db]                            = p.[db],
-            [schema_name]                   = p.[schema],
-            [table_name]                    = p.[table],
+            [object_id]                     = t.[object_id],
+            [db]                            = t.[db],
+            [schema_name]                   = t.[schema],
+            [table_name]                    = isnull(t.[table], i_tbl.name),
 
             [index_id]                      = i.index_id,
             [index_name]                    = i.name,
@@ -7998,8 +8148,10 @@ set @_index_info_query = @_index_info_query + N'
             [key_columns]                   = kc.key_columns,
             [include_columns]               = inc.include_columns'
 set @_index_info_query = @_index_info_query + N'
-        from            parsed          p
-            inner join  sys.indexes     i   on i.object_id = p.[object_id]
+        from            target          t
+            inner join  sys.indexes     i   on i.object_id = t.[object_id]
+            inner join  sys.objects     i_tbl on i_tbl.object_id = t.[object_id]
+                                                and i_tbl.type = N''U''
             left join   sys.stats       st  on st.object_id = i.object_id
                                                 and st.stats_id = i.index_id
             left join   sys.data_spaces ds  on ds.data_space_id = i.data_space_id
@@ -8038,15 +8190,113 @@ set @_index_info_query = @_index_info_query + N'
                 and ic.index_id  = i.index_id
                 and ic.is_included_column = 1
             ) inc
-            cross join spec
         where i.index_id > 0
         and i.is_hypothetical = 0
-        and (@index_name is null or i.name = @index_name)
-        and (@columns is null or lower(kc.key_columns) = lower(spec.key_columns))
+        and (t.[index_name] is null or i.name = t.[index_name])
+        and (t.[key_columns] is null or lower(kc.key_columns) = lower(t.[key_columns]))
     );'
 
 exec(@_index_info_query);
 
+go
+
+create or alter function m.ix_info
+(
+    @name nvarchar(4000)
+)
+returns table
+as
+    return (select * from m.index_info(@name));
+go
+
+
+-- ---------------------------------------------
+-- mold/functions/index/index_summary.sql
+-- ---------------------------------------------
+-- =============================================
+-- m.index_summary
+-- =============================================
+-- Returns summary information about an index by its name, or by a
+-- table and column list.
+--
+-- Input formats for @name:
+--   Index name:
+--     'IX_Products_Code'            -> {db_name()}.dbo.IX_Products_Code
+--     'Schema.IX_Products_Code'     -> {db_name()}.Schema.IX_Products_Code
+--     'Db.Schema.IX_Products_Code'  -> Db.Schema.IX_Products_Code
+--     '[sales].[IX.My.Index]'       -> {db_name()}.sales.[IX.My.Index]
+--   Table (all indexes):
+--     'Table'                       -> dbo.Table
+--     'Schema.Table'                -> Schema.Table
+--     'Db.Schema.Table'             -> Db.Schema.Table
+--   Table + columns:
+--     'Table(Col1, Col2)'           -> indexes whose key columns match
+--     'Table(Col1 ASC, [Col2] DESC)'-> indexes whose key columns match
+--
+-- Returns (one row per index):
+--   object_id, index_name, table, columns, include_columns, index_id,
+--   type_desc, disabled, fill_factor, options, filegroup, compression
+--
+-- Notes:
+--   - Heaps (index_id = 0) and hypothetical indexes are excluded.
+--   - columns is a quotename'd, comma+space separated list ordered by
+--     key_ordinal. Descending key columns carry a trailing ' DESC' marker.
+--   - include_columns is a quotename'd, comma+space separated list ordered
+--     by index_column_id; null when the index has no INCLUDE columns.
+--   - options is a JSON object of the catalog-visible index options.
+--   - compression is null when the index's partitions disagree, and
+--     is the tinyint from sys.partitions otherwise (0 = NONE, 1 = ROW,
+--     2 = PAGE).
+--   - Catalog metadata is read from the current database only.
+--
+-- Depends on:
+--      m.quote_name
+--      m.index_info
+-- =============================================
+create or alter function m.index_summary
+(
+    @name nvarchar(4000)
+)
+returns table
+as
+    return
+    (
+        select
+            [object_id]         = u.[object_id],
+            [index_name]        = u.[index_name],
+            [table]             = m.quote_name(u.[db], u.[schema_name], u.[table_name], null),
+            [columns]           = u.[key_columns],
+            [include_columns]   = u.[include_columns],
+            [index_id]          = u.[index_id],
+            [type_desc]         = u.[type_desc],
+            [disabled]          = u.[is_disabled],
+            [fill_factor]       = u.[fill_factor],
+            [options] = N'{ ' +
+                '"is_unique":'                   + case when u.[is_unique]                     = 1 then 'true' else 'false' end + N', ' +
+                '"is_primary_key":'              + case when u.[is_primary_key]                = 1 then 'true' else 'false' end + N', ' +
+                '"is_unique_constraint":'        + case when u.[is_unique_constraint]          = 1 then 'true' else 'false' end + N', ' +
+                '"is_padded":'                   + case when u.[is_padded]                     = 1 then 'true' else 'false' end + N', ' +
+                '"ignore_dup_key":'              + case when u.[ignore_dup_key]                = 1 then 'true' else 'false' end + N', ' +
+                '"allow_row_locks":'             + case when u.[allow_row_locks]               = 1 then 'true' else 'false' end + N', ' +
+                '"allow_page_locks":'            + case when u.[allow_page_locks]              = 1 then 'true' else 'false' end + N', ' +
+                '"optimize_for_sequential_key":' + case when u.[optimize_for_sequential_key]   = 1 then 'true' else 'false' end + N', ' +
+                '"no_recompute":'                + case when u.[no_recompute]                  = 1 then 'true' else 'false' end + N', ' +
+                '"has_filter":'                  + case when u.[has_filter]                    = 1 then 'true' else 'false' end + N', ' +
+                '"filter_definition":'           + isnull(N'"' + replace(replace(u.[filter_definition], N'\', N'\\'), N'"', N'\"') + N'"', N'null') + N' ' +
+            '}',
+            [filegroup]         = u.[data_space_name],
+            [compression]       = u.[data_compression]
+        from m.index_info(@name) u
+    )
+go
+
+create or alter function m.ix_summary
+(
+    @name nvarchar(4000)
+)
+returns table
+as
+    return (select * from m.index_summary(@name));
 go
 
 
@@ -8377,19 +8627,17 @@ go
 -- =============================================
 -- m.index_exists
 -- =============================================
--- Returns 1 if the table has an index matching the given filters, 0
--- otherwise.
+-- Returns 1 if an index matching the given argument exists, 0 otherwise.
 --
--- @table accepts the same forms as index_info/table_exists:
---   'Table', 'Schema.Table', 'Db.Schema.Table', '[sales].[My.Table]'.
+-- @name accepts the same forms as index_info:
+--   Index name (e.g. 'IX_MyIndex', 'Schema.IX_MyIndex', 'Db.Schema.IX_MyIndex')
+--   Table name (e.g. 'Table', 'Schema.Table', 'Db.Schema.Table', '[sales].[My.Table]')
+--   Table + column list (e.g. 'Table(Code)', 'Table(Price DESC)',
+--                        'Schema.Table(Col1 ASC, [Col2] DESC)')
 --
--- @columns (optional) is a JSON array of key columns, e.g. N'["Code"]'.
--- @index_name (optional) is an index name.
---
---   - @columns only   -> 1 if any index has those key columns.
---   - @index_name only-> 1 if an index with that name exists.
---   - both            -> 1 if an index matches BOTH filters.
---   - neither         -> 1 if the table has at least one index.
+--   - Index name          -> 1 if that index exists.
+--   - Table name only     -> 1 if the table has at least one index.
+--   - Table + columns     -> 1 if any index has those key columns.
 --
 -- Constraint-backed indexes (primary key / unique constraint) are also
 -- reported; query index_info directly to distinguish them.
@@ -8400,22 +8648,31 @@ go
 -- =============================================
 create or alter function m.index_exists
 (
-    @table      m.object_name,
-    @columns    nvarchar(max) = null,
-    @index_name sysname = null
+    @name nvarchar(4000)
 )
 returns bit
 as
 begin
-    if m.is_empty(@table) = 1
+    if m.is_empty(@name) = 1
         return 0;
 
     return case
-        when exists (select 1 from m.index_info(@table, @columns, @index_name))
+        when exists (select 1 from m.index_info(@name))
             then 1
         else 0
     end;
 end;
+go
+
+create or alter function m.ix_exists
+(
+    @name nvarchar(4000)
+)
+returns bit
+as
+begin
+    return m.index_exists(@name);
+end
 go
 
 
@@ -12419,7 +12676,7 @@ begin
             include_columns                nvarchar(max)
         );
 
-        insert @existing
+                insert @existing
         select
             [type],
             is_unique,
@@ -12439,7 +12696,7 @@ begin
             data_compression,
             key_columns,
             include_columns
-        from m.index_info(@table, null, @name);
+        from m.index_info(@name);
 
         ------------------------------------------------------------------
         -- 9. create path
@@ -14950,7 +15207,16 @@ begin
         -- Delegate key-column matching to index_info.
         insert @matched (schema_name, table_name, index_name, is_primary_key, is_unique_constraint)
         select schema_name, table_name, index_name, is_primary_key, is_unique_constraint
-        from m.index_info(@table, JSON_QUERY(@_spec, N'$.columns'), null)
+        from m.index_info(@table + N'(' + (
+                select string_agg(
+                    case
+                        when ci.sort_order = N'DESC' then ci.[name] + N' DESC'
+                        else ci.[name]
+                    end,
+                    N', ') within group (order by convert(int, k.[key]))
+                from openjson(@_spec, N'$.columns') k
+                cross apply m._index_column_info(k.[value]) ci
+            ) + N')')
         where [type] in (1, 2);
     end
     else if @has_name = 1 and @has_table = 1
@@ -14963,7 +15229,8 @@ begin
 
         insert @matched (schema_name, table_name, index_name, is_primary_key, is_unique_constraint)
         select schema_name, table_name, index_name, is_primary_key, is_unique_constraint
-        from m.index_info(@table, null, @name);
+        from m.index_info(@schema + N'.' + @name)
+        where [table_name] = @tbl;
     end
     else -- name only: search the whole database
     begin

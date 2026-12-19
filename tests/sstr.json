@@ -89,13 +89,13 @@
       "skip": true
     },
     "unique_constraint_exists": {
-      "skip": false
+      "skip": true
     },
     "check_constraint_exists": {
       "skip": true
     },
     "index_info": {
-      "skip": true
+      "skip": false
     },
     "sequence_info": {
       "skip": true

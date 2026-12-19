@@ -57,6 +57,7 @@ as
                 not_for_replication,
                 not_trusted,
                 published,
+                schema_published,
                 system_named,
                 delete_rule,
                 update_rule
