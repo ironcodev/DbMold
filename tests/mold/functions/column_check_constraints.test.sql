@@ -205,14 +205,14 @@ begin
         disabled                bit,
         not_for_replication     bit,
         not_trusted             bit,
-        uses_db_collation       bit,
+        uses_database_collation       bit,
         system_named            bit
     );
 
     insert  @row
     select  t.constraint_name, t.constraint_object_id, t.definition, t.create_date, t.modify_date,
             t.ms_shipped, t.published, t.schema_published, t.disabled,
-            t.not_for_replication, t.not_trusted, t.uses_db_collation, t.system_named
+            t.not_for_replication, t.not_trusted, t.uses_database_collation, t.system_named
     from    $(SchemaName).column_check_constraints(@col) t
     where   t.constraint_name = N'ck_cc_price_nfr';
 

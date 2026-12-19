@@ -2859,17 +2859,17 @@ go
 -- ---------------------------------------------
 create or alter function mold.default_equals
 (
-    @a nvarchar(max),
-    @b nvarchar(max)
+    @default_definition_a nvarchar(max),
+    @default_definition_b nvarchar(max)
 )
 returns bit
 as
 begin
-    if @a is null or @b is null
-        return case when @a is null and @b is null then 1 else 0 end;
+    if @default_definition_a is null or @default_definition_b is null
+        return case when @default_definition_a is null and @default_definition_b is null then 1 else 0 end;
 
-    declare @na nvarchar(max) = mold._normalize_default_for_compare(@a);
-    declare @nb nvarchar(max) = mold._normalize_default_for_compare(@b);
+    declare @na nvarchar(max) = mold._normalize_default_for_compare(@default_definition_a);
+    declare @nb nvarchar(max) = mold._normalize_default_for_compare(@default_definition_b);
 
     return case when @na = @nb collate Latin1_General_BIN2 then 1 else 0 end;
 end
@@ -2877,13 +2877,13 @@ go
 
 create or alter function mold.def_equals
 (
-    @a nvarchar(max),
-    @b nvarchar(max)
+    @default_definition_a nvarchar(max),
+    @default_definition_b nvarchar(max)
 )
 returns bit
 as
 begin
-    return mold.default_equals(@a, @b);
+    return mold.default_equals(@default_definition_a, @default_definition_b);
 end
 go
 
@@ -4490,7 +4490,7 @@ go
 -- =============================================
 create or alter function mold.default_exists
 (
-    @name           mold.object_name,
+    @column         mold.object_name,
     @expected_value nvarchar(max) = null
 )
 returns bit
@@ -4498,7 +4498,7 @@ as
 begin
     declare @existing_default nvarchar(max)
 
-    set @existing_default = mold.column_default(@name)
+    set @existing_default = mold.column_default(@column)
 
     if @existing_default is null
         return 0;
@@ -4513,13 +4513,13 @@ go
 
 create or alter function mold.def_exists
 (
-    @name           mold.object_name,
+    @column           mold.object_name,
     @expected_value nvarchar(max) = null
 )
 returns bit
 as
 begin
-    return mold.default_exists(@name, @expected_value);
+    return mold.default_exists(@column, @expected_value);
 end
 go
 
@@ -5099,22 +5099,23 @@ return
         where   p.[column] is not null
     )
     -- Check constraints
-    select  'CC'                                                as constraint_type      ,
-            cc.name                                             as constraint_name      ,
-            cc.object_id                                        as constraint_object_id ,
-            col_name(cc.parent_object_id, cc.parent_column_id)  as column_name          ,
-            cc.parent_column_id                                 as column_id            ,
-            cc.definition                                       as definition           ,
-            cc.create_date                                      as create_date          ,
-            cc.modify_date                                      as modify_date          ,
-            cc.is_ms_shipped                                    as ms_shipped           ,
-            cc.is_published                                     as published            ,
-            cc.is_schema_published                              as schema_published     ,
-            cc.is_disabled                                      as disabled             ,
-            cc.is_not_for_replication                           as not_for_replication  ,
-            cc.is_not_trusted                                   as not_trusted          ,
-            cc.uses_database_collation                          as uses_db_collation    ,
-            cc.is_system_named                                  as system_named         ,
+    select  'CC'                                                as constraint_type          ,
+            cc.name                                             as constraint_name          ,
+            cc.object_id                                        as constraint_object_id     ,
+            cc.parent_object_id                                 as parent_object_id         ,
+            cc.parent_column_id                                 as parent_column_id         ,
+            col_name(cc.parent_object_id, cc.parent_column_id)  as parent_column              ,
+            cc.definition                                       as definition               ,
+            cc.create_date                                      as create_date              ,
+            cc.modify_date                                      as modify_date              ,
+            cc.is_ms_shipped                                    as ms_shipped               ,
+            cc.is_published                                     as published                ,
+            cc.is_schema_published                              as schema_published         ,
+            cc.is_disabled                                      as disabled                 ,
+            cc.is_not_for_replication                           as not_for_replication      ,
+            cc.is_not_trusted                                   as not_trusted              ,
+            cc.uses_database_collation                          as uses_database_collation  ,
+            cc.is_system_named                                  as system_named             ,
             cast(null as int)                                   as unique_index_id
     from        sys.check_constraints cc
         join    parsed p on p.object_id = cc.parent_object_id
@@ -5132,15 +5133,16 @@ return
     select  'D' as constraint_type,
             dc.name as constraint_name,
             dc.object_id as constraint_object_id,
-            col_name(dc.parent_object_id, dc.parent_column_id) as column_name,
-            dc.parent_column_id                 as column_id,
+            dc.parent_object_id,
+            dc.parent_column_id,
+            col_name(dc.parent_object_id, dc.parent_column_id) as parent_column,
             dc.definition,
             dc.create_date, dc.modify_date,
             dc.is_ms_shipped, dc.is_published, dc.is_schema_published,
             cast(0 as bit) as disabled,
             cast(0 as bit) as not_for_replication,
             cast(0 as bit) as not_trusted,
-            cast(0 as bit) as uses_db_collation,
+            cast(0 as bit) as uses_database_collation,
             dc.is_system_named,
             null
     from        sys.default_constraints dc
@@ -5157,8 +5159,9 @@ return
     select  'UC' as constraint_type,
             kc.name as constraint_name,
             kc.object_id as constraint_object_id,
-            col_name(ic.object_id, ic.column_id) as column_name,
-            ic.column_id                        as column_id,
+            kc.parent_object_id,
+            ic.column_id                        as parent_column_id,
+            col_name(ic.object_id, ic.column_id) as parent_column,
             cast(null as nvarchar(max)) as definition,
             kc.create_date, kc.modify_date,
             cast(0 as bit), cast(0 as bit), cast(0 as bit),
@@ -5182,8 +5185,9 @@ return
     select  'FKC' as constraint_type,
             fk.name as constraint_name,
             fk.object_id as constraint_object_id,
-            col_name(fkc.parent_object_id, fkc.parent_column_id) as column_name,
-            fkc.parent_column_id                as column_id,
+            fkc.parent_object_id,
+            fkc.parent_column_id,
+            col_name(fkc.parent_object_id, fkc.parent_column_id) as parent_column,
             cast(null as nvarchar(max)) as definition,
             fk.create_date, fk.modify_date,
             cast(0 as bit), cast(0 as bit), cast(0 as bit),
@@ -5212,10 +5216,6 @@ as
     return (select * from mold.column_constraints(@column, @type));
 go
 
-
--- ---------------------------------------------
--- mold/functions/column/column_check_constraints.sql
--- ---------------------------------------------
 create or alter function mold.column_check_constraints
 (
     @column mold.object_name
@@ -5225,22 +5225,23 @@ as
 return
 (
     select
-        constraint_name     ,
-        constraint_object_id,
-        definition          ,
-        create_date         ,
-        modify_date         ,
-        ms_shipped          ,
-        published           ,
-        schema_published    ,
-        disabled            ,
-        not_for_replication ,
-        not_trusted         ,
-        uses_db_collation   ,
+        constraint_name         ,
+        constraint_object_id    ,
+        definition              ,
+        create_date             ,
+        modify_date             ,
+        ms_shipped              ,
+        published               ,
+        schema_published        ,
+        disabled                ,
+        not_for_replication     ,
+        not_trusted             ,
+        uses_database_collation ,
         system_named
     from    mold.column_constraints(@column, 'CC')
 );
 go
+
 create or alter function mold.col_ccs
 (
     @column mold.object_name
@@ -5248,6 +5249,15 @@ create or alter function mold.col_ccs
 returns table
 as
     return (select * from mold.column_check_constraints(@column));
+go
+
+create or alter function mold.col_ucs
+(
+    @column mold.object_name
+)
+returns table
+as
+    return (select * from mold.column_constraints(@column, 'UC'));
 go
 
 
@@ -6045,23 +6055,68 @@ begin
 end;
 go
 
-create or alter function mold.has_user_defined_type(@column mold.object_name)
+create or alter function mold.is_user_defined_type(@column mold.object_name)
 returns bit
 as
 begin
-    return case when exists (select 1 from mold.column_info(@column) where has_user_defined_type = 1) then 1 else 0 end;
+    return case when exists
+    (
+        select 1 from mold.column_info(@column)
+        where has_user_defined_type = 1 and [original_column_name] is not null
+    ) then 1 else 0 end;
 end;
 go
 
-create or alter function mold.has_udt(@column mold.object_name)
+create or alter function mold.is_udt(@column mold.object_name)
 returns bit
 as
 begin
-    return mold.has_user_defined_type(@column);
+    return mold.is_user_defined_type(@column);
 end;
 go
 
-create or alter function mold.col_filter(@name mold.object_name, @filter varchar(200))
+
+-- ---------------------------------------------
+-- mold/functions/column/column_filter.sql
+-- ---------------------------------------------
+-- =============================================
+-- mold.column_filter
+-- =============================================
+-- Filters colums of a table based on given json criteria.
+--
+-- Input:
+--  @name: table name
+--  @filter json filter
+--
+-- Returns table (the same columns as mold.column_info)
+--
+-- Json filter format
+-- {
+--      "computed": bool | null,
+--      "sparse": bool | null,
+--      "xml": bool | null,
+--      "identity": bool | null,
+--      "rowguid": bool | null,
+--      "persisted": bool | null,
+--      "filestream": bool | null,
+--      "type": string | null,
+-- }
+--
+-- Notes:
+--  - does not support temp tables.
+--  - filters are combined using AND operator.
+--
+-- Dependens on:
+--      mold.is_empty
+--      mold.column_info
+--
+-- Examples:
+--  select * from mold.column_filter('products', '{"sparse" true }')
+--  select * from mold.column_filter('products', '{"xml" true }')
+--  select * from mold.column_filter('products', '{"type" "decimal(10,3)" }')
+--
+-- =============================================
+create or alter function mold.column_filter(@name mold.object_name, @filter varchar(200))
 returns table
 as
     return
@@ -6080,28 +6135,34 @@ as
             from openjson(case when mold.is_empty(@filter) = 1 then N'{ "a": null }' else @filter end)
             with
             (
-                [is_computed]   bit             N'$.computed'       ,
-                [is_sparse]     bit             N'$.sparse'         ,
-                [is_xml]        bit             N'$.xml'            ,
-                [is_identity]   bit             N'$.identity'       ,
-                [is_rowguid]    bit             N'$.rowguid'        ,
-                [is_persisted]  bit             N'$.persisted'      ,
-                [is_filestream] bit             N'$.is_filestream'  ,
+                [is_computed]   bit             N'$.computed'  ,
+                [is_sparse]     bit             N'$.sparse'    ,
+                [is_xml]        bit             N'$.xml'       ,
+                [is_identity]   bit             N'$.identity'  ,
+                [is_rowguid]    bit             N'$.rowguid'   ,
+                [is_persisted]  bit             N'$.persisted' ,
+                [is_filestream] bit             N'$.filestream',
                 [type]          nvarchar(517)   N'$.type'
             )
         )
         select u.* from mold.column_info(@name) u
             cross join filters f
         where 1 = 1
-            and (u.is_computed      = f.is_computed      or f.is_computed     is null)
-            and (u.is_sparse        = f.is_sparse        or f.is_sparse       is null)
-            and (u.is_xml           = f.is_xml           or f.is_xml          is null)
-            and (u.is_identity      = f.is_identity      or f.is_identity     is null)
-            and (u.is_rowguidcol    = f.is_rowguid       or f.is_rowguid      is null)
-            and (u.is_persisted     = f.is_persisted     or f.is_persisted    is null)
-            and (u.is_filestream    = f.is_filestream    or f.is_filestream   is null)
-            and (u.[type]           = f.type             or f.type            is null)
+            and (u.is_computed      = f.is_computed        or f.is_computed     is null)
+            and (u.is_sparse        = f.is_sparse          or f.is_sparse       is null)
+            and (u.is_xml           = f.is_xml             or f.is_xml          is null)
+            and (u.is_identity      = f.is_identity        or f.is_identity     is null)
+            and (u.is_rowguidcol    = f.is_rowguid         or f.is_rowguid      is null)
+            and (u.is_persisted     = f.is_persisted       or f.is_persisted    is null)
+            and (u.is_filestream    = f.is_filestream      or f.is_filestream   is null)
+            and (u.[type] = f.type or u.[type] like '%' + f.type + '%' or f.type            is null)
     )
+go
+
+create or alter function mold.col_filter(@name mold.object_name, @filter varchar(200))
+returns table
+as
+    return (select * from mold.column_filter(@name, @filter))
 go
 
 
@@ -6587,6 +6648,235 @@ create or alter function mold.col_deps
 returns table
 as
     return (select * from mold.column_dependencies(@column));
+go
+
+
+-- ---------------------------------------------
+-- mold/functions/default/default_info.sql
+-- ---------------------------------------------
+-- =============================================
+-- mold.default_info
+-- =============================================
+-- Returns table
+--
+--  Input
+--      name                type                    desc
+-- ===================== ========================= ============================
+--      @column          mold.object_name   column name
+--
+-- Notes:
+--
+-- Filters:
+--   @definition only  -> if any check constraint on the table has a definition
+--                        equal to the given definition.
+--   @name only        -> if a check constraint with that name exists.
+--   both              -> if a single check constraint matches BOTH definition and name.
+--   neither           -> returns empty row.
+--
+-- Examples:
+--   select * from mold.check_constraint_info(N'dbo.Users', null, N'CK_Users_Age')
+--   select * from mold.check_constraint_info(N'dbo.Users', N'Age >= 0', null)
+--   select * from mold.check_constraint_info(N'sales.Products', N'Price > 0', N'CK_Products_Price')
+--   select * from mold.check_constraint_info(N'dbo.Users', null, null)
+--
+-- Notes:
+--  - Current database only.
+--  - Temp tables (#t) not supported.
+--  - The comparison is structural, not semantic: expressions that differ
+--     only in whitespace, identifier quoting, parentheses or letter case
+--     compare equal, and grouping parentheses are collapsed (e.g.
+--     'a and (b or c)' vs '(a and b) or c'). See
+--   - Check is done against rows in sys.check_constraints.
+--
+-- Depends on:
+--      mold.is_empty
+--      mold.parse_table_name
+--      mold.check_constraint_equals
+-- =============================================
+create or alter function mold.default_info
+(
+    @name mold.object_name
+)
+returns @result table
+(
+    constraint_name         sysname         null,
+    constraint_object_id    int             null,
+    parent_object_id        int             null,
+
+    parent_column_id        int             null,
+    parent_column           sysname         null,
+    [definition]            nvarchar(max)   null,
+
+    create_date             datetime        null,
+    modify_date             datetime        null,
+    ms_shipped              bit             null,
+    disabled                bit             null,
+    not_for_replication     bit             null,
+    not_trusted             bit             null,
+    published               bit             null,
+    schema_published        bit             null,
+    system_named            bit             null,
+    uses_database_collation bit             null
+)
+as
+begin
+    declare @constraint_object_id int
+    declare @table mold.object_name
+
+    select @constraint_object_id = object_id from mold.parse_object_name(@name, 'D')
+
+    if @constraint_object_id is not null
+        select
+            @table = quotename(schema_name(o.schema_id)) + '.' + quotename(o.name)
+        from			sys.default_constraints d
+            inner join	sys.objects				o	on d.parent_object_id = o.object_id
+        where d.object_id = @constraint_object_id
+    else
+        set @table = @name
+
+    insert into @result
+    (
+        constraint_name         ,
+        constraint_object_id    ,
+
+        parent_object_id        ,
+        parent_column_id        ,
+        parent_column           ,
+
+        [definition]            ,
+
+        create_date             ,
+        modify_date             ,
+        ms_shipped              ,
+        disabled                ,
+        not_for_replication     ,
+        not_trusted             ,
+        published               ,
+        schema_published        ,
+        system_named            ,
+        uses_database_collation 
+    )
+    select
+        constraint_name         ,
+        constraint_object_id    ,
+
+        parent_object_id        ,
+        parent_column_id        ,
+        parent_column           ,
+
+        [definition]            ,
+
+        create_date             ,
+        modify_date             ,
+        ms_shipped              ,
+        disabled                ,
+        not_for_replication     ,
+        not_trusted             ,
+        published               ,
+        schema_published        ,
+        system_named            ,
+        uses_database_collation
+    from mold.column_constraints(@table, 'D')
+
+    return;
+end
+go
+
+create or alter function mold.def_info
+(
+    @name mold.object_name
+)
+returns table
+as
+    return (select * from mold.default_info(@name));
+go
+
+
+-- ---------------------------------------------
+-- mold/functions/default/default_summary.sql
+-- ---------------------------------------------
+-- =============================================
+-- mold.default_info
+-- =============================================
+-- Returns table
+--
+--  Input
+--      name                type                    desc
+-- ===================== ========================= ============================
+--      @column          mold.object_name   column name
+--
+-- Notes:
+--
+-- Filters:
+--   @definition only  -> if any check constraint on the table has a definition
+--                        equal to the given definition.
+--   @name only        -> if a check constraint with that name exists.
+--   both              -> if a single check constraint matches BOTH definition and name.
+--   neither           -> returns empty row.
+--
+-- Examples:
+--   select * from mold.check_constraint_info(N'dbo.Users', null, N'CK_Users_Age')
+--   select * from mold.check_constraint_info(N'dbo.Users', N'Age >= 0', null)
+--   select * from mold.check_constraint_info(N'sales.Products', N'Price > 0', N'CK_Products_Price')
+--   select * from mold.check_constraint_info(N'dbo.Users', null, null)
+--
+-- Notes:
+--  - Current database only.
+--  - Temp tables (#t) not supported.
+--  - The comparison is structural, not semantic: expressions that differ
+--     only in whitespace, identifier quoting, parentheses or letter case
+--     compare equal, and grouping parentheses are collapsed (e.g.
+--     'a and (b or c)' vs '(a and b) or c'). See
+--   - Check is done against rows in sys.check_constraints.
+--
+-- Depends on:
+--      mold.is_empty
+--      mold.parse_table_name
+--      mold.check_constraint_equals
+-- =============================================
+create or alter function mold.default_summary
+(
+    @name mold.object_name
+)
+returns table
+return
+    (
+        select
+            constraint_object_id,
+            constraint_name,
+            parent_column,
+            disabled,
+            options
+        from
+        (
+            select
+                constraint_object_id,
+                constraint_name,
+                parent_column,
+
+                disabled,
+
+                options                 = N'{' +
+                    N' "ms_shipped": '              + case when ms_shipped = 1              then 'true' else 'false' end +
+                    N',"not_for_replication": '     + case when not_for_replication = 1     then 'true' else 'false' end +
+                    N',"not_trusted": '             + case when not_trusted = 1             then 'true' else 'false' end +
+                    N',"published": '               + case when published = 1               then 'true' else 'false' end +
+                    N',"schema_published": '        + case when schema_published = 1        then 'true' else 'false' end +
+                    N',"system_named": '            + case when system_named = 1            then 'true' else 'false' end +
+                    N',"uses_database_collation": ' + case when uses_database_collation = 1 then 'true' else 'false' end +
+                N' }'
+            from    m.default_info(@name)
+        ) q
+    )
+go
+
+create or alter function mold.def_summary
+(
+    @name mold.object_name
+)
+returns table
+as
+    return (select * from mold.default_summary(@name));
 go
 
 
@@ -7388,103 +7678,120 @@ go
 -- ---------------------------------------------
 -- mold/functions/table/table_api.sql
 -- ---------------------------------------------
-create or alter function mold.has_primary_key(@name mold.object_name)
+create or alter function mold.has_primary_key(@table mold.object_name)
 returns bit
 as
 begin
-    return case when exists (select 1 from mold.column_info(@name) where is_primary_key = 1) then 1 else 0 end;
+    return case when exists (select 1 from mold.column_info(@table) where is_primary_key = 1) then 1 else 0 end;
 end;
 go
 
-create or alter function mold.has_pk(@name mold.object_name)
+create or alter function mold.has_pk(@table mold.object_name)
 returns bit
 as
 begin
-    return mold.has_primary_key(@name);
+    return mold.has_primary_key(@table);
 end;
 go
 
-create or alter function mold.has_columns(@name mold.object_name, @filter varchar(200))
+create or alter function mold.has_columns(@table mold.object_name, @filter varchar(200))
 returns bit
 as
 begin
     return case when exists
     (
-        select 1 from mold.col_filter(@name, @filter)
+        select 1 from mold.col_filter(@table, @filter)
     ) then 1 else 0 end;
 end;
 go
 
-create or alter function mold.has_cols(@name mold.object_name, @filter varchar(200))
+create or alter function mold.has_cols(@table mold.object_name, @filter varchar(200))
 returns bit
 as
 begin
-    return mold.has_columns(@name, @filter);
+    return mold.has_columns(@table, @filter);
 end
 go
 
-create or alter function mold.has_identity(@name mold.object_name)
+create or alter function mold.has_identity(@table mold.object_name)
 returns bit
 as
 begin
-    return mold.has_columns(@name, N'{ "identity": true }');
+    return mold.has_columns(@table, N'{ "identity": true }');
 end;
 go
 
-create or alter function mold.has_filestream(@name mold.object_name)
+create or alter function mold.has_filestream(@table mold.object_name)
 returns bit
 as
 begin
-    return mold.has_columns(@name, N'{ "filestream": true }');
+    return mold.has_columns(@table, N'{ "filestream": true }');
 end;
 go
 
-create or alter function mold.has_xml(@name mold.object_name)
+create or alter function mold.has_xml(@table mold.object_name)
 returns bit
 as
 begin
-    return mold.has_columns(@name, N'{ "xml": true }');
+    return mold.has_columns(@table, N'{ "xml": true }');
 end;
 go
 
-create or alter function mold.has_sparse(@name mold.object_name)
+create or alter function mold.has_sparse(@table mold.object_name)
 returns bit
 as
 begin
-    return mold.has_columns(@name, N'{ "sparse": true }');
+    return mold.has_columns(@table, N'{ "sparse": true }');
 end;
 go
 
-create or alter function mold.has_persisted(@name mold.object_name)
+create or alter function mold.has_persisted(@table mold.object_name)
 returns bit
 as
 begin
-    return mold.has_columns(@name, N'{ "persisted": true }');
+    return mold.has_columns(@table, N'{ "persisted": true }');
 end;
 go
 
-create or alter function mold.has_rowguid(@name mold.object_name)
+create or alter function mold.has_rowguid(@table mold.object_name)
 returns bit
 as
 begin
-    return mold.has_columns(@name, N'{ "rowguid": true }');
+    return mold.has_columns(@table, N'{ "rowguid": true }');
 end;
 go
 
-create or alter function mold.has_col_of_type(@name mold.object_name, @type nvarchar(517))
+create or alter function mold.has_col_type(@table mold.object_name, @type nvarchar(517))
 returns bit
 as
 begin
-    return mold.has_columns(@name, N'{ "type": ' + isnull(@type, '') + ' }');
+    return mold.has_columns(@table, N'{ "type": ' + isnull(@type, 'null') + ' }');
 end;
 go
 
-create or alter function mold.table_summary(@name mold.object_name)
+create or alter function mold.has_user_defined_type(@table mold.object_name)
+returns bit
+as
+begin
+    return case when exists (select 1 from mold.column_info(@table) where has_user_defined_type = 1) then 1 else 0 end;
+end;
+go
+
+create or alter function mold.has_udt(@table mold.object_name)
+returns bit
+as
+begin
+    return mold.has_user_defined_type(@table);
+end;
+go
+
+
+create or alter function mold.table_summary(@table mold.object_name)
 returns table
 as
     return
     (
-        select * from mold.column_summary(@name)
+        select * from mold.column_summary(@table)
     );
 go
 
@@ -7505,33 +7812,71 @@ create or alter function mold.table_fks
 )
 returns table
 as
-    return (select * from mold.column_foreign_keys(@table, @dir));
+    return (select * from mold.table_foreign_keys(@table, @dir));
 go
 
-create or alter function mold.table_constraints(@name mold.object_name, @type varchar(200) = 'All')
+create or alter function mold.table_constraints(@table mold.object_name, @type varchar(200) = 'All')
 returns table
 as
     return
     (
-        select * from mold.column_constraints(@name, @type)
+        select * from mold.column_constraints(@table, @type)
     );
 go
 
-create or alter function mold.table_default_constraints(@name mold.object_name)
+create or alter function mold.table_default_constraints(@table mold.object_name)
 returns table
 as
     return
     (
-        select * from mold.column_constraints(@name, 'D')
+        select * from mold.column_constraints(@table, 'D')
     );
 go
 
-create or alter function mold.table_check_constraints(@name mold.object_name)
+create or alter function mold.table_defs(@table mold.object_name)
 returns table
 as
     return
     (
-        select * from mold.column_constraints(@name, 'CC')
+        select * from mold.table_default_constraints(@table)
+    );
+go
+
+create or alter function mold.table_check_constraints(@table mold.object_name)
+returns table
+as
+    return
+    (
+        select * from mold.column_constraints(@table, 'CC')
+    );
+go
+
+create or alter function mold.table_ccs(@table mold.object_name)
+returns table
+as
+    return
+    (
+        select * from mold.table_check_constraints(@table)
+    );
+go
+
+create or alter function mold.table_unique_constraints(@table mold.object_name)
+returns table
+as
+    return
+    (
+        select * from mold.column_constraints(@table, 'UC')
+    );
+go
+
+
+
+create or alter function mold.table_ucs(@table mold.object_name)
+returns table
+as
+    return
+    (
+        select * from mold.table_unique_constraints(@table)
     );
 go
 
@@ -7835,6 +8180,36 @@ create or alter function mold.table_pk
 returns table
 as
     return (select * from mold.table_primary_key(@table));
+go
+
+create or alter function mold.table_pk_summary
+(
+    @table mold.object_name
+)
+returns table
+as
+    return
+    (
+        select
+            [object_id]         = u.[constraint_object_id],
+            [constraint_name]   = u.[constraint_name],
+            [columns]           = u.[key_columns],
+            [index_id]          = u.[index_id],
+            [type_desc]         = u.[type_desc],
+            [disabled]          = u.[is_disabled],
+            [fill_factor]       = u.[fill_factor],
+            [options] = N'{ ' +
+                '"is_padded":'                   + case when u.[is_padded]                      = 1 then 'true' else 'false' end + N', ' +
+                '"ignore_dup_key":'              + case when u.[ignore_dup_key]                 = 1 then 'true' else 'false' end + N', ' +
+                '"allow_row_locks":'             + case when u.[allow_row_locks]                = 1 then 'true' else 'false' end + N', ' +
+                '"allow_page_locks":'            + case when u.[allow_page_locks]               = 1 then 'true' else 'false' end + N', ' +
+                '"optimize_for_sequential_key":' + case when u.[optimize_for_sequential_key]    = 1 then 'true' else 'false' end + N', ' +
+                '"no_recompute":'                + case when u.[no_recompute]                   = 1 then 'true' else 'false' end + N' ' +
+            '}',
+            [filegroup]         = u.[data_space_name],
+            [compression]       = u.[data_compression]
+        from mold.table_primary_key(@table) u
+    )
 go
 
 
@@ -8476,23 +8851,24 @@ create or alter function mold.check_constraint_info
 )
 returns @result table
 (
-    constraint_name         sysname null    ,
-    constraint_object_id    int null        ,
-    parent_object_id        int null        ,
+    constraint_name         sysname         null,
+    constraint_object_id    int             null,
+    parent_object_id        int             null,
 
-    parent_column_id        int null        ,
-    parent_column           sysname null    ,
+    parent_column_id        int             null,
+    parent_column           sysname         null,
+    [definition]            nvarchar(max)   null,
 
-    create_date             datetime null   ,
-    modify_date             datetime null   ,
-    ms_shipped              bit null        ,
-    disabled                bit null        ,
-    not_for_replication     bit null        ,
-    not_trusted             bit null        ,
-    published               bit null        ,
-    schema_published        bit null        ,
-    system_named            bit null        ,
-    uses_database_collation bit null
+    create_date             datetime        null,
+    modify_date             datetime        null,
+    ms_shipped              bit             null,
+    disabled                bit             null,
+    not_for_replication     bit             null,
+    not_trusted             bit             null,
+    published               bit             null,
+    schema_published        bit             null,
+    system_named            bit             null,
+    uses_database_collation bit             null
 )
 as
 begin
@@ -8558,10 +8934,12 @@ begin
     (
         constraint_name         ,
         constraint_object_id    ,
-        parent_object_id        ,
 
+        parent_object_id        ,
         parent_column_id        ,
         parent_column           ,
+        
+        [definition]            ,
 
         create_date             ,
         modify_date             ,
@@ -8581,6 +8959,7 @@ begin
 
         cc.parent_column_id        ,
         c.name                     ,
+        cc.[definition]            ,
 
         cc.create_date             ,
         cc.modify_date             ,
@@ -11193,7 +11572,7 @@ begin
 end;
 go
 
-create or alter procedure mold.rename_col
+create or alter procedure mold.ren_col
     @spec nvarchar(1000)
 as
 begin
@@ -12621,7 +13000,7 @@ as
 begin
     set nocount on;
 
-    exec mold.create_cc @spec
+    exec mold.create_check_constraint @spec
 end
 go
 

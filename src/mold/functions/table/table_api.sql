@@ -1,100 +1,117 @@
-create or alter function $(SchemaName).has_primary_key(@name $(SchemaName).object_name)
+create or alter function $(SchemaName).has_primary_key(@table $(SchemaName).object_name)
 returns bit
 as
 begin
-    return case when exists (select 1 from $(SchemaName).column_info(@name) where is_primary_key = 1) then 1 else 0 end;
+    return case when exists (select 1 from $(SchemaName).column_info(@table) where is_primary_key = 1) then 1 else 0 end;
 end;
 go
 
-create or alter function $(SchemaName).has_pk(@name $(SchemaName).object_name)
+create or alter function $(SchemaName).has_pk(@table $(SchemaName).object_name)
 returns bit
 as
 begin
-    return $(SchemaName).has_primary_key(@name);
+    return $(SchemaName).has_primary_key(@table);
 end;
 go
 
-create or alter function $(SchemaName).has_columns(@name $(SchemaName).object_name, @filter varchar(200))
+create or alter function $(SchemaName).has_columns(@table $(SchemaName).object_name, @filter varchar(200))
 returns bit
 as
 begin
     return case when exists
     (
-        select 1 from $(SchemaName).col_filter(@name, @filter)
+        select 1 from $(SchemaName).col_filter(@table, @filter)
     ) then 1 else 0 end;
 end;
 go
 
-create or alter function $(SchemaName).has_cols(@name $(SchemaName).object_name, @filter varchar(200))
+create or alter function $(SchemaName).has_cols(@table $(SchemaName).object_name, @filter varchar(200))
 returns bit
 as
 begin
-    return $(SchemaName).has_columns(@name, @filter);
+    return $(SchemaName).has_columns(@table, @filter);
 end
 go
 
-create or alter function $(SchemaName).has_identity(@name $(SchemaName).object_name)
+create or alter function $(SchemaName).has_identity(@table $(SchemaName).object_name)
 returns bit
 as
 begin
-    return $(SchemaName).has_columns(@name, N'{ "identity": true }');
+    return $(SchemaName).has_columns(@table, N'{ "identity": true }');
 end;
 go
 
-create or alter function $(SchemaName).has_filestream(@name $(SchemaName).object_name)
+create or alter function $(SchemaName).has_filestream(@table $(SchemaName).object_name)
 returns bit
 as
 begin
-    return $(SchemaName).has_columns(@name, N'{ "filestream": true }');
+    return $(SchemaName).has_columns(@table, N'{ "filestream": true }');
 end;
 go
 
-create or alter function $(SchemaName).has_xml(@name $(SchemaName).object_name)
+create or alter function $(SchemaName).has_xml(@table $(SchemaName).object_name)
 returns bit
 as
 begin
-    return $(SchemaName).has_columns(@name, N'{ "xml": true }');
+    return $(SchemaName).has_columns(@table, N'{ "xml": true }');
 end;
 go
 
-create or alter function $(SchemaName).has_sparse(@name $(SchemaName).object_name)
+create or alter function $(SchemaName).has_sparse(@table $(SchemaName).object_name)
 returns bit
 as
 begin
-    return $(SchemaName).has_columns(@name, N'{ "sparse": true }');
+    return $(SchemaName).has_columns(@table, N'{ "sparse": true }');
 end;
 go
 
-create or alter function $(SchemaName).has_persisted(@name $(SchemaName).object_name)
+create or alter function $(SchemaName).has_persisted(@table $(SchemaName).object_name)
 returns bit
 as
 begin
-    return $(SchemaName).has_columns(@name, N'{ "persisted": true }');
+    return $(SchemaName).has_columns(@table, N'{ "persisted": true }');
 end;
 go
 
-create or alter function $(SchemaName).has_rowguid(@name $(SchemaName).object_name)
+create or alter function $(SchemaName).has_rowguid(@table $(SchemaName).object_name)
 returns bit
 as
 begin
-    return $(SchemaName).has_columns(@name, N'{ "rowguid": true }');
+    return $(SchemaName).has_columns(@table, N'{ "rowguid": true }');
 end;
 go
 
-create or alter function $(SchemaName).has_col_of_type(@name $(SchemaName).object_name, @type nvarchar(517))
+create or alter function $(SchemaName).has_col_type(@table $(SchemaName).object_name, @type nvarchar(517))
 returns bit
 as
 begin
-    return $(SchemaName).has_columns(@name, N'{ "type": ' + isnull(@type, '') + ' }');
+    return $(SchemaName).has_columns(@table, N'{ "type": ' + isnull(@type, 'null') + ' }');
 end;
 go
 
-create or alter function $(SchemaName).table_summary(@name $(SchemaName).object_name)
+create or alter function $(SchemaName).has_user_defined_type(@table $(SchemaName).object_name)
+returns bit
+as
+begin
+    return case when exists (select 1 from $(SchemaName).column_info(@table) where has_user_defined_type = 1) then 1 else 0 end;
+end;
+go
+
+create or alter function $(SchemaName).has_udt(@table $(SchemaName).object_name)
+returns bit
+as
+begin
+    return $(SchemaName).has_user_defined_type(@table);
+end;
+go
+
+
+create or alter function $(SchemaName).table_summary(@table $(SchemaName).object_name)
 returns table
 as
     return
     (
-        select * from $(SchemaName).column_summary(@name)
+        select * from $(SchemaName).column_summary(@table)
     );
 go
 
@@ -115,32 +132,70 @@ create or alter function $(SchemaName).table_fks
 )
 returns table
 as
-    return (select * from $(SchemaName).column_foreign_keys(@table, @dir));
+    return (select * from $(SchemaName).table_foreign_keys(@table, @dir));
 go
 
-create or alter function $(SchemaName).table_constraints(@name $(SchemaName).object_name, @type varchar(200) = 'All')
+create or alter function $(SchemaName).table_constraints(@table $(SchemaName).object_name, @type varchar(200) = 'All')
 returns table
 as
     return
     (
-        select * from $(SchemaName).column_constraints(@name, @type)
+        select * from $(SchemaName).column_constraints(@table, @type)
     );
 go
 
-create or alter function $(SchemaName).table_default_constraints(@name $(SchemaName).object_name)
+create or alter function $(SchemaName).table_default_constraints(@table $(SchemaName).object_name)
 returns table
 as
     return
     (
-        select * from $(SchemaName).column_constraints(@name, 'D')
+        select * from $(SchemaName).column_constraints(@table, 'D')
     );
 go
 
-create or alter function $(SchemaName).table_check_constraints(@name $(SchemaName).object_name)
+create or alter function $(SchemaName).table_defs(@table $(SchemaName).object_name)
 returns table
 as
     return
     (
-        select * from $(SchemaName).column_constraints(@name, 'CC')
+        select * from $(SchemaName).table_default_constraints(@table)
+    );
+go
+
+create or alter function $(SchemaName).table_check_constraints(@table $(SchemaName).object_name)
+returns table
+as
+    return
+    (
+        select * from $(SchemaName).column_constraints(@table, 'CC')
+    );
+go
+
+create or alter function $(SchemaName).table_ccs(@table $(SchemaName).object_name)
+returns table
+as
+    return
+    (
+        select * from $(SchemaName).table_check_constraints(@table)
+    );
+go
+
+create or alter function $(SchemaName).table_unique_constraints(@table $(SchemaName).object_name)
+returns table
+as
+    return
+    (
+        select * from $(SchemaName).column_constraints(@table, 'UC')
+    );
+go
+
+
+
+create or alter function $(SchemaName).table_ucs(@table $(SchemaName).object_name)
+returns table
+as
+    return
+    (
+        select * from $(SchemaName).table_unique_constraints(@table)
     );
 go

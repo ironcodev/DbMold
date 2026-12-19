@@ -54,23 +54,24 @@ create or alter function $(SchemaName).check_constraint_info
 )
 returns @result table
 (
-    constraint_name         sysname null    ,
-    constraint_object_id    int null        ,
-    parent_object_id        int null        ,
+    constraint_name         sysname         null,
+    constraint_object_id    int             null,
+    parent_object_id        int             null,
 
-    parent_column_id        int null        ,
-    parent_column           sysname null    ,
+    parent_column_id        int             null,
+    parent_column           sysname         null,
+    [definition]            nvarchar(max)   null,
 
-    create_date             datetime null   ,
-    modify_date             datetime null   ,
-    ms_shipped              bit null        ,
-    disabled                bit null        ,
-    not_for_replication     bit null        ,
-    not_trusted             bit null        ,
-    published               bit null        ,
-    schema_published        bit null        ,
-    system_named            bit null        ,
-    uses_database_collation bit null
+    create_date             datetime        null,
+    modify_date             datetime        null,
+    ms_shipped              bit             null,
+    disabled                bit             null,
+    not_for_replication     bit             null,
+    not_trusted             bit             null,
+    published               bit             null,
+    schema_published        bit             null,
+    system_named            bit             null,
+    uses_database_collation bit             null
 )
 as
 begin
@@ -136,10 +137,12 @@ begin
     (
         constraint_name         ,
         constraint_object_id    ,
-        parent_object_id        ,
 
+        parent_object_id        ,
         parent_column_id        ,
         parent_column           ,
+        
+        [definition]            ,
 
         create_date             ,
         modify_date             ,
@@ -159,6 +162,7 @@ begin
 
         cc.parent_column_id        ,
         c.name                     ,
+        cc.[definition]            ,
 
         cc.create_date             ,
         cc.modify_date             ,

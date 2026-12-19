@@ -126,3 +126,33 @@ returns table
 as
     return (select * from $(SchemaName).table_primary_key(@table));
 go
+
+create or alter function $(SchemaName).table_pk_summary
+(
+    @table $(SchemaName).object_name
+)
+returns table
+as
+    return
+    (
+        select
+            [object_id]         = u.[constraint_object_id],
+            [constraint_name]   = u.[constraint_name],
+            [columns]           = u.[key_columns],
+            [index_id]          = u.[index_id],
+            [type_desc]         = u.[type_desc],
+            [disabled]          = u.[is_disabled],
+            [fill_factor]       = u.[fill_factor],
+            [options] = N'{ ' +
+                '"is_padded":'                   + case when u.[is_padded]                      = 1 then 'true' else 'false' end + N', ' +
+                '"ignore_dup_key":'              + case when u.[ignore_dup_key]                 = 1 then 'true' else 'false' end + N', ' +
+                '"allow_row_locks":'             + case when u.[allow_row_locks]                = 1 then 'true' else 'false' end + N', ' +
+                '"allow_page_locks":'            + case when u.[allow_page_locks]               = 1 then 'true' else 'false' end + N', ' +
+                '"optimize_for_sequential_key":' + case when u.[optimize_for_sequential_key]    = 1 then 'true' else 'false' end + N', ' +
+                '"no_recompute":'                + case when u.[no_recompute]                   = 1 then 'true' else 'false' end + N' ' +
+            '}',
+            [filegroup]         = u.[data_space_name],
+            [compression]       = u.[data_compression]
+        from $(SchemaName).table_primary_key(@table) u
+    )
+go

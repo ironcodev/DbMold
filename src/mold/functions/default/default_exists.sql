@@ -23,7 +23,7 @@
 -- =============================================
 create or alter function $(SchemaName).default_exists
 (
-    @name           $(SchemaName).object_name,
+    @column         $(SchemaName).object_name,
     @expected_value nvarchar(max) = null
 )
 returns bit
@@ -31,7 +31,7 @@ as
 begin
     declare @existing_default nvarchar(max)
 
-    set @existing_default = $(SchemaName).column_default(@name)
+    set @existing_default = $(SchemaName).column_default(@column)
 
     if @existing_default is null
         return 0;
@@ -46,12 +46,12 @@ go
 
 create or alter function $(SchemaName).def_exists
 (
-    @name           $(SchemaName).object_name,
+    @column           $(SchemaName).object_name,
     @expected_value nvarchar(max) = null
 )
 returns bit
 as
 begin
-    return $(SchemaName).default_exists(@name, @expected_value);
+    return $(SchemaName).default_exists(@column, @expected_value);
 end
 go

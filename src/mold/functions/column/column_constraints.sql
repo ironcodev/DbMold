@@ -48,22 +48,23 @@ return
         where   p.[column] is not null
     )
     -- Check constraints
-    select  'CC'                                                as constraint_type      ,
-            cc.name                                             as constraint_name      ,
-            cc.object_id                                        as constraint_object_id ,
-            col_name(cc.parent_object_id, cc.parent_column_id)  as column_name          ,
-            cc.parent_column_id                                 as column_id            ,
-            cc.definition                                       as definition           ,
-            cc.create_date                                      as create_date          ,
-            cc.modify_date                                      as modify_date          ,
-            cc.is_ms_shipped                                    as ms_shipped           ,
-            cc.is_published                                     as published            ,
-            cc.is_schema_published                              as schema_published     ,
-            cc.is_disabled                                      as disabled             ,
-            cc.is_not_for_replication                           as not_for_replication  ,
-            cc.is_not_trusted                                   as not_trusted          ,
-            cc.uses_database_collation                          as uses_db_collation    ,
-            cc.is_system_named                                  as system_named         ,
+    select  'CC'                                                as constraint_type          ,
+            cc.name                                             as constraint_name          ,
+            cc.object_id                                        as constraint_object_id     ,
+            cc.parent_object_id                                 as parent_object_id         ,
+            cc.parent_column_id                                 as parent_column_id         ,
+            col_name(cc.parent_object_id, cc.parent_column_id)  as parent_column              ,
+            cc.definition                                       as definition               ,
+            cc.create_date                                      as create_date              ,
+            cc.modify_date                                      as modify_date              ,
+            cc.is_ms_shipped                                    as ms_shipped               ,
+            cc.is_published                                     as published                ,
+            cc.is_schema_published                              as schema_published         ,
+            cc.is_disabled                                      as disabled                 ,
+            cc.is_not_for_replication                           as not_for_replication      ,
+            cc.is_not_trusted                                   as not_trusted              ,
+            cc.uses_database_collation                          as uses_database_collation  ,
+            cc.is_system_named                                  as system_named             ,
             cast(null as int)                                   as unique_index_id
     from        sys.check_constraints cc
         join    parsed p on p.object_id = cc.parent_object_id
@@ -81,15 +82,16 @@ return
     select  'D' as constraint_type,
             dc.name as constraint_name,
             dc.object_id as constraint_object_id,
-            col_name(dc.parent_object_id, dc.parent_column_id) as column_name,
-            dc.parent_column_id                 as column_id,
+            dc.parent_object_id,
+            dc.parent_column_id,
+            col_name(dc.parent_object_id, dc.parent_column_id) as parent_column,
             dc.definition,
             dc.create_date, dc.modify_date,
             dc.is_ms_shipped, dc.is_published, dc.is_schema_published,
             cast(0 as bit) as disabled,
             cast(0 as bit) as not_for_replication,
             cast(0 as bit) as not_trusted,
-            cast(0 as bit) as uses_db_collation,
+            cast(0 as bit) as uses_database_collation,
             dc.is_system_named,
             null
     from        sys.default_constraints dc
@@ -106,8 +108,9 @@ return
     select  'UC' as constraint_type,
             kc.name as constraint_name,
             kc.object_id as constraint_object_id,
-            col_name(ic.object_id, ic.column_id) as column_name,
-            ic.column_id                        as column_id,
+            kc.parent_object_id,
+            ic.column_id                        as parent_column_id,
+            col_name(ic.object_id, ic.column_id) as parent_column,
             cast(null as nvarchar(max)) as definition,
             kc.create_date, kc.modify_date,
             cast(0 as bit), cast(0 as bit), cast(0 as bit),
@@ -131,8 +134,9 @@ return
     select  'FKC' as constraint_type,
             fk.name as constraint_name,
             fk.object_id as constraint_object_id,
-            col_name(fkc.parent_object_id, fkc.parent_column_id) as column_name,
-            fkc.parent_column_id                as column_id,
+            fkc.parent_object_id,
+            fkc.parent_column_id,
+            col_name(fkc.parent_object_id, fkc.parent_column_id) as parent_column,
             cast(null as nvarchar(max)) as definition,
             fk.create_date, fk.modify_date,
             cast(0 as bit), cast(0 as bit), cast(0 as bit),
@@ -159,4 +163,48 @@ create or alter function $(SchemaName).col_constraints
 returns table
 as
     return (select * from $(SchemaName).column_constraints(@column, @type));
+go
+
+create or alter function $(SchemaName).column_check_constraints
+(
+    @column $(SchemaName).object_name
+)
+returns table
+as
+return
+(
+    select
+        constraint_name         ,
+        constraint_object_id    ,
+        definition              ,
+        create_date             ,
+        modify_date             ,
+        ms_shipped              ,
+        published               ,
+        schema_published        ,
+        disabled                ,
+        not_for_replication     ,
+        not_trusted             ,
+        uses_database_collation ,
+        system_named
+    from    $(SchemaName).column_constraints(@column, 'CC')
+);
+go
+
+create or alter function $(SchemaName).col_ccs
+(
+    @column $(SchemaName).object_name
+)
+returns table
+as
+    return (select * from $(SchemaName).column_check_constraints(@column));
+go
+
+create or alter function $(SchemaName).col_ucs
+(
+    @column $(SchemaName).object_name
+)
+returns table
+as
+    return (select * from $(SchemaName).column_constraints(@column, 'UC'));
 go

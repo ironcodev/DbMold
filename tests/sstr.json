@@ -89,7 +89,7 @@
       "skip": true
     },
     "unique_constraint_exists": {
-      "skip": true
+      "skip": false
     },
     "check_constraint_exists": {
       "skip": true
