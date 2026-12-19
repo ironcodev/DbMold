@@ -8,8 +8,8 @@ return
 (
     select
         constraint_name     ,
+        constraint_object_id,
         definition          ,
-        object_id           ,
         create_date         ,
         modify_date         ,
         ms_shipped          ,
@@ -23,7 +23,7 @@ return
     from    $(SchemaName).column_constraints(@column, 'CC')
 );
 go
-create or alter function $(SchemaName).col_check_constraints
+create or alter function $(SchemaName).col_ccs
 (
     @column $(SchemaName).object_name
 )

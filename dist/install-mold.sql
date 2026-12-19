@@ -5101,9 +5101,9 @@ return
     -- Check constraints
     select  'CC'                                                as constraint_type      ,
             cc.name                                             as constraint_name      ,
+            cc.object_id                                        as constraint_object_id ,
             col_name(cc.parent_object_id, cc.parent_column_id)  as column_name          ,
             cc.parent_column_id                                 as column_id            ,
-            cc.object_id                                        as object_id            ,
             cc.definition                                       as definition           ,
             cc.create_date                                      as create_date          ,
             cc.modify_date                                      as modify_date          ,
@@ -5116,9 +5116,9 @@ return
             cc.uses_database_collation                          as uses_db_collation    ,
             cc.is_system_named                                  as system_named         ,
             cast(null as int)                                   as unique_index_id
-    from    sys.check_constraints cc
-    join    parsed p on p.object_id = cc.parent_object_id
-    cross join want w
+    from        sys.check_constraints cc
+        join    parsed p on p.object_id = cc.parent_object_id
+        cross join want w
     where   w.cc = 1
       and   (
                 p.[column] is null
@@ -5129,10 +5129,11 @@ return
 
     union all
     -- Default constraints
-    select  'D', dc.name,
+    select  'D' as constraint_type,
+            dc.name as constraint_name,
+            dc.object_id as constraint_object_id,
             col_name(dc.parent_object_id, dc.parent_column_id) as column_name,
             dc.parent_column_id                 as column_id,
-            dc.object_id,
             dc.definition,
             dc.create_date, dc.modify_date,
             dc.is_ms_shipped, dc.is_published, dc.is_schema_published,
@@ -5142,9 +5143,9 @@ return
             cast(0 as bit) as uses_db_collation,
             dc.is_system_named,
             null
-    from    sys.default_constraints dc
-    join    parsed p on p.object_id = dc.parent_object_id
-    cross join want w
+    from        sys.default_constraints dc
+        join    parsed p on p.object_id = dc.parent_object_id
+        cross join want w
     where   w.d = 1
       and   (
                 p.[column] is null
@@ -5153,20 +5154,21 @@ return
 
     union all
     -- Unique constraints (via their backing unique index)
-    select  'UC', kc.name,
+    select  'UC' as constraint_type,
+            kc.name as constraint_name,
+            kc.object_id as constraint_object_id,
             col_name(ic.object_id, ic.column_id) as column_name,
             ic.column_id                        as column_id,
-            kc.object_id,
             cast(null as nvarchar(max)) as definition,
             kc.create_date, kc.modify_date,
             cast(0 as bit), cast(0 as bit), cast(0 as bit),
             cast(0 as bit), cast(0 as bit), cast(0 as bit), cast(0 as bit),
             kc.is_system_named,
             kc.unique_index_id
-    from    sys.key_constraints kc
-    join    sys.index_columns ic on ic.object_id = kc.parent_object_id and ic.index_id = kc.unique_index_id
-    join    parsed p on p.object_id = kc.parent_object_id
-    cross join want w
+    from        sys.key_constraints kc
+        join    sys.index_columns ic on ic.object_id = kc.parent_object_id and ic.index_id = kc.unique_index_id
+        join    parsed p on p.object_id = kc.parent_object_id
+        cross join want w
     where   w.uc = 1
       and   kc.type = 'UQ'
       and   ic.key_ordinal > 0
@@ -5177,20 +5179,21 @@ return
 
     union all
     -- Foreign keys (as the referencing side)
-    select  'FKC', fk.name,
+    select  'FKC' as constraint_type,
+            fk.name as constraint_name,
+            fk.object_id as constraint_object_id,
             col_name(fkc.parent_object_id, fkc.parent_column_id) as column_name,
             fkc.parent_column_id                as column_id,
-            fk.object_id,
             cast(null as nvarchar(max)) as definition,
             fk.create_date, fk.modify_date,
             cast(0 as bit), cast(0 as bit), cast(0 as bit),
             fk.is_disabled, fk.is_not_for_replication, fk.is_not_trusted, cast(0 as bit),
             fk.is_system_named,
             null
-    from    sys.foreign_keys fk
-    join    sys.foreign_key_columns fkc on fkc.constraint_object_id = fk.object_id
-    join    parsed p on p.object_id = fkc.parent_object_id
-    cross join want w
+    from        sys.foreign_keys fk
+        join    sys.foreign_key_columns fkc on fkc.constraint_object_id = fk.object_id
+        join    parsed p on p.object_id = fkc.parent_object_id
+        cross join want w
     where   w.fkc = 1
       and   (
                 p.[column] is null
@@ -5223,8 +5226,8 @@ return
 (
     select
         constraint_name     ,
+        constraint_object_id,
         definition          ,
-        object_id           ,
         create_date         ,
         modify_date         ,
         ms_shipped          ,
@@ -5238,7 +5241,7 @@ return
     from    mold.column_constraints(@column, 'CC')
 );
 go
-create or alter function mold.col_check_constraints
+create or alter function mold.col_ccs
 (
     @column mold.object_name
 )
@@ -6431,6 +6434,7 @@ go
 --
 -- Returns table:
 -- (
+--   object_id   int,
 --   dependency  nvarchar(1000), -- object name (may be schema-qualified)
 --   type        nvarchar(64)    -- 'index' | 'statistics' | 'foreign key' |
 -- )                                'computed column' | 'view' | 'module'
@@ -6476,9 +6480,8 @@ return
     idx as
     (
         select
-            dependency = quotename(OBJECT_SCHEMA_NAME(i.object_id))
-                       + N'.' + quotename(object_name(i.object_id))
-                       + N'.' + quotename(i.name),
+            object_id  = i.object_id,
+            dependency = quotename(i.name),
             type       = N'index'
         from            parsed              p
             inner join  sys.index_columns   ic   on ic.object_id = p.object_id and ic.column_id = p.column_id
@@ -6489,7 +6492,8 @@ return
     stats as
     (
         select
-            dependency = quotename(OBJECT_SCHEMA_NAME(s.object_id))
+            object_id  = s.object_id,
+            dependency = quotename(object_schema_name(s.object_id))
                        + N'.' + quotename(object_name(s.object_id))
                        + N'.' + quotename(s.name),
             type       = N'statistics'
@@ -6501,12 +6505,11 @@ return
         where s.auto_created = 0
           and s.user_created = 1
     ),
-    fk as
+    fks as
     (
         select
-            dependency = quotename(OBJECT_SCHEMA_NAME(fk.object_id))
-                       + N'.' + quotename(object_name(fk.object_id))
-                       + N'.' + quotename(fk.name),
+            object_id  = fk.object_id,
+            dependency = quotename(fk.name),
             type       = N'foreign key'
         from            parsed              p
             inner join  sys.foreign_key_columns fkc  on
@@ -6519,7 +6522,8 @@ return
     computed as
     (
         select
-            dependency = quotename(OBJECT_SCHEMA_NAME(c.object_id))
+            object_id  = c.object_id,
+            dependency = quotename(object_schema_name(c.object_id))
                        + N'.' + quotename(object_name(c.object_id))
                        + N'.' + quotename(c.name),
             type       = N'computed column'
@@ -6536,7 +6540,8 @@ return
     modules as
     (
         select
-            dependency = quotename(OBJECT_SCHEMA_NAME(d.referencing_id))
+            object_id  = d.referencing_id,
+            dependency = quotename(object_schema_name(d.referencing_id))
                        + N'.' + quotename(object_name(d.referencing_id)),
             type       = case o.type
                              when N'V'  then N'view'
@@ -6556,17 +6561,18 @@ return
     ),
     all_deps as
     (
-        select dependency, type from idx
+        select object_id, dependency, type from idx
         union all
-        select dependency, type from stats
+        select object_id, dependency, type from stats
         union all
-        select dependency, type from fk
+        select object_id, dependency, type from fks
         union all
-        select dependency, type from computed
+        select object_id, dependency, type from computed
         union all
-        select dependency, type from modules
+        select object_id, dependency, type from modules
     )
     select
+        object_id,
         dependency,
         type
     from all_deps
@@ -6687,7 +6693,7 @@ return
     foreign_keys as
     (
         select
-            dependency = quotename(OBJECT_SCHEMA_NAME(fk.parent_object_id))
+            dependency = quotename(object_schema_name(fk.parent_object_id))
                        + N'.' + quotename(object_name(fk.parent_object_id))
                        + N'.' + quotename(fk.name),
             type            = N'foreign key',
@@ -6712,7 +6718,7 @@ return
     defaults as
     (
         select
-            dependency = quotename(OBJECT_SCHEMA_NAME(dc.parent_object_id))
+            dependency = quotename(object_schema_name(dc.parent_object_id))
                        + N'.' + quotename(object_name(dc.parent_object_id))
                        + N'.' + quotename(dc.name),
             type            = N'default',
@@ -6730,7 +6736,7 @@ return
     checks as
     (
         select
-            dependency = quotename(OBJECT_SCHEMA_NAME(cc.parent_object_id))
+            dependency = quotename(object_schema_name(cc.parent_object_id))
                        + N'.' + quotename(object_name(cc.parent_object_id))
                        + N'.' + quotename(cc.name),
             type            = N'check',
@@ -6748,7 +6754,7 @@ return
     key_constraints as
     (
         select
-            dependency = quotename(OBJECT_SCHEMA_NAME(kc.parent_object_id))
+            dependency = quotename(object_schema_name(kc.parent_object_id))
                        + N'.' + quotename(object_name(kc.parent_object_id))
                        + N'.' + quotename(kc.name),
             type            = case kc.type
@@ -6769,7 +6775,7 @@ return
     indexes as
     (
         select
-            dependency = quotename(OBJECT_SCHEMA_NAME(i.object_id))
+            dependency = quotename(object_schema_name(i.object_id))
                        + N'.' + quotename(object_name(i.object_id))
                        + N'.' + quotename(i.name),
             type            = N'index',
@@ -6791,7 +6797,7 @@ return
     triggers as
     (
         select
-            dependency = quotename(OBJECT_SCHEMA_NAME(tr.parent_id))
+            dependency = quotename(object_schema_name(tr.parent_id))
                        + N'.' + quotename(object_name(tr.parent_id))
                        + N'.' + quotename(tr.name),
             object_id       = tr.object_id,
@@ -6831,7 +6837,7 @@ return
     modules as
     (
         select distinct
-            dependency = quotename(OBJECT_SCHEMA_NAME(d.referencing_id))
+            dependency = quotename(object_schema_name(d.referencing_id))
                        + N'.' + quotename(object_name(d.referencing_id)),
             object_id       = d.referencing_id,
             type            = case o.type
@@ -8766,7 +8772,7 @@ as
 return
 (
     select
-        schema_name = OBJECT_SCHEMA_NAME(sed.referencing_id),
+        schema_name = object_schema_name(sed.referencing_id),
         entity_name = OBJECT_NAME(sed.referencing_id),
         type = o.type_desc
     from            sys.sql_expression_dependencies sed

@@ -399,6 +399,6 @@ as
 begin
     set nocount on;
 
-    exec $(SchemaName).create_cc @spec
+    exec $(SchemaName).create_check_constraint @spec
 end
 go

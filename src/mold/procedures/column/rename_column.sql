@@ -849,7 +849,7 @@ begin
 end;
 go
 
-create or alter procedure $(SchemaName).rename_col
+create or alter procedure $(SchemaName).ren_col
     @spec nvarchar(1000)
 as
 begin

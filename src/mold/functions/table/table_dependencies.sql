@@ -98,7 +98,7 @@ return
     foreign_keys as
     (
         select
-            dependency = quotename(OBJECT_SCHEMA_NAME(fk.parent_object_id))
+            dependency = quotename(object_schema_name(fk.parent_object_id))
                        + N'.' + quotename(object_name(fk.parent_object_id))
                        + N'.' + quotename(fk.name),
             type            = N'foreign key',
@@ -123,7 +123,7 @@ return
     defaults as
     (
         select
-            dependency = quotename(OBJECT_SCHEMA_NAME(dc.parent_object_id))
+            dependency = quotename(object_schema_name(dc.parent_object_id))
                        + N'.' + quotename(object_name(dc.parent_object_id))
                        + N'.' + quotename(dc.name),
             type            = N'default',
@@ -141,7 +141,7 @@ return
     checks as
     (
         select
-            dependency = quotename(OBJECT_SCHEMA_NAME(cc.parent_object_id))
+            dependency = quotename(object_schema_name(cc.parent_object_id))
                        + N'.' + quotename(object_name(cc.parent_object_id))
                        + N'.' + quotename(cc.name),
             type            = N'check',
@@ -159,7 +159,7 @@ return
     key_constraints as
     (
         select
-            dependency = quotename(OBJECT_SCHEMA_NAME(kc.parent_object_id))
+            dependency = quotename(object_schema_name(kc.parent_object_id))
                        + N'.' + quotename(object_name(kc.parent_object_id))
                        + N'.' + quotename(kc.name),
             type            = case kc.type
@@ -180,7 +180,7 @@ return
     indexes as
     (
         select
-            dependency = quotename(OBJECT_SCHEMA_NAME(i.object_id))
+            dependency = quotename(object_schema_name(i.object_id))
                        + N'.' + quotename(object_name(i.object_id))
                        + N'.' + quotename(i.name),
             type            = N'index',
@@ -202,7 +202,7 @@ return
     triggers as
     (
         select
-            dependency = quotename(OBJECT_SCHEMA_NAME(tr.parent_id))
+            dependency = quotename(object_schema_name(tr.parent_id))
                        + N'.' + quotename(object_name(tr.parent_id))
                        + N'.' + quotename(tr.name),
             object_id       = tr.object_id,
@@ -242,7 +242,7 @@ return
     modules as
     (
         select distinct
-            dependency = quotename(OBJECT_SCHEMA_NAME(d.referencing_id))
+            dependency = quotename(object_schema_name(d.referencing_id))
                        + N'.' + quotename(object_name(d.referencing_id)),
             object_id       = d.referencing_id,
             type            = case o.type

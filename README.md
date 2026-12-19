@@ -257,33 +257,55 @@ Naming of schema management procedures/functions follows a simple rule:
 * can work on all columns of a table if receives a table name.
 
 #### Column api
-| Name                       | Returns | Purpose                            |
-|----------------------------|---------|------------------------------------|
-| `is_nullable` | `bit` | returns `true` if given column is nullable, otherwise `false`. |
-| `is_identity` | `bit` | returns `true` if given column is identity, otherwise `false`. |
-| `is_sparse` | `bit` | returns `true` if given column is sparse. , otherwise `false` |
-| `is_computed` | `bit` | returns `true` if given column is computed, otherwise `false`. |
-| `is_filestream` | `bit` | returns `true` if given column is filestream, otherwise `false`. |
-| `is_xml` | `bit` | returns `true` if given column is xml, otherwise `false`. |
-| `is_rowguidcol` | `bit` | returns `true` if given column is `rowguid`, otherwise `false`. |
-| `is_primary_key` | `bit` | returns `true` if given column is `primary key` or participates in a composite `primary key`, otherwise `false`. |
-| `is_foreign_key` | `bit` | returns `true` if given column is `foreign key` or participates in a composite `foreign key`, otherwise `false`. |
-| `column_parent` | `nvarchar(max)` | returns given column's parent/referenced column if the column participates in a `foreign key` relation |
-| `column_typename` | `sysname` | returns type name of a column excluding its length, e.g. `varchar`, `time`, `decimal`. |
-| `column_type` | `nvarchar(517)` | returns user-friendly type name of a column, including its length/size, e.g. `varchar(10)`, `decimal(10,3)`, etc. |
-| `column_collation` | `sysname` | returns collation of a column. |
-| `column_desc` | `nvarchar(max)` | returns description of a column. |
-| `column_scale` | `tinyint` | returns `scale` of a column. |
-| `column_precision` | `tinyint` | returns `precision` of a column. |
-| `column_max_length` | `int` | returns `max_length` of a column. |
-| `column_length` | `int` | returns high-level `length` of a column: `nvarchar` => (`max_length` / 2); `text`,`ntext`,`max` => -1; other non-string types => 0. |
-| `column_formula` | `nvarchar(max)` | returns computed definition of a column. |
-| `column_fk_name` | `nvarchar(max)` | returns foreign key name(s) - comma-separated- of a column if it participates in a `foreign key` relationship. |
-| `column_pk_name` | `sysname` | returns primary key name of a column if it participates in a `primary key` |
-| `column_default` | `nvarchar(max)` | returns default value of a column. |
-| `column_dependencies` | `table` | returns all dependencies a column as a table (`dependency`, `type`). |
-| `column_foreign_keys` | `table` | returns list of `incoming` and/or `outgoing` foreign keys of a column. |
-| `has_foreign_key` | `bit` | returns `true` if column participates in a foreign key relationship, otherwise `false`. |
+| Function | Returns | Description |
+|---|---|---|
+| `is_nullable(@column)` | `bit` | Returns whether the column is nullable. |
+| `is_identity(@column)` | `bit` | Returns whether the column is an identity column. |
+| `is_sparse(@column)` | `bit` | Returns whether the column is sparse. |
+| `is_computed(@column)` | `bit` | Returns whether the column is computed. |
+| `is_filestream(@column)` | `bit` | Returns whether the column is filestream. |
+| `is_xml(@column)` | `bit` | Returns whether the column is XML. |
+| `is_persisted(@column)` | `bit` | Returns whether the computed column is persisted. |
+| `is_rowguidcol(@column)` | `bit` | Returns whether the column is a rowguidcol. |
+| `column_type(@column)` | `nvarchar(517)` | Returns the column type together with its size, length, scale, etc. |
+| `column_typename(@column)` | `sysname` | Returns the column type name. |
+| `column_collation(@column)` | `sysname` | Returns the column collation. |
+| `column_desc(@column)` | `nvarchar(max)` | Returns the column description. |
+| `column_default(@column)` | `nvarchar(max)` | Returns the normalized default value of the column. |
+| `column_scale(@column)` | `tinyint` | Returns the column scale. |
+| `column_precision(@column)` | `tinyint` | Returns the column precision. |
+| `column_formula(@column)` | `nvarchar(max)` | Returns the normalized computed column definition. |
+| `is_primary_key(@column)` | `bit` | Returns whether the column is part of a primary key. |
+| `is_foreign_key(@column)` | `bit` | Returns whether the column is part of a foreign key. |
+| `column_parent(@column)` | `nvarchar(max)` | Returns the parent column reference(s) for a foreign key column. |
+| `column_default_name(@column)` | `sysname` | Returns the name of the default constraint on the column. |
+| `column_fk_name(@column)` | `nvarchar(max)` | Returns the foreign key constraint name(s) on the column (child side), comma-separated. |
+| `column_pk_name(@column)` | `sysname` | Returns the primary key constraint name on the column. |
+| `column_max_length(@column)` | `int` | Returns the column max length in bytes (mirrors `COL_LENGTH`). |
+| `column_length(@column)` | `int` | Returns the logical length for string columns (i.e. `max_length / 2`). |
+| `has_user_defined_type(@column)` | `bit` | Returns whether the column uses a user-defined type. |
+| `col_filter(@name, @filter)` | `table` | Filters columns of an object using a JSON filter specification. |
+
+**Alias functions**
+| Alias | Target |
+|---|---|
+| `col_type(@column)` | `column_type` |
+| `col_typename(@column)` | `column_typename` |
+| `col_collation(@column)` | `column_collation` |
+| `col_desc(@column)` | `column_desc` |
+| `col_def(@column)` | `column_default` |
+| `col_scale(@column)` | `column_scale` |
+| `col_precision(@column)` | `column_precision` |
+| `col_formula(@column)` | `column_formula` |
+| `is_pk(@column)` | `is_primary_key` |
+| `is_fk(@column)` | `is_foreign_key` |
+| `col_parent(@column)` | `column_parent` |
+| `col_def_name(@column)` | `column_default_name` |
+| `col_fk_name(@column)` | `column_fk_name` |
+| `col_pk_name(@column)` | `column_pk_name` |
+| `col_max_length(@column)` | `column_max_length` |
+| `col_length(@column)` | `column_length` |
+| `has_udt(@column)` | `has_user_defined_type` |
 
 #### Table api
 | Name                       | Returns | Purpose                            |

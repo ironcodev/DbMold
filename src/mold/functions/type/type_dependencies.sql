@@ -21,7 +21,7 @@ as
 return
 (
     select
-        schema_name = OBJECT_SCHEMA_NAME(sed.referencing_id),
+        schema_name = object_schema_name(sed.referencing_id),
         entity_name = OBJECT_NAME(sed.referencing_id),
         type = o.type_desc
     from            sys.sql_expression_dependencies sed

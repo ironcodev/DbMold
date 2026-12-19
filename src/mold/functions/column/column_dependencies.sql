@@ -12,6 +12,7 @@
 --
 -- Returns table:
 -- (
+--   object_id   int,
 --   dependency  nvarchar(1000), -- object name (may be schema-qualified)
 --   type        nvarchar(64)    -- 'index' | 'statistics' | 'foreign key' |
 -- )                                'computed column' | 'view' | 'module'
@@ -57,9 +58,8 @@ return
     idx as
     (
         select
-            dependency = quotename(OBJECT_SCHEMA_NAME(i.object_id))
-                       + N'.' + quotename(object_name(i.object_id))
-                       + N'.' + quotename(i.name),
+            object_id  = i.object_id,
+            dependency = quotename(i.name),
             type       = N'index'
         from            parsed              p
             inner join  sys.index_columns   ic   on ic.object_id = p.object_id and ic.column_id = p.column_id
@@ -70,7 +70,8 @@ return
     stats as
     (
         select
-            dependency = quotename(OBJECT_SCHEMA_NAME(s.object_id))
+            object_id  = s.object_id,
+            dependency = quotename(object_schema_name(s.object_id))
                        + N'.' + quotename(object_name(s.object_id))
                        + N'.' + quotename(s.name),
             type       = N'statistics'
@@ -82,12 +83,11 @@ return
         where s.auto_created = 0
           and s.user_created = 1
     ),
-    fk as
+    fks as
     (
         select
-            dependency = quotename(OBJECT_SCHEMA_NAME(fk.object_id))
-                       + N'.' + quotename(object_name(fk.object_id))
-                       + N'.' + quotename(fk.name),
+            object_id  = fk.object_id,
+            dependency = quotename(fk.name),
             type       = N'foreign key'
         from            parsed              p
             inner join  sys.foreign_key_columns fkc  on
@@ -100,7 +100,8 @@ return
     computed as
     (
         select
-            dependency = quotename(OBJECT_SCHEMA_NAME(c.object_id))
+            object_id  = c.object_id,
+            dependency = quotename(object_schema_name(c.object_id))
                        + N'.' + quotename(object_name(c.object_id))
                        + N'.' + quotename(c.name),
             type       = N'computed column'
@@ -117,7 +118,8 @@ return
     modules as
     (
         select
-            dependency = quotename(OBJECT_SCHEMA_NAME(d.referencing_id))
+            object_id  = d.referencing_id,
+            dependency = quotename(object_schema_name(d.referencing_id))
                        + N'.' + quotename(object_name(d.referencing_id)),
             type       = case o.type
                              when N'V'  then N'view'
@@ -137,17 +139,18 @@ return
     ),
     all_deps as
     (
-        select dependency, type from idx
+        select object_id, dependency, type from idx
         union all
-        select dependency, type from stats
+        select object_id, dependency, type from stats
         union all
-        select dependency, type from fk
+        select object_id, dependency, type from fks
         union all
-        select dependency, type from computed
+        select object_id, dependency, type from computed
         union all
-        select dependency, type from modules
+        select object_id, dependency, type from modules
     )
     select
+        object_id,
         dependency,
         type
     from all_deps

@@ -194,23 +194,23 @@ begin
 
     declare @row table
     (
-        constraint_name     sysname,
-        definition          nvarchar(max),
-        object_id           int,
-        create_date         datetime,
-        modify_date         datetime,
-        ms_shipped          bit,
-        published           bit,
-        schema_published    bit,
-        disabled            bit,
-        not_for_replication bit,
-        not_trusted         bit,
-        uses_db_collation   bit,
-        system_named        bit
+        constraint_name         sysname,
+        constraint_object_id    int,
+        definition              nvarchar(max),
+        create_date             datetime,
+        modify_date             datetime,
+        ms_shipped              bit,
+        published               bit,
+        schema_published        bit,
+        disabled                bit,
+        not_for_replication     bit,
+        not_trusted             bit,
+        uses_db_collation       bit,
+        system_named            bit
     );
 
     insert  @row
-    select  t.constraint_name, t.definition, t.object_id, t.create_date, t.modify_date,
+    select  t.constraint_name, t.constraint_object_id, t.definition, t.create_date, t.modify_date,
             t.ms_shipped, t.published, t.schema_published, t.disabled,
             t.not_for_replication, t.not_trusted, t.uses_db_collation, t.system_named
     from    $(SchemaName).column_check_constraints(@col) t
@@ -218,14 +218,14 @@ begin
 
     declare @cnt int = (select count(*) from @row);
     declare @nfr bit = (select not_for_replication from @row);
-    declare @oid int = (select object_id from @row);
-    declare @nonnull int = (select case when object_id is null then 0 else 1 end from @row);
+    declare @oid int = (select constraint_object_id from @row);
+    declare @nonnull int = (select case when constraint_object_id is null then 0 else 1 end from @row);
     declare @oid_gt_0 bit = case when @oid > 0 then 1 else 0 end;
     
     exec Assert.Equals @cnt, 1, 'metadata: nfr row present';
     exec Assert.IsTrue @nfr, 'metadata: not_for_replication = 1';
-    exec Assert.Equals @nonnull, 1, 'metadata: object_id populated';
-    exec Assert.IsTrue @oid_gt_0, 'metadata: object_id positive';
+    exec Assert.Equals @nonnull, 1, 'metadata: constraint_object_id populated';
+    exec Assert.IsTrue @oid_gt_0, 'metadata: constraint_object_id positive';
 
     exec dbo.column_check_constraints_teardown
 end;
