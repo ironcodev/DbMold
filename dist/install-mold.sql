@@ -3079,6 +3079,100 @@ go
 
 
 -- ---------------------------------------------
+-- mold/functions/_internals/_normalize_unique_constraint_for_compare.sql
+-- ---------------------------------------------
+-- =============================================
+-- mold._normalize_unique_constraint_for_compare
+-- =============================================
+-- Normalizes a unique-constraint definition (ordered, comma-separated
+-- key-column list, each optionally followed by ASC/DESC) for structural
+-- comparison. Quoting/brackets, whitespace and letter case are stripped;
+-- an explicit sort direction is always emitted.
+--
+-- Examples:
+--   N'[a], [b]'          ->  N'A ASC,B ASC'
+--   N'a DESC, b'         ->  N'A DESC,B ASC'
+--   N'Table(a, b desc)'  ->  N'A ASC,B DESC'
+-- =============================================
+create or alter function mold._normalize_unique_constraint_for_compare
+(
+    @uc_definition nvarchar(max)
+)
+returns nvarchar(max)
+as
+begin
+    if @uc_definition is null
+        return null;
+
+    declare @s nvarchar(max) = ltrim(rtrim(@uc_definition));
+
+    -- If the input is the 'Table(col1, col2)' form, keep only the list part.
+    declare @open_pos int = null;
+
+    select top (1) @open_pos = n
+    from
+    (
+        select n = row_number() over (order by (select null)),
+               ch = substring(@s, n, 1)
+        from
+        (
+            select top (len(@s)) n = row_number() over (order by (select null))
+            from sys.all_objects a cross join sys.all_objects b
+        ) x
+    ) p
+    where ch = N'('
+    order by n desc;
+
+    if @open_pos is not null and right(@s, 1) = N')'
+        set @s = substring(@s, @open_pos + 1, len(@s) - @open_pos - 1);
+
+    set @s = upper(@s);
+    set @s = replace(@s, N'[', N'');
+    set @s = replace(@s, N']', N'');
+    set @s = replace(@s, N'"', N'');
+    set @s = replace(@s, N'''', N'');
+    set @s = replace(@s, N'`', N'');
+    set @s = replace(@s, N' ',  N'');
+    set @s = replace(@s, Nchar(9),  N'');
+    set @s = replace(@s, Nchar(10), N'');
+    set @s = replace(@s, Nchar(13), N'');
+
+    declare @result nvarchar(max) = N'';
+    declare @i int = 1;
+    declare @len int = len(@s);
+    declare @token nvarchar(max);
+    declare @comma int;
+
+    while @i <= @len
+    begin
+        set @comma = charindex(N',', @s, @i);
+        if @comma = 0
+        begin
+            set @token = substring(@s, @i, @len - @i + 1);
+            set @i = @len + 1;
+        end
+        else
+        begin
+            set @token = substring(@s, @i, @comma - @i);
+            set @i = @comma + 1;
+        end
+
+        if right(@token, 4) = N'DESC'
+            set @token = left(@token, len(@token) - 4) + N' DESC';
+        else if right(@token, 3) = N'ASC'
+            set @token = left(@token, len(@token) - 3) + N' ASC';
+        else
+            set @token = @token + N' ASC';
+
+        set @result = @result + case when @result = N'' then N'' else N',' end + @token;
+    end
+
+    return @result;
+end
+go
+
+
+-- ---------------------------------------------
 -- mold/functions/_internals/_normalize_default.sql
 -- ---------------------------------------------
 -- =============================================
@@ -8817,221 +8911,6 @@ go
 
 
 -- ---------------------------------------------
--- mold/functions/unique_constraint/unique_constraint_exists.sql
--- ---------------------------------------------
--- =============================================
--- mold.unique_constraint_exists
--- =============================================
--- Returns 1 if the table has a UNIQUE CONSTRAINT matching the given filters,
--- 0 otherwise.
---
--- Signature:
---   create or alter function mold.unique_constraint_exists
---   (
---       @table      mold.object_name,
---       @definition nvarchar(max) = null,
---       @name       sysname = null
---   )
---   returns bit
---
--- @table accepts the same forms as index_info/table_exists:
---   'Table', 'Schema.Table', 'Db.Schema.Table', '[sales].[My.Table]'.
---
--- @definition (optional) is a JSON array of key columns, e.g. N'["Code"]'.
---   Each entry is a plain name (ascending) or an object
---   {"name":"...","sort":"asc"|"desc"}. Parsed only via _index_column_info.
--- @name (optional) is a unique-constraint name.
---
--- Filters:
---   @definition only  -> 1 if any unique constraint has exactly those key
---                        columns, in that order and direction.
---   @name only        -> 1 if a unique constraint with that name exists.
---   both              -> 1 if a unique constraint matches BOTH filters.
---   neither           -> 1 if the table has at least one unique constraint.
---
---   Input                          Result
---   @table null/empty              0
---   table does not exist           0
---   no unique constraint matches   0
---
--- Examples:
---   mold.unique_constraint_exists(N'dbo.Users', null, N'UQ_Users_Email')
---   mold.unique_constraint_exists(N'dbo.Users', N'["Email"]', null)
---   mold.unique_constraint_exists(N'sales.Products', N'[{"name":"Code","sort":"desc"}]', null)
---   mold.unique_constraint_exists(N'dbo.Users', null, null)
---
--- Notes:
---   - Never raises: an unparsable @definition yields 0, and an invalid sort
---     order simply fails the match (sort_order_valid is not checked).
---   - Only constraints with sys.key_constraints.type = 'UQ' are considered;
---     a plain unique INDEX (is_unique_constraint = 0) never satisfies this
---     predicate.
---   - Current database only: a scalar UDF cannot use dynamic SQL to inspect
---     another database, so a specification for another database yields 0.
---     Temp tables (#t) therefore always yield 0.
---   - Composite-key column order is significant; a partial or superset
---     column list is not a match.
---
--- Depends on:
---      mold.is_empty
---      mold.parse_table_name
---      mold._index_column_info
--- =============================================
-create or alter function mold.unique_constraint_exists
-(
-    @table      mold.object_name,
-    @definition nvarchar(max) = null,
-    @name       sysname = null
-)
-returns bit
-as
-begin
-    if mold.is_empty(@table) = 1
-        return 0;
-
-    declare
-        @object_id     int,
-        @db            sysname,
-        @schema        sysname,
-        @table_name    sysname,
-        @column_count  int,
-        @result        bit = 0,
-        @_definition   nvarchar(max) = @definition;
-
-    declare @table_info table
-    (
-        [object_id] int,
-        [db]        sysname,
-        [schema]    sysname,
-        [table]     sysname
-    );
-
-    declare @columns table
-    (
-        [ord]        int,
-        [column]     sysname,
-        [sort_order] nvarchar(20)
-    );
-
-    insert into @table_info
-    (
-        [object_id],
-        [db],
-        [schema],
-        [table]
-    )
-    select
-        top (1)
-        [object_id],
-        [db],
-        [schema],
-        [table]
-    from mold.parse_table_name(@table);
-
-    select top (1)
-        @object_id  = [object_id],
-        @db         = [db],
-        @schema     = [schema],
-        @table_name = [table]
-    from @table_info;
-
-    if @db is null or @schema is null or @table_name is null
-        return 0;
-
-    -- Scalar UDFs cannot use dynamic SQL to inspect another database.
-    if @db <> db_name()
-        return 0;
-
-    if @object_id is null
-        return 0;
-
-    -- An unparsable @_definition yields 0; the empty string is treated as
-    -- "no definition filter".
-    if @_definition is not null and ltrim(rtrim(@_definition)) <> N''
-    begin
-        if isjson(@_definition) = 0
-            return 0;
-
-        insert into @columns
-        (
-            [ord],
-            [column],
-            [sort_order]
-        )
-        select
-            -- openjson keys are 0-based; key_ordinal is 1-based.
-            cast(j.[key] as int) + 1,
-            c.[name],
-            c.sort_order
-        from openjson(@_definition) j
-        cross apply mold._index_column_info(j.[value]) c;
-
-        select @column_count = count(*) from @columns;
-    end
-
-    -- An empty definition array cannot match any constraint.
-    if @_definition is not null and ltrim(rtrim(@_definition)) <> N'' and isnull(@column_count, 0) = 0
-        return 0;
-
-    /*
-        Match a unique constraint only when:
-          1. Its number of key columns equals the requested column count.
-          2. Every requested column matches the key column at the same
-             ordinal position and direction.
-
-        The second condition uses a double not exists so that every
-        requested column must have a corresponding key column.
-
-        An invalid sort order is compared as a raw value and therefore
-        matches nothing instead of raising.
-    */
-    set @result = case
-        when exists
-        (
-            select 1
-            from sys.key_constraints kc
-            where kc.parent_object_id = @object_id
-              and kc.type = N'UQ'
-              and (@name is null or kc.name = @name)
-              and (@column_count is null
-                   or
-                   (
-                       select count(*)
-                       from sys.index_columns ic
-                       where ic.object_id = kc.parent_object_id
-                         and ic.index_id = kc.unique_index_id
-                         and ic.key_ordinal > 0
-                   ) = @column_count)
-              and (@column_count is null
-                   or not exists
-                   (
-                       select 1
-                       from @columns requested
-                       where not exists
-                       (
-                           select 1
-                           from sys.index_columns ic
-                           inner join sys.columns c
-                               on  c.object_id  = ic.object_id
-                              and  c.column_id  = ic.column_id
-                           where ic.object_id  = kc.parent_object_id
-                             and ic.index_id   = kc.unique_index_id
-                             and ic.key_ordinal = requested.[ord]
-                             and c.name         = requested.[column]
-                             and cast(case when ic.is_descending_key = 1 then N'DESC' else N'ASC' end as nvarchar(20)) = requested.[sort_order]
-                       )
-                   ))
-        )
-            then 1
-        else 0
-    end;
-
-    return @result;
-end
-go
-
-
--- ---------------------------------------------
 -- mold/functions/check_constraint/check_constraint_exists.sql
 -- ---------------------------------------------
 -- =============================================
@@ -9364,6 +9243,577 @@ create or alter function mold.cc_summary
 returns table
 as
     return (select * from mold.check_constraint_summary(@name));
+go
+
+
+-- ---------------------------------------------
+-- mold/functions/unique_constraint/unique_constraint_equals.sql
+-- ---------------------------------------------
+-- =============================================
+-- mold.unique_constraint_equals
+-- =============================================
+-- Returns 1 if the two given unique constraint definitions are equal,
+-- 0 otherwise. A definition is an ordered, comma-separated list of
+-- key columns, each optionally followed by ASC/DESC.
+--
+--   Input
+--      name                type            desc
+-- ===================== =============== ==================
+--      @uc_definition_a  nvarchar(max)  definition 1
+--      @uc_definition_b  nvarchar(max)  definition 2
+--
+--  Output: bit
+--
+-- Examples:
+--   mold.unique_constraint_equals(N'a, b', '[a] ASC, [b]') ==> returns 1
+--   mold.unique_constraint_equals(N'a, b', 'b, a')         ==> returns 0
+--   mold.unique_constraint_equals(N'a DESC', 'a desc')     ==> returns 1
+--
+-- Depends on:
+--      mold._normalize_unique_constraint_for_compare
+--
+-- Alternate name: mold.uc_equals
+-- =============================================
+create or alter function mold.unique_constraint_equals
+(
+    @uc_definition_a nvarchar(max),
+    @uc_definition_b nvarchar(max)
+)
+returns bit
+as
+begin
+    if @uc_definition_a is null or @uc_definition_b is null
+        return case when @uc_definition_a is null and @uc_definition_b is null then 1 else 0 end;
+
+    declare @na nvarchar(max) = mold._normalize_unique_constraint_for_compare(@uc_definition_a);
+    declare @nb nvarchar(max) = mold._normalize_unique_constraint_for_compare(@uc_definition_b);
+
+    return case when @na = @nb collate Latin1_General_BIN2 then 1 else 0 end;
+end
+go
+
+create or alter function mold.uc_equals
+(
+    @uc_definition_a nvarchar(max),
+    @uc_definition_b nvarchar(max)
+)
+returns bit
+as
+begin
+    return mold.unique_constraint_equals(@uc_definition_a, @uc_definition_b);
+end
+go
+
+
+-- ---------------------------------------------
+-- mold/functions/unique_constraint/unique_constraint_exists.sql
+-- ---------------------------------------------
+-- =============================================
+-- mold.unique_constraint_exists
+-- =============================================
+-- Returns 1 if given table has a UNIQUE CONSTRAINT matching given definition,
+-- and/or column/table/constraint name, otherwise returns 0.
+--
+--  Input
+--      name                type                    desc
+-- ===================== ========================= ============================
+--      @name          mold.object_name   column/table/constraint name
+--                                                  (may also be 'Table(col1, col2)')
+--      @definition     nvarchar(max)              key-column list (optional)
+--
+-- Notes:
+--  - Current database only.
+--  - Temp tables not supported.
+--  - Check is done against sys.unique_constraints joined to the backing
+--    unique index (sys.indexes.is_unique_constraint = 1) and its key columns.
+--  - @name is ...
+--      - a column name (together with its table), e.g. Users.Email
+--      - a table name
+--      - a unique-constraint name.
+--      - a column list, e.g. 'dbo.Users(Email, TenantId)'
+--  - @definition is a comma-separated key-column list, e.g. 'Email' or
+--    'a ASC, b DESC'. Compared with unique_constraint_equals.
+--  - A @definition that normalizes to the empty string is treated as
+--    "no definition filter".
+--  - Comparison is structural: quoting, whitespace and letter case are
+--    ignored; column ORDER and sort direction are significant.
+--
+-- Filters:
+--   @name only
+--      - column name      -> 1 if at least one unique constraint on that column.
+--      - table name       -> 1 if at least one unique constraint on that table.
+--      - constraint name  -> 1 if a unique constraint with that name.
+--   @name and @definition -> 1 if a unique constraint matching both.
+--
+-- Examples:
+--   select mold.unique_constraint_exists(N'dbo.Users.Email', null)
+--   select mold.unique_constraint_exists(N'dbo.Users.Email', N'Email')
+--   select mold.unique_constraint_exists(N'dbo.Users', N'Email ASC')
+--   select mold.unique_constraint_exists(N'dbo.Users(Email, TenantId)', null)
+--   select mold.unique_constraint_exists(N'UQ_Users_Email', null)
+--
+-- Depends on:
+--      mold.is_empty
+--      mold.parse_object_name
+--      mold.parse_column_list
+-- =============================================
+create or alter function mold.unique_constraint_exists
+(
+    @name nvarchar(4000)
+)
+returns bit
+as
+begin
+    if mold.is_empty(@name) = 1
+        return 0;
+
+    declare @result bit
+    
+    declare @info table
+    (
+        [object_id] int null,
+        [db]        sysname null,
+        [schema]    sysname null,
+        [name]      sysname null
+    )
+    declare @columns table
+    (
+        [object_id]     int null,
+        [db]            sysname null,
+        [schema]        sysname null,
+        [table]         sysname null,
+        [column]        sysname null,
+        [ord]           int null,
+        [sort]          varchar(4) null,
+        [sort_valid]    bit null
+    )
+
+    insert into @info
+    (
+        [object_id] ,
+        [db]        ,
+        [schema]    ,
+        [name]
+    )
+    select
+        [object_id] ,
+        [db]        ,
+        [schema]    ,
+        [name]
+    from mold.parse_object_name(@name, 'UQ')
+
+    if exists (select 1 from @info)
+    begin
+        if exists (select 1 from @info where [db] <> db_name())
+            return 0;
+
+        set @result = case
+            when exists
+            (
+                select 1
+                from            sys.key_constraints kc
+                    inner join  sys.schemas         s  on kc.schema_id = s.schema_id
+                    inner join  @info               i  on s.name = i.[schema] and kc.[object_id] = i.[object_id]
+                where kc.type = 'uq' and ic.is_included_column = 0
+            ) then 1
+            else 0
+            end
+    end
+    else
+    begin
+        insert into @columns
+        (
+            [object_id] ,
+            [db]        ,
+            [schema]    ,
+            [table]     ,
+            [column]    ,
+            [ord]       ,
+            [sort]      ,
+            [sort_valid]
+        )
+        select
+            [object_id] ,
+            [db]        ,
+            [schema]    ,
+            [table]     ,
+            [column]    ,
+            [ord]       ,
+            [sort]      ,
+            [sort_valid]
+        from mold.parse_column_list(@name)
+
+        if not exists (select 1 from @columns where [object_id] is not null)
+            return 0;
+
+        if exists (select 1 from @columns where [db] <> db_name())
+            return 0;
+        
+        set @result = case
+            when
+            (
+                select count(ic.*)
+                from            sys.key_constraints kc
+                    inner join  sys.index_columns   ic on ic.object_id = kc.parent_object_id and ic.index_id = kc.unique_index_id
+                    inner join  sys.columns         c1 on kc.parent_object_id = c1.object_id and ic.column_id = c1.column_id
+                    inner join  @columns            c2 on ic.[object_id] = c2.[object_id]
+                                                        and c1.name = c2.[column]
+                                                        and ic.[key_ordinal] = c2.[ord]
+                                                        and ic.is_descending_key =
+                                                            case when c2.[sort] = 'desc' then 1 else 0 end
+                where kc.type = 'uq' and c2.[sort_valid] = 1 and ic.is_included_column = 0
+            ) = (select count(*) from @columns) then 1
+            else 0
+            end
+    end
+
+    return @result;
+end
+go
+
+create or alter function mold.uc_exists
+(
+    @name       mold.object_name,
+    @definition nvarchar(max) = null
+)
+returns bit
+as
+begin
+    return mold.unique_constraint_exists(@name, @definition);
+end
+go
+
+
+-- ---------------------------------------------
+-- mold/functions/unique_constraint/unique_constraint_info.sql
+-- ---------------------------------------------
+-- =============================================
+-- mold.unique_constraint_info
+-- =============================================
+-- Returns unique constraint information as a table if given
+-- column/table/constraint name matches, otherwise returns no rows.
+--
+--  Input
+--   name              type                       desc
+-- ========== ========================= ============================
+--   @name    mold.object_name column/table/constraint name
+--                                      (may also be 'Table(col1, col2)')
+--
+-- Notes:
+--  - Current database only.
+--  - Temp tables not supported.
+--  - Check is done against sys.key_constraints joined to sys.index_columns
+--  - @name is ...
+--      - a column name (together with its table), e.g. Users.Email
+--      - a table name
+--      - a unique-constraint name.
+--      - a column list, e.g. 'dbo.Users(Email, TenantId)'
+--  - parent_columns is the key_ordinal-ordered, comma-separated column list.
+--  - [definition] is that list with each column followed by ASC/DESC.
+--
+-- Examples:
+--   select * from mold.unique_constraint_info(N'dbo.Users.Email')
+--   select * from mold.unique_constraint_info(N'dbo.Users')
+--   select * from mold.unique_constraint_info(N'UQ_Users_Email')
+--   select * from mold.unique_constraint_info(N'dbo.Users(Email, TenantId desc)')
+--
+-- Depends on:
+--      mold.is_empty
+--      mold.parse_object_name
+--      mold.parse_column_list
+-- =============================================
+create or alter function mold.unique_constraint_info
+(
+    @name mold.object_name
+)
+returns @result table
+(
+    constraint_name         sysname                     null,
+    constraint_object_id    int                         null,
+    parent_object_id        int                         null,
+    parent_object           mold.object_name   null,
+
+    parent_columns          nvarchar(max)               null,
+    [definition]            nvarchar(max)               null,
+
+    create_date             datetime                    null,
+    modify_date             datetime                    null,
+    enforced                bit                         null,
+    ms_shipped              bit                         null,
+    published               bit                         null,
+    schema_published        bit                         null,
+    system_named            bit                         null,
+    index_id                int                         null
+)
+as
+begin
+    if mold.is_empty(@name) = 1
+        return;
+
+    declare @info table
+    (
+        [object_id] int null,
+        [db]        sysname null,
+        [schema]    sysname null,
+        [name]      sysname null
+    )
+    declare @columns table
+    (
+        [object_id]     int null,
+        [db]            sysname null,
+        [schema]        sysname null,
+        [table]         sysname null,
+        [column]        sysname null,
+        [ord]           int null,
+        [sort]          varchar(4) null,
+        [sort_valid]    bit null
+    )
+
+    insert into @info
+    (
+        [object_id] ,
+        [db]        ,
+        [schema]    ,
+        [name]
+    )
+    select
+        [object_id] ,
+        [db]        ,
+        [schema]    ,
+        [name]
+    from mold.parse_object_name(@name, 'UQ')
+
+    if exists (select 1 from @info)
+    begin
+        if exists (select 1 from @info where [db] <> db_name())
+            return;
+
+        insert into @result
+        (
+            constraint_name     ,
+            constraint_object_id,
+            parent_object_id    ,
+            parent_object       ,
+
+            parent_columns      ,
+            [definition]        ,
+
+            create_date         ,
+            modify_date         ,
+            enforced            ,
+            ms_shipped          ,
+            published           ,
+            schema_published    ,
+            system_named        ,
+            index_id            
+        )
+        select
+            kc.name                     as constraint_name,
+            kc.object_id                as constraint_object_id,
+            kc.parent_object_id         as parent_object_id,
+            quotename(object_schema_name(kc.parent_object_id))
+                    + '.' +
+            quotename(object_name(kc.parent_object_id))
+                                        as parent_object,
+            string_agg(c1.name, ',')    as parent_columns,
+            string_agg(quotename(c1.name) + ' ' +
+                case when ic.is_descending_key = 1 then 'desc' else 'asc' end, ',') as [definition],
+            kc.create_date,
+            kc.modify_date,
+
+            kc.is_enforced              as enforced,
+            kc.is_ms_shipped            as ms_shipped,
+            kc.is_published             as published,
+            kc.is_schema_published      as schema_published,
+            kc.is_system_named          as system_named,
+            ic.index_id
+        from            sys.key_constraints kc
+            inner join  sys.index_columns   ic on ic.object_id = kc.parent_object_id and ic.index_id = kc.unique_index_id
+            inner join  sys.columns         c1 on kc.parent_object_id = c1.object_id and ic.column_id = c1.column_id
+            inner join  @info               i  on s.name = i.[schema] and kc.[object_id] = i.[object_id]
+        where kc.type = 'uq' and ic.is_included_column = 0
+        group by
+            kc.object_id,
+            kc.name,
+            kc.parent_object_id,
+            kc.create_date,
+            kc.modify_date,
+            kc.is_enforced,
+            kc.is_ms_shipped,
+            kc.is_published,
+            kc.is_schema_published,
+            kc.is_system_named,
+            ic.index_id
+    end
+    else
+    begin
+        insert into @columns
+        (
+            [object_id] ,
+            [db]        ,
+            [schema]    ,
+            [table]     ,
+            [column]    ,
+            [ord]       ,
+            [sort]      ,
+            [sort_valid]
+        )
+        select
+            [object_id] ,
+            [db]        ,
+            [schema]    ,
+            [table]     ,
+            [column]    ,
+            [ord]       ,
+            [sort]      ,
+            [sort_valid]
+        from mold.parse_column_list(@name)
+
+        if not exists (select 1 from @columns where [object_id] is not null)
+            return;
+
+        if exists (select 1 from @columns where [db] <> db_name())
+            return;
+        
+        insert into @result
+        (
+            constraint_name     ,
+            constraint_object_id,
+            parent_object_id    ,
+            parent_object       ,
+
+            parent_columns      ,
+            [definition]        ,
+
+            create_date         ,
+            modify_date         ,
+            enforced            ,
+            ms_shipped          ,
+            published           ,
+            schema_published    ,
+            system_named        ,
+            index_id            
+        )
+        select
+            kc.name                     as constraint_name,
+            kc.object_id                as constraint_object_id,
+            kc.parent_object_id         as parent_object_id,
+            quotename(object_schema_name(kc.parent_object_id))
+                    + '.' +
+            quotename(object_name(kc.parent_object_id))
+                                        as parent_object,
+            string_agg(c1.name, ',')    as parent_columns,
+            string_agg(quotename(c1.name) + ' ' +
+                case when ic.is_descending_key = 1 then 'desc' else 'asc' end, ',') as [definition],
+            kc.create_date,
+            kc.modify_date,
+
+            kc.is_enforced              as enforced,
+            kc.is_ms_shipped            as ms_shipped,
+            kc.is_published             as published,
+            kc.is_schema_published      as schema_published,
+            kc.is_system_named          as system_named,
+            ic.index_id
+        from            sys.key_constraints kc
+            inner join  sys.index_columns   ic on ic.object_id = kc.parent_object_id and ic.index_id = kc.unique_index_id
+            inner join  sys.columns         c1 on kc.parent_object_id = c1.object_id and ic.column_id = c1.column_id
+            inner join  @columns            c2 on ic.[object_id] = c2.[object_id]
+                                                and c1.name = c2.[column]
+                                                and ic.[key_ordinal] = c2.[ord]
+                                                and ic.is_descending_key =
+                                                    case when c2.[sort] = 'desc' then 1 else 0 end
+        where kc.type = 'uq' and c2.[sort_valid] = 1 and ic.is_included_column = 0
+        group by
+            kc.object_id,
+            kc.name,
+            kc.parent_object_id,
+            kc.create_date,
+            kc.modify_date,
+            kc.is_enforced,
+            kc.is_ms_shipped,
+            kc.is_published,
+            kc.is_schema_published,
+            kc.is_system_named,
+            ic.index_id
+    end
+
+    return;
+end
+go
+
+create or alter function mold.uc_info
+(
+    @name mold.object_name
+)
+returns table
+as
+    return (select * from mold.unique_constraint_info(@name));
+go
+
+
+-- ---------------------------------------------
+-- mold/functions/unique_constraint/unique_constraint_summary.sql
+-- ---------------------------------------------
+-- =============================================
+-- mold.unique_constraint_summary
+-- =============================================
+-- Returns summarized unique constraint information as a table if given
+-- column/table/constraint name matches, otherwise returns no rows.
+--
+--  Input
+--   name             type                         desc
+-- ========== ========================= ============================
+--   @name    mold.object_name column/table/constraint name
+--                                      (may also be 'Table(col1, col2)')
+--
+-- Notes:
+--  - Current database only.
+--  - Temp tables not supported.
+--  - Check is done against sys.unique_constraints joined to the backing
+--    unique index and its key columns.
+--  - @name is ...
+--      - a column name (together with its table), e.g. Users.Email
+--      - a table name
+--      - a unique-constraint name.
+--      - a column list, e.g. 'dbo.Users(Email, TenantId)'
+--
+-- Depends on:
+--      mold.unique_constraint_info
+--      mold._normalize_unique_constraint_for_compare
+-- =============================================
+create or alter function mold.unique_constraint_summary
+(
+    @name      mold.object_name
+)
+returns table
+as
+return
+    (
+        select
+            constraint_object_id,
+            constraint_name,
+            parent_object,
+
+            [definition],
+
+            options                 = N'{' +
+                N' "enforced": '                + case when enforced = 1                then 'true' else 'false' end +
+                N' "ms_shipped": '              + case when ms_shipped = 1              then 'true' else 'false' end +
+                N',"published": '               + case when published = 1               then 'true' else 'false' end +
+                N',"schema_published": '        + case when schema_published = 1        then 'true' else 'false' end +
+                N',"system_named": '            + case when system_named = 1            then 'true' else 'false' end +
+            N' }'
+        from mold.unique_constraint_info(@name)
+    )
+go
+
+create or alter function mold.uc_summary
+(
+    @name mold.object_name
+)
+returns table
+as
+    return (select * from mold.unique_constraint_summary(@name));
 go
 
 

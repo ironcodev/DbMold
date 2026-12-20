@@ -70,6 +70,7 @@ mold/functions/default/default_equals.sql
 mold/functions/other/string_length.sql
 mold/functions/other/string_max_length.sql
 mold/functions/_internals/_normalize_check_constraint.sql
+mold/functions/_internals/_normalize_unique_constraint_for_compare.sql
 mold/functions/_internals/_normalize_default.sql
 mold/functions/_internals/_index_column_info.sql
 mold/functions/_internals/_column_type.sql
@@ -112,10 +113,13 @@ mold/functions/_shared/get_table_by_key_constraint.sql
 mold/functions/primary_key/primary_key_info.sql
 mold/functions/primary_key/primary_key_summary.sql
 mold/functions/index/index_exists.sql
-mold/functions/unique_constraint/unique_constraint_exists.sql
 mold/functions/check_constraint/check_constraint_exists.sql
 mold/functions/check_constraint/check_constraint_info.sql
 mold/functions/check_constraint/check_constraint_summary.sql
+mold/functions/unique_constraint/unique_constraint_equals.sql
+mold/functions/unique_constraint/unique_constraint_exists.sql
+mold/functions/unique_constraint/unique_constraint_info.sql
+mold/functions/unique_constraint/unique_constraint_summary.sql
 mold/functions/type/type_info.sql
 mold/functions/type/type_dependencies.sql
 mold/functions/type/type_exists.sql
