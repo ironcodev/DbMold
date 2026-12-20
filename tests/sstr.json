@@ -17,7 +17,7 @@
       "skip": true
     },
     "default_exists": {
-      "skip": true
+      "skip": false
     },
     "foreign_key_exists": {
       "skip": true
@@ -92,7 +92,7 @@
       "skip": true
     },
     "check_constraint_exists": {
-      "skip": false
+      "skip": true
     },
     "index_info": {
       "skip": true
@@ -191,7 +191,7 @@
       "skip": true
     },
     "check_constraint_equals": {
-      "skip": false
+      "skip": true
     },
     "computed_definition_equals": {
       "skip": true

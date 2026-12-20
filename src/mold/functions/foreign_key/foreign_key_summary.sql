@@ -43,7 +43,7 @@ as
                 N' }',
                 delete_rule,
                 update_rule
-            from    m.foreign_key_info(@name, @dir)
+            from $(SchemaName).foreign_key_info(@name, @dir)
             group by
                 direction,
                 constraint_object_id,

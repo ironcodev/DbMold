@@ -33,9 +33,7 @@
 --   - Check is done against rows in sys.check_constraints.
 --
 -- Depends on:
---      $(SchemaName).is_empty
---      $(SchemaName).parse_table_name
---      $(SchemaName).check_constraint_equals
+--      $(SchemaName).default_info
 -- =============================================
 create or alter function $(SchemaName).default_summary
 (
@@ -47,29 +45,18 @@ return
         select
             constraint_object_id,
             constraint_name,
+            parent_object,
             parent_column,
-            disabled,
-            options
-        from
-        (
-            select
-                constraint_object_id,
-                constraint_name,
-                parent_column,
 
-                disabled,
+            $(SchemaName)._normalize_default_for_compare(definition) as [definition],
 
-                options                 = N'{' +
-                    N' "ms_shipped": '              + case when ms_shipped = 1              then 'true' else 'false' end +
-                    N',"not_for_replication": '     + case when not_for_replication = 1     then 'true' else 'false' end +
-                    N',"not_trusted": '             + case when not_trusted = 1             then 'true' else 'false' end +
-                    N',"published": '               + case when published = 1               then 'true' else 'false' end +
-                    N',"schema_published": '        + case when schema_published = 1        then 'true' else 'false' end +
-                    N',"system_named": '            + case when system_named = 1            then 'true' else 'false' end +
-                    N',"uses_database_collation": ' + case when uses_database_collation = 1 then 'true' else 'false' end +
-                N' }'
-            from    m.default_info(@name)
-        ) q
+            options                 = N'{' +
+                N' "ms_shipped": '              + case when ms_shipped = 1              then 'true' else 'false' end +
+                N',"published": '               + case when published = 1               then 'true' else 'false' end +
+                N',"schema_published": '        + case when schema_published = 1        then 'true' else 'false' end +
+                N',"system_named": '            + case when system_named = 1            then 'true' else 'false' end +
+            N' }'
+        from $(SchemaName).default_info(@name)
     )
 go
 

@@ -18,7 +18,7 @@ begin
         @schema = [schema],
         @table = [table],
         @column = [column] 
-    from m.parse_table_name(@name)
+    from $(SchemaName).parse_table_name(@name)
 
     -- assert: db
     if @assert_db is null

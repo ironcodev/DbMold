@@ -1,41 +1,37 @@
 -- =============================================
 -- $(SchemaName).default_info
 -- =============================================
--- Returns table
+-- Returns default constraint information as a table
+--  if given table has a default constraint matching given,
+--  column/table/constraint name, otherwise returns nothing (no rows).
 --
 --  Input
 --      name                type                    desc
--- ===================== ========================= ============================
---      @column          $(SchemaName).object_name   column name
---
--- Notes:
---
--- Filters:
---   @definition only  -> if any check constraint on the table has a definition
---                        equal to the given definition.
---   @name only        -> if a check constraint with that name exists.
---   both              -> if a single check constraint matches BOTH definition and name.
---   neither           -> returns empty row.
---
--- Examples:
---   select * from $(SchemaName).check_constraint_info(N'dbo.Users', null, N'CK_Users_Age')
---   select * from $(SchemaName).check_constraint_info(N'dbo.Users', N'Age >= 0', null)
---   select * from $(SchemaName).check_constraint_info(N'sales.Products', N'Price > 0', N'CK_Products_Price')
---   select * from $(SchemaName).check_constraint_info(N'dbo.Users', null, null)
+-- ========== ========================= ====================================
+--   @name    $(SchemaName).object_name column/table/default constraint name
 --
 -- Notes:
 --  - Current database only.
---  - Temp tables (#t) not supported.
---  - The comparison is structural, not semantic: expressions that differ
---     only in whitespace, identifier quoting, parentheses or letter case
---     compare equal, and grouping parentheses are collapsed (e.g.
---     'a and (b or c)' vs '(a and b) or c'). See
---   - Check is done against rows in sys.check_constraints.
+--  - Temp tables not supported.
+--  - Check is done against rows in sys.default_constraints.
+--  - @name is ...
+--      - a column name (together with its table), e.g. Users.Age
+--      - a table name
+--      - a default-constraint name.
+--
+-- Filters:
+--   @name
+--      - column name      -> 1 if at least one default constraint found on the given column.
+--      - table name       -> 1 if at least one default constraint found on the given table.
+--      - constraint name  -> 1 if a default constraint matching given name is found.
+--
+-- Examples:
+--   select * from $(SchemaName).default_info(N'dbo.Users.Age')
+--   select * from $(SchemaName).default_info(N'dbo.Users')
+--   select * from $(SchemaName).default_info(N'CK_Users_Age')
 --
 -- Depends on:
---      $(SchemaName).is_empty
---      $(SchemaName).parse_table_name
---      $(SchemaName).check_constraint_equals
+--      $(SchemaName).parse_constraint_name
 -- =============================================
 create or alter function $(SchemaName).default_info
 (
@@ -46,6 +42,7 @@ returns @result table
     constraint_name         sysname         null,
     constraint_object_id    int             null,
     parent_object_id        int             null,
+    parent_object           $(SchemaName).object_name   null,
 
     parent_column_id        int             null,
     parent_column           sysname         null,
@@ -53,30 +50,27 @@ returns @result table
 
     create_date             datetime        null,
     modify_date             datetime        null,
+    
     ms_shipped              bit             null,
-    disabled                bit             null,
-    not_for_replication     bit             null,
-    not_trusted             bit             null,
     published               bit             null,
     schema_published        bit             null,
-    system_named            bit             null,
-    uses_database_collation bit             null
+    system_named            bit             null
 )
 as
 begin
-    declare @constraint_object_id int
-    declare @table $(SchemaName).object_name
+    declare
+        @object_id          int,
+        @parent_object_id   int,
+        @column             sysname;
 
-    select @constraint_object_id = object_id from $(SchemaName).parse_object_name(@name, 'D')
+    select top (1)
+        @object_id          = [object_id],
+        @parent_object_id   = [parent_object_id],
+        @column             = [column]
+    from $(SchemaName).parse_constraint_name(@name, 'D')
 
-    if @constraint_object_id is not null
-        select
-            @table = quotename(schema_name(o.schema_id)) + '.' + quotename(o.name)
-        from			sys.default_constraints d
-            inner join	sys.objects				o	on d.parent_object_id = o.object_id
-        where d.object_id = @constraint_object_id
-    else
-        set @table = @name
+    if @parent_object_id is null and @object_id is null
+        return;
 
     insert into @result
     (
@@ -84,6 +78,7 @@ begin
         constraint_object_id    ,
 
         parent_object_id        ,
+        parent_object           ,
         parent_column_id        ,
         parent_column           ,
 
@@ -91,36 +86,36 @@ begin
 
         create_date             ,
         modify_date             ,
+
         ms_shipped              ,
-        disabled                ,
-        not_for_replication     ,
-        not_trusted             ,
         published               ,
         schema_published        ,
-        system_named            ,
-        uses_database_collation 
+        system_named 
     )
     select
-        constraint_name         ,
-        constraint_object_id    ,
+        d.name                     as constraint_name      ,
+        d.object_id                as constraint_object_id ,
 
-        parent_object_id        ,
-        parent_column_id        ,
-        parent_column           ,
+        d.parent_object_id                                 ,
+        quotename(object_schema_name(d.parent_object_id))
+            + '.' +
+        quotename(object_name(d.parent_object_id))         ,
+        d.parent_column_id                                 ,
+        c.name                                              ,
+        d.[definition]                                     ,
 
-        [definition]            ,
+        d.create_date                                      ,
+        d.modify_date                                      ,
 
-        create_date             ,
-        modify_date             ,
-        ms_shipped              ,
-        disabled                ,
-        not_for_replication     ,
-        not_trusted             ,
-        published               ,
-        schema_published        ,
-        system_named            ,
-        uses_database_collation
-    from $(SchemaName).column_constraints(@table, 'D')
+        d.is_ms_shipped           as ms_shipped            ,
+        d.is_published            as published             ,
+        d.is_schema_published     as schema_published      ,
+        d.is_system_named         as system_named
+    from            sys.default_constraints d
+        inner join  sys.columns             c   on d.parent_column_id = c.column_id and d.parent_object_id = c.object_id
+    where 1 = 1
+        and (d.object_id = @object_id or d.parent_object_id = @parent_object_id)
+        and (c.name = @column or @column is null)
 
     return;
 end

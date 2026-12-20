@@ -2,14 +2,13 @@
 -- $(SchemaName).check_constraint_info
 -- =============================================
 -- Returns check constraint information as a table
---  if given table has a CHECK CONSTRAINT matching given definition,
---  and/or column/table/constraint name, otherwise returns 0.
+--  if given table has a CHECK CONSTRAINT matching given,
+--  column/table/constraint name, otherwise returns nothing (no rows).
 --
 --  Input
---      name                type                    desc
--- ===================== ========================= ============================
---      @name          $(SchemaName).object_name   column/table/constraint name
---      @definition     nvarchar(max)              check constraint definition (optional)
+--   name              type                       desc
+-- ========== ========================= ============================
+--   @name    $(SchemaName).object_name column/table/constraint name
 --
 -- Notes:
 --  - Current database only.
@@ -19,40 +18,24 @@
 --      - a column name (together with its table), e.g. Users.Age
 --      - a table name
 --      - a check-constraint name.
---  - @definition is a CHECK expression string, e.g. 'Age >= 0'. It is
---    compared with check_constraint_equals(cc.definition, @definition).
---  - A @definition that normalizes to the empty string (blank / whitespace only)
---    is treated as "no definition filter".
---  - if @definition is provided a check constraint must exists matching given definiton.
---  - The comparison is structural, not semantic: expressions that differ
---     only in whitespace, identifier quoting, parentheses or letter case
---     compare equal, and grouping parentheses are collapsed
---     (e.g. 'a and (b or c)' vs '(a and b) or c').
 --
 -- Filters:
---   @name only
+--   @name
 --      - column name      -> 1 if at least one check constraint found on the given column.
 --      - table name       -> 1 if at least one check constraint found on the given table.
 --      - constraint name  -> 1 if a check constraint matching given name is found.
---   @name and @definition -> 1 if a check constraint matching given name and definition is found.
 --
 -- Examples:
---   select * from $(SchemaName).check_constraint_info(N'dbo.Users.Age', null)
---   select * from $(SchemaName).check_constraint_info(N'dbo.Users.Age', N'Age >= 0')
---   select * from $(SchemaName).check_constraint_info(N'dbo.Users', null)
---   select * from $(SchemaName).check_constraint_info(N'dbo.Users', N'Age >= 0')
---   select * from $(SchemaName).check_constraint_info(N'CK_Users_Age', null)
---   select * from $(SchemaName).check_constraint_info(N'CK_Users_Age', N'Age >= 0')
+--   select * from $(SchemaName).check_constraint_info(N'dbo.Users.Age')
+--   select * from $(SchemaName).check_constraint_info(N'dbo.Users')
+--   select * from $(SchemaName).check_constraint_info(N'CK_Users_Age')
 --
 -- Depends on:
---      $(SchemaName).is_empty
 --      $(SchemaName).parse_constraint_name
---      $(SchemaName).check_constraint_equals
 -- =============================================
 create or alter function $(SchemaName).check_constraint_info
 (
-    @name      $(SchemaName).object_name,
-    @definition nvarchar(max) = null
+    @name      $(SchemaName).object_name
 )
 returns @result table
 (
@@ -81,8 +64,7 @@ begin
     declare
         @object_id          int,
         @parent_object_id   int,
-        @column             sysname,
-        @has_definition     bit;
+        @column             sysname;
 
     select top (1)
         @object_id          = [object_id],
@@ -92,8 +74,6 @@ begin
 
     if @parent_object_id is null and @object_id is null
         return;
-
-    set @has_definition = case when $(SchemaName).is_empty(@definition) = 1 then 0 else 1 end
 
     insert into @result
     (
@@ -119,38 +99,33 @@ begin
         uses_database_collation
     )
     select
-        cc.name as constraint_name ,
-        cc.object_id as constraint_object_id,
+        cc.name                     as constraint_name      ,
+        cc.object_id                as constraint_object_id ,
 
-        cc.parent_object_id        ,
+        cc.parent_object_id                                 ,
         quotename(object_schema_name(cc.parent_object_id))
             + '.' +
-        quotename(object_name(cc.parent_object_id)),
-        cc.parent_column_id        ,
-        c.name                     ,
-        cc.[definition]            ,
+        quotename(object_name(cc.parent_object_id))         ,
+        cc.parent_column_id                                 ,
+        c.name                                              ,
+        cc.[definition]                                     ,
 
-        cc.create_date             ,
-        cc.modify_date             ,
-        cc.is_ms_shipped           ,
-        cc.is_disabled             ,
-        cc.is_not_for_replication  ,
-        cc.is_not_trusted          ,
-        cc.is_published            ,
-        cc.is_schema_published     ,
-        cc.is_system_named         ,
+        cc.create_date                                      ,
+        cc.modify_date                                      ,
+
+        cc.is_ms_shipped           as ms_shipped            ,
+        cc.is_disabled             as disabled              ,
+        cc.is_not_for_replication  as not_for_replication   ,
+        cc.is_not_trusted          as not_trusted           ,
+        cc.is_published            as published             ,
+        cc.is_schema_published     as schema_published      ,
+        cc.is_system_named         as system_named          ,
         cc.uses_database_collation
     from            sys.check_constraints   cc
         inner join  sys.columns             c   on cc.parent_column_id = c.column_id and cc.parent_object_id = c.object_id
     where 1 = 1
         and (cc.object_id = @object_id or cc.parent_object_id = @parent_object_id)
         and (c.name = @column or @column is null)
-        and
-        (
-            @has_definition = 0
-            or
-            $(SchemaName).check_constraint_equals(cc.definition, @definition) = 1
-        )
 
     return;
 end
@@ -158,10 +133,9 @@ go
 
 create or alter function $(SchemaName).cc_info
 (
-    @name      $(SchemaName).object_name,
-    @definition nvarchar(max) = null
+    @name $(SchemaName).object_name
 )
 returns table
 as
-    return (select * from $(SchemaName).check_constraint_info(@name, @definition));
+    return (select * from $(SchemaName).check_constraint_info(@name));
 go

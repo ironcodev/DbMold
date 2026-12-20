@@ -4592,58 +4592,92 @@ go
 -- =============================================
 -- mold.default_exists
 -- =============================================
--- Returns 1 if the column has a default constraint (optionally matching
--- a specific value), 0 otherwise.
+-- Returns 1 if given table has a default constraint matching given value,
+-- and/or column/table/constraint name, otherwise returns 0.
 --
--- Accepts a column reference in these forms:
---   'Products.IsShipped'
---   'sales.Products.IsShipped'
---   'db.sales.Products.IsShipped'
---   '[sales].[My.Table].[IsShipped]'
---
--- If @expected_value is null, only the presence of the default is checked.
--- If @expected_value is provided, the default definition is normalized
--- (via default_equals) and compared to the normalized expected value.
+--  Input
+--      name                type                    desc
+-- ===================== ========================= ============================
+--      @name            mold.object_name  column/table/constraint name
+--      @expected_value  nvarchar(max)              default constraint definition (optional)
 --
 -- Notes:
---   - does not support temp tables.
+--  - Current database only.
+--  - Temp tables not supported.
+--  - check is done against rows in sys.default_constraints.
+--  - @name is ...
+--      - a column name (together with its table), e.g. Users.Age
+--      - a table name
+--      - a default-constraint name.
+--  - A @expected_value that normalizes to the empty string (blank / whitespace only)
+--    is treated as "no value filter".
+--  - If @expected_value is null, only the presence of the default is checked.
+--  - If @expected_value is provided, the default definition is normalized
+--    (via default_equals) and compared to the normalized expected value.
 --
 -- Depends on:
---      mold.column_default
+--      mold.parse_constraint_name
 --      mold.default_equals
 -- =============================================
 create or alter function mold.default_exists
 (
-    @column         mold.object_name,
+    @name           mold.object_name,
     @expected_value nvarchar(max) = null
 )
 returns bit
 as
 begin
-    declare @existing_default nvarchar(max)
+    declare
+        @object_id          int,
+        @parent_object_id   int,
+        @column             sysname,
+        @has_value          bit,
+        @result             bit;
 
-    set @existing_default = mold.column_default(@column)
+    select top (1)
+        @object_id          = [object_id],
+        @parent_object_id   = [parent_object_id],
+        @column             = [column]
+    from mold.parse_constraint_name(@name, 'D')
 
-    if @existing_default is null
+    if @parent_object_id is null and @object_id is null
         return 0;
 
-    -- Presence-only check.
-    if @expected_value is null
-        return 1;
+    set @has_value = case when mold.is_empty(@expected_value) = 1 then 0 else 1 end
 
-    return mold.default_equals(@existing_default, @expected_value);
+    set @result = case
+        when exists
+        (
+            select 1
+            from            sys.default_constraints   d
+                inner join  sys.columns             c on d.parent_object_id = c.object_id and d.parent_column_id = c.column_id
+            where 1 = 1
+                and (d.object_id = @object_id or d.parent_object_id = @parent_object_id)
+                and (c.name = @column or @column is null)
+                and
+                (
+                    @has_value = 0
+                    or
+                    mold.default_equals(d.[definition], @expected_value) = 1
+                )
+        )
+            then 1
+        else 0
+    end;
+
+    return @result
 end;
 go
 
 create or alter function mold.def_exists
 (
-    @column           mold.object_name,
+    @name           mold.object_name,
     @expected_value nvarchar(max) = null
 )
 returns bit
 as
 begin
-    return mold.default_exists(@column, @expected_value);
+    return mold.default_exists(@name, @expected_value);
 end
 go
 
@@ -5058,7 +5092,7 @@ as
                 N' }',
                 delete_rule,
                 update_rule
-            from    m.foreign_key_info(@name, @dir)
+            from mold.foreign_key_info(@name, @dir)
             group by
                 direction,
                 constraint_object_id,
@@ -6863,41 +6897,37 @@ go
 -- =============================================
 -- mold.default_info
 -- =============================================
--- Returns table
+-- Returns default constraint information as a table
+--  if given table has a default constraint matching given,
+--  column/table/constraint name, otherwise returns nothing (no rows).
 --
 --  Input
 --      name                type                    desc
--- ===================== ========================= ============================
---      @column          mold.object_name   column name
---
--- Notes:
---
--- Filters:
---   @definition only  -> if any check constraint on the table has a definition
---                        equal to the given definition.
---   @name only        -> if a check constraint with that name exists.
---   both              -> if a single check constraint matches BOTH definition and name.
---   neither           -> returns empty row.
---
--- Examples:
---   select * from mold.check_constraint_info(N'dbo.Users', null, N'CK_Users_Age')
---   select * from mold.check_constraint_info(N'dbo.Users', N'Age >= 0', null)
---   select * from mold.check_constraint_info(N'sales.Products', N'Price > 0', N'CK_Products_Price')
---   select * from mold.check_constraint_info(N'dbo.Users', null, null)
+-- ========== ========================= ====================================
+--   @name    mold.object_name column/table/default constraint name
 --
 -- Notes:
 --  - Current database only.
---  - Temp tables (#t) not supported.
---  - The comparison is structural, not semantic: expressions that differ
---     only in whitespace, identifier quoting, parentheses or letter case
---     compare equal, and grouping parentheses are collapsed (e.g.
---     'a and (b or c)' vs '(a and b) or c'). See
---   - Check is done against rows in sys.check_constraints.
+--  - Temp tables not supported.
+--  - Check is done against rows in sys.default_constraints.
+--  - @name is ...
+--      - a column name (together with its table), e.g. Users.Age
+--      - a table name
+--      - a default-constraint name.
+--
+-- Filters:
+--   @name
+--      - column name      -> 1 if at least one default constraint found on the given column.
+--      - table name       -> 1 if at least one default constraint found on the given table.
+--      - constraint name  -> 1 if a default constraint matching given name is found.
+--
+-- Examples:
+--   select * from mold.default_info(N'dbo.Users.Age')
+--   select * from mold.default_info(N'dbo.Users')
+--   select * from mold.default_info(N'CK_Users_Age')
 --
 -- Depends on:
---      mold.is_empty
---      mold.parse_table_name
---      mold.check_constraint_equals
+--      mold.parse_constraint_name
 -- =============================================
 create or alter function mold.default_info
 (
@@ -6908,6 +6938,7 @@ returns @result table
     constraint_name         sysname         null,
     constraint_object_id    int             null,
     parent_object_id        int             null,
+    parent_object           mold.object_name   null,
 
     parent_column_id        int             null,
     parent_column           sysname         null,
@@ -6915,30 +6946,27 @@ returns @result table
 
     create_date             datetime        null,
     modify_date             datetime        null,
+    
     ms_shipped              bit             null,
-    disabled                bit             null,
-    not_for_replication     bit             null,
-    not_trusted             bit             null,
     published               bit             null,
     schema_published        bit             null,
-    system_named            bit             null,
-    uses_database_collation bit             null
+    system_named            bit             null
 )
 as
 begin
-    declare @constraint_object_id int
-    declare @table mold.object_name
+    declare
+        @object_id          int,
+        @parent_object_id   int,
+        @column             sysname;
 
-    select @constraint_object_id = object_id from mold.parse_object_name(@name, 'D')
+    select top (1)
+        @object_id          = [object_id],
+        @parent_object_id   = [parent_object_id],
+        @column             = [column]
+    from mold.parse_constraint_name(@name, 'D')
 
-    if @constraint_object_id is not null
-        select
-            @table = quotename(schema_name(o.schema_id)) + '.' + quotename(o.name)
-        from			sys.default_constraints d
-            inner join	sys.objects				o	on d.parent_object_id = o.object_id
-        where d.object_id = @constraint_object_id
-    else
-        set @table = @name
+    if @parent_object_id is null and @object_id is null
+        return;
 
     insert into @result
     (
@@ -6946,6 +6974,7 @@ begin
         constraint_object_id    ,
 
         parent_object_id        ,
+        parent_object           ,
         parent_column_id        ,
         parent_column           ,
 
@@ -6953,36 +6982,36 @@ begin
 
         create_date             ,
         modify_date             ,
+
         ms_shipped              ,
-        disabled                ,
-        not_for_replication     ,
-        not_trusted             ,
         published               ,
         schema_published        ,
-        system_named            ,
-        uses_database_collation 
+        system_named 
     )
     select
-        constraint_name         ,
-        constraint_object_id    ,
+        d.name                     as constraint_name      ,
+        d.object_id                as constraint_object_id ,
 
-        parent_object_id        ,
-        parent_column_id        ,
-        parent_column           ,
+        d.parent_object_id                                 ,
+        quotename(object_schema_name(d.parent_object_id))
+            + '.' +
+        quotename(object_name(d.parent_object_id))         ,
+        d.parent_column_id                                 ,
+        c.name                                              ,
+        d.[definition]                                     ,
 
-        [definition]            ,
+        d.create_date                                      ,
+        d.modify_date                                      ,
 
-        create_date             ,
-        modify_date             ,
-        ms_shipped              ,
-        disabled                ,
-        not_for_replication     ,
-        not_trusted             ,
-        published               ,
-        schema_published        ,
-        system_named            ,
-        uses_database_collation
-    from mold.column_constraints(@table, 'D')
+        d.is_ms_shipped           as ms_shipped            ,
+        d.is_published            as published             ,
+        d.is_schema_published     as schema_published      ,
+        d.is_system_named         as system_named
+    from            sys.default_constraints d
+        inner join  sys.columns             c   on d.parent_column_id = c.column_id and d.parent_object_id = c.object_id
+    where 1 = 1
+        and (d.object_id = @object_id or d.parent_object_id = @parent_object_id)
+        and (c.name = @column or @column is null)
 
     return;
 end
@@ -7036,9 +7065,7 @@ go
 --   - Check is done against rows in sys.check_constraints.
 --
 -- Depends on:
---      mold.is_empty
---      mold.parse_table_name
---      mold.check_constraint_equals
+--      mold.default_info
 -- =============================================
 create or alter function mold.default_summary
 (
@@ -7050,29 +7077,18 @@ return
         select
             constraint_object_id,
             constraint_name,
+            parent_object,
             parent_column,
-            disabled,
-            options
-        from
-        (
-            select
-                constraint_object_id,
-                constraint_name,
-                parent_column,
 
-                disabled,
+            mold._normalize_default_for_compare(definition) as [definition],
 
-                options                 = N'{' +
-                    N' "ms_shipped": '              + case when ms_shipped = 1              then 'true' else 'false' end +
-                    N',"not_for_replication": '     + case when not_for_replication = 1     then 'true' else 'false' end +
-                    N',"not_trusted": '             + case when not_trusted = 1             then 'true' else 'false' end +
-                    N',"published": '               + case when published = 1               then 'true' else 'false' end +
-                    N',"schema_published": '        + case when schema_published = 1        then 'true' else 'false' end +
-                    N',"system_named": '            + case when system_named = 1            then 'true' else 'false' end +
-                    N',"uses_database_collation": ' + case when uses_database_collation = 1 then 'true' else 'false' end +
-                N' }'
-            from    m.default_info(@name)
-        ) q
+            options                 = N'{' +
+                N' "ms_shipped": '              + case when ms_shipped = 1              then 'true' else 'false' end +
+                N',"published": '               + case when published = 1               then 'true' else 'false' end +
+                N',"schema_published": '        + case when schema_published = 1        then 'true' else 'false' end +
+                N',"system_named": '            + case when system_named = 1            then 'true' else 'false' end +
+            N' }'
+        from mold.default_info(@name)
     )
 go
 
@@ -9138,14 +9154,13 @@ go
 -- mold.check_constraint_info
 -- =============================================
 -- Returns check constraint information as a table
---  if given table has a CHECK CONSTRAINT matching given definition,
---  and/or column/table/constraint name, otherwise returns 0.
+--  if given table has a CHECK CONSTRAINT matching given,
+--  column/table/constraint name, otherwise returns nothing (no rows).
 --
 --  Input
---      name                type                    desc
--- ===================== ========================= ============================
---      @name          mold.object_name   column/table/constraint name
---      @definition     nvarchar(max)              check constraint definition (optional)
+--   name              type                       desc
+-- ========== ========================= ============================
+--   @name    mold.object_name column/table/constraint name
 --
 -- Notes:
 --  - Current database only.
@@ -9155,40 +9170,24 @@ go
 --      - a column name (together with its table), e.g. Users.Age
 --      - a table name
 --      - a check-constraint name.
---  - @definition is a CHECK expression string, e.g. 'Age >= 0'. It is
---    compared with check_constraint_equals(cc.definition, @definition).
---  - A @definition that normalizes to the empty string (blank / whitespace only)
---    is treated as "no definition filter".
---  - if @definition is provided a check constraint must exists matching given definiton.
---  - The comparison is structural, not semantic: expressions that differ
---     only in whitespace, identifier quoting, parentheses or letter case
---     compare equal, and grouping parentheses are collapsed
---     (e.g. 'a and (b or c)' vs '(a and b) or c').
 --
 -- Filters:
---   @name only
+--   @name
 --      - column name      -> 1 if at least one check constraint found on the given column.
 --      - table name       -> 1 if at least one check constraint found on the given table.
 --      - constraint name  -> 1 if a check constraint matching given name is found.
---   @name and @definition -> 1 if a check constraint matching given name and definition is found.
 --
 -- Examples:
---   select * from mold.check_constraint_info(N'dbo.Users.Age', null)
---   select * from mold.check_constraint_info(N'dbo.Users.Age', N'Age >= 0')
---   select * from mold.check_constraint_info(N'dbo.Users', null)
---   select * from mold.check_constraint_info(N'dbo.Users', N'Age >= 0')
---   select * from mold.check_constraint_info(N'CK_Users_Age', null)
---   select * from mold.check_constraint_info(N'CK_Users_Age', N'Age >= 0')
+--   select * from mold.check_constraint_info(N'dbo.Users.Age')
+--   select * from mold.check_constraint_info(N'dbo.Users')
+--   select * from mold.check_constraint_info(N'CK_Users_Age')
 --
 -- Depends on:
---      mold.is_empty
 --      mold.parse_constraint_name
---      mold.check_constraint_equals
 -- =============================================
 create or alter function mold.check_constraint_info
 (
-    @name      mold.object_name,
-    @definition nvarchar(max) = null
+    @name      mold.object_name
 )
 returns @result table
 (
@@ -9217,8 +9216,7 @@ begin
     declare
         @object_id          int,
         @parent_object_id   int,
-        @column             sysname,
-        @has_definition     bit;
+        @column             sysname;
 
     select top (1)
         @object_id          = [object_id],
@@ -9228,8 +9226,6 @@ begin
 
     if @parent_object_id is null and @object_id is null
         return;
-
-    set @has_definition = case when mold.is_empty(@definition) = 1 then 0 else 1 end
 
     insert into @result
     (
@@ -9255,38 +9251,33 @@ begin
         uses_database_collation
     )
     select
-        cc.name as constraint_name ,
-        cc.object_id as constraint_object_id,
+        cc.name                     as constraint_name      ,
+        cc.object_id                as constraint_object_id ,
 
-        cc.parent_object_id        ,
+        cc.parent_object_id                                 ,
         quotename(object_schema_name(cc.parent_object_id))
             + '.' +
-        quotename(object_name(cc.parent_object_id)),
-        cc.parent_column_id        ,
-        c.name                     ,
-        cc.[definition]            ,
+        quotename(object_name(cc.parent_object_id))         ,
+        cc.parent_column_id                                 ,
+        c.name                                              ,
+        cc.[definition]                                     ,
 
-        cc.create_date             ,
-        cc.modify_date             ,
-        cc.is_ms_shipped           ,
-        cc.is_disabled             ,
-        cc.is_not_for_replication  ,
-        cc.is_not_trusted          ,
-        cc.is_published            ,
-        cc.is_schema_published     ,
-        cc.is_system_named         ,
+        cc.create_date                                      ,
+        cc.modify_date                                      ,
+
+        cc.is_ms_shipped           as ms_shipped            ,
+        cc.is_disabled             as disabled              ,
+        cc.is_not_for_replication  as not_for_replication   ,
+        cc.is_not_trusted          as not_trusted           ,
+        cc.is_published            as published             ,
+        cc.is_schema_published     as schema_published      ,
+        cc.is_system_named         as system_named          ,
         cc.uses_database_collation
     from            sys.check_constraints   cc
         inner join  sys.columns             c   on cc.parent_column_id = c.column_id and cc.parent_object_id = c.object_id
     where 1 = 1
         and (cc.object_id = @object_id or cc.parent_object_id = @parent_object_id)
         and (c.name = @column or @column is null)
-        and
-        (
-            @has_definition = 0
-            or
-            mold.check_constraint_equals(cc.definition, @definition) = 1
-        )
 
     return;
 end
@@ -9294,12 +9285,11 @@ go
 
 create or alter function mold.cc_info
 (
-    @name      mold.object_name,
-    @definition nvarchar(max) = null
+    @name mold.object_name
 )
 returns table
 as
-    return (select * from mold.check_constraint_info(@name, @definition));
+    return (select * from mold.check_constraint_info(@name));
 go
 
 
@@ -9309,55 +9299,36 @@ go
 -- =============================================
 -- mold.check_constraint_summary
 -- =============================================
--- Returns table
+-- Returns summarized check constraint information as a table
+--  if given table has a CHECK CONSTRAINT matching given,
+--  column/table/constraint name, otherwise returns nothing (no rows).
 --
 --  Input
---      name                type                    desc
--- ===================== ========================= ============================
---      @table          mold.object_name   table name
---      @definition     nvarchar(max)               check constraint definition
---      @name           sysname                     constraint name (optional)
---
--- Notes:
---  - @definition is a CHECK expression string, e.g.
---   N'Age >= 0' or N'StartDate <= EndDate'. It is compared with
---   check_constraint_equals(cc.definition, @definition). A @definition that normalizes
---   to the empty string (blank / whitespace only) is treated as
---   "no definition filter".
---  - @name is a check-constraint name. if provided, check constraint must also
---   match @name.
---
--- Filters:
---   @definition only  -> if any check constraint on the table has a definition
---                        equal to the given definition.
---   @name only        -> if a check constraint with that name exists.
---   both              -> if a single check constraint matches BOTH definition and name.
---   neither           -> returns empty row.
---
--- Examples:
---   select * from mold.check_constraint_summary(N'dbo.Users', null, N'CK_Users_Age')
---   select * from mold.check_constraint_summary(N'dbo.Users', N'Age >= 0', null)
---   select * from mold.check_constraint_summary(N'sales.Products', N'Price > 0', N'CK_Products_Price')
---   select * from mold.check_constraint_summary(N'dbo.Users', null, null)
+--   name             type                         desc
+-- ========== ========================= ============================
+--   @name    mold.object_name column/table/constraint name
 --
 -- Notes:
 --  - Current database only.
---  - Temp tables (#t) not supported.
---  - The comparison is structural, not semantic: expressions that differ
---     only in whitespace, identifier quoting, parentheses or letter case
---     compare equal, and grouping parentheses are collapsed (e.g.
---     'a and (b or c)' vs '(a and b) or c'). See
---   - Check is done against rows in sys.check_constraints.
+--  - Temp tables not supported.
+--  - Check is done against rows in sys.check_constraints.
+--  - @name is ...
+--      - a column name (together with its table), e.g. Users.Age
+--      - a table name
+--      - a check-constraint name.
+--
+-- Filters:
+--   @name
+--      - column name      -> 1 if at least one check constraint found on the given column.
+--      - table name       -> 1 if at least one check constraint found on the given table.
+--      - constraint name  -> 1 if a check constraint matching given name is found.
 --
 -- Depends on:
---      mold.is_empty
---      mold.parse_table_name
---      mold.check_constraint_equals
+--      mold.check_constraint_info
 -- =============================================
 create or alter function mold.check_constraint_summary
 (
-    @name      mold.object_name,
-    @definition nvarchar(max) = null
+    @name      mold.object_name
 )
 returns table
 as
@@ -9366,40 +9337,33 @@ return
         select
             constraint_object_id,
             constraint_name,
+            parent_object,
             parent_column,
+
+            mold._normalize_check_constraint_for_compare(definition) as [definition],
+
             disabled,
-            options
-        from
-        (
-            select
-                constraint_object_id,
-                constraint_name,
-                parent_column,
 
-                disabled,
-
-                options                 = N'{' +
-                    N' "ms_shipped": '              + case when ms_shipped = 1              then 'true' else 'false' end +
-                    N',"not_for_replication": '     + case when not_for_replication = 1     then 'true' else 'false' end +
-                    N',"not_trusted": '             + case when not_trusted = 1             then 'true' else 'false' end +
-                    N',"published": '               + case when published = 1               then 'true' else 'false' end +
-                    N',"schema_published": '        + case when schema_published = 1        then 'true' else 'false' end +
-                    N',"system_named": '            + case when system_named = 1            then 'true' else 'false' end +
-                    N',"uses_database_collation": ' + case when uses_database_collation = 1 then 'true' else 'false' end +
-                N' }'
-            from    m.check_constraint_info(@name, @definition)
-        ) q
+            options                 = N'{' +
+                N' "ms_shipped": '              + case when ms_shipped = 1              then 'true' else 'false' end +
+                N',"not_for_replication": '     + case when not_for_replication = 1     then 'true' else 'false' end +
+                N',"not_trusted": '             + case when not_trusted = 1             then 'true' else 'false' end +
+                N',"published": '               + case when published = 1               then 'true' else 'false' end +
+                N',"schema_published": '        + case when schema_published = 1        then 'true' else 'false' end +
+                N',"system_named": '            + case when system_named = 1            then 'true' else 'false' end +
+                N',"uses_database_collation": ' + case when uses_database_collation = 1 then 'true' else 'false' end +
+            N' }'
+        from mold.check_constraint_info(@name)
     )
 go
 
 create or alter function mold.cc_summary
 (
-    @name      mold.object_name,
-    @definition nvarchar(max) = null
+    @name mold.object_name
 )
 returns table
 as
-    return (select * from mold.check_constraint_summary(@name, @definition));
+    return (select * from mold.check_constraint_summary(@name));
 go
 
 
