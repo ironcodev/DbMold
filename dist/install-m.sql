@@ -9311,49 +9311,33 @@ go
 -- =============================================
 -- m.unique_constraint_exists
 -- =============================================
--- Returns 1 if given table has a UNIQUE CONSTRAINT matching given definition,
--- and/or column/table/constraint name, otherwise returns 0.
+-- Returns 1 if given table has a UNIQUE CONSTRAINT matching given table/column(s)/constraint name
+--  otherwise returns 0.
 --
 --  Input
---      name                type                    desc
--- ===================== ========================= ============================
---      @name          m.object_name   column/table/constraint name
---                                                  (may also be 'Table(col1, col2)')
---      @definition     nvarchar(max)              key-column list (optional)
+--   name              type                       desc
+-- ========== ========================= ============================
+--   @name    m.object_name table/column(s)/constraint name
 --
 -- Notes:
 --  - Current database only.
 --  - Temp tables not supported.
---  - Check is done against sys.unique_constraints joined to the backing
---    unique index (sys.indexes.is_unique_constraint = 1) and its key columns.
+--  - Check is done against sys.key_constraints joined to sys.index_columns
 --  - @name is ...
---      - a column name (together with its table), e.g. Users.Email
 --      - a table name
+--      - a single column name, e.g. Users.Email
+--      - a column list with sort order, e.g. 'dbo.Users(Email desc, TenantId)'
 --      - a unique-constraint name.
---      - a column list, e.g. 'dbo.Users(Email, TenantId)'
---  - @definition is a comma-separated key-column list, e.g. 'Email' or
---    'a ASC, b DESC'. Compared with unique_constraint_equals.
---  - A @definition that normalizes to the empty string is treated as
---    "no definition filter".
---  - Comparison is structural: quoting, whitespace and letter case are
---    ignored; column ORDER and sort direction are significant.
---
--- Filters:
---   @name only
---      - column name      -> 1 if at least one unique constraint on that column.
---      - table name       -> 1 if at least one unique constraint on that table.
---      - constraint name  -> 1 if a unique constraint with that name.
---   @name and @definition -> 1 if a unique constraint matching both.
 --
 -- Examples:
---   select m.unique_constraint_exists(N'dbo.Users.Email', null)
---   select m.unique_constraint_exists(N'dbo.Users.Email', N'Email')
---   select m.unique_constraint_exists(N'dbo.Users', N'Email ASC')
---   select m.unique_constraint_exists(N'dbo.Users(Email, TenantId)', null)
---   select m.unique_constraint_exists(N'UQ_Users_Email', null)
+--   select m.unique_constraint_exists(N'dbo.Users')
+--   select m.unique_constraint_exists(N'dbo.Users.Email')
+--   select m.unique_constraint_exists(N'UQ_Users_Email')
+--   select m.unique_constraint_exists(N'dbo.Users(Email, TenantId desc)')
 --
 -- Depends on:
 --      m.is_empty
+--      m.parse_table_name
 --      m.parse_object_name
 --      m.parse_column_list
 -- =============================================
@@ -9401,6 +9385,7 @@ begin
         [schema]    ,
         [name]
     from m.parse_object_name(@name, 'UQ')
+    where [object_id] is not null
 
     if exists (select 1 from @info)
     begin
@@ -9412,6 +9397,7 @@ begin
             (
                 select 1
                 from            sys.key_constraints kc
+                    inner join  sys.index_columns   ic on ic.object_id = kc.parent_object_id and ic.index_id = kc.unique_index_id
                     inner join  sys.schemas         s  on kc.schema_id = s.schema_id
                     inner join  @info               i  on s.name = i.[schema] and kc.[object_id] = i.[object_id]
                 where kc.type = 'uq' and ic.is_included_column = 0
@@ -9421,50 +9407,87 @@ begin
     end
     else
     begin
-        insert into @columns
+        delete from @info
+
+        insert into @info
         (
             [object_id] ,
             [db]        ,
-            [schema]    ,
-            [table]     ,
-            [column]    ,
-            [ord]       ,
-            [sort]      ,
-            [sort_valid]
+            [schema]
         )
         select
             [object_id] ,
             [db]        ,
-            [schema]    ,
-            [table]     ,
-            [column]    ,
-            [ord]       ,
-            [sort]      ,
-            [sort_valid]
-        from m.parse_column_list(@name)
+            [schema]
+        from m.parse_table_name(@name)
+        where [object_id] is not null
 
-        if not exists (select 1 from @columns where [object_id] is not null)
-            return 0;
+        if exists (select 1 from @info)
+        begin
+            if exists (select 1 from @info where [db] <> db_name())
+                return 0;
 
-        if exists (select 1 from @columns where [db] <> db_name())
-            return 0;
-        
-        set @result = case
-            when
+            set @result = case
+                when exists
+                (
+                    select 1
+                    from            sys.key_constraints kc
+                        inner join  sys.index_columns   ic on ic.object_id = kc.parent_object_id and ic.index_id = kc.unique_index_id
+                        inner join  sys.tables          t  on kc.parent_object_id = t.object_id
+                        inner join  sys.schemas         s  on t.schema_id = s.schema_id
+                        inner join  @info               i  on s.name = i.[schema] and kc.[parent_object_id] = i.[object_id]
+                    where kc.type = 'uq' and ic.is_included_column = 0
+                ) then 1
+                else 0
+                end
+        end
+        else
+        begin
+            insert into @columns
             (
-                select count(ic.*)
-                from            sys.key_constraints kc
-                    inner join  sys.index_columns   ic on ic.object_id = kc.parent_object_id and ic.index_id = kc.unique_index_id
-                    inner join  sys.columns         c1 on kc.parent_object_id = c1.object_id and ic.column_id = c1.column_id
-                    inner join  @columns            c2 on ic.[object_id] = c2.[object_id]
-                                                        and c1.name = c2.[column]
-                                                        and ic.[key_ordinal] = c2.[ord]
-                                                        and ic.is_descending_key =
-                                                            case when c2.[sort] = 'desc' then 1 else 0 end
-                where kc.type = 'uq' and c2.[sort_valid] = 1 and ic.is_included_column = 0
-            ) = (select count(*) from @columns) then 1
-            else 0
-            end
+                [object_id] ,
+                [db]        ,
+                [schema]    ,
+                [table]     ,
+                [column]    ,
+                [ord]       ,
+                [sort]      ,
+                [sort_valid]
+            )
+            select
+                [object_id] ,
+                [db]        ,
+                [schema]    ,
+                [table]     ,
+                [column]    ,
+                [ord]       ,
+                [sort]      ,
+                [sort_valid]
+            from m.parse_column_list(@name)
+
+            if not exists (select 1 from @columns where [object_id] is not null)
+                return 0;
+
+            if exists (select 1 from @columns where [db] <> db_name())
+                return 0;
+            
+            set @result = case
+                when
+                (
+                    select count(ic.column_id)
+                    from            sys.key_constraints kc
+                        inner join  sys.index_columns   ic on ic.object_id = kc.parent_object_id and ic.index_id = kc.unique_index_id
+                        inner join  sys.columns         c1 on kc.parent_object_id = c1.object_id and ic.column_id = c1.column_id
+                        inner join  @columns            c2 on ic.[object_id] = c2.[object_id]
+                                                            and c1.name = c2.[column]
+                                                            and ic.[key_ordinal] = c2.[ord]
+                                                            and ic.is_descending_key =
+                                                                case when c2.[sort] = 'desc' then 1 else 0 end
+                    where kc.type = 'uq' and c2.[sort_valid] = 1 and ic.is_included_column = 0
+                ) = (select count(*) from @columns) then 1
+                else 0
+                end
+        end
     end
 
     return @result;
@@ -9473,13 +9496,12 @@ go
 
 create or alter function m.uc_exists
 (
-    @name       m.object_name,
-    @definition nvarchar(max) = null
+    @name m.object_name
 )
 returns bit
 as
 begin
-    return m.unique_constraint_exists(@name, @definition);
+    return m.unique_constraint_exists(@name);
 end
 go
 
@@ -9491,34 +9513,34 @@ go
 -- m.unique_constraint_info
 -- =============================================
 -- Returns unique constraint information as a table if given
--- column/table/constraint name matches, otherwise returns no rows.
+-- table/column(s)/constraint name matches, otherwise returns no rows.
 --
 --  Input
 --   name              type                       desc
 -- ========== ========================= ============================
---   @name    m.object_name column/table/constraint name
---                                      (may also be 'Table(col1, col2)')
+--   @name    m.object_name table/column(s)/constraint name
 --
 -- Notes:
 --  - Current database only.
 --  - Temp tables not supported.
 --  - Check is done against sys.key_constraints joined to sys.index_columns
 --  - @name is ...
---      - a column name (together with its table), e.g. Users.Email
 --      - a table name
+--      - a single column name, e.g. Users.Email
+--      - a column list with sort order, e.g. 'dbo.Users(Email desc, TenantId)'
 --      - a unique-constraint name.
---      - a column list, e.g. 'dbo.Users(Email, TenantId)'
 --  - parent_columns is the key_ordinal-ordered, comma-separated column list.
 --  - [definition] is that list with each column followed by ASC/DESC.
 --
 -- Examples:
---   select * from m.unique_constraint_info(N'dbo.Users.Email')
 --   select * from m.unique_constraint_info(N'dbo.Users')
+--   select * from m.unique_constraint_info(N'dbo.Users.Email')
 --   select * from m.unique_constraint_info(N'UQ_Users_Email')
 --   select * from m.unique_constraint_info(N'dbo.Users(Email, TenantId desc)')
 --
 -- Depends on:
 --      m.is_empty
+--      m.parse_table_name
 --      m.parse_object_name
 --      m.parse_column_list
 -- =============================================
@@ -9583,7 +9605,7 @@ begin
         [name]
     from m.parse_object_name(@name, 'UQ')
 
-    if exists (select 1 from @info)
+    if exists (select 1 from @info where object_id is not null)
     begin
         if exists (select 1 from @info where [db] <> db_name())
             return;
@@ -9630,6 +9652,7 @@ begin
         from            sys.key_constraints kc
             inner join  sys.index_columns   ic on ic.object_id = kc.parent_object_id and ic.index_id = kc.unique_index_id
             inner join  sys.columns         c1 on kc.parent_object_id = c1.object_id and ic.column_id = c1.column_id
+            inner join  sys.schemas         s  on kc.schema_id = s.schema_id
             inner join  @info               i  on s.name = i.[schema] and kc.[object_id] = i.[object_id]
         where kc.type = 'uq' and ic.is_included_column = 0
         group by
@@ -9647,94 +9670,176 @@ begin
     end
     else
     begin
-        insert into @columns
+        delete from @info
+
+        insert into @info
         (
             [object_id] ,
             [db]        ,
-            [schema]    ,
-            [table]     ,
-            [column]    ,
-            [ord]       ,
-            [sort]      ,
-            [sort_valid]
+            [schema]
         )
         select
             [object_id] ,
             [db]        ,
-            [schema]    ,
-            [table]     ,
-            [column]    ,
-            [ord]       ,
-            [sort]      ,
-            [sort_valid]
-        from m.parse_column_list(@name)
+            [schema]
+        from m.parse_table_name(@name)
+        where [object_id] is not null
 
-        if not exists (select 1 from @columns where [object_id] is not null)
-            return;
+        if exists (select 1 from @info)
+        begin
+            if exists (select 1 from @info where [db] <> db_name())
+                return;
 
-        if exists (select 1 from @columns where [db] <> db_name())
-            return;
-        
-        insert into @result
-        (
-            constraint_name     ,
-            constraint_object_id,
-            parent_object_id    ,
-            parent_object       ,
+            insert into @result
+            (
+                constraint_name     ,
+                constraint_object_id,
+                parent_object_id    ,
+                parent_object       ,
 
-            parent_columns      ,
-            [definition]        ,
+                parent_columns      ,
+                [definition]        ,
 
-            create_date         ,
-            modify_date         ,
-            enforced            ,
-            ms_shipped          ,
-            published           ,
-            schema_published    ,
-            system_named        ,
-            index_id            
-        )
-        select
-            kc.name                     as constraint_name,
-            kc.object_id                as constraint_object_id,
-            kc.parent_object_id         as parent_object_id,
-            quotename(object_schema_name(kc.parent_object_id))
-                    + '.' +
-            quotename(object_name(kc.parent_object_id))
-                                        as parent_object,
-            string_agg(c1.name, ',')    as parent_columns,
-            string_agg(quotename(c1.name) + ' ' +
-                case when ic.is_descending_key = 1 then 'desc' else 'asc' end, ',') as [definition],
-            kc.create_date,
-            kc.modify_date,
+                create_date         ,
+                modify_date         ,
+                enforced            ,
+                ms_shipped          ,
+                published           ,
+                schema_published    ,
+                system_named        ,
+                index_id            
+            )
+            select
+                kc.name                     as constraint_name,
+                kc.object_id                as constraint_object_id,
+                kc.parent_object_id         as parent_object_id,
+                quotename(object_schema_name(kc.parent_object_id))
+                        + '.' +
+                quotename(object_name(kc.parent_object_id))
+                                            as parent_object,
+                string_agg(c1.name, ',')    as parent_columns,
+                string_agg(quotename(c1.name) + ' ' +
+                    case when ic.is_descending_key = 1 then 'desc' else 'asc' end, ',') as [definition],
+                kc.create_date,
+                kc.modify_date,
 
-            kc.is_enforced              as enforced,
-            kc.is_ms_shipped            as ms_shipped,
-            kc.is_published             as published,
-            kc.is_schema_published      as schema_published,
-            kc.is_system_named          as system_named,
-            ic.index_id
-        from            sys.key_constraints kc
-            inner join  sys.index_columns   ic on ic.object_id = kc.parent_object_id and ic.index_id = kc.unique_index_id
-            inner join  sys.columns         c1 on kc.parent_object_id = c1.object_id and ic.column_id = c1.column_id
-            inner join  @columns            c2 on ic.[object_id] = c2.[object_id]
-                                                and c1.name = c2.[column]
-                                                and ic.[key_ordinal] = c2.[ord]
-                                                and ic.is_descending_key =
-                                                    case when c2.[sort] = 'desc' then 1 else 0 end
-        where kc.type = 'uq' and c2.[sort_valid] = 1 and ic.is_included_column = 0
-        group by
-            kc.object_id,
-            kc.name,
-            kc.parent_object_id,
-            kc.create_date,
-            kc.modify_date,
-            kc.is_enforced,
-            kc.is_ms_shipped,
-            kc.is_published,
-            kc.is_schema_published,
-            kc.is_system_named,
-            ic.index_id
+                kc.is_enforced              as enforced,
+                kc.is_ms_shipped            as ms_shipped,
+                kc.is_published             as published,
+                kc.is_schema_published      as schema_published,
+                kc.is_system_named          as system_named,
+                ic.index_id
+            from            sys.key_constraints kc
+                inner join  sys.index_columns   ic on ic.object_id = kc.parent_object_id and ic.index_id = kc.unique_index_id
+                inner join  sys.columns         c1 on kc.parent_object_id = c1.object_id and ic.column_id = c1.column_id
+                inner join  sys.tables          t  on kc.parent_object_id = t.object_id
+                inner join  sys.schemas         s  on t.schema_id = s.schema_id
+                inner join  @info               i  on s.name = i.[schema] and kc.[parent_object_id] = i.[object_id]
+            where kc.type = 'uq' and ic.is_included_column = 0
+            group by
+                kc.object_id,
+                kc.name,
+                kc.parent_object_id,
+                kc.create_date,
+                kc.modify_date,
+                kc.is_enforced,
+                kc.is_ms_shipped,
+                kc.is_published,
+                kc.is_schema_published,
+                kc.is_system_named,
+                ic.index_id
+        end
+        else
+        begin
+            insert into @columns
+            (
+                [object_id] ,
+                [db]        ,
+                [schema]    ,
+                [table]     ,
+                [column]    ,
+                [ord]       ,
+                [sort]      ,
+                [sort_valid]
+            )
+            select
+                [object_id] ,
+                [db]        ,
+                [schema]    ,
+                [table]     ,
+                [column]    ,
+                [ord]       ,
+                [sort]      ,
+                [sort_valid]
+            from m.parse_column_list(@name)
+
+            if not exists (select 1 from @columns where [object_id] is not null)
+                return;
+
+            if exists (select 1 from @columns where [db] <> db_name())
+                return;
+            
+            insert into @result
+            (
+                constraint_name     ,
+                constraint_object_id,
+                parent_object_id    ,
+                parent_object       ,
+
+                parent_columns      ,
+                [definition]        ,
+
+                create_date         ,
+                modify_date         ,
+                enforced            ,
+                ms_shipped          ,
+                published           ,
+                schema_published    ,
+                system_named        ,
+                index_id            
+            )
+            select
+                kc.name                     as constraint_name,
+                kc.object_id                as constraint_object_id,
+                kc.parent_object_id         as parent_object_id,
+                quotename(object_schema_name(kc.parent_object_id))
+                        + '.' +
+                quotename(object_name(kc.parent_object_id))
+                                            as parent_object,
+                string_agg(c1.name, ',')    as parent_columns,
+                string_agg(quotename(c1.name) + ' ' +
+                    case when ic.is_descending_key = 1 then 'desc' else 'asc' end, ',') as [definition],
+                kc.create_date,
+                kc.modify_date,
+
+                kc.is_enforced              as enforced,
+                kc.is_ms_shipped            as ms_shipped,
+                kc.is_published             as published,
+                kc.is_schema_published      as schema_published,
+                kc.is_system_named          as system_named,
+                ic.index_id
+            from            sys.key_constraints kc
+                inner join  sys.index_columns   ic on ic.object_id = kc.parent_object_id and ic.index_id = kc.unique_index_id
+                inner join  sys.columns         c1 on kc.parent_object_id = c1.object_id and ic.column_id = c1.column_id
+                inner join  @columns            c2 on ic.[object_id] = c2.[object_id]
+                                                    and c1.name = c2.[column]
+                                                    and ic.[key_ordinal] = c2.[ord]
+                                                    and ic.is_descending_key =
+                                                        case when c2.[sort] = 'desc' then 1 else 0 end
+            where kc.type = 'uq' and c2.[sort_valid] = 1 and ic.is_included_column = 0
+            group by
+                kc.object_id,
+                kc.name,
+                kc.parent_object_id,
+                kc.create_date,
+                kc.modify_date,
+                kc.is_enforced,
+                kc.is_ms_shipped,
+                kc.is_published,
+                kc.is_schema_published,
+                kc.is_system_named,
+                ic.index_id
+        end
     end
 
     return;
@@ -9761,29 +9866,28 @@ go
 -- column/table/constraint name matches, otherwise returns no rows.
 --
 --  Input
---   name             type                         desc
+--   name              type                       desc
 -- ========== ========================= ============================
---   @name    m.object_name column/table/constraint name
---                                      (may also be 'Table(col1, col2)')
+--   @name    m.object_name table/column(s)/constraint name
 --
 -- Notes:
 --  - Current database only.
 --  - Temp tables not supported.
---  - Check is done against sys.unique_constraints joined to the backing
---    unique index and its key columns.
+--  - Check is done against sys.key_constraints joined to sys.index_columns
 --  - @name is ...
---      - a column name (together with its table), e.g. Users.Email
 --      - a table name
+--      - a single column name, e.g. Users.Email
+--      - a column list with sort order, e.g. 'dbo.Users(Email desc, TenantId)'
 --      - a unique-constraint name.
---      - a column list, e.g. 'dbo.Users(Email, TenantId)'
+--  - parent_columns is the key_ordinal-ordered, comma-separated column list.
+--  - [definition] is that list with each column followed by ASC/DESC.
 --
 -- Depends on:
 --      m.unique_constraint_info
---      m._normalize_unique_constraint_for_compare
 -- =============================================
 create or alter function m.unique_constraint_summary
 (
-    @name      m.object_name
+    @name m.object_name
 )
 returns table
 as

@@ -5,29 +5,28 @@
 -- column/table/constraint name matches, otherwise returns no rows.
 --
 --  Input
---   name             type                         desc
+--   name              type                       desc
 -- ========== ========================= ============================
---   @name    $(SchemaName).object_name column/table/constraint name
---                                      (may also be 'Table(col1, col2)')
+--   @name    $(SchemaName).object_name table/column(s)/constraint name
 --
 -- Notes:
 --  - Current database only.
 --  - Temp tables not supported.
---  - Check is done against sys.unique_constraints joined to the backing
---    unique index and its key columns.
+--  - Check is done against sys.key_constraints joined to sys.index_columns
 --  - @name is ...
---      - a column name (together with its table), e.g. Users.Email
 --      - a table name
+--      - a single column name, e.g. Users.Email
+--      - a column list with sort order, e.g. 'dbo.Users(Email desc, TenantId)'
 --      - a unique-constraint name.
---      - a column list, e.g. 'dbo.Users(Email, TenantId)'
+--  - parent_columns is the key_ordinal-ordered, comma-separated column list.
+--  - [definition] is that list with each column followed by ASC/DESC.
 --
 -- Depends on:
 --      $(SchemaName).unique_constraint_info
---      $(SchemaName)._normalize_unique_constraint_for_compare
 -- =============================================
 create or alter function $(SchemaName).unique_constraint_summary
 (
-    @name      $(SchemaName).object_name
+    @name $(SchemaName).object_name
 )
 returns table
 as
