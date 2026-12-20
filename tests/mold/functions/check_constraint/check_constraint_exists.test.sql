@@ -66,7 +66,10 @@ as
 begin
     exec dbo.check_constraint_exists_setup;
 
-    declare @result bit = $(SchemaName).check_constraint_exists(N'dbo.__sstr_ckex_tbl', null, N'CK_ckex_age');
+    declare @result bit = $(SchemaName).check_constraint_exists(N'dbo.__sstr_ckex_tbl', null);
+    exec Assert.Equals @result, 1;
+
+    set @result = $(SchemaName).check_constraint_exists(N'CK_ckex_age', null);
     exec Assert.Equals @result, 1;
 
     exec dbo.check_constraint_exists_teardown;
@@ -79,7 +82,10 @@ as
 begin
     exec dbo.check_constraint_exists_setup;
 
-    declare @result bit = $(SchemaName).check_constraint_exists(N'dbo.__sstr_ckex_tbl', null, N'CK_no_such');
+    declare @result bit = $(SchemaName).check_constraint_exists(N'dbo.__sstr_ckex_tbl1', null);
+    exec Assert.Equals @result, 0;
+
+    set @result = $(SchemaName).check_constraint_exists(N'CK_no_such', null);
     exec Assert.Equals @result, 0;
 
     exec dbo.check_constraint_exists_teardown;
@@ -92,12 +98,30 @@ as
 begin
     exec dbo.check_constraint_exists_setup;
 
-    declare @plain bit = $(SchemaName).check_constraint_exists(N'dbo.__sstr_ckex_tbl', N'Age >= 0', null);
+    declare @plain bit = $(SchemaName).check_constraint_exists(N'dbo.__sstr_ckex_tbl', N'Age >= 0');
     exec Assert.Equals @plain, 1;
 
     -- Stored form is "([Value]%(2)=(0))"; the raw form omits brackets,
     -- parentheses and spaces.
-    declare @fmt bit = $(SchemaName).check_constraint_exists(N'dbo.__sstr_ckex_fmt_tbl', N'Value % 2 = 0', null);
+    declare @fmt bit = $(SchemaName).check_constraint_exists(N'dbo.__sstr_ckex_fmt_tbl', N'Value % 2 = 0');
+    exec Assert.Equals @fmt, 1;
+
+    exec dbo.check_constraint_exists_teardown;
+end
+go
+
+-- 3.1. Returns 1 for a check constraint matching the raw definition.
+create or alter procedure sstr.check_constraint_exists_should_match_by_column_and_definition
+as
+begin
+    exec dbo.check_constraint_exists_setup;
+
+    declare @plain bit = $(SchemaName).check_constraint_exists(N'dbo.__sstr_ckex_tbl.Age', N'Age >= 0');
+    exec Assert.Equals @plain, 1;
+
+    -- Stored form is "([Value]%(2)=(0))"; the raw form omits brackets,
+    -- parentheses and spaces.
+    declare @fmt bit = $(SchemaName).check_constraint_exists(N'dbo.__sstr_ckex_fmt_tbl.Value', N'Value % 2 = 0');
     exec Assert.Equals @fmt, 1;
 
     exec dbo.check_constraint_exists_teardown;
@@ -110,7 +134,20 @@ as
 begin
     exec dbo.check_constraint_exists_setup;
 
-    declare @result bit = $(SchemaName).check_constraint_exists(N'dbo.__sstr_ckex_tbl', N'Age > 0', null);
+    declare @result bit = $(SchemaName).check_constraint_exists(N'dbo.__sstr_ckex_tbl', N'Age > 0');
+    exec Assert.Equals @result, 0;
+
+    exec dbo.check_constraint_exists_teardown;
+end
+go
+
+-- 4.1. Returns 0 for a definition that matches no check constraint.
+create or alter procedure sstr.check_constraint_exists_should_return_0_for_column_and_wrong_definition
+as
+begin
+    exec dbo.check_constraint_exists_setup;
+
+    declare @result bit = $(SchemaName).check_constraint_exists(N'dbo.__sstr_ckex_tbl.Age', N'Age > 0');
     exec Assert.Equals @result, 0;
 
     exec dbo.check_constraint_exists_teardown;
@@ -118,12 +155,38 @@ end
 go
 
 -- 5. Name + definition both match the same constraint -> 1.
-create or alter procedure sstr.check_constraint_exists_should_combine_name_and_definition
+create or alter procedure sstr.check_constraint_exists_should_combine_table_name_and_definition
 as
 begin
     exec dbo.check_constraint_exists_setup;
 
-    declare @result bit = $(SchemaName).check_constraint_exists(N'dbo.__sstr_ckex_tbl', N'Age >= 0', N'CK_ckex_age');
+    declare @result bit = $(SchemaName).check_constraint_exists(N'dbo.__sstr_ckex_tbl', N'Age >= 0');
+    exec Assert.Equals @result, 1;
+
+    exec dbo.check_constraint_exists_teardown;
+end
+go
+
+-- 5.1. Name + definition both match the same constraint -> 1.
+create or alter procedure sstr.check_constraint_exists_should_combine_column_name_and_definition
+as
+begin
+    exec dbo.check_constraint_exists_setup;
+
+    declare @result bit = $(SchemaName).check_constraint_exists(N'dbo.__sstr_ckex_tbl.Age', N'Age >= 0');
+    exec Assert.Equals @result, 1;
+
+    exec dbo.check_constraint_exists_teardown;
+end
+go
+
+-- 5.1. Name + definition both match the same constraint -> 1.
+create or alter procedure sstr.check_constraint_exists_should_combine_constraint_name_and_definition
+as
+begin
+    exec dbo.check_constraint_exists_setup;
+
+    declare @result bit = $(SchemaName).check_constraint_exists(N'CK_ckex_Age', N'Age >= 0');
     exec Assert.Equals @result, 1;
 
     exec dbo.check_constraint_exists_teardown;
@@ -131,12 +194,25 @@ end
 go
 
 -- 6. Name + definition disagree -> 0.
-create or alter procedure sstr.check_constraint_exists_should_return_0_when_filters_disagree
+create or alter procedure sstr.check_constraint_exists_should_return_0_when_filters_disagree1
 as
 begin
     exec dbo.check_constraint_exists_setup;
 
-    declare @result bit = $(SchemaName).check_constraint_exists(N'dbo.__sstr_ckex_tbl', N'Price > 0', N'CK_ckex_age');
+    declare @result bit = $(SchemaName).check_constraint_exists(N'dbo.__sstr_ckex_fmt_tbl', N'Price > 0');
+    exec Assert.Equals @result, 0;
+
+    exec dbo.check_constraint_exists_teardown;
+end
+go
+
+-- 6.1. Name + definition disagree -> 0.
+create or alter procedure sstr.check_constraint_exists_should_return_0_when_filters_disagree2
+as
+begin
+    exec dbo.check_constraint_exists_setup;
+
+    declare @result bit = $(SchemaName).check_constraint_exists(N'dbo.CK_ckex_age', N'Price > 0');
     exec Assert.Equals @result, 0;
 
     exec dbo.check_constraint_exists_teardown;
@@ -149,7 +225,7 @@ as
 begin
     exec dbo.check_constraint_exists_setup;
 
-    declare @result bit = $(SchemaName).check_constraint_exists(N'dbo.__sstr_ckex_tbl', null, null);
+    declare @result bit = $(SchemaName).check_constraint_exists(N'dbo.__sstr_ckex_tbl', null);
     exec Assert.Equals @result, 1;
 
     exec dbo.check_constraint_exists_teardown;
@@ -162,7 +238,7 @@ as
 begin
     exec dbo.check_constraint_exists_setup;
 
-    declare @result bit = $(SchemaName).check_constraint_exists(N'dbo.__sstr_ckex_plain_tbl', null, null);
+    declare @result bit = $(SchemaName).check_constraint_exists(N'dbo.__sstr_ckex_plain_tbl', null);
     exec Assert.Equals @result, 0;
 
     exec dbo.check_constraint_exists_teardown;
@@ -173,22 +249,31 @@ go
 create or alter procedure sstr.check_constraint_exists_should_return_0_for_null_or_empty_table
 as
 begin
-    declare @null_table bit = $(SchemaName).check_constraint_exists(null, null, N'CK_ckex_age');
+    declare @null_table bit = $(SchemaName).check_constraint_exists(null, null);
     exec Assert.Equals @null_table, 0;
 
-    declare @empty_table bit = $(SchemaName).check_constraint_exists(N'', null, N'CK_ckex_age');
+    declare @empty_table bit = $(SchemaName).check_constraint_exists(N'', null);
     exec Assert.Equals @empty_table, 0;
 
-    declare @blank_table bit = $(SchemaName).check_constraint_exists(N'   ', null, N'CK_ckex_age');
+    declare @blank_table bit = $(SchemaName).check_constraint_exists(N'   ', null);
     exec Assert.Equals @blank_table, 0;
 end
 go
 
 -- 10. Returns 0 for a missing table.
-create or alter procedure sstr.check_constraint_exists_should_return_0_for_missing_table
+create or alter procedure sstr.check_constraint_exists_should_return_0_for_missing_table1
 as
 begin
-    declare @result bit = $(SchemaName).check_constraint_exists(N'dbo.__sstr_no_table', null, N'CK_ckex_age');
+    declare @result bit = $(SchemaName).check_constraint_exists(N'dbo.__sstr_no_table', null);
+    exec Assert.Equals @result, 0;
+end
+go
+
+-- 10.1. Returns 0 for a missing table.
+create or alter procedure sstr.check_constraint_exists_should_return_0_for_missing_table2
+as
+begin
+    declare @result bit = $(SchemaName).check_constraint_exists(N'CK_ckex_age', null);
     exec Assert.Equals @result, 0;
 end
 go
@@ -199,10 +284,10 @@ as
 begin
     exec dbo.check_constraint_exists_setup;
 
-    declare @empty bit = $(SchemaName).check_constraint_exists(N'dbo.__sstr_ckex_tbl', N'', null);
+    declare @empty bit = $(SchemaName).check_constraint_exists(N'dbo.__sstr_ckex_tbl', N'');
     exec Assert.Equals @empty, 1;
 
-    declare @blank bit = $(SchemaName).check_constraint_exists(N'dbo.__sstr_ckex_tbl', N'   ', null);
+    declare @blank bit = $(SchemaName).check_constraint_exists(N'dbo.__sstr_ckex_tbl', N'   ');
     exec Assert.Equals @blank, 1;
 
     exec dbo.check_constraint_exists_teardown;
@@ -215,10 +300,10 @@ as
 begin
     exec dbo.check_constraint_exists_setup;
 
-    declare @default bit = $(SchemaName).check_constraint_exists(N'dbo.__sstr_ckex_plain_tbl', null, N'DF_ckex_parent');
+    declare @default bit = $(SchemaName).check_constraint_exists(N'DF_ckex_parent', null);
     exec Assert.Equals @default, 0;
 
-    declare @fk bit = $(SchemaName).check_constraint_exists(N'dbo.__sstr_ckex_plain_tbl', null, N'FK_ckex_parent');
+    declare @fk bit = $(SchemaName).check_constraint_exists(N'FK_ckex_parent', null);
     exec Assert.Equals @fk, 0;
 
     exec dbo.check_constraint_exists_teardown;

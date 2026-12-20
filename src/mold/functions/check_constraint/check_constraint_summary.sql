@@ -48,9 +48,8 @@
 -- =============================================
 create or alter function $(SchemaName).check_constraint_summary
 (
-    @table      $(SchemaName).object_name,
-    @definition nvarchar(max) = null,
-    @name       sysname = null
+    @name      $(SchemaName).object_name,
+    @definition nvarchar(max) = null
 )
 returns table
 as
@@ -80,18 +79,17 @@ return
                     N',"system_named": '            + case when system_named = 1            then 'true' else 'false' end +
                     N',"uses_database_collation": ' + case when uses_database_collation = 1 then 'true' else 'false' end +
                 N' }'
-            from    m.check_constraint_info(@table, @definition, @name)
+            from    m.check_constraint_info(@name, @definition)
         ) q
     )
 go
 
 create or alter function $(SchemaName).cc_summary
 (
-    @table      $(SchemaName).object_name,
-    @definition nvarchar(max) = null,
-    @name       sysname = null
+    @name      $(SchemaName).object_name,
+    @definition nvarchar(max) = null
 )
 returns table
 as
-    return (select * from $(SchemaName).check_constraint_summary(@table, @definition, @name));
+    return (select * from $(SchemaName).check_constraint_summary(@name, @definition));
 go

@@ -82,6 +82,7 @@ mold/functions/parse/parse_table_name.sql
 mold/functions/parse/parse_type.sql
 mold/functions/parse/parse_column_name.sql
 mold/functions/parse/parse_column_list.sql
+mold/functions/parse/parse_constraint_name.sql
 mold/functions/default/default_exists.sql
 mold/functions/foreign_key/foreign_key_exists.sql
 mold/functions/foreign_key/foreign_key_info.sql
