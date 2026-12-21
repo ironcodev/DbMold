@@ -4297,10 +4297,10 @@ go
 
 
 -- ---------------------------------------------
--- mold/functions/parse/parse_column_list.sql
+-- mold/functions/parse/parse_column_names.sql
 -- ---------------------------------------------
 -- =============================================
--- mold.parse_column_list
+-- mold.parse_column_names
 -- =============================================
 -- parses a string assuming it contains a single column name,
 -- or a list of column names enclosed by paranthesis,
@@ -4352,7 +4352,7 @@ go
 --      mold.parse_table_name
 --      mold.parse_column_name
 -- =============================================
-create or alter function mold.parse_column_list
+create or alter function mold.parse_column_names
 (
     @name nvarchar(2000)
 )
@@ -4802,7 +4802,7 @@ go
 --
 -- Depends on:
 --      mold.is_empty
---      mold.parse_column_list
+--      mold.parse_column_names
 -- =============================================
 create or alter function mold.foreign_key_exists
 (
@@ -4838,11 +4838,11 @@ begin
 
     insert into @fk ([object_id], [db], [schema], [table], [column], ord)
     select [object_id], [db], [schema], [table], [column], [ord]
-    from mold.parse_column_list(@fk_column);
+    from mold.parse_column_names(@fk_column);
 
     insert into @pk ([object_id], [db], [schema], [table], [column], ord)
     select [object_id], [db], [schema], [table], [column], [ord]
-    from mold.parse_column_list(@pk_column);
+    from mold.parse_column_names(@pk_column);
 
     if not exists (select 1 from @fk) or not exists (select 1 from @pk)
         return 0;
@@ -4937,7 +4937,7 @@ go
 --
 -- Depends on:
 --      mold.quote_name
---      mold.parse_column_list
+--      mold.parse_column_names
 -- =============================================
 create or alter function mold.foreign_key_info
 (
@@ -5074,7 +5074,7 @@ begin
             inner join  sys.foreign_keys        fk  on  fk.object_id = fkc.constraint_object_id
             inner join  sys.columns             pc  on  pc.object_id = fkc.parent_object_id and pc.column_id = fkc.parent_column_id
             inner join  sys.columns             rc  on  rc.object_id = fkc.referenced_object_id and rc.column_id = fkc.referenced_column_id
-            inner join  mold.parse_column_list(@name)
+            inner join  mold.parse_column_names(@name)
                                                 pcl on  fkc.parent_object_id = pcl.object_id
                                                             and object_name(fk.parent_object_id) = pcl.[table]
                                                             and pc.name = pcl.[column]
@@ -5110,7 +5110,7 @@ begin
             inner join  sys.foreign_keys        fk  on  fk.object_id = fkc.constraint_object_id
             inner join  sys.columns             pc  on  pc.object_id = fkc.parent_object_id and pc.column_id = fkc.parent_column_id
             inner join  sys.columns             rc  on  rc.object_id = fkc.referenced_object_id and rc.column_id = fkc.referenced_column_id
-            inner join  mold.parse_column_list(@name)
+            inner join  mold.parse_column_names(@name)
                                                 pcl on  fkc.referenced_object_id = pcl.object_id
                                                             and object_name(fk.referenced_object_id) = pcl.[table]
                                                             and rc.name = pcl.[column]
@@ -5231,7 +5231,7 @@ go
 --        complete column list matches the supplied columns in the same order.
 --
 --    Input:
---        @name - A table-and-column specification accepted by parse_column_list.
+--        @name - A table-and-column specification accepted by parse_column_names.
 --                Examples:
 --                    N'dbo.Users.Id'
 --                    N'dbo.UserRoles(UserId,RoleId)'
@@ -5245,7 +5245,7 @@ go
 --                invalid, or the specification refers to another database.
 --
 --    Notes:
---        - Uses parse_column_list to parse the input.
+--        - Uses parse_column_names to parse the input.
 --        - Checks metadata in the current database only. A scalar UDF cannot
 --          use dynamic SQL to inspect an arbitrary database.
 --        - Composite-key column order is significant.
@@ -5253,7 +5253,7 @@ go
 --
 -- Depends on:
 --      mold.is_empty
---      mold.parse_column_list
+--      mold.parse_column_names
 -- =============================================
 create or alter function mold.primary_key_exists
 (
@@ -5298,7 +5298,7 @@ begin
         [table],
         [column],
         [ord]
-    from mold.parse_column_list(@name);
+    from mold.parse_column_names(@name);
 
     select top (1)
         @object_id  = [object_id],
@@ -5889,7 +5889,7 @@ return
     (
         select
             [object_id], [db], [schema], [table], [column]
-        from mold.parse_column_list(@column)
+        from mold.parse_column_names(@column)
         where [column] is not null
 
         union all
@@ -8211,7 +8211,7 @@ go
 --   information for that index is returned.
 --
 --   Otherwise, the argument is interpreted as a table (or table + column list)
---   via mold.parse_column_list:
+--   via mold.parse_column_names:
 --     'Table'                          -> dbo.Table, all indexes
 --     'Schema.Table'                   -> Schema.Table, all indexes
 --     'Db.Schema.Table'                -> Db.Schema.Table, all indexes
@@ -8251,7 +8251,7 @@ go
 --     UDF body, hence the exec wrapper).
 --
 -- Depends on:
---      mold.parse_column_list
+--      mold.parse_column_names
 --      mold._is_minimum_supported_server
 -- =============================================
 declare @_index_info_query nvarchar(max)
@@ -8294,7 +8294,7 @@ as
                     pcl.[db],
                     pcl.[schema],
                     pcl.[table]
-                from mold.parse_column_list(@name) pcl
+                from mold.parse_column_names(@name) pcl
                 where pcl.[object_id] is not null
                 union all
                 select
@@ -8304,7 +8304,7 @@ as
                     pt.[table]
                 from mold.parse_table_name(@name) pt
                 where pt.[object_id] is not null
-                  and not exists (select 1 from mold.parse_column_list(@name) pcl
+                  and not exists (select 1 from mold.parse_column_names(@name) pcl
                                   where pcl.[object_id] is not null)
             ) p
             outer apply
@@ -8313,7 +8313,7 @@ as
                         quotename(pcl.[column])
                         + case when pcl.sort_valid = 1 and lower(pcl.[sort]) = N''desc'' then N'' DESC'' else N'''' end,
                         N'', '') within group (order by pcl.[ord])
-                from mold.parse_column_list(@name) pcl
+                from mold.parse_column_names(@name) pcl
                 where pcl.[object_id] = p.[object_id]
             ) spec
             where not exists (select 1 from as_index)
@@ -9339,7 +9339,7 @@ go
 --      mold.is_empty
 --      mold.parse_table_name
 --      mold.parse_object_name
---      mold.parse_column_list
+--      mold.parse_column_names
 -- =============================================
 create or alter function mold.unique_constraint_exists
 (
@@ -9463,7 +9463,7 @@ begin
                 [ord]       ,
                 [sort]      ,
                 [sort_valid]
-            from mold.parse_column_list(@name)
+            from mold.parse_column_names(@name)
 
             if not exists (select 1 from @columns where [object_id] is not null)
                 return 0;
@@ -9542,7 +9542,7 @@ go
 --      mold.is_empty
 --      mold.parse_table_name
 --      mold.parse_object_name
---      mold.parse_column_list
+--      mold.parse_column_names
 -- =============================================
 create or alter function mold.unique_constraint_info
 (
@@ -9771,7 +9771,7 @@ begin
                 [ord]       ,
                 [sort]      ,
                 [sort_valid]
-            from mold.parse_column_list(@name)
+            from mold.parse_column_names(@name)
 
             if not exists (select 1 from @columns where [object_id] is not null)
                 return;
@@ -12513,7 +12513,7 @@ go
 --
 -- Depends on:
 --      mold.is_empty
---      mold.parse_column_list
+--      mold.parse_column_names
 -- =============================================
 create or alter procedure mold.create_foreign_key
     @spec nvarchar(max)
@@ -12593,14 +12593,14 @@ begin
         [object_id], [db], [schema], [table], [column], [ord]
     )
     select [object_id], [db], [schema], [table], [column], [ord]
-    from mold.parse_column_list(@child);
+    from mold.parse_column_names(@child);
 
     insert into @parent_cols
     (
         [object_id], [db], [schema], [table], [column], [ord]
     )
     select [object_id], [db], [schema], [table], [column], [ord]
-    from mold.parse_column_list(@parent);
+    from mold.parse_column_names(@parent);
 
     if not exists (select 1 from @child_cols)
         throw 50000, N'create_foreign_key: invalid "child" column list.', 1;
@@ -13483,6 +13483,16 @@ begin
         throw;
     end catch;
 end;
+go
+
+create or alter procedure mold.create_ix
+    @spec nvarchar(max)
+as
+begin
+    set nocount on;
+
+    exec mold.create_index @spec
+end
 go
 
 
@@ -15982,6 +15992,17 @@ begin
         throw;
     end catch;
 end;
+go
+
+
+create or alter procedure mold.drop_ix
+    @spec nvarchar(max)
+as
+begin
+    set nocount on;
+
+    exec mold.drop_index @spec
+end
 go
 
 
@@ -18634,7 +18655,7 @@ go
 --
 --   At least one of "name" / "column" is required.
 --   "column" accepts 'schema.table.column' or, for composite keys,
---   'schema.table(col1,col2)' (parsed by parse_column_list).
+--   'schema.table(col1,col2)' (parsed by parse_column_names).
 --
 -- Result: one row (status, detail).
 --   status  'DROPPED' | 'NO CHANGE' | 'DRY RUN'
@@ -18727,7 +18748,7 @@ begin
             [object_id], [db], [schema], [table], [column], [ord]
         )
         select [object_id], [db], [schema], [table], [column], [ord]
-        from mold.parse_column_list(@column);
+        from mold.parse_column_names(@column);
 
         if not exists (select 1 from @cols)
             throw 50000, N'drop_foreign_key: invalid "column" reference.', 1;
