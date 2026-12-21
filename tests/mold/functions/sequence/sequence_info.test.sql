@@ -86,7 +86,7 @@ begin
     exec Assert.Equals @count, 1;
 
     declare @schema sysname =
-        (select schema_name from $(SchemaName).sequence_info(N'__sstr_seq_basic'));
+        (select [schema] from $(SchemaName).sequence_info(N'__sstr_seq_basic'));
     exec Assert.Equals @schema, N'dbo';
 
     exec dbo.sequence_info_teardown;
@@ -101,8 +101,7 @@ begin
 
     create table #i
     (
-        type_name        sysname,
-        type_schema_name sysname,
+        [type]           sysname,
         system_type_id   int,
         [precision]      tinyint,
         [scale]          tinyint,
@@ -119,8 +118,7 @@ begin
 
     insert #i
     select
-        type_name,
-        type_schema_name,
+        [type],
         system_type_id,
         [precision],
         [scale],
@@ -135,11 +133,8 @@ begin
         is_exhausted
     from $(SchemaName).sequence_info(N'dbo.__sstr_seq_basic');
 
-    declare @type_name sysname = (select type_name from #i);
-    exec Assert.Equals @type_name, N'bigint';
-
-    declare @type_schema_name sysname = (select type_schema_name from #i);
-    exec Assert.Equals @type_schema_name, N'sys';
+    declare @type sysname = (select [type] from #i);
+    exec Assert.Equals @type, N'bigint';
 
     declare @system_type_id int = (select system_type_id from #i);
     exec Assert.Equals @system_type_id, 127;
@@ -191,9 +186,9 @@ as
 begin
     exec dbo.sequence_info_setup;
 
-    declare @type_name sysname =
-        (select type_name from $(SchemaName).sequence_info(N'dbo.__sstr_seq_decimal'));
-    exec Assert.Equals @type_name, N'decimal';
+    declare @type sysname =
+        (select [type] from $(SchemaName).sequence_info(N'dbo.__sstr_seq_decimal'));
+    exec Assert.Equals @type, N'decimal';
 
     declare @precision tinyint =
         (select [precision] from $(SchemaName).sequence_info(N'dbo.__sstr_seq_decimal'));
@@ -229,12 +224,12 @@ as
 begin
     exec dbo.sequence_info_setup;
 
-    declare @schema_name sysname =
-        (select schema_name from $(SchemaName).sequence_info(N'__sstr_seq_schema.__sstr_seq_custom'));
-    exec Assert.Equals @schema_name, N'__sstr_seq_schema';
+    declare @schema sysname =
+        (select [schema] from $(SchemaName).sequence_info(N'__sstr_seq_schema.__sstr_seq_custom'));
+    exec Assert.Equals @schema, N'__sstr_seq_schema';
 
     declare @sequence_name sysname =
-        (select sequence_name from $(SchemaName).sequence_info(N'__sstr_seq_schema.__sstr_seq_custom'));
+        (select name from $(SchemaName).sequence_info(N'__sstr_seq_schema.__sstr_seq_custom'));
     exec Assert.Equals @sequence_name, N'__sstr_seq_custom';
 
     declare @start_value decimal(38, 0) =
@@ -276,7 +271,7 @@ begin
     exec Assert.Equals @count, 1;
 
     declare @sequence_name sysname =
-        (select sequence_name from $(SchemaName).sequence_info(N'[dbo].[__sstr_seq_basic]'));
+        (select name from $(SchemaName).sequence_info(N'[dbo].[__sstr_seq_basic]'));
     exec Assert.Equals @sequence_name, N'__sstr_seq_basic';
 
     exec dbo.sequence_info_teardown;
@@ -295,10 +290,6 @@ begin
     declare @count int =
         (select count(*) from $(SchemaName).sequence_info(@name));
     exec Assert.Equals @count, 1;
-
-    declare @db sysname =
-        (select [db] from $(SchemaName).sequence_info(@name));
-    exec Assert.Equals @db, @current_db;
 
     exec dbo.sequence_info_teardown;
 end
@@ -411,9 +402,9 @@ as
 begin
     exec dbo.sequence_info_setup;
 
-    declare @type_name sysname =
-        (select type_name from $(SchemaName).sequence_info(N'dbo.__sstr_seq_default'));
-    exec Assert.Equals @type_name, N'int';
+    declare @type sysname =
+        (select [type] from $(SchemaName).sequence_info(N'dbo.__sstr_seq_default'));
+    exec Assert.Equals @type, N'int';
 
     declare @precision tinyint =
         (select [precision] from $(SchemaName).sequence_info(N'dbo.__sstr_seq_default'));

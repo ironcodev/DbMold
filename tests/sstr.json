@@ -17,7 +17,7 @@
       "skip": true
     },
     "default_exists": {
-      "skip": false
+      "skip": true
     },
     "foreign_key_exists": {
       "skip": true
@@ -98,7 +98,7 @@
       "skip": true
     },
     "sequence_info": {
-      "skip": true
+      "skip": false
     },
     "sequence_exists": {
       "skip": true

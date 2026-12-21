@@ -2,7 +2,7 @@
 -- Tests for $(SchemaName).parse_column_names
 -- =============================================
 
-create or alter procedure dbo.parse_column_list_setup
+create or alter procedure dbo.parse_column_names_setup
 as
 begin
     -- Drop tables from previous runs.
@@ -17,7 +17,7 @@ begin
 end
 go
 
-create or alter procedure dbo.parse_column_list_teardown
+create or alter procedure dbo.parse_column_names_teardown
 as
 begin
     if object_id('dbo.__sstr_pcl_tbl1', 'U') is not null
@@ -25,7 +25,7 @@ begin
 end
 go
 
-create or alter procedure sstr.parse_column_list_should_parse_single_column
+create or alter procedure sstr.parse_column_names_should_parse_single_column
 as
 begin
     declare @schema sysname, @table sysname, @column sysname, @ord int;
@@ -41,7 +41,7 @@ begin
 end
 go
 
-create or alter procedure sstr.parse_column_list_should_parse_composite_key
+create or alter procedure sstr.parse_column_names_should_parse_composite_key
 as
 begin
     declare @count int = (select count(*) from $(SchemaName).parse_column_names(N'dbo.Child.(Col1,Col2,Col3)'));
@@ -57,7 +57,7 @@ begin
 end
 go
 
-create or alter procedure sstr.parse_column_list_should_default_schema_to_dbo
+create or alter procedure sstr.parse_column_names_should_default_schema_to_dbo
 as
 begin
     declare @schema sysname = (select [schema] from $(SchemaName).parse_column_names(N'Child.Col1'));
@@ -65,7 +65,7 @@ begin
 end
 go
 
-create or alter procedure sstr.parse_column_list_should_handle_quoted_table
+create or alter procedure sstr.parse_column_names_should_handle_quoted_table
 as
 begin
     declare @schema sysname, @table sysname, @column sysname;
@@ -80,7 +80,7 @@ begin
 end
 go
 
-create or alter procedure sstr.parse_column_list_should_return_correct_object_id
+create or alter procedure sstr.parse_column_names_should_return_correct_object_id
 as
 begin
     declare @object_id int, @real_object_id int, @column sysname;
@@ -91,7 +91,7 @@ begin
     exec Assert.Equals @column, 'Col1', 'dummy table column';
     exec Assert.IsNull @object_id, 'dummy table object_idcol';
 
-    exec dbo.parse_column_list_setup
+    exec dbo.parse_column_names_setup
 
     set @real_object_id = object_id('dbo.__sstr_pcl_tbl1')
 
@@ -102,11 +102,11 @@ begin
     exec Assert.IsNotNull @object_id, 'real table object_id not null';
     exec Assert.Equals @object_id, @real_object_id, 'real table object_id';
 
-    exec dbo.parse_column_list_teardown
+    exec dbo.parse_column_names_teardown
 end
 go
 
-create or alter procedure sstr.parse_column_list_test_1
+create or alter procedure sstr.parse_column_names_test_1
 as
 begin
     declare @info table
@@ -179,7 +179,7 @@ begin
 end
 go
 
-create or alter procedure sstr.parse_column_list_test_2
+create or alter procedure sstr.parse_column_names_test_2
 as
 begin
     declare @info table
@@ -252,7 +252,7 @@ begin
 end
 go
 
-create or alter procedure sstr.parse_column_list_test_3
+create or alter procedure sstr.parse_column_names_test_3
 as
 begin
     declare @info table
@@ -325,7 +325,7 @@ begin
 end
 go
 
-create or alter procedure sstr.parse_column_list_test_4
+create or alter procedure sstr.parse_column_names_test_4
 as
 begin
     declare @info table
@@ -398,7 +398,7 @@ begin
 end
 go
 
-create or alter procedure sstr.parse_column_list_test_5
+create or alter procedure sstr.parse_column_names_test_5
 as
 begin
     declare @info table

@@ -3633,7 +3633,7 @@ begin
 	begin
 		set @db = @part1
 		set @schema = @part2
-		set @name = @part3
+		set @name = @part3 + isnull(N'.' + @part4, N'')
 	end
 
 	set @object_id = m.object_id(@db, @schema, @name, @type)
