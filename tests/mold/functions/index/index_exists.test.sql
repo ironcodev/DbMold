@@ -179,3 +179,222 @@ begin
     exec dbo.index_exists_teardown;
 end
 go
+
+-- =============================================
+-- Additional tests for $(SchemaName).index_exists
+-- =============================================
+
+-- 13. Multi-column match in order (exact order required).
+create or alter procedure sstr.index_exists_should_match_multi_column_in_order
+as
+begin
+    exec dbo.index_exists_setup;
+
+    if object_id('dbo.__sstr_ixex_multi', 'U') is null
+        create table dbo.__sstr_ixex_multi (A int not null, B int not null, C int null);
+
+    if not exists (select 1 from sys.indexes where name = N'IX_ixex_multi_ab'
+                   and object_id = object_id('dbo.__sstr_ixex_multi'))
+        create index IX_ixex_multi_ab on dbo.__sstr_ixex_multi (A asc, B desc);
+
+    declare @ordered bit = $(SchemaName).index_exists(N'dbo.__sstr_ixex_multi(A asc, B desc)', null);
+    exec Assert.Equals @ordered, 1;
+
+    -- Reversed order must not match.
+    declare @reversed bit = $(SchemaName).index_exists(N'dbo.__sstr_ixex_multi(B desc, A asc)', null);
+    exec Assert.Equals @reversed, 0;
+
+    -- Wrong direction on one column must not match.
+    declare @wrongdir bit = $(SchemaName).index_exists(N'dbo.__sstr_ixex_multi(A asc, B asc)', null);
+    exec Assert.Equals @wrongdir, 0;
+
+    if object_id('dbo.__sstr_ixex_multi', 'U') is not null
+        drop table dbo.__sstr_ixex_multi;
+
+    exec dbo.index_exists_teardown;
+end
+go
+
+-- 14. Index name may be schema-qualified.
+create or alter procedure sstr.index_exists_should_accept_schema_qualified_name
+as
+begin
+    exec dbo.index_exists_setup;
+
+    declare @result bit = $(SchemaName).index_exists(N'dbo.__sstr_ixex_tbl', N'dbo.UX_ixex_code');
+    exec Assert.Equals @result, 1;
+
+    exec dbo.index_exists_teardown;
+end
+go
+
+-- 15. Index name with wrong schema must not match.
+create or alter procedure sstr.index_exists_should_reject_wrong_schema_in_name
+as
+begin
+    exec dbo.index_exists_setup;
+
+    declare @result bit = $(SchemaName).index_exists(N'dbo.__sstr_ixex_tbl', N'sales.UX_ixex_code');
+    exec Assert.Equals @result, 0;
+
+    exec dbo.index_exists_teardown;
+end
+go
+
+-- 16. Null index name means "no name filter".
+create or alter procedure sstr.index_exists_should_treat_null_name_as_no_filter
+as
+begin
+    exec dbo.index_exists_setup;
+
+    declare @result bit = $(SchemaName).index_exists(N'dbo.__sstr_ixex_tbl', null);
+    exec Assert.Equals @result, 1;
+
+    exec dbo.index_exists_teardown;
+end
+go
+
+-- 17. Empty index name means "no name filter".
+create or alter procedure sstr.index_exists_should_treat_empty_name_as_no_filter
+as
+begin
+    exec dbo.index_exists_setup;
+
+    declare @result bit = $(SchemaName).index_exists(N'dbo.__sstr_ixex_tbl', N'');
+    exec Assert.Equals @result, 1;
+
+    exec dbo.index_exists_teardown;
+end
+go
+
+-- 18. Null column spec (single-column via parse_table_name fallback) with a name.
+create or alter procedure sstr.index_exists_should_use_parse_table_name_when_no_columns
+as
+begin
+    exec dbo.index_exists_setup;
+
+    -- No parentheses -> parse_table_name path; name filter alone selects the index.
+    declare @result bit = $(SchemaName).index_exists(N'dbo.__sstr_ixex_tbl', N'IX_ixex_price');
+    exec Assert.Equals @result, 1;
+
+    exec dbo.index_exists_teardown;
+end
+go
+
+-- 19. Multi-column spec with no name.
+create or alter procedure sstr.index_exists_should_match_multi_column_without_name
+as
+begin
+    exec dbo.index_exists_setup;
+
+    if object_id('dbo.__sstr_ixex_multi', 'U') is null
+        create table dbo.__sstr_ixex_multi (A int not null, B int not null);
+
+    if not exists (select 1 from sys.indexes where name = N'IX_ixex_multi_ab'
+                   and object_id = object_id('dbo.__sstr_ixex_multi'))
+        create index IX_ixex_multi_ab on dbo.__sstr_ixex_multi (A asc, B desc);
+
+    declare @result bit = $(SchemaName).index_exists(N'dbo.__sstr_ixex_multi(A, B desc)', null);
+    exec Assert.Equals @result, 1;
+
+    if object_id('dbo.__sstr_ixex_multi', 'U') is not null
+        drop table dbo.__sstr_ixex_multi;
+
+    exec dbo.index_exists_teardown;
+end
+go
+
+-- 20. Name + matching columns both supplied -> 1.
+create or alter procedure sstr.index_exists_should_match_name_and_columns_together
+as
+begin
+    exec dbo.index_exists_setup;
+
+    declare @result bit = $(SchemaName).index_exists(N'dbo.__sstr_ixex_tbl(Price desc)', N'IX_ixex_price');
+    exec Assert.Equals @result, 1;
+
+    exec dbo.index_exists_teardown;
+end
+go
+
+-- 21. Bracketed identifiers in column spec.
+create or alter procedure sstr.index_exists_should_handle_bracketed_columns
+as
+begin
+    exec dbo.index_exists_setup;
+
+    -- parse_column_names yields column = '[Price]'; the index_exists
+    -- implementation must normalize it before comparing to sys.columns.name.
+    declare @result bit = $(SchemaName).index_exists(N'dbo.__sstr_ixex_tbl([Price] desc)', null);
+    exec Assert.Equals @result, 1;
+    
+    exec dbo.index_exists_teardown;
+end
+go
+
+-- 22. Index is disabled -> still exists (metadata-level check).
+create or alter procedure sstr.index_exists_should_return_1_for_disabled_index
+as
+begin
+    exec dbo.index_exists_setup;
+
+    alter index IX_ixex_price on dbo.__sstr_ixex_tbl disable;
+
+    declare @result bit = $(SchemaName).index_exists(N'dbo.__sstr_ixex_tbl', N'IX_ixex_price');
+    exec Assert.Equals @result, 1;
+
+    exec dbo.index_exists_teardown;
+end
+go
+
+-- 23. Table with only a heap (no nonclustered indexes) -> 0.
+create or alter procedure sstr.index_exists_should_return_0_for_heap_only_table
+as
+begin
+    if object_id('dbo.__sstr_ixex_heap', 'U') is not null
+        drop table dbo.__sstr_ixex_heap;
+
+    create table dbo.__sstr_ixex_heap (Id int not null);
+
+    declare @result bit = $(SchemaName).index_exists(N'dbo.__sstr_ixex_heap', null);
+    exec Assert.Equals @result, 0;
+
+    drop table dbo.__sstr_ixex_heap;
+end
+go
+
+-- 24. Column spec that is a strict prefix must not match a longer index.
+create or alter procedure sstr.index_exists_should_not_match_prefix_of_index
+as
+begin
+    exec dbo.index_exists_setup;
+
+    if object_id('dbo.__sstr_ixex_multi', 'U') is null
+        create table dbo.__sstr_ixex_multi (A int not null, B int not null);
+
+    if not exists (select 1 from sys.indexes where name = N'IX_ixex_multi_ab'
+                   and object_id = object_id('dbo.__sstr_ixex_multi'))
+        create index IX_ixex_multi_ab on dbo.__sstr_ixex_multi (A asc, B asc);
+
+    declare @result bit = $(SchemaName).index_exists(N'dbo.__sstr_ixex_multi(A)', null);
+    exec Assert.Equals @result, 0;
+
+    if object_id('dbo.__sstr_ixex_multi', 'U') is not null
+        drop table dbo.__sstr_ixex_multi;
+
+    exec dbo.index_exists_teardown;
+end
+go
+
+-- 25. Multi-column index matched case-insensitively in column name and sort token.
+create or alter procedure sstr.index_exists_should_be_case_insensitive
+as
+begin
+    exec dbo.index_exists_setup;
+
+    declare @result bit = $(SchemaName).index_exists(N'dbo.__sstr_ixex_tbl(price DESC)', N'ix_ixex_price');
+    exec Assert.Equals @result, 1;
+
+    exec dbo.index_exists_teardown;
+end
+go

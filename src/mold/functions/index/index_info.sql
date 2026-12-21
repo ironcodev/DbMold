@@ -112,11 +112,20 @@ as
             ) t
         ),
         -- Column spec from @table, only meaningful when columns were actually supplied.
+                -- Column spec from @table, only meaningful when columns were actually supplied.
         table_spec as
         (
             select
                 key_columns = string_agg(
-                    quotename(tc.[column])
+                    quotename(
+                        case
+                            when len(tc.[column]) >= 2
+                             and left(tc.[column], 1) = N''[''
+                             and right(tc.[column], 1) = N'']''
+                                then substring(tc.[column], 2, len(tc.[column]) - 2)
+                            else tc.[column]
+                        end
+                    )
                     + case
                         when tc.sort_valid = 1 and lower(tc.[sort]) = N''desc'' then N'' DESC''
                         else N''''
