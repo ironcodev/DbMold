@@ -34,12 +34,12 @@ as
                 disabled,
 
                 options                 = N'{' +
-                    N' "ms_shipped": '          + case when ms_shipped = 1          then 'true' else 'false' end +
-                    N',"not_for_replication": ' + case when not_for_replication = 1 then 'true' else 'false' end +
-                    N',"not_trusted": '         + case when not_trusted = 1         then 'true' else 'false' end +
-                    N',"published": '           + case when published = 1           then 'true' else 'false' end +
-                    N',"schema_published": '    + case when schema_published = 1    then 'true' else 'false' end +
-                    N',"system_named": '        + case when system_named = 1        then 'true' else 'false' end +
+                     N' "ms_shipped": '          + case when ms_shipped = 1          then 'true' else 'false' end +
+                    N', "not_for_replication": ' + case when not_for_replication = 1 then 'true' else 'false' end +
+                    N', "not_trusted": '         + case when not_trusted = 1         then 'true' else 'false' end +
+                    N', "published": '           + case when published = 1           then 'true' else 'false' end +
+                    N', "schema_published": '    + case when schema_published = 1    then 'true' else 'false' end +
+                    N', "system_named": '        + case when system_named = 1        then 'true' else 'false' end +
                 N' }',
                 delete_rule,
                 update_rule

@@ -40,11 +40,11 @@ return
             [definition],
 
             options                 = N'{' +
-                N' "enforced": '                + case when enforced = 1                then 'true' else 'false' end +
-                N' "ms_shipped": '              + case when ms_shipped = 1              then 'true' else 'false' end +
-                N',"published": '               + case when published = 1               then 'true' else 'false' end +
-                N',"schema_published": '        + case when schema_published = 1        then 'true' else 'false' end +
-                N',"system_named": '            + case when system_named = 1            then 'true' else 'false' end +
+                 N' "enforced": '                + case when enforced = 1                then 'true' else 'false' end +
+                N', "ms_shipped": '              + case when ms_shipped = 1              then 'true' else 'false' end +
+                N', "published": '               + case when published = 1               then 'true' else 'false' end +
+                N', "schema_published": '        + case when schema_published = 1        then 'true' else 'false' end +
+                N', "system_named": '            + case when system_named = 1            then 'true' else 'false' end +
             N' }'
         from $(SchemaName).unique_constraint_info(@name)
     )

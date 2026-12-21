@@ -57,17 +57,17 @@ as
             [disabled]          = u.[is_disabled],
             [fill_factor]       = u.[fill_factor],
             [options] = N'{ ' +
-                '"is_unique":'                   + case when u.[is_unique]                     = 1 then 'true' else 'false' end + N', ' +
-                '"is_primary_key":'              + case when u.[is_primary_key]                = 1 then 'true' else 'false' end + N', ' +
-                '"is_unique_constraint":'        + case when u.[is_unique_constraint]          = 1 then 'true' else 'false' end + N', ' +
-                '"is_padded":'                   + case when u.[is_padded]                     = 1 then 'true' else 'false' end + N', ' +
-                '"ignore_dup_key":'              + case when u.[ignore_dup_key]                = 1 then 'true' else 'false' end + N', ' +
-                '"allow_row_locks":'             + case when u.[allow_row_locks]               = 1 then 'true' else 'false' end + N', ' +
-                '"allow_page_locks":'            + case when u.[allow_page_locks]              = 1 then 'true' else 'false' end + N', ' +
-                '"optimize_for_sequential_key":' + case when u.[optimize_for_sequential_key]   = 1 then 'true' else 'false' end + N', ' +
-                '"no_recompute":'                + case when u.[no_recompute]                  = 1 then 'true' else 'false' end + N', ' +
-                '"has_filter":'                  + case when u.[has_filter]                    = 1 then 'true' else 'false' end + N', ' +
-                '"filter_definition":'           + isnull(N'"' + replace(replace(u.[filter_definition], N'\', N'\\'), N'"', N'\"') + N'"', N'null') + N' ' +
+                 ' "unique":'                      + case when u.[is_unique]                     = 1 then 'true' else 'false' end +
+                ', "primary_key":'                 + case when u.[is_primary_key]                = 1 then 'true' else 'false' end +
+                ', "unique_constraint":'           + case when u.[is_unique_constraint]          = 1 then 'true' else 'false' end +
+                ', "padded":'                      + case when u.[is_padded]                     = 1 then 'true' else 'false' end +
+                ', "ignore_dup_key":'              + case when u.[ignore_dup_key]                = 1 then 'true' else 'false' end +
+                ', "allow_row_locks":'             + case when u.[allow_row_locks]               = 1 then 'true' else 'false' end +
+                ', "allow_page_locks":'            + case when u.[allow_page_locks]              = 1 then 'true' else 'false' end +
+                ', "optimize_for_sequential_key":' + case when u.[optimize_for_sequential_key]   = 1 then 'true' else 'false' end +
+                ', "no_recompute":'                + case when u.[no_recompute]                  = 1 then 'true' else 'false' end +
+                ', "has_filter":'                  + case when u.[has_filter]                    = 1 then 'true' else 'false' end +
+                ', "filter_definition":'           + isnull(N'"' + replace(replace(u.[filter_definition], N'\', N'\\'), N'"', N'\"') + N'"', N'null') +
             '}',
             [filegroup]         = u.[data_space_name],
             [compression]       = u.[data_compression]

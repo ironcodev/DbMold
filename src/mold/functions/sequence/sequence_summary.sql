@@ -37,12 +37,12 @@ return
             [exhausted]         = [is_exhausted]    ,
 
             options                 = N'{' +
-                N' "cache_size": '              + isnull(cast([cache_size] as varchar(20)), N'null') +
-                N' "cycling": '                 + case when is_cycling = 1              then 'true' else 'false' end +
-                N' "cached": '                  + case when is_cached = 1               then 'true' else 'false' end +
-                N' "ms_shipped": '              + case when ms_shipped = 1              then 'true' else 'false' end +
-                N',"published": '               + case when published = 1               then 'true' else 'false' end +
-                N',"schema_published": '        + case when schema_published = 1        then 'true' else 'false' end +
+                 N' "cache_size": '              + isnull(cast([cache_size] as varchar(20)), N'null') +
+                N', "cycling": '                 + case when is_cycling = 1              then 'true' else 'false' end +
+                N', "cached": '                  + case when is_cached = 1               then 'true' else 'false' end +
+                N', "ms_shipped": '              + case when ms_shipped = 1              then 'true' else 'false' end +
+                N', "published": '               + case when published = 1               then 'true' else 'false' end +
+                N', "schema_published": '        + case when schema_published = 1        then 'true' else 'false' end +
             N' }'
         from $(SchemaName).sequence_info(@name)
     )

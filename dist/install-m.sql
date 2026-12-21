@@ -5177,12 +5177,12 @@ as
                 disabled,
 
                 options                 = N'{' +
-                    N' "ms_shipped": '          + case when ms_shipped = 1          then 'true' else 'false' end +
-                    N',"not_for_replication": ' + case when not_for_replication = 1 then 'true' else 'false' end +
-                    N',"not_trusted": '         + case when not_trusted = 1         then 'true' else 'false' end +
-                    N',"published": '           + case when published = 1           then 'true' else 'false' end +
-                    N',"schema_published": '    + case when schema_published = 1    then 'true' else 'false' end +
-                    N',"system_named": '        + case when system_named = 1        then 'true' else 'false' end +
+                     N' "ms_shipped": '          + case when ms_shipped = 1          then 'true' else 'false' end +
+                    N', "not_for_replication": ' + case when not_for_replication = 1 then 'true' else 'false' end +
+                    N', "not_trusted": '         + case when not_trusted = 1         then 'true' else 'false' end +
+                    N', "published": '           + case when published = 1           then 'true' else 'false' end +
+                    N', "schema_published": '    + case when schema_published = 1    then 'true' else 'false' end +
+                    N', "system_named": '        + case when system_named = 1        then 'true' else 'false' end +
                 N' }',
                 delete_rule,
                 update_rule
@@ -7177,10 +7177,10 @@ return
             m._normalize_default_for_compare(definition) as [definition],
 
             options                 = N'{' +
-                N' "ms_shipped": '              + case when ms_shipped = 1              then 'true' else 'false' end +
-                N',"published": '               + case when published = 1               then 'true' else 'false' end +
-                N',"schema_published": '        + case when schema_published = 1        then 'true' else 'false' end +
-                N',"system_named": '            + case when system_named = 1            then 'true' else 'false' end +
+                 N' "ms_shipped": '              + case when ms_shipped = 1              then 'true' else 'false' end +
+                N', "published": '               + case when published = 1               then 'true' else 'false' end +
+                N', "schema_published": '        + case when schema_published = 1        then 'true' else 'false' end +
+                N', "system_named": '            + case when system_named = 1            then 'true' else 'false' end +
             N' }'
         from m.default_info(@name)
     )
@@ -8506,17 +8506,17 @@ as
             [disabled]          = u.[is_disabled],
             [fill_factor]       = u.[fill_factor],
             [options] = N'{ ' +
-                '"is_unique":'                   + case when u.[is_unique]                     = 1 then 'true' else 'false' end + N', ' +
-                '"is_primary_key":'              + case when u.[is_primary_key]                = 1 then 'true' else 'false' end + N', ' +
-                '"is_unique_constraint":'        + case when u.[is_unique_constraint]          = 1 then 'true' else 'false' end + N', ' +
-                '"is_padded":'                   + case when u.[is_padded]                     = 1 then 'true' else 'false' end + N', ' +
-                '"ignore_dup_key":'              + case when u.[ignore_dup_key]                = 1 then 'true' else 'false' end + N', ' +
-                '"allow_row_locks":'             + case when u.[allow_row_locks]               = 1 then 'true' else 'false' end + N', ' +
-                '"allow_page_locks":'            + case when u.[allow_page_locks]              = 1 then 'true' else 'false' end + N', ' +
-                '"optimize_for_sequential_key":' + case when u.[optimize_for_sequential_key]   = 1 then 'true' else 'false' end + N', ' +
-                '"no_recompute":'                + case when u.[no_recompute]                  = 1 then 'true' else 'false' end + N', ' +
-                '"has_filter":'                  + case when u.[has_filter]                    = 1 then 'true' else 'false' end + N', ' +
-                '"filter_definition":'           + isnull(N'"' + replace(replace(u.[filter_definition], N'\', N'\\'), N'"', N'\"') + N'"', N'null') + N' ' +
+                 ' "unique":'                      + case when u.[is_unique]                     = 1 then 'true' else 'false' end +
+                ', "primary_key":'                 + case when u.[is_primary_key]                = 1 then 'true' else 'false' end +
+                ', "unique_constraint":'           + case when u.[is_unique_constraint]          = 1 then 'true' else 'false' end +
+                ', "padded":'                      + case when u.[is_padded]                     = 1 then 'true' else 'false' end +
+                ', "ignore_dup_key":'              + case when u.[ignore_dup_key]                = 1 then 'true' else 'false' end +
+                ', "allow_row_locks":'             + case when u.[allow_row_locks]               = 1 then 'true' else 'false' end +
+                ', "allow_page_locks":'            + case when u.[allow_page_locks]              = 1 then 'true' else 'false' end +
+                ', "optimize_for_sequential_key":' + case when u.[optimize_for_sequential_key]   = 1 then 'true' else 'false' end +
+                ', "no_recompute":'                + case when u.[no_recompute]                  = 1 then 'true' else 'false' end +
+                ', "has_filter":'                  + case when u.[has_filter]                    = 1 then 'true' else 'false' end +
+                ', "filter_definition":'           + isnull(N'"' + replace(replace(u.[filter_definition], N'\', N'\\'), N'"', N'\"') + N'"', N'null') +
             '}',
             [filegroup]         = u.[data_space_name],
             [compression]       = u.[data_compression]
@@ -8683,12 +8683,12 @@ as
             [disabled]          = u.[is_disabled],
             [fill_factor]       = u.[fill_factor],
             [options] = N'{ ' +
-                '"is_padded":'                   + case when u.[is_padded]                      = 1 then 'true' else 'false' end + N', ' +
-                '"ignore_dup_key":'              + case when u.[ignore_dup_key]                 = 1 then 'true' else 'false' end + N', ' +
-                '"allow_row_locks":'             + case when u.[allow_row_locks]                = 1 then 'true' else 'false' end + N', ' +
-                '"allow_page_locks":'            + case when u.[allow_page_locks]               = 1 then 'true' else 'false' end + N', ' +
-                '"optimize_for_sequential_key":' + case when u.[optimize_for_sequential_key]    = 1 then 'true' else 'false' end + N', ' +
-                '"no_recompute":'                + case when u.[no_recompute]                   = 1 then 'true' else 'false' end + N' ' +
+                '  "padded":'                      + case when u.[is_padded]                      = 1 then 'true' else 'false' end +
+                ', "ignore_dup_key":'              + case when u.[ignore_dup_key]                 = 1 then 'true' else 'false' end +
+                ', "allow_row_locks":'             + case when u.[allow_row_locks]                = 1 then 'true' else 'false' end +
+                ', "allow_page_locks":'            + case when u.[allow_page_locks]               = 1 then 'true' else 'false' end +
+                ', "optimize_for_sequential_key":' + case when u.[optimize_for_sequential_key]    = 1 then 'true' else 'false' end +
+                ', "no_recompute":'                + case when u.[no_recompute]                   = 1 then 'true' else 'false' end +
             '}',
             [filegroup]         = u.[data_space_name],
             [compression]       = u.[data_compression]
@@ -8832,12 +8832,12 @@ as
             [disabled]          = u.[is_disabled],
             [fill_factor]       = u.[fill_factor],
             [options] = N'{ ' +
-                '"is_padded":'                   + case when u.[is_padded]                      = 1 then 'true' else 'false' end + N', ' +
-                '"ignore_dup_key":'              + case when u.[ignore_dup_key]                 = 1 then 'true' else 'false' end + N', ' +
-                '"allow_row_locks":'             + case when u.[allow_row_locks]                = 1 then 'true' else 'false' end + N', ' +
-                '"allow_page_locks":'            + case when u.[allow_page_locks]               = 1 then 'true' else 'false' end + N', ' +
-                '"optimize_for_sequential_key":' + case when u.[optimize_for_sequential_key]    = 1 then 'true' else 'false' end + N', ' +
-                '"no_recompute":'                + case when u.[no_recompute]                   = 1 then 'true' else 'false' end + N' ' +
+                 ' "padded":'                      + case when u.[is_padded]                      = 1 then 'true' else 'false' end +
+                ', "ignore_dup_key":'              + case when u.[ignore_dup_key]                 = 1 then 'true' else 'false' end +
+                ', "allow_row_locks":'             + case when u.[allow_row_locks]                = 1 then 'true' else 'false' end +
+                ', "allow_page_locks":'            + case when u.[allow_page_locks]               = 1 then 'true' else 'false' end +
+                ', "optimize_for_sequential_key":' + case when u.[optimize_for_sequential_key]    = 1 then 'true' else 'false' end +
+                ', "no_recompute":'                + case when u.[no_recompute]                   = 1 then 'true' else 'false' end +
             '}',
             [filegroup]         = u.[data_space_name],
             [compression]       = u.[data_compression]
@@ -9224,13 +9224,13 @@ return
             disabled,
 
             options                 = N'{' +
-                N' "ms_shipped": '              + case when ms_shipped = 1              then 'true' else 'false' end +
-                N',"not_for_replication": '     + case when not_for_replication = 1     then 'true' else 'false' end +
-                N',"not_trusted": '             + case when not_trusted = 1             then 'true' else 'false' end +
-                N',"published": '               + case when published = 1               then 'true' else 'false' end +
-                N',"schema_published": '        + case when schema_published = 1        then 'true' else 'false' end +
-                N',"system_named": '            + case when system_named = 1            then 'true' else 'false' end +
-                N',"uses_database_collation": ' + case when uses_database_collation = 1 then 'true' else 'false' end +
+                 N' "ms_shipped": '              + case when ms_shipped = 1              then 'true' else 'false' end +
+                N', "not_for_replication": '     + case when not_for_replication = 1     then 'true' else 'false' end +
+                N', "not_trusted": '             + case when not_trusted = 1             then 'true' else 'false' end +
+                N', "published": '               + case when published = 1               then 'true' else 'false' end +
+                N', "schema_published": '        + case when schema_published = 1        then 'true' else 'false' end +
+                N', "system_named": '            + case when system_named = 1            then 'true' else 'false' end +
+                N', "uses_database_collation": ' + case when uses_database_collation = 1 then 'true' else 'false' end +
             N' }'
         from m.check_constraint_info(@name)
     )
@@ -9901,11 +9901,11 @@ return
             [definition],
 
             options                 = N'{' +
-                N' "enforced": '                + case when enforced = 1                then 'true' else 'false' end +
-                N' "ms_shipped": '              + case when ms_shipped = 1              then 'true' else 'false' end +
-                N',"published": '               + case when published = 1               then 'true' else 'false' end +
-                N',"schema_published": '        + case when schema_published = 1        then 'true' else 'false' end +
-                N',"system_named": '            + case when system_named = 1            then 'true' else 'false' end +
+                 N' "enforced": '                + case when enforced = 1                then 'true' else 'false' end +
+                N', "ms_shipped": '              + case when ms_shipped = 1              then 'true' else 'false' end +
+                N', "published": '               + case when published = 1               then 'true' else 'false' end +
+                N', "schema_published": '        + case when schema_published = 1        then 'true' else 'false' end +
+                N', "system_named": '            + case when system_named = 1            then 'true' else 'false' end +
             N' }'
         from m.unique_constraint_info(@name)
     )
@@ -10327,12 +10327,12 @@ return
             [exhausted]         = [is_exhausted]    ,
 
             options                 = N'{' +
-                N' "cache_size": '              + isnull(cast([cache_size] as varchar(20)), N'null') +
-                N' "cycling": '                 + case when is_cycling = 1              then 'true' else 'false' end +
-                N' "cached": '                  + case when is_cached = 1               then 'true' else 'false' end +
-                N' "ms_shipped": '              + case when ms_shipped = 1              then 'true' else 'false' end +
-                N',"published": '               + case when published = 1               then 'true' else 'false' end +
-                N',"schema_published": '        + case when schema_published = 1        then 'true' else 'false' end +
+                 N' "cache_size": '              + isnull(cast([cache_size] as varchar(20)), N'null') +
+                N', "cycling": '                 + case when is_cycling = 1              then 'true' else 'false' end +
+                N', "cached": '                  + case when is_cached = 1               then 'true' else 'false' end +
+                N', "ms_shipped": '              + case when ms_shipped = 1              then 'true' else 'false' end +
+                N', "published": '               + case when published = 1               then 'true' else 'false' end +
+                N', "schema_published": '        + case when schema_published = 1        then 'true' else 'false' end +
             N' }'
         from m.sequence_info(@name)
     )
