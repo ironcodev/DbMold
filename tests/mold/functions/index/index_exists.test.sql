@@ -113,10 +113,10 @@ as
 begin
     exec dbo.index_exists_setup;
 
-    declare @desc bit = $(SchemaName).index_exists(N'dbo.__sstr_ixex_tbl(Price desc)');
+    declare @desc bit = $(SchemaName).index_exists(N'dbo.__sstr_ixex_tbl(Price desc)', null);
     exec Assert.Equals @desc, 1;
 
-    declare @asc bit = $(SchemaName).index_exists(N'dbo.__sstr_ixex_tbl.Price');
+    declare @asc bit = $(SchemaName).index_exists(N'dbo.__sstr_ixex_tbl.Price', null);
     exec Assert.Equals @asc, 0;
 
     exec dbo.index_exists_teardown;

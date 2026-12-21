@@ -155,7 +155,7 @@
       "skip": true
     },
     "drop_index": {
-      "skip": false
+      "skip": true
     },
     "drop_primary_key": {
       "skip": true

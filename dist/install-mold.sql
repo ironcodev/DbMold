@@ -8266,102 +8266,161 @@ declare @_index_info_query nvarchar(max)
 
 set @_index_info_query = N'create or alter function mold.index_info
 (
-    @name nvarchar(4000)
+    @table nvarchar(4000),
+    @name  nvarchar(4000)
 )
 returns table
 as
     return
     (
         with
-        as_index as
+        -- @name parsed as an object name (may carry db / schema segments).
+        name_obj as
         (
             select
-                [object_id]     = i.object_id,
-                [db]            = db_name(),
-                [schema]        = s.name,
-                [index_name]    = i.name
-            from sys.indexes i
-            inner join sys.objects o on o.object_id = i.object_id and o.type = N''U''
-            inner join sys.schemas s on s.schema_id = o.schema_id
-            where i.name = @name
-              and i.index_id > 0
-              and i.is_hypothetical = 0
+                pon.[object_id],
+                pon.[db],
+                pon.[schema],
+                pon.[name]
+            from mold.parse_object_name(@name, null) pon
+            where mold.is_empty(@name) = 0
         ),
-        as_table as
+        -- @table parsed either as table(+columns) or as a bare table name.
+        table_cols as
         (
             select
-                p.[object_id],
-                p.[db],
-                p.[schema],
-                p.[table],
-                spec.key_columns
-            from
-            (
-                select top (1)
-                    pcl.[object_id],
-                    pcl.[db],
-                    pcl.[schema],
-                    pcl.[table]
-                from mold.parse_column_names(@name) pcl
-                where pcl.[object_id] is not null
-                union all
-                select
-                    pt.[object_id],
-                    pt.[db],
-                    pt.[schema],
-                    pt.[table]
-                from mold.parse_table_name(@name) pt
-                where pt.[object_id] is not null
-                  and not exists (select 1 from mold.parse_column_names(@name) pcl
-                                  where pcl.[object_id] is not null)
-            ) p
-            outer apply
-            (
-                select key_columns = string_agg(
-                        quotename(pcl.[column])
-                        + case when pcl.sort_valid = 1 and lower(pcl.[sort]) = N''desc'' then N'' DESC'' else N'''' end,
-                        N'', '') within group (order by pcl.[ord])
-                from mold.parse_column_names(@name) pcl
-                where pcl.[object_id] = p.[object_id]
-            ) spec
-            where not exists (select 1 from as_index)
+                pcl.[object_id],
+                pcl.[db],
+                pcl.[schema],
+                pcl.[table],
+                pcl.[column],
+                pcl.[ord],
+                pcl.[sort],
+                pcl.[sort_valid]
+            from mold.parse_column_names(@table) pcl
+            where pcl.[object_id] is not null
         ),
-        target as
+        table_obj as
         (
-            select
+            select top (1)
                 t.[object_id],
                 t.[db],
                 t.[schema],
-                t.[table],
-                t.[index_name],
-                t.[key_columns]
+                t.[table]
             from
             (
                 select
-                    [object_id]     = a.[object_id],
-                    [db]            = a.[db],
-                    [schema]        = a.[schema],
-                    [table]         = null,
-                    [index_name]    = a.[index_name],
-                    [key_columns]   = null
-                from as_index a
+                    tc.[object_id], tc.[db], tc.[schema], tc.[table]
+                from table_cols tc
+                group by tc.[object_id], tc.[db], tc.[schema], tc.[table]
                 union all
                 select
-                    [object_id]     = b.[object_id],
-                    [db]            = b.[db],
-                    [schema]        = b.[schema],
-                    [table]         = b.[table],
-                    [index_name]    = null,
-                    [key_columns]   = b.[key_columns]
-                from as_table b
+                    pt.[object_id], pt.[db], pt.[schema], pt.[table]
+                from mold.parse_table_name(@table) pt
+                where pt.[object_id] is not null
+                  and not exists (select 1 from table_cols)
             ) t
+        ),
+        -- Column spec from @table, only meaningful when columns were actually supplied.
+        table_spec as
+        (
+            select
+                key_columns = string_agg(
+                    quotename(tc.[column])
+                    + case
+                        when tc.sort_valid = 1 and lower(tc.[sort]) = N''desc'' then N'' DESC''
+                        else N''''
+                      end,
+                    N'', '') within group (order by tc.[ord])
+            from table_cols tc
+            where tc.[object_id] = (select [object_id] from table_obj)
+              and tc.[column] is not null
+        ),
+        -- Candidate index objects.
+        cand as
+        (
+            select
+                i.[object_id],
+                i.index_id,
+                i.name,
+                o.schema_id,
+                s.name as schema_name
+            from sys.indexes i
+            inner join sys.objects o on o.[object_id] = i.[object_id] and o.type = N''U''
+            inner join sys.schemas s on s.schema_id = o.schema_id
+            where i.index_id > 0
+              and i.is_hypothetical = 0
+        ),
+        -- Apply @table constraint.
+        after_table as
+        (
+            select c.*
+            from cand c
+            where mold.is_empty(@table) = 1
+               or exists (
+                    select 1
+                    from table_obj tob
+                    where tob.[object_id] = c.[object_id]
+               )
+        ),
+        -- Apply @name constraint (object-level when parse_object_name resolved it,
+        -- otherwise by name; db/schema segments narrow further when present).
+        after_name as
+        (
+            select c.*
+            from after_table c
+            where mold.is_empty(@name) = 1
+               or exists (
+                    select 1
+                    from name_obj n
+                    where (
+                            -- name match (always required)
+                            c.name = n.[name]
+                            -- if object_id resolved (e.g. an index), require it
+                            and (n.[object_id] is null or n.[object_id] = c.[object_id])
+                            -- schema segment, when provided
+                            and (n.[schema] is null or n.[schema] = c.schema_name)
+                            -- db segment, when provided
+                            and (n.[db] is null or n.[db] = db_name())
+                          )
+               )
+        ),
+        -- Apply column-spec constraint (only when columns were actually supplied).
+        after_cols as
+        (
+            select c.*
+            from after_name c
+            where not exists (select 1 from table_spec where key_columns is not null)
+               or exists (
+                    select 1
+                    from
+                    (
+                        select key_columns = string_agg(
+                                quotename(col.name)
+                                + case when ic.is_descending_key = 1 then N'' DESC'' else N'''' end,
+                                N'', '') within group (order by ic.key_ordinal)
+                        from sys.index_columns ic
+                        inner join sys.columns col
+                            on col.[object_id] = ic.[object_id]
+                           and col.column_id   = ic.column_id
+                        where ic.[object_id] = c.[object_id]
+                          and ic.index_id    = c.index_id
+                          and ic.is_included_column = 0
+                          and ic.key_ordinal > 0
+                    ) kc
+                    where lower(kc.key_columns) = lower((select key_columns from table_spec))
+               )
+        ),
+        target as
+        (
+            select [object_id], index_id from after_cols
         )'
 set @_index_info_query = @_index_info_query + N'
         select
-            [object_id]                     = t.[object_id],
-            [db]                            = t.[db],
-            [schema_name]                   = t.[schema],
-            [table_name]                    = isnull(t.[table], i_tbl.name),
+            [object_id]                     = i.[object_id],
+            [db]                            = db_name(),
+            [schema_name]                   = s.name,
+            [table_name]                    = o.name,
 
             [index_id]                      = i.index_id,
             [index_name]                    = i.name,
@@ -8388,54 +8447,51 @@ set @_index_info_query = @_index_info_query + N'
             [data_compression]              = cmp.data_compression,
 
             [key_columns]                   = kc.key_columns,
-            [include_columns]               = inc.include_columns'
-set @_index_info_query = @_index_info_query + N'
+            [include_columns]               = inc.include_columns
         from            target          t
-            inner join  sys.indexes     i   on i.object_id = t.[object_id]
-            inner join  sys.objects     i_tbl on i_tbl.object_id = t.[object_id]
-                                                and i_tbl.type = N''U''
-            left join   sys.stats       st  on st.object_id = i.object_id
-                                                and st.stats_id = i.index_id
-            left join   sys.data_spaces ds  on ds.data_space_id = i.data_space_id
+            inner join  sys.indexes     i      on i.[object_id] = t.[object_id]
+                                              and i.index_id = t.index_id
+            inner join  sys.objects     o      on o.[object_id] = i.[object_id]
+                                              and o.type = N''U''
+            inner join  sys.schemas     s      on s.schema_id = o.schema_id
+            left join   sys.stats       st     on st.[object_id] = i.[object_id]
+                                              and st.stats_id = i.index_id
+            left join   sys.data_spaces ds     on ds.data_space_id = i.data_space_id
             outer apply
             (
                 select data_compression = max(pd.data_compression)
                 from sys.partitions pd
-                where pd.object_id = i.object_id
-                and pd.index_id  = i.index_id
+                where pd.[object_id] = i.[object_id]
+                  and pd.index_id   = i.index_id
                 having count(distinct pd.data_compression) = 1
             ) cmp
             outer apply
             (
                 select key_columns = string_agg(
-                        quotename(c.name)
+                        quotename(col.name)
                         + case when ic.is_descending_key = 1 then N'' DESC'' else N'''' end,
                         N'', '') within group (order by ic.key_ordinal)
                 from            sys.index_columns ic
-                    inner join  sys.columns      c
-                        on c.object_id = ic.object_id
-                    and c.column_id = ic.column_id
-                where ic.object_id = i.object_id
-                and ic.index_id  = i.index_id
-                and ic.is_included_column = 0
-                and ic.key_ordinal > 0
+                    inner join  sys.columns      col
+                        on col.[object_id] = ic.[object_id]
+                       and col.column_id   = ic.column_id
+                where ic.[object_id] = i.[object_id]
+                  and ic.index_id    = i.index_id
+                  and ic.is_included_column = 0
+                  and ic.key_ordinal > 0
             ) kc
             outer apply
             (
-                select include_columns = string_agg(quotename(c.name), N'', '')
+                select include_columns = string_agg(quotename(col.name), N'', '')
                                             within group (order by ic.index_column_id)
                 from            sys.index_columns ic
-                    inner join  sys.columns      c
-                        on c.object_id = ic.object_id
-                    and c.column_id = ic.column_id
-                where ic.object_id = i.object_id
-                and ic.index_id  = i.index_id
-                and ic.is_included_column = 1
+                    inner join  sys.columns      col
+                        on col.[object_id] = ic.[object_id]
+                       and col.column_id   = ic.column_id
+                where ic.[object_id] = i.[object_id]
+                  and ic.index_id    = i.index_id
+                  and ic.is_included_column = 1
             ) inc
-        where i.index_id > 0
-        and i.is_hypothetical = 0
-        and (t.[index_name] is null or i.name = t.[index_name])
-        and (t.[key_columns] is null or lower(kc.key_columns) = lower(t.[key_columns]))
     );'
 
 exec(@_index_info_query);
@@ -8444,11 +8500,12 @@ go
 
 create or alter function mold.ix_info
 (
+    @table nvarchar(4000),
     @name nvarchar(4000)
 )
 returns table
 as
-    return (select * from mold.index_info(@name));
+    return (select * from mold.index_info(@table, @name));
 go
 
 
@@ -8497,6 +8554,7 @@ go
 -- =============================================
 create or alter function mold.index_summary
 (
+    @table nvarchar(4000),
     @name nvarchar(4000)
 )
 returns table
@@ -8528,17 +8586,18 @@ as
             '}',
             [filegroup]         = u.[data_space_name],
             [compression]       = u.[data_compression]
-        from mold.index_info(@name) u
+        from mold.index_info(@table, @name) u
     )
 go
 
 create or alter function mold.ix_summary
 (
+    @table nvarchar(4000),
     @name nvarchar(4000)
 )
 returns table
 as
-    return (select * from mold.index_summary(@name));
+    return (select * from mold.index_summary(@table, @name));
 go
 
 
@@ -8890,16 +8949,17 @@ go
 -- =============================================
 create or alter function mold.index_exists
 (
+    @table nvarchar(4000),
     @name nvarchar(4000)
 )
 returns bit
 as
 begin
-    if mold.is_empty(@name) = 1
+    if mold.is_empty(@table) = 1 and mold.is_empty(@name) = 1
         return 0;
 
     return case
-        when exists (select 1 from mold.index_info(@name))
+        when exists (select 1 from mold.index_info(@table, @name))
             then 1
         else 0
     end;
@@ -8908,12 +8968,13 @@ go
 
 create or alter function mold.ix_exists
 (
+    @table nvarchar(4000),
     @name nvarchar(4000)
 )
 returns bit
 as
 begin
-    return mold.index_exists(@name);
+    return mold.index_exists(@table, @name);
 end
 go
 
@@ -13337,7 +13398,7 @@ begin
             data_compression,
             key_columns,
             include_columns
-        from mold.index_info(@name);
+        from mold.index_info(@table, @name);
 
         ------------------------------------------------------------------
         -- 9. create path
@@ -15894,7 +15955,7 @@ begin
                     N', ') within group (order by convert(int, k.[key]))
                 from openjson(@_spec, N'$.columns') k
                 cross apply mold._index_column_info(k.[value]) ci
-            ) + N')')
+            ) + N')', null)
         where [type] in (1, 2);
     end
     else if @has_name = 1 and @has_table = 1
@@ -15907,7 +15968,7 @@ begin
 
         insert @matched (schema_name, table_name, index_name, is_primary_key, is_unique_constraint)
         select schema_name, table_name, index_name, is_primary_key, is_unique_constraint
-        from mold.index_info(@name)
+        from mold.index_info(@table, @name)
         where [table_name] = @tbl;
     end
     else -- name only: search the whole database
