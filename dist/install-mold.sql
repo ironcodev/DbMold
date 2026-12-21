@@ -15868,7 +15868,7 @@ begin
         -- Missing table -> silent no-op.
         if @table_id is null
         begin
-            select status = N'NO CHANGE', detail = N'index does not exist';
+            select status = N'NO CHANGE', detail = N'table does not exist';
             return;
         end;
 
@@ -15901,13 +15901,13 @@ begin
     begin
         if @table_id is null
         begin
-            select status = N'NO CHANGE', detail = N'index does not exist';
+            select status = N'NO CHANGE', detail = N'index does not exist on given table';
             return;
         end;
 
         insert @matched (schema_name, table_name, index_name, is_primary_key, is_unique_constraint)
         select schema_name, table_name, index_name, is_primary_key, is_unique_constraint
-        from mold.index_info(@schema + N'.' + @name)
+        from mold.index_info(@name)
         where [table_name] = @tbl;
     end
     else -- name only: search the whole database

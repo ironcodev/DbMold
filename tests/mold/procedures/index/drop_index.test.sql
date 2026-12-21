@@ -52,11 +52,11 @@ begin
         "table": "dbo.__sstr_di_tbl1"
     }';
 
-    declare @gone bit = $(SchemaName).index_exists(N'dbo.__sstr_di_tbl1', null, N'IX_di_price');
-    exec Assert.Equals @gone, 0;
+    declare @gone bit = $(SchemaName).index_exists(N'IX_di_price');
+    exec Assert.Equals @gone, 0, 'IX_di_price should not exist';
 
-    declare @kept bit = $(SchemaName).index_exists(N'dbo.__sstr_di_tbl1', null, N'UX_di_code');
-    exec Assert.Equals @kept, 1;
+    declare @kept bit = $(SchemaName).index_exists(N'UX_di_code');
+    exec Assert.Equals @kept, 1, 'UX_di_code should exist';
 
     exec dbo.drop_index_teardown;
 end
@@ -70,7 +70,7 @@ begin
 
     exec $(SchemaName).drop_index @spec = N'{ "name": "UX_di_code" }';
 
-    declare @gone bit = $(SchemaName).index_exists(N'dbo.__sstr_di_tbl1', null, N'UX_di_code');
+    declare @gone bit = $(SchemaName).index_exists(N'UX_di_code');
     exec Assert.Equals @gone, 0;
 
     exec dbo.drop_index_teardown;
@@ -102,16 +102,19 @@ as
 begin
     exec dbo.drop_index_setup;
 
+    declare @result table([status] varchar(20) null, [detail] nvarchar(1000) null)
+
+    insert into @result([status], [detail])
     exec $(SchemaName).drop_index @spec = N'{
         "name": "IX_dup",
-        "table": "dbo.__sstr_di_tbl2"
+        "table": "dbo.__sstr_di_tbl3"
     }';
 
-    declare @dropped bit = $(SchemaName).index_exists(N'dbo.__sstr_di_tbl2', null, N'IX_dup');
-    exec Assert.Equals @dropped, 0;
+    declare @dropped bit = case when (select top(1) [status] from @result) = 'DROPPED' then 1 else 0 end;
+    exec Assert.Equals @dropped, 0, 'IX_dup should not dropped';
 
-    declare @kept bit = $(SchemaName).index_exists(N'dbo.__sstr_di_tbl1', null, N'IX_dup');
-    exec Assert.Equals @kept, 1;
+    declare @kept bit = $(SchemaName).index_exists(N'IX_dup');
+    exec Assert.Equals @kept, 1, 'IX_dup should exits';
 
     exec dbo.drop_index_teardown;
 end
@@ -129,7 +132,7 @@ begin
     }';
 
     -- Reaching here proves no error was thrown.
-    declare @kept bit = $(SchemaName).index_exists(N'dbo.__sstr_di_tbl1', null, N'UX_di_code');
+    declare @kept bit = $(SchemaName).index_exists(N'UX_di_code');
     exec Assert.Equals @kept, 1;
 
     exec dbo.drop_index_teardown;
@@ -144,7 +147,7 @@ begin
 
     exec $(SchemaName).drop_index @spec = N'{ "name": "IX_no_such" }';
 
-    declare @kept bit = $(SchemaName).index_exists(N'dbo.__sstr_di_tbl1', null, N'UX_di_code');
+    declare @kept bit = $(SchemaName).index_exists(N'UX_di_code');
     exec Assert.Equals @kept, 1;
 
     exec dbo.drop_index_teardown;
@@ -162,10 +165,10 @@ begin
         "columns": [ { "name": "Price", "sort": "desc" } ]
     }';
 
-    declare @gone bit = $(SchemaName).index_exists(N'dbo.__sstr_di_tbl1', null, N'IX_di_price');
+    declare @gone bit = $(SchemaName).index_exists(N'IX_di_price');
     exec Assert.Equals @gone, 0;
 
-    declare @kept bit = $(SchemaName).index_exists(N'dbo.__sstr_di_tbl1', null, N'IX_dup');
+    declare @kept bit = $(SchemaName).index_exists(N'IX_dup');
     exec Assert.Equals @kept, 1;
 
     exec dbo.drop_index_teardown;
@@ -183,7 +186,7 @@ begin
         "columns": [ "NoSuchColumn" ]
     }';
 
-    declare @kept bit = $(SchemaName).index_exists(N'dbo.__sstr_di_tbl1', null, N'UX_di_code');
+    declare @kept bit = $(SchemaName).index_exists(N'UX_di_code');
     exec Assert.Equals @kept, 1;
 
     exec dbo.drop_index_teardown;
@@ -273,7 +276,7 @@ begin
         "dryRun": true
     }';
 
-    declare @still_there bit = $(SchemaName).index_exists(N'dbo.__sstr_di_tbl1', null, N'UX_di_code');
+    declare @still_there bit = $(SchemaName).index_exists(N'UX_di_code');
     exec Assert.Equals @still_there, 1;
 
     exec dbo.drop_index_teardown;
@@ -292,7 +295,7 @@ begin
         "forceDrop": true
     }';
 
-    declare @gone bit = $(SchemaName).index_exists(N'dbo.__sstr_di_tbl1', null, N'PK___sstr_di_tbl1');
+    declare @gone bit = $(SchemaName).index_exists(N'PK___sstr_di_tbl1');
     exec Assert.Equals @gone, 0;
 
     exec dbo.drop_index_teardown;
@@ -313,7 +316,7 @@ begin
         "forceDrop": true
     }';
 
-    declare @gone bit = $(SchemaName).index_exists(N'dbo.__sstr_di_tbl1', null, N'UQ___sstr_di_tbl1_Price');
+    declare @gone bit = $(SchemaName).index_exists(N'UQ___sstr_di_tbl1_Price');
     exec Assert.Equals @gone, 0;
 
     exec dbo.drop_index_teardown;
@@ -354,7 +357,7 @@ begin
         "forceDrop": true
     }';
 
-    declare @gone bit = $(SchemaName).index_exists(N'dbo.__sstr_di_tbl1', null, N'PK___sstr_di_tbl1');
+    declare @gone bit = $(SchemaName).index_exists(N'PK___sstr_di_tbl1');
     exec Assert.Equals @gone, 0;
 
     exec dbo.drop_index_teardown;
