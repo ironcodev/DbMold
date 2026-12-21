@@ -35,7 +35,7 @@
 --
 -- Depends on:
 --      $(SchemaName).is_empty
---      $(SchemaName).parse_column_list
+--      $(SchemaName).parse_column_names
 -- =============================================
 create or alter procedure $(SchemaName).create_foreign_key
     @spec nvarchar(max)
@@ -115,14 +115,14 @@ begin
         [object_id], [db], [schema], [table], [column], [ord]
     )
     select [object_id], [db], [schema], [table], [column], [ord]
-    from $(SchemaName).parse_column_list(@child);
+    from $(SchemaName).parse_column_names(@child);
 
     insert into @parent_cols
     (
         [object_id], [db], [schema], [table], [column], [ord]
     )
     select [object_id], [db], [schema], [table], [column], [ord]
-    from $(SchemaName).parse_column_list(@parent);
+    from $(SchemaName).parse_column_names(@parent);
 
     if not exists (select 1 from @child_cols)
         throw 50000, N'create_foreign_key: invalid "child" column list.', 1;

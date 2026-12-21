@@ -6,7 +6,7 @@
 --        complete column list matches the supplied columns in the same order.
 --
 --    Input:
---        @name - A table-and-column specification accepted by parse_column_list.
+--        @name - A table-and-column specification accepted by parse_column_names.
 --                Examples:
 --                    N'dbo.Users.Id'
 --                    N'dbo.UserRoles(UserId,RoleId)'
@@ -20,7 +20,7 @@
 --                invalid, or the specification refers to another database.
 --
 --    Notes:
---        - Uses parse_column_list to parse the input.
+--        - Uses parse_column_names to parse the input.
 --        - Checks metadata in the current database only. A scalar UDF cannot
 --          use dynamic SQL to inspect an arbitrary database.
 --        - Composite-key column order is significant.
@@ -28,7 +28,7 @@
 --
 -- Depends on:
 --      $(SchemaName).is_empty
---      $(SchemaName).parse_column_list
+--      $(SchemaName).parse_column_names
 -- =============================================
 create or alter function $(SchemaName).primary_key_exists
 (
@@ -73,7 +73,7 @@ begin
         [table],
         [column],
         [ord]
-    from $(SchemaName).parse_column_list(@name);
+    from $(SchemaName).parse_column_names(@name);
 
     select top (1)
         @object_id  = [object_id],

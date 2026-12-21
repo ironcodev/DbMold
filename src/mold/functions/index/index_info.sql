@@ -9,7 +9,7 @@
 --   information for that index is returned.
 --
 --   Otherwise, the argument is interpreted as a table (or table + column list)
---   via $(SchemaName).parse_column_list:
+--   via $(SchemaName).parse_column_names:
 --     'Table'                          -> dbo.Table, all indexes
 --     'Schema.Table'                   -> Schema.Table, all indexes
 --     'Db.Schema.Table'                -> Db.Schema.Table, all indexes
@@ -49,7 +49,7 @@
 --     UDF body, hence the exec wrapper).
 --
 -- Depends on:
---      $(SchemaName).parse_column_list
+--      $(SchemaName).parse_column_names
 --      $(SchemaName)._is_minimum_supported_server
 -- =============================================
 declare @_index_info_query nvarchar(max)
@@ -92,7 +92,7 @@ as
                     pcl.[db],
                     pcl.[schema],
                     pcl.[table]
-                from $(SchemaName).parse_column_list(@name) pcl
+                from $(SchemaName).parse_column_names(@name) pcl
                 where pcl.[object_id] is not null
                 union all
                 select
@@ -102,7 +102,7 @@ as
                     pt.[table]
                 from $(SchemaName).parse_table_name(@name) pt
                 where pt.[object_id] is not null
-                  and not exists (select 1 from $(SchemaName).parse_column_list(@name) pcl
+                  and not exists (select 1 from $(SchemaName).parse_column_names(@name) pcl
                                   where pcl.[object_id] is not null)
             ) p
             outer apply
@@ -111,7 +111,7 @@ as
                         quotename(pcl.[column])
                         + case when pcl.sort_valid = 1 and lower(pcl.[sort]) = N''desc'' then N'' DESC'' else N'''' end,
                         N'', '') within group (order by pcl.[ord])
-                from $(SchemaName).parse_column_list(@name) pcl
+                from $(SchemaName).parse_column_names(@name) pcl
                 where pcl.[object_id] = p.[object_id]
             ) spec
             where not exists (select 1 from as_index)

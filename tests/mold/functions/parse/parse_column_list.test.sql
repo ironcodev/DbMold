@@ -1,5 +1,5 @@
 -- =============================================
--- Tests for $(SchemaName).parse_column_list
+-- Tests for $(SchemaName).parse_column_names
 -- =============================================
 
 create or alter procedure dbo.parse_column_list_setup
@@ -32,7 +32,7 @@ begin
 
     select @schema = [schema], @table = [table],
            @column = [column], @ord = ord
-    from $(SchemaName).parse_column_list(N'dbo.Child.Col1');
+    from $(SchemaName).parse_column_names(N'dbo.Child.Col1');
 
     exec Assert.Equals @schema, 'dbo';
     exec Assert.Equals @table,  'Child';
@@ -44,12 +44,12 @@ go
 create or alter procedure sstr.parse_column_list_should_parse_composite_key
 as
 begin
-    declare @count int = (select count(*) from $(SchemaName).parse_column_list(N'dbo.Child.(Col1,Col2,Col3)'));
+    declare @count int = (select count(*) from $(SchemaName).parse_column_names(N'dbo.Child.(Col1,Col2,Col3)'));
     exec Assert.Equals @count, 3;
 
-    declare @col1 sysname = (select [column] from $(SchemaName).parse_column_list(N'dbo.Child.(Col1,Col2,Col3)') where ord = 1);
-    declare @col2 sysname = (select [column] from $(SchemaName).parse_column_list(N'dbo.Child.(Col1,Col2,Col3)') where ord = 2);
-    declare @col3 sysname = (select [column] from $(SchemaName).parse_column_list(N'dbo.Child.(Col1,Col2,Col3)') where ord = 3);
+    declare @col1 sysname = (select [column] from $(SchemaName).parse_column_names(N'dbo.Child.(Col1,Col2,Col3)') where ord = 1);
+    declare @col2 sysname = (select [column] from $(SchemaName).parse_column_names(N'dbo.Child.(Col1,Col2,Col3)') where ord = 2);
+    declare @col3 sysname = (select [column] from $(SchemaName).parse_column_names(N'dbo.Child.(Col1,Col2,Col3)') where ord = 3);
 
     exec Assert.Equals @col1, 'Col1';
     exec Assert.Equals @col2, 'Col2';
@@ -60,7 +60,7 @@ go
 create or alter procedure sstr.parse_column_list_should_default_schema_to_dbo
 as
 begin
-    declare @schema sysname = (select [schema] from $(SchemaName).parse_column_list(N'Child.Col1'));
+    declare @schema sysname = (select [schema] from $(SchemaName).parse_column_names(N'Child.Col1'));
     exec Assert.Equals @schema, 'dbo';
 end
 go
@@ -71,7 +71,7 @@ begin
     declare @schema sysname, @table sysname, @column sysname;
 
     select @schema = [schema], @table = [table], @column = [column]
-    from $(SchemaName).parse_column_list(N'[sales].[My.Table].(Col1,Col2)')
+    from $(SchemaName).parse_column_names(N'[sales].[My.Table].(Col1,Col2)')
     where ord = 1;
 
     exec Assert.Equals @schema, 'sales';
@@ -86,7 +86,7 @@ begin
     declare @object_id int, @real_object_id int, @column sysname;
 
     select @object_id = [object_id], @column = [column]
-    from $(SchemaName).parse_column_list(N'[sales].[My.Table].Col1')
+    from $(SchemaName).parse_column_names(N'[sales].[My.Table].Col1')
 
     exec Assert.Equals @column, 'Col1', 'dummy table column';
     exec Assert.IsNull @object_id, 'dummy table object_idcol';
@@ -96,7 +96,7 @@ begin
     set @real_object_id = object_id('dbo.__sstr_pcl_tbl1')
 
     select @object_id = [object_id], @column = [column]
-    from $(SchemaName).parse_column_list(N'__sstr_pcl_tbl1.Col1')
+    from $(SchemaName).parse_column_names(N'__sstr_pcl_tbl1.Col1')
 
     exec Assert.Equals @column, 'Col1', 'real table column';
     exec Assert.IsNotNull @object_id, 'real table object_id not null';
@@ -137,7 +137,7 @@ begin
         [ord]           ,
         [sort]          ,
         [sort_valid]
-    from $(SchemaName).parse_column_list('MyTable.MyColumn')
+    from $(SchemaName).parse_column_names('MyTable.MyColumn')
 
     declare
         @object_id		int,
@@ -210,7 +210,7 @@ begin
         [ord]           ,
         [sort]          ,
         [sort_valid]
-    from $(SchemaName).parse_column_list('MyTable.MyColumn asc')
+    from $(SchemaName).parse_column_names('MyTable.MyColumn asc')
 
     declare
         @object_id		int,
@@ -283,7 +283,7 @@ begin
         [ord]           ,
         [sort]          ,
         [sort_valid]
-    from $(SchemaName).parse_column_list('MyTable.[MyColumn] desc')
+    from $(SchemaName).parse_column_names('MyTable.[MyColumn] desc')
 
     declare
         @object_id		int,
@@ -356,7 +356,7 @@ begin
         [ord]           ,
         [sort]          ,
         [sort_valid]
-    from $(SchemaName).parse_column_list('MyTable.MyColumn asc1')
+    from $(SchemaName).parse_column_names('MyTable.MyColumn asc1')
 
     declare
         @object_id		int,
@@ -429,7 +429,7 @@ begin
         [ord]           ,
         [sort]          ,
         [sort_valid]
-    from $(SchemaName).parse_column_list('MyTable(Col1,Col2 desc)')
+    from $(SchemaName).parse_column_names('MyTable(Col1,Col2 desc)')
 
     declare
         @object_id		int,

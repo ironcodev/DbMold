@@ -31,7 +31,7 @@
 --      $(SchemaName).is_empty
 --      $(SchemaName).parse_table_name
 --      $(SchemaName).parse_object_name
---      $(SchemaName).parse_column_list
+--      $(SchemaName).parse_column_names
 -- =============================================
 create or alter function $(SchemaName).unique_constraint_info
 (
@@ -260,7 +260,7 @@ begin
                 [ord]       ,
                 [sort]      ,
                 [sort_valid]
-            from $(SchemaName).parse_column_list(@name)
+            from $(SchemaName).parse_column_names(@name)
 
             if not exists (select 1 from @columns where [object_id] is not null)
                 return;

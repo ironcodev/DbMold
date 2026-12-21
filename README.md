@@ -326,7 +326,7 @@ Naming of schema management procedures/functions follows a simple rule:
 |------------------------------|---------|------------------------------------|
 | `parse_type`         | `table` | Parses given type and returns its detailed information, e.g. `parse_type('decimal(10,3)')`, `parse_type('varchar(max)')`, `parse_type('datetime2(7)')`.   |
 | `parse_column_name`  | `table` | returns detailed `db/schema/table/column` info for a given column (supports single column only).  |
-| `parse_column_list`  | `table` | returns detailed `db/schema/table/column` info for a given column in the format `MyTable(Col1, Col2)` or `MyTable.MyCol`. |
+| `parse_column_names`  | `table` | returns detailed `db/schema/table/column` info for a given column in the format `MyTable(Col1, Col2)` or `MyTable.MyCol`. |
 | `parse_table_name`   | `table` | returns detailed `db/schema/table` info for a given table name. |
 
 #### Other

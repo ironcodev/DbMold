@@ -14,7 +14,7 @@
 --
 --   At least one of "name" / "column" is required.
 --   "column" accepts 'schema.table.column' or, for composite keys,
---   'schema.table(col1,col2)' (parsed by parse_column_list).
+--   'schema.table(col1,col2)' (parsed by parse_column_names).
 --
 -- Result: one row (status, detail).
 --   status  'DROPPED' | 'NO CHANGE' | 'DRY RUN'
@@ -107,7 +107,7 @@ begin
             [object_id], [db], [schema], [table], [column], [ord]
         )
         select [object_id], [db], [schema], [table], [column], [ord]
-        from $(SchemaName).parse_column_list(@column);
+        from $(SchemaName).parse_column_names(@column);
 
         if not exists (select 1 from @cols)
             throw 50000, N'drop_foreign_key: invalid "column" reference.', 1;

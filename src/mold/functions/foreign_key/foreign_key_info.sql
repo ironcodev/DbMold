@@ -28,7 +28,7 @@
 --
 -- Depends on:
 --      $(SchemaName).quote_name
---      $(SchemaName).parse_column_list
+--      $(SchemaName).parse_column_names
 -- =============================================
 create or alter function $(SchemaName).foreign_key_info
 (
@@ -165,7 +165,7 @@ begin
             inner join  sys.foreign_keys        fk  on  fk.object_id = fkc.constraint_object_id
             inner join  sys.columns             pc  on  pc.object_id = fkc.parent_object_id and pc.column_id = fkc.parent_column_id
             inner join  sys.columns             rc  on  rc.object_id = fkc.referenced_object_id and rc.column_id = fkc.referenced_column_id
-            inner join  $(SchemaName).parse_column_list(@name)
+            inner join  $(SchemaName).parse_column_names(@name)
                                                 pcl on  fkc.parent_object_id = pcl.object_id
                                                             and object_name(fk.parent_object_id) = pcl.[table]
                                                             and pc.name = pcl.[column]
@@ -201,7 +201,7 @@ begin
             inner join  sys.foreign_keys        fk  on  fk.object_id = fkc.constraint_object_id
             inner join  sys.columns             pc  on  pc.object_id = fkc.parent_object_id and pc.column_id = fkc.parent_column_id
             inner join  sys.columns             rc  on  rc.object_id = fkc.referenced_object_id and rc.column_id = fkc.referenced_column_id
-            inner join  $(SchemaName).parse_column_list(@name)
+            inner join  $(SchemaName).parse_column_names(@name)
                                                 pcl on  fkc.referenced_object_id = pcl.object_id
                                                             and object_name(fk.referenced_object_id) = pcl.[table]
                                                             and rc.name = pcl.[column]

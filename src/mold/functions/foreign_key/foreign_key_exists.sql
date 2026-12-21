@@ -21,7 +21,7 @@
 --
 -- Depends on:
 --      $(SchemaName).is_empty
---      $(SchemaName).parse_column_list
+--      $(SchemaName).parse_column_names
 -- =============================================
 create or alter function $(SchemaName).foreign_key_exists
 (
@@ -57,11 +57,11 @@ begin
 
     insert into @fk ([object_id], [db], [schema], [table], [column], ord)
     select [object_id], [db], [schema], [table], [column], [ord]
-    from $(SchemaName).parse_column_list(@fk_column);
+    from $(SchemaName).parse_column_names(@fk_column);
 
     insert into @pk ([object_id], [db], [schema], [table], [column], ord)
     select [object_id], [db], [schema], [table], [column], [ord]
-    from $(SchemaName).parse_column_list(@pk_column);
+    from $(SchemaName).parse_column_names(@pk_column);
 
     if not exists (select 1 from @fk) or not exists (select 1 from @pk)
         return 0;

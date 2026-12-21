@@ -46,7 +46,7 @@
     "_normalize_check_constraint": {
       "skip": true
     },
-    "parse_column_list": {
+    "parse_column_names": {
       "skip": true
     },
     "column_dependencies": {

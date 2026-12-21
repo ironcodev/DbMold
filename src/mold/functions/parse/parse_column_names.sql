@@ -1,5 +1,5 @@
 -- =============================================
--- $(SchemaName).parse_column_list
+-- $(SchemaName).parse_column_names
 -- =============================================
 -- parses a string assuming it contains a single column name,
 -- or a list of column names enclosed by paranthesis,
@@ -51,7 +51,7 @@
 --      $(SchemaName).parse_table_name
 --      $(SchemaName).parse_column_name
 -- =============================================
-create or alter function $(SchemaName).parse_column_list
+create or alter function $(SchemaName).parse_column_names
 (
     @name nvarchar(2000)
 )

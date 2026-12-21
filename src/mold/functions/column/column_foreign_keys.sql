@@ -46,7 +46,7 @@ return
     (
         select
             [object_id], [db], [schema], [table], [column]
-        from $(SchemaName).parse_column_list(@column)
+        from $(SchemaName).parse_column_names(@column)
         where [column] is not null
 
         union all
