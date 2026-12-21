@@ -257,3 +257,14 @@ begin
     end catch;
 end;
 go
+
+
+create or alter procedure $(SchemaName).drop_ix
+    @spec nvarchar(max)
+as
+begin
+    set nocount on;
+
+    exec $(SchemaName).drop_index @spec
+end
+go

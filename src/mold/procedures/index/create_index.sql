@@ -556,3 +556,13 @@ begin
     end catch;
 end;
 go
+
+create or alter procedure $(SchemaName).create_ix
+    @spec nvarchar(max)
+as
+begin
+    set nocount on;
+
+    exec $(SchemaName).create_index @spec
+end
+go
