@@ -401,7 +401,7 @@ begin
             data_compression,
             key_columns,
             include_columns
-        from $(SchemaName).index_info(@name);
+        from $(SchemaName).index_info(@table, @name);
 
         ------------------------------------------------------------------
         -- 9. create path

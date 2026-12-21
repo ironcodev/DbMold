@@ -56,6 +56,7 @@ declare @_index_info_query nvarchar(max)
 
 set @_index_info_query = N'create or alter function $(SchemaName).index_info
 (
+    @table nvarchar(4000),
     @name nvarchar(4000)
 )
 returns table
@@ -73,7 +74,8 @@ as
             from sys.indexes i
             inner join sys.objects o on o.object_id = i.object_id and o.type = N''U''
             inner join sys.schemas s on s.schema_id = o.schema_id
-            where i.name = @name
+            where $(SchemaName).is_empty(@name) = 0
+              and i.name = @name
               and i.index_id > 0
               and i.is_hypothetical = 0
         ),
@@ -92,7 +94,7 @@ as
                     pcl.[db],
                     pcl.[schema],
                     pcl.[table]
-                from $(SchemaName).parse_column_names(@name) pcl
+                from $(SchemaName).parse_column_names(@table) pcl
                 where pcl.[object_id] is not null
                 union all
                 select
@@ -100,9 +102,9 @@ as
                     pt.[db],
                     pt.[schema],
                     pt.[table]
-                from $(SchemaName).parse_table_name(@name) pt
+                from $(SchemaName).parse_table_name(@table) pt
                 where pt.[object_id] is not null
-                  and not exists (select 1 from $(SchemaName).parse_column_names(@name) pcl
+                  and not exists (select 1 from $(SchemaName).parse_column_names(@table) pcl
                                   where pcl.[object_id] is not null)
             ) p
             outer apply
@@ -111,7 +113,7 @@ as
                         quotename(pcl.[column])
                         + case when pcl.sort_valid = 1 and lower(pcl.[sort]) = N''desc'' then N'' DESC'' else N'''' end,
                         N'', '') within group (order by pcl.[ord])
-                from $(SchemaName).parse_column_names(@name) pcl
+                from $(SchemaName).parse_column_names(@table) pcl
                 where pcl.[object_id] = p.[object_id]
             ) spec
             where not exists (select 1 from as_index)
@@ -234,9 +236,10 @@ go
 
 create or alter function $(SchemaName).ix_info
 (
+    @table nvarchar(4000),
     @name nvarchar(4000)
 )
 returns table
 as
-    return (select * from $(SchemaName).index_info(@name));
+    return (select * from $(SchemaName).index_info(@table, @name));
 go

@@ -34,7 +34,7 @@ as
 begin
     exec dbo.index_exists_setup;
 
-    declare @result bit = $(SchemaName).index_exists(N'dbo.__sstr_ixex_tbl');
+    declare @result bit = $(SchemaName).index_exists(N'dbo.__sstr_ixex_tbl', N'UX_ixex_code');
     exec Assert.Equals @result, 1;
 
     exec dbo.index_exists_teardown;
@@ -47,7 +47,7 @@ as
 begin
     exec dbo.index_exists_setup;
 
-    declare @result bit = $(SchemaName).index_exists(N'dbo.__sstr_ixex_tbl1');
+    declare @result bit = $(SchemaName).index_exists(N'dbo.__sstr_ixex_tbl', N'IX_no_such');
     exec Assert.Equals @result, 0;
 
     exec dbo.index_exists_teardown;
@@ -58,7 +58,7 @@ go
 create or alter procedure sstr.index_exists_should_return_0_for_missing_table
 as
 begin
-    declare @result bit = $(SchemaName).index_exists(N'dbo.__sstr_no_table');
+    declare @result bit = $(SchemaName).index_exists(N'dbo.__sstr_no_table', N'UX_ixex_code');
     exec Assert.Equals @result, 0;
 end
 go
@@ -67,7 +67,7 @@ go
 create or alter procedure sstr.index_exists_should_return_0_for_null_table
 as
 begin
-    declare @result bit = $(SchemaName).index_exists(N'UX_ixex_code');
+    declare @result bit = $(SchemaName).index_exists(null, N'UX_ixex_code');
     exec Assert.Equals @result, 0;
 end
 go
@@ -76,7 +76,7 @@ go
 create or alter procedure sstr.index_exists_should_return_0_for_empty_table
 as
 begin
-    declare @result bit = $(SchemaName).index_exists(N'UX_ixex_code');
+    declare @result bit = $(SchemaName).index_exists(N'', N'UX_ixex_code');
     exec Assert.Equals @result, 0;
 end
 go
@@ -87,7 +87,7 @@ as
 begin
     exec dbo.index_exists_setup;
 
-    declare @result bit = $(SchemaName).index_exists(N'dbo.__sstr_ixex_tbl(Code)');
+    declare @result bit = $(SchemaName).index_exists(N'dbo.__sstr_ixex_tbl(Code)', null);
     exec Assert.Equals @result, 1;
 
     exec dbo.index_exists_teardown;
@@ -100,7 +100,7 @@ as
 begin
     exec dbo.index_exists_setup;
 
-    declare @result bit = $(SchemaName).index_exists(N'dbo.__sstr_ixex_tbl.Id');
+    declare @result bit = $(SchemaName).index_exists(N'dbo.__sstr_ixex_tbl.Id', null);
     exec Assert.Equals @result, 0;
 
     exec dbo.index_exists_teardown;
@@ -129,7 +129,7 @@ as
 begin
     exec dbo.index_exists_setup;
 
-    declare @result bit = $(SchemaName).index_exists(N'dbo.__sstr_ixex_tbl');
+    declare @result bit = $(SchemaName).index_exists(N'dbo.__sstr_ixex_tbl', null);
     exec Assert.Equals @result, 1;
 
     exec dbo.index_exists_teardown;
@@ -142,7 +142,7 @@ as
 begin
     exec dbo.index_exists_setup;
 
-    declare @result bit = $(SchemaName).index_exists(N'dbo.__sstr_ixex_tbl.Code');
+    declare @result bit = $(SchemaName).index_exists(N'dbo.__sstr_ixex_tbl.Code', null);
     exec Assert.Equals @result, 1;
 
     exec dbo.index_exists_teardown;
@@ -155,7 +155,7 @@ as
 begin
     exec dbo.index_exists_setup;
 
-    declare @result bit = $(SchemaName).index_exists(N'dbo.__sstr_ixex_tbl(Price asc)');
+    declare @result bit = $(SchemaName).index_exists(N'dbo.__sstr_ixex_tbl(Price asc)', N'UX_ixex_code');
     exec Assert.Equals @result, 0;
 
     exec dbo.index_exists_teardown;
@@ -169,11 +169,11 @@ begin
     exec dbo.index_exists_setup;
 
     -- UX_ixex_code is ascending on Code.
-    declare @code bit = $(SchemaName).index_exists(N'dbo.__sstr_ixex_tbl(Code asc)');
+    declare @code bit = $(SchemaName).index_exists(N'dbo.__sstr_ixex_tbl(Code asc)', null);
     exec Assert.Equals @code, 1;
 
     -- IX_ixex_price is descending on Price, so ascending Price must not match it.
-    declare @price bit = $(SchemaName).index_exists(N'dbo.__sstr_ixex_tbl(Price asc)');
+    declare @price bit = $(SchemaName).index_exists(N'dbo.__sstr_ixex_tbl(Price asc)', null);
     exec Assert.Equals @price, 0;
 
     exec dbo.index_exists_teardown;

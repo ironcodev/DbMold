@@ -35,7 +35,7 @@ begin
     exec dbo.index_info_setup;
 
     declare @keys nvarchar(max) =
-        (select key_columns from $(SchemaName).index_info(N'IX_ixinfo_price'));
+        (select key_columns from $(SchemaName).index_info(N'dbo.__sstr_ixinfo_tbl', N'IX_ixinfo_price'));
     exec Assert.MaxEquals @keys, N'[Price] DESC';
 
     exec dbo.index_info_teardown;
@@ -49,7 +49,7 @@ begin
     exec dbo.index_info_setup;
 
     declare @inc nvarchar(max) =
-        (select include_columns from $(SchemaName).index_info(N'IX_ixinfo_price'));
+        (select include_columns from $(SchemaName).index_info(N'dbo.__sstr_ixinfo_tbl', N'IX_ixinfo_price'));
     exec Assert.MaxEquals @inc, N'[Code]';
 
     exec dbo.index_info_teardown;
@@ -62,10 +62,10 @@ as
 begin
     exec dbo.index_info_setup;
 
-    declare @u bit = (select is_unique from $(SchemaName).index_info(N'UX_ixinfo_code'));
+    declare @u bit = (select is_unique from $(SchemaName).index_info(N'dbo.__sstr_ixinfo_tbl', N'UX_ixinfo_code'));
     exec Assert.Equals @u, 1;
 
-    declare @nu bit = (select is_unique from $(SchemaName).index_info(N'IX_ixinfo_price'));
+    declare @nu bit = (select is_unique from $(SchemaName).index_info(N'dbo.__sstr_ixinfo_tbl', N'IX_ixinfo_price'));
     exec Assert.Equals @nu, 0;
 
     exec dbo.index_info_teardown;
@@ -79,11 +79,11 @@ begin
     exec dbo.index_info_setup;
 
     declare @is_pk bit =
-        (select is_primary_key from $(SchemaName).index_info(N'PK___sstr_ixinfo_tbl'));
+        (select is_primary_key from $(SchemaName).index_info(N'dbo.__sstr_ixinfo_tbl', N'PK___sstr_ixinfo_tbl'));
     exec Assert.Equals @is_pk, 1;
 
     declare @type tinyint =
-        (select [type] from $(SchemaName).index_info(N'PK___sstr_ixinfo_tbl'));
+        (select [type] from $(SchemaName).index_info(N'dbo.__sstr_ixinfo_tbl', N'PK___sstr_ixinfo_tbl'));
     exec Assert.Equals @type, 1;
 
     exec dbo.index_info_teardown;
@@ -97,7 +97,7 @@ begin
     exec dbo.index_info_setup;
 
     declare @count int =
-        (select count(*) from $(SchemaName).index_info(N'IX_no_such'));
+        (select count(*) from $(SchemaName).index_info(N'dbo.__sstr_ixinfo_tbl', N'IX_no_such'));
     exec Assert.Equals @count, 0;
 
     exec dbo.index_info_teardown;
@@ -111,7 +111,7 @@ begin
     exec dbo.index_info_setup;
 
     declare @count int =
-        (select count(*) from $(SchemaName).index_info(N'dbo.__sstr_ixinfo_tbl'));
+        (select count(*) from $(SchemaName).index_info(N'dbo.__sstr_ixinfo_tbl', null));
     exec Assert.Equals @count, 3;   -- PK + UX + IX
 
     exec dbo.index_info_teardown;
@@ -125,7 +125,7 @@ begin
     exec dbo.index_info_setup;
 
     declare @name sysname =
-        (select index_name from $(SchemaName).index_info(N'__sstr_ixinfo_tbl(Code)'));
+        (select index_name from $(SchemaName).index_info(N'dbo.__sstr_ixinfo_tbl(Code)', null));
     exec Assert.Equals @name, N'UX_ixinfo_code';
 
     exec dbo.index_info_teardown;
@@ -139,7 +139,7 @@ begin
     exec dbo.index_info_setup;
 
     declare @name sysname =
-        (select index_name from $(SchemaName).index_info(N'__sstr_ixinfo_tbl(Price DESC)'));
+        (select index_name from $(SchemaName).index_info(N'dbo.__sstr_ixinfo_tbl(Price DESC)', null));
     exec Assert.Equals @name, N'IX_ixinfo_price';
 
     exec dbo.index_info_teardown;
@@ -153,7 +153,7 @@ begin
     exec dbo.index_info_setup;
 
     declare @is_pk bit =
-        (select is_primary_key from $(SchemaName).index_info(N'__sstr_ixinfo_tbl(Id)'));
+        (select is_primary_key from $(SchemaName).index_info(N'dbo.__sstr_ixinfo_tbl(Id)', null));
     exec Assert.Equals @is_pk, 1;
 
     exec dbo.index_info_teardown;
@@ -167,7 +167,7 @@ begin
     exec dbo.index_info_setup;
 
     declare @count int =
-        (select count(*) from $(SchemaName).index_info(N'__sstr_ixinfo_tbl(NoSuchColumn)'));
+        (select count(*) from $(SchemaName).index_info(N'dbo.__sstr_ixinfo_tbl(NoSuchColumn)', null));
     exec Assert.Equals @count, 0;
 
     exec dbo.index_info_teardown;
@@ -181,11 +181,11 @@ begin
     exec dbo.index_info_setup;
 
     declare @match int =
-        (select count(*) from $(SchemaName).index_info(N'IX_ixinfo_price'));
+        (select count(*) from $(SchemaName).index_info(N'dbo.__sstr_ixinfo_tbl', N'IX_ixinfo_price'));
     exec Assert.Equals @match, 1;
 
     declare @mismatch int =
-        (select count(*) from $(SchemaName).index_info(N'__sstr_ixinfo_tbl(Price, Code)'));
+        (select count(*) from $(SchemaName).index_info(N'dbo.__sstr_ixinfo_tbl(Price, Code)', null));
     exec Assert.Equals @mismatch, 0;
 
     exec dbo.index_info_teardown;

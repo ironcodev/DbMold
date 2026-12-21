@@ -22,16 +22,17 @@
 -- =============================================
 create or alter function $(SchemaName).index_exists
 (
+    @table nvarchar(4000),
     @name nvarchar(4000)
 )
 returns bit
 as
 begin
-    if $(SchemaName).is_empty(@name) = 1
+    if $(SchemaName).is_empty(@table) = 1 and $(SchemaName).is_empty(@name) = 1
         return 0;
 
     return case
-        when exists (select 1 from $(SchemaName).index_info(@name))
+        when exists (select 1 from $(SchemaName).index_info(@table, @name))
             then 1
         else 0
     end;
@@ -40,11 +41,12 @@ go
 
 create or alter function $(SchemaName).ix_exists
 (
+    @table nvarchar(4000),
     @name nvarchar(4000)
 )
 returns bit
 as
 begin
-    return $(SchemaName).index_exists(@name);
+    return $(SchemaName).index_exists(@table, @name);
 end
 go

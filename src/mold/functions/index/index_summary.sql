@@ -40,6 +40,7 @@
 -- =============================================
 create or alter function $(SchemaName).index_summary
 (
+    @table nvarchar(4000),
     @name nvarchar(4000)
 )
 returns table
@@ -71,15 +72,16 @@ as
             '}',
             [filegroup]         = u.[data_space_name],
             [compression]       = u.[data_compression]
-        from $(SchemaName).index_info(@name) u
+        from $(SchemaName).index_info(@table, @name) u
     )
 go
 
 create or alter function $(SchemaName).ix_summary
 (
+    @table nvarchar(4000),
     @name nvarchar(4000)
 )
 returns table
 as
-    return (select * from $(SchemaName).index_summary(@name));
+    return (select * from $(SchemaName).index_summary(@table, @name));
 go

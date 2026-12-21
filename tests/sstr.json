@@ -68,7 +68,7 @@
       "skip": true
     },
     "create_index": {
-      "skip": false
+      "skip": true
     },
     "create_primary_key": {
       "skip": true
@@ -155,7 +155,7 @@
       "skip": true
     },
     "drop_index": {
-      "skip": true
+      "skip": false
     },
     "drop_primary_key": {
       "skip": true

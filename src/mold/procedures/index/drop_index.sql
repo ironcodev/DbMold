@@ -150,7 +150,7 @@ begin
                     N', ') within group (order by convert(int, k.[key]))
                 from openjson(@_spec, N'$.columns') k
                 cross apply $(SchemaName)._index_column_info(k.[value]) ci
-            ) + N')')
+            ) + N')', null)
         where [type] in (1, 2);
     end
     else if @has_name = 1 and @has_table = 1
@@ -163,7 +163,7 @@ begin
 
         insert @matched (schema_name, table_name, index_name, is_primary_key, is_unique_constraint)
         select schema_name, table_name, index_name, is_primary_key, is_unique_constraint
-        from $(SchemaName).index_info(@name)
+        from $(SchemaName).index_info(@table, @name)
         where [table_name] = @tbl;
     end
     else -- name only: search the whole database
