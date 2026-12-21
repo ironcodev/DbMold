@@ -172,7 +172,7 @@ begin
             [db]        ,
             [schema]
         from $(SchemaName).parse_table_name(@name)
-        where [object_id] is not null
+        where [object_id] is not null and [column] is null
 
         if exists (select 1 from @info)
         begin
@@ -314,8 +314,8 @@ begin
                                                     and c1.name = c2.[column]
                                                     and ic.[key_ordinal] = c2.[ord]
                                                     and ic.is_descending_key =
-                                                        case when c2.[sort] = 'desc' then 1 else 0 end
-            where kc.type = 'uq' and c2.[sort_valid] = 1 and ic.is_included_column = 0
+                                                        case when isnull(c2.[sort], 'asc') = 'desc' then 1 else 0 end
+            where kc.type = 'uq' and isnull(c2.[sort_valid], 1) = 1 and ic.is_included_column = 0
             group by
                 kc.object_id,
                 kc.name,

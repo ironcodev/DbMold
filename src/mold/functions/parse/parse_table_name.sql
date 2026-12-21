@@ -88,6 +88,14 @@ begin
 		set @db = @part2
 		set @schema = @part3
 		set @table = @part4
+
+		if exists (select 1 from sys.schemas where name = @db)
+		begin
+			set @db = null
+			set @schema = @part2
+			set @table = @part3
+			set @column = @part4
+		end
 	end
 	else
 	begin

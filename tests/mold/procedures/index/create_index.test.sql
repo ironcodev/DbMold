@@ -38,7 +38,7 @@ begin
         "columns": [ "Code" ]
     }';
 
-    declare @exists bit = $(SchemaName).index_exists(N'dbo.__sstr_ci_tbl', null, N'IX_ci_code');
+    declare @exists bit = $(SchemaName).index_exists(N'IX_ci_code');
     exec Assert.Equals @exists, 1;
 
     declare @is_unique bit =
@@ -105,7 +105,7 @@ begin
         "columns": [ "Code" ]
     }';
 
-    declare @exists bit = $(SchemaName).index_exists(N'dbo.__sstr_ci_tbl', null, N'IX___sstr_ci_tbl_Code');
+    declare @exists bit = $(SchemaName).index_exists(N'IX___sstr_ci_tbl_Code');
     exec Assert.Equals @exists, 1;
 
     exec dbo.create_index_teardown;
@@ -373,7 +373,7 @@ begin
         "columns": [ { "name": "Price", "sort": "asc" } ]
     }';
 
-    declare @exists bit = $(SchemaName).index_exists(N'dbo.__sstr_ci_tbl', null, N'IX_ci_price');
+    declare @exists bit = $(SchemaName).index_exists(N'IX_ci_price');
     exec Assert.Equals @exists, 1;
 
     exec dbo.create_index_teardown;

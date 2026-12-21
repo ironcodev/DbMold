@@ -65,7 +65,7 @@ as
 begin
     exec dbo.unique_constraint_exists_setup;
 
-    declare @result bit = $(SchemaName).unique_constraint_exists(N'dbo.__sstr_uqex_tbl', null, N'UQ_uqex_code');
+    declare @result bit = $(SchemaName).unique_constraint_exists(N'dbo.__sstr_uqex_tbl');
     exec Assert.Equals @result, 1;
 
     exec dbo.unique_constraint_exists_teardown;
@@ -78,7 +78,7 @@ as
 begin
     exec dbo.unique_constraint_exists_setup;
 
-    declare @result bit = $(SchemaName).unique_constraint_exists(N'dbo.__sstr_uqex_tbl', null, N'UQ_no_such');
+    declare @result bit = $(SchemaName).unique_constraint_exists(N'UQ_no_such');
     exec Assert.Equals @result, 0;
 
     exec dbo.unique_constraint_exists_teardown;
@@ -91,7 +91,7 @@ as
 begin
     exec dbo.unique_constraint_exists_setup;
 
-    declare @result bit = $(SchemaName).unique_constraint_exists(N'dbo.__sstr_uqex_tbl', N'["Code"]', null);
+    declare @result bit = $(SchemaName).unique_constraint_exists(N'dbo.__sstr_uqex_tbl(Code)');
     exec Assert.Equals @result, 1;
 
     exec dbo.unique_constraint_exists_teardown;
@@ -104,10 +104,10 @@ as
 begin
     exec dbo.unique_constraint_exists_setup;
 
-    declare @desc bit = $(SchemaName).unique_constraint_exists(N'dbo.__sstr_uqex_desc_tbl', N'[{"name":"Price","sort":"desc"}]', null);
+    declare @desc bit = $(SchemaName).unique_constraint_exists(N'dbo.__sstr_uqex_desc_tbl(Price desc)');
     exec Assert.Equals @desc, 1;
 
-    declare @asc bit = $(SchemaName).unique_constraint_exists(N'dbo.__sstr_uqex_desc_tbl', N'["Price"]', null);
+    declare @asc bit = $(SchemaName).unique_constraint_exists(N'dbo.__sstr_uqex_desc_tbl.Price');
     exec Assert.Equals @asc, 0;
 
     exec dbo.unique_constraint_exists_teardown;
@@ -121,11 +121,13 @@ begin
     exec dbo.unique_constraint_exists_setup;
 
     -- __sstr_uqex_plain_tbl has a unique index on Code but no unique constraint.
-    declare @plain bit = $(SchemaName).unique_constraint_exists(N'dbo.__sstr_uqex_plain_tbl', N'["Code"]', null);
+    declare @plain bit = $(SchemaName).unique_constraint_exists(N'dbo.__sstr_uqex_plain_tbl.Code');
     exec Assert.Equals @plain, 0;
 
-    declare @plain_name bit = $(SchemaName).unique_constraint_exists(N'dbo.__sstr_uqex_plain_tbl', null, N'UX_uqex_plain_code');
-    exec Assert.Equals @plain_name, 0;
+    declare @exists bit = $(SchemaName).unique_constraint_exists(N'dbo.__sstr_uqex_plain_tbl');
+    exec Assert.Equals @exists, 0;
+    set @exists = $(SchemaName).unique_constraint_exists(N'UX_uqex_plain_code');
+    exec Assert.Equals @exists, 0;
 
     exec dbo.unique_constraint_exists_teardown;
 end
@@ -137,7 +139,7 @@ as
 begin
     exec dbo.unique_constraint_exists_setup;
 
-    declare @result bit = $(SchemaName).unique_constraint_exists(N'dbo.__sstr_uqex_tbl', N'["Id"]', null);
+    declare @result bit = $(SchemaName).unique_constraint_exists(N'dbo.__sstr_uqex_tbl(Id)');
     exec Assert.Equals @result, 0;
 
     exec dbo.unique_constraint_exists_teardown;
@@ -150,7 +152,7 @@ as
 begin
     exec dbo.unique_constraint_exists_setup;
 
-    declare @result bit = $(SchemaName).unique_constraint_exists(N'dbo.__sstr_uqex_tbl', N'["Code"]', N'UQ_uqex_code');
+    declare @result bit = $(SchemaName).unique_constraint_exists(N'dbo.__sstr_uqex_tbl.Code');
     exec Assert.Equals @result, 1;
 
     exec dbo.unique_constraint_exists_teardown;
@@ -163,7 +165,7 @@ as
 begin
     exec dbo.unique_constraint_exists_setup;
 
-    declare @result bit = $(SchemaName).unique_constraint_exists(N'dbo.__sstr_uqex_tbl', N'["Price"]', N'UQ_uqex_code');
+    declare @result bit = $(SchemaName).unique_constraint_exists(N'dbo.__sstr_uqex_tbl(Price)');
     exec Assert.Equals @result, 0;
 
     exec dbo.unique_constraint_exists_teardown;
@@ -176,7 +178,7 @@ as
 begin
     exec dbo.unique_constraint_exists_setup;
 
-    declare @result bit = $(SchemaName).unique_constraint_exists(N'dbo.__sstr_uqex_tbl', null, null);
+    declare @result bit = $(SchemaName).unique_constraint_exists(N'dbo.__sstr_uqex_tbl');
     exec Assert.Equals @result, 1;
 
     exec dbo.unique_constraint_exists_teardown;
@@ -189,7 +191,7 @@ as
 begin
     exec dbo.unique_constraint_exists_setup;
 
-    declare @result bit = $(SchemaName).unique_constraint_exists(N'dbo.__sstr_uqex_plain_tbl', null, null);
+    declare @result bit = $(SchemaName).unique_constraint_exists(N'dbo.__sstr_uqex_plain_tbl');
     exec Assert.Equals @result, 0;
 
     exec dbo.unique_constraint_exists_teardown;
@@ -200,10 +202,10 @@ go
 create or alter procedure sstr.unique_constraint_exists_should_return_0_for_null_or_empty_table
 as
 begin
-    declare @null_table bit = $(SchemaName).unique_constraint_exists(null, null, N'UQ_uqex_code');
+    declare @null_table bit = $(SchemaName).unique_constraint_exists(N'UQ_uqex_code');
     exec Assert.Equals @null_table, 0;
 
-    declare @empty_table bit = $(SchemaName).unique_constraint_exists(N'', null, N'UQ_uqex_code');
+    declare @empty_table bit = $(SchemaName).unique_constraint_exists(N'UQ_uqex_code');
     exec Assert.Equals @empty_table, 0;
 end
 go
@@ -212,18 +214,18 @@ go
 create or alter procedure sstr.unique_constraint_exists_should_return_0_for_missing_table
 as
 begin
-    declare @result bit = $(SchemaName).unique_constraint_exists(N'dbo.__sstr_no_table', null, N'UQ_uqex_code');
+    declare @result bit = $(SchemaName).unique_constraint_exists(N'dbo.__sstr_no_table');
     exec Assert.Equals @result, 0;
 end
 go
 
 -- 13. Invalid JSON in @definition yields 0, never an error.
-create or alter procedure sstr.unique_constraint_exists_should_return_0_for_invalid_json
+create or alter procedure sstr.unique_constraint_exists_should_return_0_for_invalid_column_names
 as
 begin
     exec dbo.unique_constraint_exists_setup;
 
-    declare @result bit = $(SchemaName).unique_constraint_exists(N'dbo.__sstr_uqex_tbl', N'["Code"', null);
+    declare @result bit = $(SchemaName).unique_constraint_exists(N'dbo.__sstr_uqex_tbl(Code');
     exec Assert.Equals @result, 0;
 
     exec dbo.unique_constraint_exists_teardown;

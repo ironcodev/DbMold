@@ -68,7 +68,7 @@
       "skip": true
     },
     "create_index": {
-      "skip": true
+      "skip": false
     },
     "create_primary_key": {
       "skip": true
@@ -98,7 +98,7 @@
       "skip": true
     },
     "sequence_info": {
-      "skip": false
+      "skip": true
     },
     "sequence_exists": {
       "skip": true
