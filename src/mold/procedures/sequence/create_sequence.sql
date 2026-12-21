@@ -493,75 +493,102 @@ begin
         ------------------------------------------------------------------
         declare @existing table
         (
-            [object_id]       int,
-            [db]              sysname,
-            [schema_name]     sysname,
-            [sequence_name]   sysname,
-            [type_name]       sysname,
-            [type_schema_name] sysname,
-            [system_type_id]  int,
-            [user_type_id]    int,
-            [precision]       tinyint,
-            [scale]           tinyint,
-            [start_value]     decimal(38,0),
-            [increment]       decimal(38,0),
-            [minimum_value]   decimal(38,0),
-            [maximum_value]   decimal(38,0),
-            [current_value]   decimal(38,0),
-            [is_cycling]      bit,
-            [is_cached]       bit,
-            [cache_size]      int,
-            [is_exhausted]    bit,
-            [create_date]     datetime,
-            [modify_date]     datetime
+            [object_id]         int,
+            [schema_id]         int,
+            [schema]            sysname,
+            [name]              sysname,
+
+            [type]              sysname,
+            [system_type_id]    int,
+            [user_type_id]      int,
+
+            [precision]         tinyint,
+            [scale]             tinyint,
+
+            [start_value]       decimal(38,0),
+            [increment]         decimal(38,0),
+            [minimum_value]     decimal(38,0),
+            [maximum_value]     decimal(38,0),
+            [current_value]     decimal(38,0),
+
+            [is_cycling]        bit,
+            [is_cached]         bit,
+            [cache_size]        int,
+            [is_exhausted]      bit,
+            [last_used_value]   decimal(38,0),
+
+            [create_date]       datetime,
+            [modify_date]       datetime,
+
+            [ms_shipped]        bit,
+            [published]         bit,
+            [schema_published]  bit
         );
 
         insert into @existing
         (
-            [object_id],
-            [db],
-            [schema_name],
-            [sequence_name],
-            [type_name],
-            [type_schema_name],
-            [system_type_id],
-            [user_type_id],
-            [precision],
-            [scale],
-            [start_value],
-            [increment],
-            [minimum_value],
-            [maximum_value],
-            [current_value],
-            [is_cycling],
-            [is_cached],
-            [cache_size],
-            [is_exhausted],
-            [create_date],
-            [modify_date]
+            [object_id]       ,
+            [schema_id]       ,
+            [schema]          ,
+            [name]            ,
+							  
+            [type]            ,
+            [system_type_id]  ,
+            [user_type_id]    ,
+							  
+            [precision]       ,
+            [scale]           ,
+							  
+            [start_value]     ,
+            [increment]       ,
+            [minimum_value]   ,
+            [maximum_value]   ,
+            [current_value]   ,
+							  
+            [is_cycling]      ,
+            [is_cached]       ,
+            [cache_size]      ,
+            [is_exhausted]    ,
+            [last_used_value] ,
+							  
+            [create_date]     ,
+            [modify_date]     ,
+							  
+            [ms_shipped]      ,
+            [published]       ,
+            [schema_published]
         )
         select
-            [object_id],
-            [db],
-            [schema_name],
-            [sequence_name],
-            [type_name],
-            [type_schema_name],
-            [system_type_id],
-            [user_type_id],
-            [precision],
-            [scale],
-            [start_value],
-            [increment],
-            [minimum_value],
-            [maximum_value],
-            [current_value],
-            [is_cycling],
-            [is_cached],
-            [cache_size],
-            [is_exhausted],
-            [create_date],
-            [modify_date]
+            [object_id]       ,
+            [schema_id]       ,
+            [schema]          ,
+            [name]            ,
+							  
+            [type]            ,
+            [system_type_id]  ,
+            [user_type_id]    ,
+							  
+            [precision]       ,
+            [scale]           ,
+							  
+            [start_value]     ,
+            [increment]       ,
+            [minimum_value]   ,
+            [maximum_value]   ,
+            [current_value]   ,
+							  
+            [is_cycling]      ,
+            [is_cached]       ,
+            [cache_size]      ,
+            [is_exhausted]    ,
+            [last_used_value] ,
+							  
+            [create_date]     ,
+            [modify_date]     ,
+							  
+            [ms_shipped]      ,
+            [published]       ,
+            [schema_published]
         from $(SchemaName).sequence_info(@quoted_name);
 
         ------------------------------------------------------------------

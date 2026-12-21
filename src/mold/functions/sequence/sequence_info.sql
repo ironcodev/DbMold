@@ -37,7 +37,7 @@
 --     schema-scoped objects; temp sequences are not supported.
 --
 -- Depends on:
---      $(SchemaName).parse_table_name
+--      $(SchemaName).parse_object_name
 -- =============================================
 create or alter function $(SchemaName).sequence_info
 (
@@ -51,47 +51,49 @@ return
     parsed as
     (
         select
-            [db]       = p.[db],
-            [schema]   = p.[schema],
-            [sequence] = p.[table]
-        from $(SchemaName).parse_table_name(@name) p
+            [object_id] = p.[object_id] ,
+            [db]        = p.[db]        ,
+            [schema]    = p.[schema]    ,
+            [sequence]  = p.[name]
+        from $(SchemaName).parse_object_name(@name, 'SO') p
         where p.[db] = db_name()
           and p.[schema] is not null
-          and p.[table] is not null
-          and p.[column] is null
+          and p.[name] is not null
     )
     select
-        [object_id]                     = s.[object_id],
-        [db]                            = p.[db],
-        [schema_name]                   = sch.[name],
-        [sequence_name]                 = s.[name],
+        [object_id]         = s.[object_id]                             ,
+        [schema_id]         = s.[schema_id]                             ,
+        [schema]            = sch.[name]                                ,
+        [name]              = s.[name]                                  ,
 
-        [type_name]                     = type_name(s.[user_type_id]),
-        [type_schema_name]              = schema_name(ty.[schema_id]),
-        [system_type_id]                = s.[system_type_id],
-        [user_type_id]                  = s.[user_type_id],
+        [type]              = type_name(s.[user_type_id])               ,
+        [system_type_id]    = s.[system_type_id]                        ,
+        [user_type_id]      = s.[user_type_id]                          ,
 
-        [precision]                     = s.[precision],
-        [scale]                         = s.[scale],
+        [precision]         = s.[precision]                             ,
+        [scale]             = s.[scale]                                 ,
 
-        [start_value]                   = convert(decimal(38, 0), s.[start_value]),
-        [increment]                     = convert(decimal(38, 0), s.[increment]),
-        [minimum_value]                 = convert(decimal(38, 0), s.[minimum_value]),
-        [maximum_value]                 = convert(decimal(38, 0), s.[maximum_value]),
-        [current_value]                 = convert(decimal(38, 0), s.[current_value]),
+        [start_value]       = convert(decimal(38, 0), s.[start_value])  ,
+        [increment]         = convert(decimal(38, 0), s.[increment])    ,
+        [minimum_value]     = convert(decimal(38, 0), s.[minimum_value]),
+        [maximum_value]     = convert(decimal(38, 0), s.[maximum_value]),
+        [current_value]     = convert(decimal(38, 0), s.[current_value]),
 
-        [is_cycling]                    = s.[is_cycling],
-        [is_cached]                     = s.[is_cached],
-        [cache_size]                    = s.[cache_size],
-        [is_exhausted]                  = s.[is_exhausted],
+        [is_cycling]        = s.[is_cycling]                            ,
+        [is_cached]         = s.[is_cached]                             ,
+        [cache_size]        = s.[cache_size]                            ,
+        [is_exhausted]      = s.[is_exhausted]                          ,
+        [last_used_value]   = convert(decimal(38, 0), s.[last_used_value]),
 
-        [create_date]                   = s.[create_date],
-        [modify_date]                   = s.[modify_date]
+        [create_date]       = s.[create_date]                           ,
+        [modify_date]       = s.[modify_date]                           ,
+
+        [ms_shipped]        = s.[is_ms_shipped]                         ,
+        [published]         = s.[is_published]                          ,
+        [schema_published]  = s.[is_schema_published]
     from            parsed          p
-        inner join  sys.sequences   s   on  s.[name] = p.[sequence]
-        inner join  sys.schemas     sch on  sch.[schema_id] = s.[schema_id]
-                                         and sch.[name] = p.[schema]
-        left join   sys.types       ty  on  ty.[user_type_id] = s.[user_type_id]
+        inner join  sys.sequences   s   on  s.[object_id] = p.[object_id]
+        inner join  sys.schemas     sch on  sch.[schema_id] = s.[schema_id] and sch.[name] = p.[schema]
 );
 go
 

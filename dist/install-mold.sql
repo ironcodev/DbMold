@@ -10215,7 +10215,7 @@ go
 --     schema-scoped objects; temp sequences are not supported.
 --
 -- Depends on:
---      mold.parse_table_name
+--      mold.parse_object_name
 -- =============================================
 create or alter function mold.sequence_info
 (
@@ -10229,47 +10229,49 @@ return
     parsed as
     (
         select
-            [db]       = p.[db],
-            [schema]   = p.[schema],
-            [sequence] = p.[table]
-        from mold.parse_table_name(@name) p
+            [object_id] = p.[object_id] ,
+            [db]        = p.[db]        ,
+            [schema]    = p.[schema]    ,
+            [sequence]  = p.[name]
+        from mold.parse_object_name(@name, 'SO') p
         where p.[db] = db_name()
           and p.[schema] is not null
-          and p.[table] is not null
-          and p.[column] is null
+          and p.[name] is not null
     )
     select
-        [object_id]                     = s.[object_id],
-        [db]                            = p.[db],
-        [schema_name]                   = sch.[name],
-        [sequence_name]                 = s.[name],
+        [object_id]         = s.[object_id]                             ,
+        [schema_id]         = s.[schema_id]                             ,
+        [schema]            = sch.[name]                                ,
+        [name]              = s.[name]                                  ,
 
-        [type_name]                     = type_name(s.[user_type_id]),
-        [type_schema_name]              = schema_name(ty.[schema_id]),
-        [system_type_id]                = s.[system_type_id],
-        [user_type_id]                  = s.[user_type_id],
+        [type]              = type_name(s.[user_type_id])               ,
+        [system_type_id]    = s.[system_type_id]                        ,
+        [user_type_id]      = s.[user_type_id]                          ,
 
-        [precision]                     = s.[precision],
-        [scale]                         = s.[scale],
+        [precision]         = s.[precision]                             ,
+        [scale]             = s.[scale]                                 ,
 
-        [start_value]                   = convert(decimal(38, 0), s.[start_value]),
-        [increment]                     = convert(decimal(38, 0), s.[increment]),
-        [minimum_value]                 = convert(decimal(38, 0), s.[minimum_value]),
-        [maximum_value]                 = convert(decimal(38, 0), s.[maximum_value]),
-        [current_value]                 = convert(decimal(38, 0), s.[current_value]),
+        [start_value]       = convert(decimal(38, 0), s.[start_value])  ,
+        [increment]         = convert(decimal(38, 0), s.[increment])    ,
+        [minimum_value]     = convert(decimal(38, 0), s.[minimum_value]),
+        [maximum_value]     = convert(decimal(38, 0), s.[maximum_value]),
+        [current_value]     = convert(decimal(38, 0), s.[current_value]),
 
-        [is_cycling]                    = s.[is_cycling],
-        [is_cached]                     = s.[is_cached],
-        [cache_size]                    = s.[cache_size],
-        [is_exhausted]                  = s.[is_exhausted],
+        [is_cycling]        = s.[is_cycling]                            ,
+        [is_cached]         = s.[is_cached]                             ,
+        [cache_size]        = s.[cache_size]                            ,
+        [is_exhausted]      = s.[is_exhausted]                          ,
+        [last_used_value]   = convert(decimal(38, 0), s.[last_used_value]),
 
-        [create_date]                   = s.[create_date],
-        [modify_date]                   = s.[modify_date]
+        [create_date]       = s.[create_date]                           ,
+        [modify_date]       = s.[modify_date]                           ,
+
+        [ms_shipped]        = s.[is_ms_shipped]                         ,
+        [published]         = s.[is_published]                          ,
+        [schema_published]  = s.[is_schema_published]
     from            parsed          p
-        inner join  sys.sequences   s   on  s.[name] = p.[sequence]
-        inner join  sys.schemas     sch on  sch.[schema_id] = s.[schema_id]
-                                         and sch.[name] = p.[schema]
-        left join   sys.types       ty  on  ty.[user_type_id] = s.[user_type_id]
+        inner join  sys.sequences   s   on  s.[object_id] = p.[object_id]
+        inner join  sys.schemas     sch on  sch.[schema_id] = s.[schema_id] and sch.[name] = p.[schema]
 );
 go
 
@@ -10280,6 +10282,69 @@ create or alter function mold.seq_info
 returns table
 as
     return (select * from mold.sequence_info(@name));
+go
+
+
+-- ---------------------------------------------
+-- mold/functions/sequence/sequence_summary.sql
+-- ---------------------------------------------
+-- =============================================
+-- mold.sequence_summary
+-- =============================================
+-- Returns summarized sequence information as a table row
+--
+--  Input
+--   name              type                       desc
+-- ========== ========================= ============================
+--   @name    mold.object_name sequence name
+--
+-- Notes:
+--  - Current database only.
+--  - Temp tables not supported.
+--
+-- Depends on:
+--      mold.sequence_info
+-- =============================================
+create or alter function mold.sequence_summary
+(
+    @name mold.object_name
+)
+returns table
+as
+return
+    (
+        select
+            [sequence_object_id] = [object_id],
+            [name]              = [name]            ,
+            [type]              = [type]            ,
+
+            [start]             = [start_value]     ,
+            [increment]         = [increment]       ,
+            [min]               = [minimum_value]   ,
+            [max]               = [maximum_value]   ,
+            [current]           = [current_value]   ,
+            [last_used]         = [last_used_value] ,
+            [exhausted]         = [is_exhausted]    ,
+
+            options                 = N'{' +
+                N' "cache_size": '              + isnull(cast([cache_size] as varchar(20)), N'null') +
+                N' "cycling": '                 + case when is_cycling = 1              then 'true' else 'false' end +
+                N' "cached": '                  + case when is_cached = 1               then 'true' else 'false' end +
+                N' "ms_shipped": '              + case when ms_shipped = 1              then 'true' else 'false' end +
+                N',"published": '               + case when published = 1               then 'true' else 'false' end +
+                N',"schema_published": '        + case when schema_published = 1        then 'true' else 'false' end +
+            N' }'
+        from mold.sequence_info(@name)
+    )
+go
+
+create or alter function mold.seq_summary
+(
+    @name mold.object_name
+)
+returns table
+as
+    return (select * from mold.sequence_summary(@name));
 go
 
 
@@ -14328,75 +14393,102 @@ begin
         ------------------------------------------------------------------
         declare @existing table
         (
-            [object_id]       int,
-            [db]              sysname,
-            [schema_name]     sysname,
-            [sequence_name]   sysname,
-            [type_name]       sysname,
-            [type_schema_name] sysname,
-            [system_type_id]  int,
-            [user_type_id]    int,
-            [precision]       tinyint,
-            [scale]           tinyint,
-            [start_value]     decimal(38,0),
-            [increment]       decimal(38,0),
-            [minimum_value]   decimal(38,0),
-            [maximum_value]   decimal(38,0),
-            [current_value]   decimal(38,0),
-            [is_cycling]      bit,
-            [is_cached]       bit,
-            [cache_size]      int,
-            [is_exhausted]    bit,
-            [create_date]     datetime,
-            [modify_date]     datetime
+            [object_id]         int,
+            [schema_id]         int,
+            [schema]            sysname,
+            [name]              sysname,
+
+            [type]              sysname,
+            [system_type_id]    int,
+            [user_type_id]      int,
+
+            [precision]         tinyint,
+            [scale]             tinyint,
+
+            [start_value]       decimal(38,0),
+            [increment]         decimal(38,0),
+            [minimum_value]     decimal(38,0),
+            [maximum_value]     decimal(38,0),
+            [current_value]     decimal(38,0),
+
+            [is_cycling]        bit,
+            [is_cached]         bit,
+            [cache_size]        int,
+            [is_exhausted]      bit,
+            [last_used_value]   decimal(38,0),
+
+            [create_date]       datetime,
+            [modify_date]       datetime,
+
+            [ms_shipped]        bit,
+            [published]         bit,
+            [schema_published]  bit
         );
 
         insert into @existing
         (
-            [object_id],
-            [db],
-            [schema_name],
-            [sequence_name],
-            [type_name],
-            [type_schema_name],
-            [system_type_id],
-            [user_type_id],
-            [precision],
-            [scale],
-            [start_value],
-            [increment],
-            [minimum_value],
-            [maximum_value],
-            [current_value],
-            [is_cycling],
-            [is_cached],
-            [cache_size],
-            [is_exhausted],
-            [create_date],
-            [modify_date]
+            [object_id]       ,
+            [schema_id]       ,
+            [schema]          ,
+            [name]            ,
+							  
+            [type]            ,
+            [system_type_id]  ,
+            [user_type_id]    ,
+							  
+            [precision]       ,
+            [scale]           ,
+							  
+            [start_value]     ,
+            [increment]       ,
+            [minimum_value]   ,
+            [maximum_value]   ,
+            [current_value]   ,
+							  
+            [is_cycling]      ,
+            [is_cached]       ,
+            [cache_size]      ,
+            [is_exhausted]    ,
+            [last_used_value] ,
+							  
+            [create_date]     ,
+            [modify_date]     ,
+							  
+            [ms_shipped]      ,
+            [published]       ,
+            [schema_published]
         )
         select
-            [object_id],
-            [db],
-            [schema_name],
-            [sequence_name],
-            [type_name],
-            [type_schema_name],
-            [system_type_id],
-            [user_type_id],
-            [precision],
-            [scale],
-            [start_value],
-            [increment],
-            [minimum_value],
-            [maximum_value],
-            [current_value],
-            [is_cycling],
-            [is_cached],
-            [cache_size],
-            [is_exhausted],
-            [create_date],
-            [modify_date]
+            [object_id]       ,
+            [schema_id]       ,
+            [schema]          ,
+            [name]            ,
+							  
+            [type]            ,
+            [system_type_id]  ,
+            [user_type_id]    ,
+							  
+            [precision]       ,
+            [scale]           ,
+							  
+            [start_value]     ,
+            [increment]       ,
+            [minimum_value]   ,
+            [maximum_value]   ,
+            [current_value]   ,
+							  
+            [is_cycling]      ,
+            [is_cached]       ,
+            [cache_size]      ,
+            [is_exhausted]    ,
+            [last_used_value] ,
+							  
+            [create_date]     ,
+            [modify_date]     ,
+							  
+            [ms_shipped]      ,
+            [published]       ,
+            [schema_published]
         from mold.sequence_info(@quoted_name);
 
         ------------------------------------------------------------------

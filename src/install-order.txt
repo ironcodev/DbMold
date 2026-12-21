@@ -125,6 +125,7 @@ mold/functions/type/type_dependencies.sql
 mold/functions/type/type_exists.sql
 mold/functions/other/record_exists.sql
 mold/functions/sequence/sequence_info.sql
+mold/functions/sequence/sequence_summary.sql
 mold/functions/sequence/sequence_exists.sql
 
 mold/procedures/_internals/_validate_json_spec.sql
