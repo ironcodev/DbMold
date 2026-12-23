@@ -22,7 +22,7 @@ rules:
     - dependencies
 
 notes:
-- give me only the changed line, no need to full rewrite.
+- give me only the changed line(s), no need to full rewrite.
 
 unit test rules:
 - use sstr for schema of unit test procedures, .e.g sstr.default_equals_test1
@@ -44,7 +44,7 @@ declare @a nvarchar(max) = $(SchemaName)._normalize_default(N'((10))');
 Assert.MaxEquals @a, N'10'
 ```
 
-- use labels (last parameters for the assertions) as a helper string that is reflected in test runner output and is helpful in finding which assertion failed if there are multiple Assert in a single unit test.
+- use labels (last parameters for the assertions) as a helper string that is reflected in test runner output and is helpful in finding which assertion failed if there are multiple Asserts in a single unit test.
 example:
 
 ```sql
@@ -55,7 +55,7 @@ begin
 
     declare @ti = $(SchemaName).table_exists(N'dbo.__ti_tbl1');
     
-    Assert.IsTrue @ti, N'check table existences'
+    Assert.IsTrue @ti, N'check table existence'
 
     declare @count = (select count(*) from $(SchemaName).column_summary(N'dbo.__ti_tbl1'))
     

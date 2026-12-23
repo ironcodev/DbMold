@@ -4,7 +4,10 @@
 -- Creates or converges a CHECK constraint on a table from a JSON
 -- specification. Idempotent: re-running the same @spec is safe.
 --
--- Input (@spec nvarchar(max)):
+-- Input:
+--   @spec nvarchar(max)  JSON specification (see "JSON spec" below).
+--
+-- JSON spec:
 --   {
 --     "name":                "CK_products_price",  -- optional (see default below)
 --     "table":               "products",           -- required: Tbl | Schema.Tbl | Db.Schema.Tbl
@@ -20,19 +23,18 @@
 --   _normalize_check_constraint(definition))>. When that base is longer than
 --   128 chars it becomes left(base, 119) + '_' + the 8 hex chars.
 --
---   Generated DDL:
---     alter table <full_table> with check add constraint <name>
---         check [not for replication ](<definition>);
---   when "disabled": true one more statement follows on the next line:
---     alter table <full_table> nocheck constraint <name>;
---   A converge emits "alter table <full_table> drop constraint <name>;"
---   followed by those create statements.
---
 -- Result: one row (status, detail).
 --   status  'CREATED' | 'ALTERED' | 'NO CHANGE' | 'DRY RUN'
 --   detail  human summary, or the SQL for a dry run.
 --
--- Behavior:
+-- Notes:
+--   - Generated DDL:
+--       alter table <full_table> with check add constraint <name>
+--           check [not for replication ](<definition>);
+--     when "disabled": true one more statement follows on the next line:
+--       alter table <full_table> nocheck constraint <name>;
+--     A converge emits "alter table <full_table> drop constraint <name>;"
+--     followed by those create statements.
 --   - The current state is read in ONE catalog query (sys.check_constraints)
 --     by parent_object_id and name.
 --   - Absent constraint    -> create (CREATED, or DRY RUN with the SQL).
@@ -43,8 +45,6 @@
 --     an index) blocks the create with 50010.
 --   - Temp tables ("table": "#t") are supported: their catalogs are read from
 --     tempdb and the DDL targets "tempdb.<schema>.<table>".
---
--- Convergence notes:
 --   - Compared attributes: the definition (after
 --     _normalize_check_constraint), "disabled" (is_disabled) and
 --     "not_for_replication" (is_not_for_replication). For an enabled
@@ -54,7 +54,7 @@
 --     ignored when "disabled": true.
 --   - "rebuild": true forces the drop + re-add even when unchanged.
 --
--- Reserved error states:
+-- Raises:
 --   50000  invalid @spec (bad JSON, missing/empty "table", supplied but empty
 --          "name", missing/non-string/empty "definition")
 --   50001  target table does not exist
@@ -63,8 +63,10 @@
 --   50020  caller transaction is not committable
 --
 -- Depends on:
+--      $(SchemaName)._validate_json_spec
 --      $(SchemaName).is_empty
 --      $(SchemaName).parse_table_name
+--      $(SchemaName)._normalize_check_constraint
 --      $(SchemaName).check_constraint_equals
 --
 -- Examples:
@@ -393,6 +395,22 @@ begin
 end;
 go
 
+-- =============================================
+-- $(SchemaName).create_cc
+-- =============================================
+-- Alias for $(SchemaName).create_check_constraint.
+--
+-- Notes:
+--   - Thin wrapper; all behavior and errors are those of
+--     $(SchemaName).create_check_constraint.
+--
+-- Examples:
+--   exec $(SchemaName).create_cc @spec = N'{
+--       "name": "CK_products_price",
+--       "table": "products",
+--       "definition": "[price] > 0"
+--   }';
+-- =============================================
 create or alter procedure $(SchemaName).create_cc
     @spec nvarchar(max)
 as

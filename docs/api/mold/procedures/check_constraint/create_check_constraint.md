@@ -1,11 +1,8 @@
 # `create_check_constraint`
 
-Creates or converges a `CHECK` constraint on a table from a JSON
-specification. Idempotent: re-running the same `@spec` is safe.
+Creates/converges a `CHECK constraint` on a given table based on a JSON
+specification in an idempotent manner (re-running the same `@spec` is safe).
 
-> Use `m` for the schema if you installed `dist/install-m.sql`.
-
----
 
 ## Signature
 
@@ -81,13 +78,22 @@ When that base is longer than 128 characters it becomes
   ```sql
   alter table [dbo].[products] nocheck constraint [CK_products_price];
   ```
-- `dryRun: true` returns the SQL instead of executing it.
+- `dryRun: true` returns the SQL instead of executing it: the create SQL when
+  the constraint is absent, or the drop + create SQL when converging.
 - Takes an exclusive application lock on the table and owns a transaction (or a
   savepoint inside the caller's transaction).
 - Temp tables (`"table": "#t"`) are supported: the catalogs are read from
   `tempdb` and the DDL targets `tempdb.<schema>.<table>`.
 - If an object on the table already uses the requested name, the create is
   refused with `50010`.
+- A `create_cc` alias procedure is provided that simply forwards to
+  `create_check_constraint`.
+- Dependencies:
+  - `_validate_json_spec`
+  - `is_empty`
+  - `parse_table_name`
+  - `_normalize_check_constraint`
+  - `check_constraint_equals`
 
 ---
 
@@ -99,7 +105,8 @@ When that base is longer than 128 characters it becomes
   `disabled` (`is_disabled`) and `not_for_replication`
   (`is_not_for_replication`). An enabled constraint must also be trusted
   (`is_not_trusted = 0`).
-- Present and identical → `NO CHANGE`.
+- Present and identical → `NO CHANGE` (unless `"rebuild": true`, or
+  `dryRun: true`, in which case `DRY RUN` with the converge SQL is returned).
 - Present and different, `rebuild: true`, or an enabled but untrusted
   constraint → `alter table … drop constraint <name>;` followed by the add
   statement, in the same transaction → `ALTERED`.
@@ -177,3 +184,4 @@ failed re-add restores the original constraint.
 ## Related
 
 - [`create_unique_constraint`](create_unique_constraint.md) — create or sync a unique constraint
+- [`create_cc`](#) — alias forwarding to `create_check_constraint`
