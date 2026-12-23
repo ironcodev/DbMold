@@ -7,18 +7,18 @@
 -- Input:
 --   @spec nvarchar(max)  JSON specification (see "JSON spec" below).
 --
--- JSON spec:
---   {
---     "name":                "CK_products_price",  -- optional (see default below)
---     "table":               "products",           -- required: Tbl | Schema.Tbl | Db.Schema.Tbl
---     "definition":          "[price] > 0",        -- required, non-empty raw CHECK expression
---     "disabled":            false,                -- optional; create/target a disabled constraint
---     "not_for_replication": false,                -- optional; emit CHECK NOT FOR REPLICATION
---     "rebuild":             false,                -- optional; force drop + add
---     "dryRun":              false,                -- optional
---     "timeout":             10000                 -- optional, app-lock timeout ms
---   }
---
+/* JSON spec:
+   {
+     "name":                "CK_products_price",  -- optional (see default below)
+     "table":               "products",           -- required: Tbl | Schema.Tbl | Db.Schema.Tbl
+     "definition":          "[price] > 0",        -- required, non-empty raw CHECK expression
+     "disabled":            false,                -- optional; create/target a disabled constraint
+     "not_for_replication": false,                -- optional; emit CHECK NOT FOR REPLICATION
+     "rebuild":             false,                -- optional; force drop + add
+     "dryRun":              false,                -- optional
+     "timeout":             10000                 -- optional, app-lock timeout ms
+   }
+*/
 --   Default name: CK_<table>_<8 hex chars of SHA2_256(
 --   _normalize_check_constraint(definition))>. When that base is longer than
 --   128 chars it becomes left(base, 119) + '_' + the 8 hex chars.
@@ -69,18 +69,19 @@
 --      $(SchemaName)._normalize_check_constraint
 --      $(SchemaName).check_constraint_equals
 --
--- Examples:
---   exec $(SchemaName).create_check_constraint @spec = N'{
---       "name": "CK_products_price",
---       "table": "products",
---       "definition": "[price] > 0"
---   }';
---
---   exec $(SchemaName).create_check_constraint @spec = N'{
---       "table": "sales.Products",
---       "definition": "([price] > 0 and [price] < 10000)",
---       "dryRun": true
---   }';
+/* Examples:
+   exec $(SchemaName).create_check_constraint @spec = N'{
+       "name": "CK_products_price",
+       "table": "products",
+       "definition": "[price] > 0"
+   }';
+
+   exec $(SchemaName).create_check_constraint @spec = N'{
+       "table": "sales.Products",
+       "definition": "([price] > 0 and [price] < 10000)",
+       "dryRun": true
+   }';
+*/
 -- =============================================
 create or alter procedure $(SchemaName).create_check_constraint
     @spec nvarchar(max)
@@ -404,12 +405,13 @@ go
 --   - Thin wrapper; all behavior and errors are those of
 --     $(SchemaName).create_check_constraint.
 --
--- Examples:
---   exec $(SchemaName).create_cc @spec = N'{
---       "name": "CK_products_price",
---       "table": "products",
---       "definition": "[price] > 0"
---   }';
+/* Examples:
+   exec $(SchemaName).create_cc @spec = N'{
+       "name": "CK_products_price",
+       "table": "products",
+       "definition": "[price] > 0"
+   }';
+*/
 -- =============================================
 create or alter procedure $(SchemaName).create_cc
     @spec nvarchar(max)

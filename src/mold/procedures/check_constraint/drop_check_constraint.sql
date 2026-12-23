@@ -274,6 +274,18 @@ begin
 end;
 go
 
+-- =============================================
+-- $(SchemaName).drop_cc
+-- =============================================
+-- Thin wrapper; all behavior and errors are those of
+-- $(SchemaName).drop_check_constraint.
+--
+/* Example:
+   exec $(SchemaName).drop_cc @spec = N'{
+      "name": "CK_products_price", "table": "products"
+    }';
+*/
+-- =============================================
 create or alter procedure $(SchemaName).drop_cc
     @spec nvarchar(max)
 as
