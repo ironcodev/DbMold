@@ -5394,7 +5394,7 @@ go
 create or alter function m.column_constraints
 (
     @column m.object_name,
-    @type   varchar(200) = 'All'
+    @type   varchar(200)
 )
 returns table
 as
@@ -5415,7 +5415,7 @@ return
     t as
     (
         select  ltrim(rtrim(lower(value))) as token
-        from    string_split(isnull(@type, 'All'), ',')
+        from    string_split(case when m.is_empty(@type) = 1 then 'All' else @type end, ',')
     ),
     want as
     (
@@ -5445,8 +5445,11 @@ return
             cc.name                                             as constraint_name          ,
             cc.object_id                                        as constraint_object_id     ,
             cc.parent_object_id                                 as parent_object_id         ,
+            quotename(object_schema_name(cc.parent_object_id))
+            + '.' +
+            quotename(object_name(cc.parent_object_id))         as parent_object            ,
             cc.parent_column_id                                 as parent_column_id         ,
-            col_name(cc.parent_object_id, cc.parent_column_id)  as parent_column              ,
+            c.name                                              as parent_column            ,
             cc.definition                                       as definition               ,
             cc.create_date                                      as create_date              ,
             cc.modify_date                                      as modify_date              ,
@@ -5459,60 +5462,67 @@ return
             cc.uses_database_collation                          as uses_database_collation  ,
             cc.is_system_named                                  as system_named             ,
             cast(null as int)                                   as unique_index_id
-    from        sys.check_constraints cc
-        join    parsed p on p.object_id = cc.parent_object_id
-        cross join want w
-    where   w.cc = 1
-      and   (
-                p.[column] is null
-                or cc.parent_column_id = columnproperty(p.object_id, p.[column], 'columnid')
-                or (cc.parent_column_id = 0
-                    and m._normalize_check_constraint(cc.definition) like N'%' + lower(p.[column]) + N'%')
-            )
+    from        sys.check_constraints   cc
+        inner join  sys.columns         c   on cc.parent_column_id = c.column_id and cc.parent_object_id = c.object_id
+        inner join  parsed              p   on p.object_id = cc.parent_object_id
+        cross join  want w
+    where   w.cc = 1 and (p.[column] is null or c.name = p.[column])
 
     union all
     -- Default constraints
-    select  'D' as constraint_type,
-            dc.name as constraint_name,
-            dc.object_id as constraint_object_id,
-            dc.parent_object_id,
-            dc.parent_column_id,
-            col_name(dc.parent_object_id, dc.parent_column_id) as parent_column,
-            dc.definition,
-            dc.create_date, dc.modify_date,
-            dc.is_ms_shipped, dc.is_published, dc.is_schema_published,
-            cast(0 as bit) as disabled,
-            cast(0 as bit) as not_for_replication,
-            cast(0 as bit) as not_trusted,
-            cast(0 as bit) as uses_database_collation,
-            dc.is_system_named,
-            null
-    from        sys.default_constraints dc
-        join    parsed p on p.object_id = dc.parent_object_id
+    select  'D'                                                 as constraint_type          ,
+            dc.name                                             as constraint_name          ,
+            dc.object_id                                        as constraint_object_id     ,
+            dc.parent_object_id                                 as parent_object_id         ,
+            quotename(object_schema_name(dc.parent_object_id))
+            + '.' +
+            quotename(object_name(dc.parent_object_id))         as parent_object            ,
+            dc.parent_column_id                                 as parent_column_id         ,
+            c.name                                              as parent_column            ,
+            dc.definition                                       as definition               ,
+            dc.create_date                                      as create_date              ,
+            dc.modify_date                                      as modify_date              ,
+            dc.is_ms_shipped                                    as ms_shipped               ,
+            dc.is_published                                     as published                ,
+            dc.is_schema_published                              as schema_published         ,
+            cast(0 as bit)                                      as disabled                 ,
+            cast(0 as bit)                                      as not_for_replication      ,
+            cast(0 as bit)                                      as not_trusted              ,
+            cast(0 as bit)                                      as uses_database_collation  ,
+            dc.is_system_named                                  as system_named             ,
+            null                                                as unique_index_id
+    from            sys.default_constraints dc
+        inner join  sys.columns             c   on dc.parent_column_id = c.column_id and dc.parent_object_id = c.object_id
+        inner join  parsed                  p   on p.object_id = dc.parent_object_id
         cross join want w
-    where   w.d = 1
-      and   (
-                p.[column] is null
-                or dc.parent_column_id = columnproperty(p.object_id, p.[column], 'columnid')
-            )
+    where   w.d = 1 and (p.[column] is null or c.name = p.[column])
 
     union all
     -- Unique constraints (via their backing unique index)
-    select  'UC' as constraint_type,
-            kc.name as constraint_name,
-            kc.object_id as constraint_object_id,
-            kc.parent_object_id,
-            ic.column_id                        as parent_column_id,
-            col_name(ic.object_id, ic.column_id) as parent_column,
-            cast(null as nvarchar(max)) as definition,
-            kc.create_date, kc.modify_date,
-            cast(0 as bit), cast(0 as bit), cast(0 as bit),
-            cast(0 as bit), cast(0 as bit), cast(0 as bit), cast(0 as bit),
-            kc.is_system_named,
-            kc.unique_index_id
-    from        sys.key_constraints kc
-        join    sys.index_columns ic on ic.object_id = kc.parent_object_id and ic.index_id = kc.unique_index_id
-        join    parsed p on p.object_id = kc.parent_object_id
+    select  'UC'                                                as constraint_type          ,
+            kc.name                                             as constraint_name          ,
+            kc.object_id                                        as constraint_object_id     ,
+            kc.parent_object_id                                 as parent_object_id         ,
+            quotename(object_schema_name(kc.parent_object_id))
+                    + '.' +
+            quotename(object_name(kc.parent_object_id))         as parent_object            ,
+            ic.column_id                                        as parent_column_id         ,
+            col_name(ic.object_id, ic.column_id)                as parent_column            ,
+            cast(null as nvarchar(max))                         as definition               ,
+            kc.create_date                                      as create_date              ,
+            kc.modify_date                                      as modify_date              ,
+            cast(0 as bit)                                      as ms_shipped               ,
+            cast(0 as bit)                                      as published                ,
+            cast(0 as bit)                                      as schema_published         ,
+            cast(0 as bit)                                      as disabled                 ,
+            cast(0 as bit)                                      as not_for_replication      ,
+            cast(0 as bit)                                      as not_trusted              ,
+            cast(0 as bit)                                      as uses_database_collation  ,
+            kc.is_system_named                                  as system_named             ,
+            kc.unique_index_id                                  as unique_index_id
+    from        sys.key_constraints     kc
+        join    sys.index_columns       ic  on ic.object_id = kc.parent_object_id and ic.index_id = kc.unique_index_id
+        join    parsed                  p   on p.object_id = kc.parent_object_id
         cross join want w
     where   w.uc = 1
       and   kc.type = 'UQ'
@@ -5524,21 +5534,30 @@ return
 
     union all
     -- Foreign keys (as the referencing side)
-    select  'FKC' as constraint_type,
-            fk.name as constraint_name,
-            fk.object_id as constraint_object_id,
-            fkc.parent_object_id,
-            fkc.parent_column_id,
-            col_name(fkc.parent_object_id, fkc.parent_column_id) as parent_column,
-            cast(null as nvarchar(max)) as definition,
-            fk.create_date, fk.modify_date,
-            cast(0 as bit), cast(0 as bit), cast(0 as bit),
-            fk.is_disabled, fk.is_not_for_replication, fk.is_not_trusted, cast(0 as bit),
-            fk.is_system_named,
-            null
-    from        sys.foreign_keys fk
+    select  'FKC'                                                   as constraint_type          ,
+            fk.name                                                 as constraint_name          ,
+            fk.object_id                                            as constraint_object_id     ,
+            fkc.parent_object_id                                    as parent_object_id         ,
+            quotename(object_schema_name(fkc.parent_object_id))
+                    + '.' +
+            quotename(object_name(fkc.parent_object_id))            as parent_object            ,
+            fkc.parent_column_id                                    as parent_column_id         ,
+            col_name(fkc.parent_object_id, fkc.parent_column_id)    as parent_column            ,
+            cast(null as nvarchar(max))                             as definition               ,
+            fk.create_date                                          as create_date              ,
+            fk.modify_date                                          as modify_date              ,
+            cast(0 as bit)                                          as ms_shipped               ,
+            cast(0 as bit)                                          as published                ,
+            cast(0 as bit)                                          as schema_published         ,
+            fk.is_disabled                                          as disabled                 ,
+            fk.is_not_for_replication                               as not_for_replication      ,
+            fk.is_not_trusted                                       as not_trusted              ,
+            cast(0 as bit)                                          as uses_database_collation  ,
+            fk.is_system_named                                      as system_named             ,
+            null                                                    as unique_index_id
+    from        sys.foreign_keys        fk
         join    sys.foreign_key_columns fkc on fkc.constraint_object_id = fk.object_id
-        join    parsed p on p.object_id = fkc.parent_object_id
+        join    parsed                  p   on p.object_id = fkc.parent_object_id
         cross join want w
     where   w.fkc = 1
       and   (
@@ -5551,7 +5570,7 @@ go
 create or alter function m.col_constraints
 (
     @column m.object_name,
-    @type   varchar(200) = 'All'
+    @type   varchar(200)
 )
 returns table
 as
@@ -5569,17 +5588,19 @@ return
     select
         constraint_name         ,
         constraint_object_id    ,
+        parent_object           ,
+        parent_column           ,
         definition              ,
         create_date             ,
         modify_date             ,
         ms_shipped              ,
-        published               ,
-        schema_published        ,
         disabled                ,
         not_for_replication     ,
         not_trusted             ,
-        uses_database_collation ,
-        system_named
+        published               ,
+        schema_published        ,
+        system_named            ,
+        uses_database_collation
     from    m.column_constraints(@column, 'CC')
 );
 go
@@ -7310,7 +7331,8 @@ return
             dependency = quotename(object_schema_name(fk.parent_object_id))
                        + N'.' + quotename(object_name(fk.parent_object_id))
                        + N'.' + quotename(fk.name),
-            type            = N'foreign key',
+            type            = fk.type,
+            type_name       = N'foreign key',
             dependency_type = N'structural',
             direction       = case
                                   when fk.parent_object_id = fk.referenced_object_id
@@ -7321,12 +7343,10 @@ return
                               end,
             is_schema_bound = cast(0 as bit),
             object_id       = cast(null as int),
-            type_desc       = cast(null as sysname),
+            type_desc       = fk.type_desc,
             is_dml_trigger_on_target = cast(0 as bit)
         from            parsed              p
-            inner join  sys.foreign_keys    fk
-                on fk.referenced_object_id = p.object_id
-                or fk.parent_object_id = p.object_id
+            inner join  sys.foreign_keys    fk on fk.referenced_object_id = p.object_id or fk.parent_object_id = p.object_id
     ),
     -- Default constraints.
     defaults as
@@ -7335,16 +7355,16 @@ return
             dependency = quotename(object_schema_name(dc.parent_object_id))
                        + N'.' + quotename(object_name(dc.parent_object_id))
                        + N'.' + quotename(dc.name),
-            type            = N'default',
+            type            = dc.type,
+            type_name       = N'default',
             dependency_type = N'structural',
             direction       = N'attached',
             is_schema_bound = cast(0 as bit),
             object_id       = cast(null as int),
-            type_desc       = cast(null as sysname),
+            type_desc       = dc.type_desc,
             is_dml_trigger_on_target = cast(0 as bit)
         from            parsed                  p
-            inner join  sys.default_constraints dc
-                on dc.parent_object_id = p.object_id
+            inner join  sys.default_constraints dc on dc.parent_object_id = p.object_id
     ),
     -- CHECK constraints.
     checks as
@@ -7353,16 +7373,16 @@ return
             dependency = quotename(object_schema_name(cc.parent_object_id))
                        + N'.' + quotename(object_name(cc.parent_object_id))
                        + N'.' + quotename(cc.name),
-            type            = N'check',
+            type            = cc.type,
+            type_name       = N'check',
             dependency_type = N'structural',
             direction       = N'attached',
             is_schema_bound = cast(0 as bit),
             object_id       = cast(null as int),
-            type_desc       = cast(null as sysname),
+            type_desc       = cc.type_desc,
             is_dml_trigger_on_target = cast(0 as bit)
-        from            parsed              p
-            inner join  sys.check_constraints cc
-                on cc.parent_object_id = p.object_id
+        from            parsed                  p
+            inner join  sys.check_constraints   cc on cc.parent_object_id = p.object_id
     ),
     -- Primary-key and unique constraints.
     key_constraints as
@@ -7371,7 +7391,8 @@ return
             dependency = quotename(object_schema_name(kc.parent_object_id))
                        + N'.' + quotename(object_name(kc.parent_object_id))
                        + N'.' + quotename(kc.name),
-            type            = case kc.type
+            type            = kc.type,
+            type_name       = case kc.type
                                   when N'PK' then N'primary key'
                                   when N'UQ' then N'unique'
                               end,
@@ -7379,11 +7400,10 @@ return
             direction       = N'attached',
             is_schema_bound = cast(0 as bit),
             object_id       = cast(null as int),
-            type_desc       = cast(null as sysname),
+            type_desc       = kc.type_desc,
             is_dml_trigger_on_target = cast(0 as bit)
-        from            parsed                  p
-            inner join  sys.key_constraints    kc
-                on kc.parent_object_id = p.object_id
+        from            parsed              p
+            inner join  sys.key_constraints kc on kc.parent_object_id = p.object_id
     ),
     -- Ordinary indexes, excluding indexes backing PK/unique constraints.
     indexes as
@@ -7392,16 +7412,16 @@ return
             dependency = quotename(object_schema_name(i.object_id))
                        + N'.' + quotename(object_name(i.object_id))
                        + N'.' + quotename(i.name),
-            type            = N'index',
+            type            = 'IX',
+            type_name       = N'index',
             dependency_type = N'structural',
             direction       = N'attached',
             is_schema_bound = cast(0 as bit),
             object_id       = cast(null as int),
-            type_desc       = cast(null as sysname),
+            type_desc       = i.type_desc,
             is_dml_trigger_on_target = cast(0 as bit)
         from            parsed          p
-            inner join  sys.indexes     i
-                on i.object_id = p.object_id
+            inner join  sys.indexes     i on i.object_id = p.object_id
         where i.index_id > 0
           and i.is_hypothetical = 0
           and i.is_primary_key = 0
@@ -7415,36 +7435,33 @@ return
                        + N'.' + quotename(object_name(tr.parent_id))
                        + N'.' + quotename(tr.name),
             object_id       = tr.object_id,
-            type            = N'trigger',
-            type_desc       = o.type_desc,
+            type            = tr.type,
+            type_name       = N'trigger',
+            type_desc       = tr.type_desc,
             dependency_type = N'structural',
             direction       = N'attached',
             is_schema_bound = cast(0 as bit),
             is_dml_trigger_on_target = cast(1 as bit)
         from            parsed          p
-            inner join  sys.triggers    tr
-                on tr.parent_id = p.object_id
-            inner join  sys.objects     o
-                on o.object_id = tr.object_id
+            inner join  sys.triggers    tr  on tr.parent_id = p.object_id
+            inner join  sys.objects     o   on o.object_id = tr.object_id
     ),
     -- Security policies with predicates targeting the table.
     security_policies as
     (
         select distinct
-            dependency = quotename(schema_name(sp.schema_id))
-                       + N'.' + quotename(sp.name),
-            type            = N'security policy',
-            dependency_type = N'structural',
-            direction       = N'attached',
-            is_schema_bound = cast(0 as bit),
-            object_id       = cast(null as int),
-            type_desc       = cast(null as sysname),
-            is_dml_trigger_on_target = cast(0 as bit)
+            dependency                  = quotename(schema_name(sp.schema_id)) + N'.' + quotename(sp.name),
+            type                        = sp.type               ,
+            type_name                   = N'security policy'    ,
+            dependency_type             = N'structural'         ,
+            direction                   = N'attached'           ,
+            is_schema_bound             = cast(0 as bit)        ,
+            object_id                   = cast(null as int)     ,
+            type_desc                   = sp.type_desc          ,
+            is_dml_trigger_on_target    = cast(0 as bit)
         from            parsed                  p
-            inner join  sys.security_predicates pred
-                on pred.target_object_id = p.object_id
-            inner join  sys.security_policies   sp
-                on sp.object_id = pred.object_id
+            inner join  sys.security_predicates pred on pred.target_object_id = p.object_id
+            inner join  sys.security_policies   sp  on sp.object_id = pred.object_id
     ),
     -- Views and other SQL modules referencing the target table.
         -- Views and other SQL modules referencing the target table.
@@ -7454,7 +7471,8 @@ return
             dependency = quotename(object_schema_name(d.referencing_id))
                        + N'.' + quotename(object_name(d.referencing_id)),
             object_id       = d.referencing_id,
-            type            = case o.type
+            type            = o.type,
+            type_name       = case o.type
                                   when N'V' then N'view'
                                   when N'TR' then N'trigger'
                                   when N'TA' then N'trigger'
@@ -7477,11 +7495,8 @@ return
                      )
                      then 1 else 0 end
         from            parsed                           p
-            inner join  sys.sql_expression_dependencies d
-                on d.referenced_id = p.object_id
-               and d.referenced_class = 1
-            inner join  sys.objects                      o
-                on o.object_id = d.referencing_id
+            inner join  sys.sql_expression_dependencies d on d.referenced_id = p.object_id and d.referenced_class = 1
+            inner join  sys.objects                     o on o.object_id = d.referencing_id
         where o.type in
               (
                   N'V',   -- SQL view
@@ -7498,64 +7513,63 @@ return
           -- Avoid reporting triggers attached to the target twice.
           and not exists
               (
-                  select 1
-                  from sys.triggers tr
+                  select 1 from sys.triggers tr
                   where tr.object_id = d.referencing_id
                     and tr.parent_id = p.object_id
               )
     ),
     all_deps as
     (
-        select dependency, object_id, type, type_desc,
+        select dependency, object_id, type, type_name, type_desc,
                dependency_type, direction, is_schema_bound,
                is_dml_trigger_on_target
         from foreign_keys
 
         union all
 
-        select dependency, object_id, type, type_desc,
+        select dependency, object_id, type, type_name, type_desc,
                dependency_type, direction, is_schema_bound,
                is_dml_trigger_on_target
         from defaults
 
         union all
 
-        select dependency, object_id, type, type_desc,
+        select dependency, object_id, type, type_name, type_desc,
                dependency_type, direction, is_schema_bound,
                is_dml_trigger_on_target
         from checks
 
         union all
 
-        select dependency, object_id, type, type_desc,
+        select dependency, object_id, type, type_name, type_desc,
                dependency_type, direction, is_schema_bound,
                is_dml_trigger_on_target
         from key_constraints
 
         union all
 
-        select dependency, object_id, type, type_desc,
+        select dependency, object_id, type, type_name, type_desc,
                dependency_type, direction, is_schema_bound,
                is_dml_trigger_on_target
         from indexes
 
         union all
 
-        select dependency, object_id, type, type_desc,
+        select dependency, object_id, type, type_name, type_desc,
                dependency_type, direction, is_schema_bound,
                is_dml_trigger_on_target
         from triggers
 
         union all
 
-        select dependency, object_id, type, type_desc,
+        select dependency, object_id, type, type_name, type_desc,
                dependency_type, direction, is_schema_bound,
                is_dml_trigger_on_target
         from security_policies
 
         union all
 
-        select dependency, object_id, type, type_desc,
+        select dependency, object_id, type, type_name, type_desc,
                dependency_type, direction, is_schema_bound,
                is_dml_trigger_on_target
         from modules
@@ -7563,7 +7577,8 @@ return
     select
         dependency               = cast(d.dependency as nvarchar(1000)),
         object_id                = d.object_id,
-        type                     = cast(d.type as nvarchar(64)),
+        type                     = d.type,
+        type_name                = cast(d.type_name as nvarchar(64)),
         type_desc                = cast(d.type_desc as sysname),
         dependency_type          = cast(d.dependency_type as nvarchar(10)),
         direction                = cast(d.direction as nvarchar(16)),
@@ -8018,30 +8033,11 @@ begin
 end;
 go
 
-create or alter function m.has_columns(@table m.object_name, @filter varchar(200))
-returns bit
-as
-begin
-    return case when exists
-    (
-        select 1 from m.col_filter(@table, @filter)
-    ) then 1 else 0 end;
-end;
-go
-
-create or alter function m.has_cols(@table m.object_name, @filter varchar(200))
-returns bit
-as
-begin
-    return m.has_columns(@table, @filter);
-end
-go
-
 create or alter function m.has_identity(@table m.object_name)
 returns bit
 as
 begin
-    return m.has_columns(@table, N'{ "identity": true }');
+    return m.col_filter(@table, N'{ "identity": true }');
 end;
 go
 
@@ -8049,7 +8045,7 @@ create or alter function m.has_filestream(@table m.object_name)
 returns bit
 as
 begin
-    return m.has_columns(@table, N'{ "filestream": true }');
+    return m.col_filter(@table, N'{ "filestream": true }');
 end;
 go
 
@@ -8057,7 +8053,7 @@ create or alter function m.has_xml(@table m.object_name)
 returns bit
 as
 begin
-    return m.has_columns(@table, N'{ "xml": true }');
+    return m.col_filter(@table, N'{ "xml": true }');
 end;
 go
 
@@ -8065,7 +8061,7 @@ create or alter function m.has_sparse(@table m.object_name)
 returns bit
 as
 begin
-    return m.has_columns(@table, N'{ "sparse": true }');
+    return m.col_filter(@table, N'{ "sparse": true }');
 end;
 go
 
@@ -8073,7 +8069,7 @@ create or alter function m.has_persisted(@table m.object_name)
 returns bit
 as
 begin
-    return m.has_columns(@table, N'{ "persisted": true }');
+    return m.col_filter(@table, N'{ "persisted": true }');
 end;
 go
 
@@ -8081,7 +8077,7 @@ create or alter function m.has_rowguid(@table m.object_name)
 returns bit
 as
 begin
-    return m.has_columns(@table, N'{ "rowguid": true }');
+    return m.col_filter(@table, N'{ "rowguid": true }');
 end;
 go
 
@@ -8089,7 +8085,7 @@ create or alter function m.has_col_type(@table m.object_name, @type nvarchar(517
 returns bit
 as
 begin
-    return m.has_columns(@table, N'{ "type": ' + isnull(@type, 'null') + ' }');
+    return m.col_filter(@table, N'{ "type": ' + isnull(@type, 'null') + ' }');
 end;
 go
 
@@ -8108,7 +8104,6 @@ begin
     return m.has_user_defined_type(@table);
 end;
 go
-
 
 create or alter function m.table_summary(@table m.object_name)
 returns table
@@ -8137,71 +8132,6 @@ create or alter function m.table_fks
 returns table
 as
     return (select * from m.table_foreign_keys(@table, @dir));
-go
-
-create or alter function m.table_constraints(@table m.object_name, @type varchar(200) = 'All')
-returns table
-as
-    return
-    (
-        select * from m.column_constraints(@table, @type)
-    );
-go
-
-create or alter function m.table_default_constraints(@table m.object_name)
-returns table
-as
-    return
-    (
-        select * from m.column_constraints(@table, 'D')
-    );
-go
-
-create or alter function m.table_defs(@table m.object_name)
-returns table
-as
-    return
-    (
-        select * from m.table_default_constraints(@table)
-    );
-go
-
-create or alter function m.table_check_constraints(@table m.object_name)
-returns table
-as
-    return
-    (
-        select * from m.column_constraints(@table, 'CC')
-    );
-go
-
-create or alter function m.table_ccs(@table m.object_name)
-returns table
-as
-    return
-    (
-        select * from m.table_check_constraints(@table)
-    );
-go
-
-create or alter function m.table_unique_constraints(@table m.object_name)
-returns table
-as
-    return
-    (
-        select * from m.column_constraints(@table, 'UC')
-    );
-go
-
-
-
-create or alter function m.table_ucs(@table m.object_name)
-returns table
-as
-    return
-    (
-        select * from m.table_unique_constraints(@table)
-    );
 go
 
 
@@ -9198,6 +9128,7 @@ begin
 
         create_date             ,
         modify_date             ,
+        
         ms_shipped              ,
         disabled                ,
         not_for_replication     ,
@@ -19226,7 +19157,7 @@ begin
         declare @deps table
         (
             dependency      nvarchar(1000),
-            type            nvarchar(64),
+            type_name            nvarchar(64),
             dependency_type nvarchar(10),
             direction       nvarchar(16),
             is_schema_bound bit
@@ -19235,14 +19166,14 @@ begin
         insert into @deps
         (
             dependency,
-            type,
+            type_name,
             dependency_type,
             direction,
             is_schema_bound
         )
         select
             dependency,
-            type,
+            type_name,
             dependency_type,
             direction,
             is_schema_bound
@@ -19250,7 +19181,7 @@ begin
 
         -- Security policies can affect access to the table and may be shared
         -- or independently managed. Never remove them implicitly.
-        if exists (select 1 from @deps where type = N'security policy')
+        if exists (select 1 from @deps where type_name = N'security policy')
             throw 50000, N'drop_table: the table has a security policy; remove or alter the policy explicitly before dropping the table.', 1;
 
         -- Schema-bound references prevent drop table regardless of the
@@ -19260,7 +19191,7 @@ begin
             select 1
             from @deps
             where is_schema_bound = 1
-                and type in (N'view', N'module')
+                and type_name in (N'view', N'module')
         )
             throw 50000, N'drop_table: the table has schema-bound dependencies; remove them explicitly before dropping the table.', 1;
 
@@ -22155,7 +22086,7 @@ begin
     (
         dependency               nvarchar(1000),
         object_id                int,
-        type                     nvarchar(64),
+        type_name                     nvarchar(64),
         type_desc                sysname,
         dependency_type          nvarchar(10),
         direction                nvarchar(16),
@@ -22165,7 +22096,7 @@ begin
     );
 
     insert @deps
-    select dependency, object_id, type, type_desc, dependency_type,
+    select dependency, object_id, type_name, type_desc, dependency_type,
            direction, is_schema_bound, is_dml_trigger_on_target,
            references_old_name
     from m.table_dependencies(@f_quoted, null);
@@ -22179,7 +22110,7 @@ begin
     select @blockers = string_agg(d.dependency, N', ')
     from @deps d
     where d.is_schema_bound = 1
-       or (d.type in (N'view', N'module', N'trigger')
+       or (d.type_name in (N'view', N'module', N'trigger')
            and d.references_old_name = 1);
 
     if @blockers is not null
@@ -22203,7 +22134,7 @@ begin
             N'blockers: none' + char(10) +
             N'dependents:' + char(10) +
             isnull(string_agg(
-                N'  - ' + d.dependency + N' (' + d.type + N')'
+                N'  - ' + d.dependency + N' (' + d.type_name + N')'
                 + case when d.references_old_name = 1
                        then N'  [names old table, must be edited manually]'
                        else N'  [refreshed on rename]' end,
@@ -22219,14 +22150,14 @@ begin
     --    table — those are the only ones a refresh can fix).
     -- ---------------------------------------------------------
     select @refresh = string_agg(
-        case when d.type = N'VIEW'
+        case when d.type_name = N'VIEW'
              then N'exec sp_refreshview N''' + replace(d.dependency, '''', '''''') + N''';'
              else N'exec sp_refreshsqlmodule N''' + replace(d.dependency, '''', '''''') + N''';'
         end, char(10))
     from @deps d
     where d.is_schema_bound = 0
       and d.references_old_name = 0
-      and d.type in (N'VIEW', N'SQL_STORED_PROCEDURE',
+      and d.type_name in (N'VIEW', N'SQL_STORED_PROCEDURE',
                      N'SQL_INLINE_TABLE_VALUED_FUNCTION',
                      N'SQL_SCALAR_FUNCTION',
                      N'SQL_TABLE_VALUED_FUNCTION',
@@ -22287,7 +22218,7 @@ begin
             select 1
             from m.table_dependencies(@f_quoted, 'structural') d
             where d.is_schema_bound = 1
-               or (d.type in (N'view', N'module', N'trigger')
+               or (d.type_name in (N'view', N'module', N'trigger')
                    and d.references_old_name = 1)
         )
         begin

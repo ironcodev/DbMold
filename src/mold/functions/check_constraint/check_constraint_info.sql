@@ -89,6 +89,7 @@ begin
 
         create_date             ,
         modify_date             ,
+        
         ms_shipped              ,
         disabled                ,
         not_for_replication     ,

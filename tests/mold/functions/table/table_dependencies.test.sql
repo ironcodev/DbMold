@@ -90,7 +90,7 @@ begin
     declare @deps table
     (
         dependency      nvarchar(1000),
-        type            nvarchar(64),
+        type_name            nvarchar(64),
         dependency_type nvarchar(10),
         direction       nvarchar(16),
         is_schema_bound bit
@@ -99,21 +99,21 @@ begin
     insert @deps
     select
         dependency,
-        type,
+        type_name,
         dependency_type,
         direction,
         is_schema_bound
     from $(SchemaName).table_dependencies(N'dbo.__sstr_tdep_tbl', null);
 
-    declare @has_fk       bit = case when exists (select 1 from @deps where type = N'foreign key') then 1 else 0 end;
-    declare @has_default  bit = case when exists (select 1 from @deps where type = N'default') then 1 else 0 end;
-    declare @has_check    bit = case when exists (select 1 from @deps where type = N'check') then 1 else 0 end;
-    declare @has_pk       bit = case when exists (select 1 from @deps where type = N'primary key') then 1 else 0 end;
-    declare @has_unique   bit = case when exists (select 1 from @deps where type = N'unique') then 1 else 0 end;
-    declare @has_index    bit = case when exists (select 1 from @deps where type = N'index') then 1 else 0 end;
-    declare @has_trigger  bit = case when exists (select 1 from @deps where type = N'trigger') then 1 else 0 end;
-    declare @has_view     bit = case when exists (select 1 from @deps where type = N'view') then 1 else 0 end;
-    declare @has_module   bit = case when exists (select 1 from @deps where type = N'module') then 1 else 0 end;
+    declare @has_fk       bit = case when exists (select 1 from @deps where type_name = N'foreign key') then 1 else 0 end;
+    declare @has_default  bit = case when exists (select 1 from @deps where type_name = N'default') then 1 else 0 end;
+    declare @has_check    bit = case when exists (select 1 from @deps where type_name = N'check') then 1 else 0 end;
+    declare @has_pk       bit = case when exists (select 1 from @deps where type_name = N'primary key') then 1 else 0 end;
+    declare @has_unique   bit = case when exists (select 1 from @deps where type_name = N'unique') then 1 else 0 end;
+    declare @has_index    bit = case when exists (select 1 from @deps where type_name = N'index') then 1 else 0 end;
+    declare @has_trigger  bit = case when exists (select 1 from @deps where type_name = N'trigger') then 1 else 0 end;
+    declare @has_view     bit = case when exists (select 1 from @deps where type_name = N'view') then 1 else 0 end;
+    declare @has_module   bit = case when exists (select 1 from @deps where type_name = N'module') then 1 else 0 end;
 
     exec Assert.Equals @has_fk, 1;
     exec Assert.Equals @has_default, 1;
@@ -138,12 +138,12 @@ begin
 
     declare @deps table
     (
-        type            nvarchar(64),
+        type_name            nvarchar(64),
         dependency_type nvarchar(10)
     );
 
     insert @deps
-    select type, dependency_type
+    select type_name, dependency_type
     from $(SchemaName).table_dependencies(N'dbo.__sstr_tdep_tbl', 'structural');
 
     declare @wrong_type_count int;
@@ -156,11 +156,11 @@ begin
 
     select @view_count = count(*)
     from @deps
-    where type = N'view';
+    where type_name = N'view';
 
     select @module_count = count(*)
     from @deps
-    where type = N'module';
+    where type_name = N'module';
 
     exec Assert.Equals @wrong_type_count, 0;
     exec Assert.Equals @view_count, 1;
@@ -175,12 +175,12 @@ begin
 
     declare @deps table
     (
-        type            nvarchar(64),
+        type_name            nvarchar(64),
         dependency_type nvarchar(10)
     );
 
     insert @deps
-    select type, dependency_type
+    select type_name, dependency_type
     from $(SchemaName).table_dependencies(N'dbo.__sstr_tdep_tbl', 'logical');
 
     declare @wrong_type_count int;
@@ -193,11 +193,11 @@ begin
 
     select @module_count = count(*)
     from @deps
-    where type = N'module';
+    where type_name = N'module';
 
     select @view_count = count(*)
     from @deps
-    where type = N'view';
+    where type_name = N'view';
 
     exec Assert.Equals @wrong_type_count, 0;
     exec Assert.Equals @module_count, 1;
@@ -232,7 +232,7 @@ begin
 
     select @direction = direction
     from $(SchemaName).table_dependencies(N'dbo.__sstr_tdep_tbl', null)
-    where type = N'foreign key';
+    where type_name = N'foreign key';
 
     exec Assert.Equals @direction, N'incoming';
 end
@@ -250,7 +250,7 @@ begin
         @direction = direction,
         @dependency = dependency
     from $(SchemaName).table_dependencies(N'dbo.__sstr_tdep_ref', null)
-    where type = N'foreign key';
+    where type_name = N'foreign key';
 
     exec Assert.Equals @direction, N'outgoing';
     exec Assert.Equals @dependency, N'[dbo].[__sstr_tdep_ref].[FK_tdep_ref_tbl]';
@@ -274,7 +274,7 @@ begin
 
     select @direction = direction
     from $(SchemaName).table_dependencies(N'dbo.__sstr_tdep_self', null)
-    where type = N'foreign key';
+    where type_name = N'foreign key';
 
     exec Assert.Equals @direction, N'both';
 
@@ -345,7 +345,7 @@ begin
         select 1
         from $(SchemaName).table_dependencies(N'dbo.__sstr_tdep_tbl', null)
         where dependency = N'[dbo].[__sstr_tdep_tbl].[DF_tdep_tbl_name]'
-          and type = N'default'
+          and type_name = N'default'
     )
         set @has_default = 1;
 
@@ -354,7 +354,7 @@ begin
         select 1
         from $(SchemaName).table_dependencies(N'dbo.__sstr_tdep_tbl', null)
         where dependency = N'[dbo].[__sstr_tdep_tbl].[CK_tdep_tbl_name]'
-          and type = N'check'
+          and type_name = N'check'
     )
         set @has_check = 1;
 
@@ -363,7 +363,7 @@ begin
         select 1
         from $(SchemaName).table_dependencies(N'dbo.__sstr_tdep_tbl', null)
         where dependency = N'[dbo].[__sstr_tdep_tbl].[PK_tdep_tbl]'
-          and type = N'primary key'
+          and type_name = N'primary key'
     )
         set @has_pk = 1;
 
@@ -372,7 +372,7 @@ begin
         select 1
         from $(SchemaName).table_dependencies(N'dbo.__sstr_tdep_tbl', null)
         where dependency = N'[dbo].[__sstr_tdep_tbl].[UQ_tdep_tbl_code]'
-          and type = N'unique'
+          and type_name = N'unique'
     )
         set @has_unique = 1;
 
@@ -381,7 +381,7 @@ begin
         select 1
         from $(SchemaName).table_dependencies(N'dbo.__sstr_tdep_tbl', null)
         where dependency = N'[dbo].[__sstr_tdep_tbl].[IX_tdep_tbl_name]'
-          and type = N'index'
+          and type_name = N'index'
     )
         set @has_index = 1;
 
@@ -390,7 +390,7 @@ begin
         select 1
         from $(SchemaName).table_dependencies(N'dbo.__sstr_tdep_tbl', null)
         where dependency = N'[dbo].[__sstr_tdep_tbl].[__sstr_tdep_tr]'
-          and type = N'trigger'
+          and type_name = N'trigger'
     )
         set @has_trigger = 1;
 
@@ -467,7 +467,7 @@ begin
     (
         select 1
         from $(SchemaName).table_dependencies(N'dbo.__sstr_tdep_tbl', null)
-        where type = N'security policy'
+        where type_name = N'security policy'
           and dependency = N'[dbo].[__sstr_tdep_policy]'
     )
         set @has_policy = 1;

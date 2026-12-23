@@ -146,7 +146,7 @@ begin
         declare @deps table
         (
             dependency      nvarchar(1000),
-            type            nvarchar(64),
+            type_name            nvarchar(64),
             dependency_type nvarchar(10),
             direction       nvarchar(16),
             is_schema_bound bit
@@ -155,14 +155,14 @@ begin
         insert into @deps
         (
             dependency,
-            type,
+            type_name,
             dependency_type,
             direction,
             is_schema_bound
         )
         select
             dependency,
-            type,
+            type_name,
             dependency_type,
             direction,
             is_schema_bound
@@ -170,7 +170,7 @@ begin
 
         -- Security policies can affect access to the table and may be shared
         -- or independently managed. Never remove them implicitly.
-        if exists (select 1 from @deps where type = N'security policy')
+        if exists (select 1 from @deps where type_name = N'security policy')
             throw 50000, N'drop_table: the table has a security policy; remove or alter the policy explicitly before dropping the table.', 1;
 
         -- Schema-bound references prevent drop table regardless of the
@@ -180,7 +180,7 @@ begin
             select 1
             from @deps
             where is_schema_bound = 1
-                and type in (N'view', N'module')
+                and type_name in (N'view', N'module')
         )
             throw 50000, N'drop_table: the table has schema-bound dependencies; remove them explicitly before dropping the table.', 1;
 

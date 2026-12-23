@@ -171,7 +171,7 @@ begin
     (
         dependency               nvarchar(1000),
         object_id                int,
-        type                     nvarchar(64),
+        type_name                     nvarchar(64),
         type_desc                sysname,
         dependency_type          nvarchar(10),
         direction                nvarchar(16),
@@ -181,7 +181,7 @@ begin
     );
 
     insert @deps
-    select dependency, object_id, type, type_desc, dependency_type,
+    select dependency, object_id, type_name, type_desc, dependency_type,
            direction, is_schema_bound, is_dml_trigger_on_target,
            references_old_name
     from $(SchemaName).table_dependencies(@f_quoted, null);
@@ -195,7 +195,7 @@ begin
     select @blockers = string_agg(d.dependency, N', ')
     from @deps d
     where d.is_schema_bound = 1
-       or (d.type in (N'view', N'module', N'trigger')
+       or (d.type_name in (N'view', N'module', N'trigger')
            and d.references_old_name = 1);
 
     if @blockers is not null
@@ -219,7 +219,7 @@ begin
             N'blockers: none' + char(10) +
             N'dependents:' + char(10) +
             isnull(string_agg(
-                N'  - ' + d.dependency + N' (' + d.type + N')'
+                N'  - ' + d.dependency + N' (' + d.type_name + N')'
                 + case when d.references_old_name = 1
                        then N'  [names old table, must be edited manually]'
                        else N'  [refreshed on rename]' end,
@@ -235,14 +235,14 @@ begin
     --    table — those are the only ones a refresh can fix).
     -- ---------------------------------------------------------
     select @refresh = string_agg(
-        case when d.type = N'VIEW'
+        case when d.type_name = N'VIEW'
              then N'exec sp_refreshview N''' + replace(d.dependency, '''', '''''') + N''';'
              else N'exec sp_refreshsqlmodule N''' + replace(d.dependency, '''', '''''') + N''';'
         end, char(10))
     from @deps d
     where d.is_schema_bound = 0
       and d.references_old_name = 0
-      and d.type in (N'VIEW', N'SQL_STORED_PROCEDURE',
+      and d.type_name in (N'VIEW', N'SQL_STORED_PROCEDURE',
                      N'SQL_INLINE_TABLE_VALUED_FUNCTION',
                      N'SQL_SCALAR_FUNCTION',
                      N'SQL_TABLE_VALUED_FUNCTION',
@@ -303,7 +303,7 @@ begin
             select 1
             from $(SchemaName).table_dependencies(@f_quoted, 'structural') d
             where d.is_schema_bound = 1
-               or (d.type in (N'view', N'module', N'trigger')
+               or (d.type_name in (N'view', N'module', N'trigger')
                    and d.references_old_name = 1)
         )
         begin
