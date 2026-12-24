@@ -173,7 +173,7 @@ exec m.create_check_constraint @spec = N'{
 
 ---
 
-## Idempotency
+## Convergence
 
 Convergent. Re-running the same spec returns `NO CHANGE` and changes nothing;
 a changed spec is applied atomically (drop + re-add in one transaction), so a

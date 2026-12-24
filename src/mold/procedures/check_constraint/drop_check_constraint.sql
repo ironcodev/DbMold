@@ -91,8 +91,8 @@ begin
         @name       sysname        = json_value(@_spec, N'$.name'),
         @table      nvarchar(1000) = json_value(@_spec, N'$.table'),
         @definition nvarchar(max)  = json_value(@_spec, N'$.definition'),
-        @dry_run    bit            = isnull(try_cast(json_value(@_spec, N'$.dryRun')  as bit), 0),
-        @timeout    int            = isnull(try_cast(json_value(@_spec, N'$.timeout') as int), 10000);
+        @dry_run    bit            = isnull($(SchemaName).json_bool(@_spec, N'$.dryRun'), 0),
+        @timeout    int            = isnull($(SchemaName).json_int(@_spec, N'$.timeout'), 10000);
 
     declare @has_name bit =
         case when $(SchemaName).is_empty(@name) = 1 then 0 else 1 end;

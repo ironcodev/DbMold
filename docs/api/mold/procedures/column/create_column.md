@@ -73,13 +73,12 @@ trailing `?` marks the column nullable (`varchar(100)?`).
 
 ## Behavior
 
-- **Column absent** — adds the column with the requested definition in one
-  `alter table`.
 - **Column present** — converges supported type changes, nullability, sparse
   settings, and a supplied default:
   - Type changes are classified by `_column_type_change`; unsupported family
     changes/conversions are refused. Narrowing and `null` → `not null` changes
-    check existing data.
+    check existing data. Unicode-to-non-Unicode changes require an explicit
+    collate clause in `type`.
   - A default is added/replaced only when `default` is supplied; an omitted
     default is never touched (use `drop_default` to remove one).
   - Identity must match an existing column; it cannot be added to or removed
@@ -87,9 +86,9 @@ trailing `?` marks the column nullable (`varchar(100)?`).
   - A computed expression and `persisted` flag must match an existing computed
     column; the formula cannot be changed.
 - **Dependencies** are checked; blocking changes are refused.
-- It uses an application lock on `db.schema.table` and is transaction-aware:
-  it owns a transaction when standalone, or uses a savepoint inside a
-  caller-owned transaction.
+- It uses an application lock on `create_column:db.schema.table` and is
+  transaction-aware: it owns a transaction when standalone, or uses a savepoint
+  inside a caller-owned transaction.
 
 ---
 
@@ -142,7 +141,29 @@ exec m.create_column @spec = N'{
 
 ---
 
-## Idempotency
+## Errors
+
+On error, no row is returned; the procedure `throw`s with one of these states:
+
+| State | Meaning |
+|-------|---------|
+| `50000` | Invalid `@spec` (missing `table`/`name`/`type`, or nullable conflict) |
+| `50001` | Target table does not exist |
+| `50002` | Invalid type declaration |
+| `50003` | Could not acquire app lock within timeout |
+| `50010` | Column has a blocking dependency |
+| `50011` | Existing column is IDENTITY; cannot convert |
+| `50012` | Existing column is not IDENTITY; cannot convert |
+| `50013` | Existing column is computed; cannot convert |
+| `50014` | Existing column is not computed; cannot convert |
+| `50015` | Computed expression differs from existing column |
+| `50016` | Type change is forbidden (different family or unsupported) |
+| `50017` | Existing rows would not fit the target type or not null |
+| `50018` | Unicode-to-non-Unicode change requires an explicit collate |
+| `50019` | Specified collation matches the current one (no-op change) |
+| `50020` | Caller transaction is not committable |
+
+## Convergence
 
 Convergent. When the column already exists and matches the spec, it returns
 `NO CHANGE`; otherwise it converges only the requested, supported changes.

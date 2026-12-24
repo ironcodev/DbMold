@@ -168,13 +168,13 @@ return
                     when r.type_name in (N'char', N'varchar', N'binary', N'varbinary') then
                         case
                             when lower(isnull(r.p1, N'')) = N'max' then -1
-                            when r.p1 is not null then TRY_CAST(r.p1 as int)
+                            when r.p1 is not null then try_cast(r.p1 as int)
                             else 1                                  -- default length is 1
                         end
                     when r.type_name in (N'nchar', N'nvarchar') then
                         case
                             when lower(isnull(r.p1, N'')) = N'max' then -1
-                            when r.p1 is not null then TRY_CAST(r.p1 as int)
+                            when r.p1 is not null then try_cast(r.p1 as int)
                             else 1                                  -- default length is 1 char
                         end
                     else null
@@ -183,7 +183,7 @@ return
             num_precision =
                 case
                     when r.type_name in (N'decimal', N'numeric') then
-                        case when r.p1 is not null then TRY_CAST(r.p1 as int)
+                        case when r.p1 is not null then try_cast(r.p1 as int)
                              else r.precision end
                     when r.type_name in (N'tinyint', N'smallint', N'int', N'bigint',
                                          N'money', N'smallmoney', N'float', N'real',
@@ -196,11 +196,11 @@ return
             num_scale =
                 case
                     when r.type_name in (N'decimal', N'numeric') then
-                        case when r.p2 is not null then TRY_CAST(r.p2 as int)
+                        case when r.p2 is not null then try_cast(r.p2 as int)
                              when r.p1 is not null then 0
                              else r.scale end
                     when r.type_name in (N'datetime2', N'datetimeoffset', N'time') then
-                        case when r.p1 is not null then TRY_CAST(r.p1 as int)
+                        case when r.p1 is not null then try_cast(r.p1 as int)
                              else r.scale end
                     when r.type_name in (N'money', N'smallmoney') then r.scale
                     else null
@@ -209,7 +209,7 @@ return
             frac_scale =
                 case
                     when r.type_name in (N'datetime2', N'datetimeoffset', N'time') then
-                        case when r.p1 is not null then TRY_CAST(r.p1 as int)
+                        case when r.p1 is not null then try_cast(r.p1 as int)
                              else r.scale end
                     else null
                 end,
@@ -219,13 +219,13 @@ return
                     when r.type_name in (N'nchar', N'nvarchar') then
                         case
                             when lower(isnull(r.p1, N'')) = N'max' then -1
-                            when r.p1 is not null then TRY_CAST(r.p1 as int) * 2
+                            when r.p1 is not null then try_cast(r.p1 as int) * 2
                             else 2                                  -- 1 char = 2 bytes
                         end
                     when r.type_name in (N'char', N'varchar', N'binary', N'varbinary') then
                         case
                             when lower(isnull(r.p1, N'')) = N'max' then -1
-                            when r.p1 is not null then TRY_CAST(r.p1 as int)
+                            when r.p1 is not null then try_cast(r.p1 as int)
                             else 1                                  -- default length is 1 byte
                         end
                     else r.max_length
@@ -240,16 +240,16 @@ return
                     when r.type_name in (N'char', N'varchar', N'nchar', N'nvarchar',
                                          N'binary', N'varbinary')
                          and not (lower(r.p1) = N'max'
-                                  or (TRY_CAST(r.p1 as int) is not null and TRY_CAST(r.p1 as int) > 0))
+                                  or (try_cast(r.p1 as int) is not null and try_cast(r.p1 as int) > 0))
                         then 1
                     when r.type_name in (N'decimal', N'numeric')
-                         and (TRY_CAST(r.p1 as int) is null
-                              or TRY_CAST(r.p1 as int) not between 1 and 38
-                              or (r.p2 is not null and (TRY_CAST(r.p2 as int) is null or TRY_CAST(r.p2 as int) < 0))
-                              or (r.p2 is not null and TRY_CAST(r.p2 as int) > TRY_CAST(r.p1 as int)))
+                         and (try_cast(r.p1 as int) is null
+                              or try_cast(r.p1 as int) not between 1 and 38
+                              or (r.p2 is not null and (try_cast(r.p2 as int) is null or try_cast(r.p2 as int) < 0))
+                              or (r.p2 is not null and try_cast(r.p2 as int) > try_cast(r.p1 as int)))
                         then 1
                     when r.type_name in (N'datetime2', N'datetimeoffset', N'time')
-                         and (TRY_CAST(r.p1 as int) is null or TRY_CAST(r.p1 as int) not between 0 and 7)
+                         and (try_cast(r.p1 as int) is null or try_cast(r.p1 as int) not between 0 and 7)
                         then 1
                     when r.type_name not in (N'char', N'varchar', N'nchar', N'nvarchar',
                                              N'binary', N'varbinary',
@@ -284,14 +284,14 @@ return
 
                     when r.type_name in (N'decimal', N'numeric') then
                         r.type_name + N'('
-                        + cast(isnull(TRY_CAST(r.p1 as int), r.precision) as nvarchar(20))
+                        + cast(isnull(try_cast(r.p1 as int), r.precision) as nvarchar(20))
                         + N','
-                        + cast(isnull(TRY_CAST(r.p2 as int), 0) as nvarchar(20))
+                        + cast(isnull(try_cast(r.p2 as int), 0) as nvarchar(20))
                         + N')'
 
                     when r.type_name in (N'datetime2', N'datetimeoffset', N'time') then
                         r.type_name + N'('
-                        + cast(isnull(TRY_CAST(r.p1 as int), r.scale) as nvarchar(20))
+                        + cast(isnull(try_cast(r.p1 as int), r.scale) as nvarchar(20))
                         + N')'
 
                     when r.is_user_defined = 1 and r.schema_part is not null then

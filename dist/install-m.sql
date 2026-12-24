@@ -20,6 +20,37 @@ go
 
 
 -- ---------------------------------------------
+-- helpers/procedures/printl.sql
+-- ---------------------------------------------
+create or alter procedure m.printl
+    @InputString nvarchar(max),
+    @ChunkSize   int = 4000
+as
+begin
+    set nocount on;
+
+    if @InputString is null
+    begin
+        print null;
+        return;
+    end
+
+    if @ChunkSize <= 0 or @ChunkSize > 4000
+        set @ChunkSize = 4000;
+
+    declare @Len int = datalength(@InputString) / 2; -- nvarchar: 2 bytes per char
+    declare @Pos int = 1;
+
+    while @Pos <= @Len
+    begin
+        print substring(@InputString, @Pos, @ChunkSize);
+        set @Pos += @ChunkSize;
+    end
+end
+go
+
+
+-- ---------------------------------------------
 -- 01_config.sql
 -- ---------------------------------------------
 create or alter proc m.set_config(@key nvarchar(150), @value nvarchar(max))
@@ -324,32 +355,172 @@ go
 
 
 -- ---------------------------------------------
--- helpers/procedures/printl.sql
+-- helpers/functions/server_version.sql
 -- ---------------------------------------------
-create or alter procedure m.printl
-    @InputString nvarchar(max),
-    @ChunkSize   int = 4000
+-- =============================================
+-- m.server_version
+-- =============================================
+-- returns Sql Server version info as a row.
+--
+create or alter function m.server_version()
+returns table
+as
+    return
+    (
+        with version_info as
+        (
+            select
+                serverproperty('ProductVersion')		as [product_version],
+                serverproperty('ProductLevel')			as [level]			,
+                serverproperty('ProductMajorVersion')	as [major_version]	,
+                serverproperty('ProductMinorVersion')	as [minor_version]	,
+                serverproperty('ProductUpdateLevel')	as [update_level]	,
+                serverproperty('Edition')				as [edition]		,
+                SERVERPROPERTY('EditionID')				as [edition_id]		,
+                SERVERPROPERTY('EngineEdition')			as [engine_edition]	,
+                SERVERPROPERTY('IsLocalDB')				as [is_localdb]
+        ),
+        version_processed as
+        (
+            select
+				vi.[product_version],
+                isnull(vi.[major_version], PARSENAME(CAST(vi.[product_version] AS varchar(20)), 4)) AS major,
+                isnull(vi.[minor_version], PARSENAME(CAST(vi.[product_version] AS varchar(20)), 3)) AS minor,
+                vi.[level],
+                vi.[update_level],
+                vi.edition,
+                vi.edition_id,
+                vi.engine_edition,
+                vi.is_localdb
+            from version_info as vi
+        ),
+        version_parsed as
+        (
+            select
+                vp.[product_version],
+                case vp.major
+                    when '8'  then 2000
+                    when '9'  then 2005
+                    when '10' then 2008
+                    when '11' then 2012
+                    when '12' then 2014
+                    when '13' then 2016
+                    when '14' then 2017
+                    when '15' then 2019
+                    when '16' then 2022
+                    when '17' then 2025
+                    else -1
+                end as [version],
+                vp.major,
+                vp.minor,
+                vp.edition,
+                vp.edition_id,
+                vp.is_localdb,
+                vp.[level],
+                vp.[update_level],
+                case when cast(vp.edition as nvarchar(100)) like '%64-bit%' then 'x64' else 'x32' end as cpu_architecture,
+                case vp.engine_edition
+                    when 1 then 'Personal/Desktop'
+                    when 2 then 'Standard'
+                    when 3 then 'Enterprise'
+                    when 4 then 'Express'
+                    when 5 then 'SQL Database'
+                    when 6 then 'Azure Synapse Analytics'
+                    when 8 then 'Azure SQL Managed Instance'
+                    when 9 then 'Azure SQL Edge'
+                    when 11 then 'Azure Synapse serverless SQL pool'
+                    when 12 then 'Microsoft Fabric SQL database'
+                    else 'Unknown'
+                end as engine_edition_name,
+                case vp.edition_id
+                    when 1804890536		then 'Enterprise'
+                    when 1872460670		then 'Enterprise Edition: Core-based Licensing'
+                    when 610778273		then 'Enterprise Evaluation'
+                    when 284895786		then 'Business Intelligence'
+                    when -2117995310	then 'Developer or Developer Enterprise'
+                    when -1785266663	then 'Developer Standard'
+                    when -1592396055	then 'Express'
+                    when -133711905		then 'Express with Advanced Services'
+                    when -1534726760	then 'Standard'
+                    when 1293598313		then 'Web'
+                    when 1674378470		then 'SQL Database or Azure Synapse Analytics'
+                    when -1461570097	then 'Azure SQL Edge Developer'
+                    when 1994083197		then 'Azure SQL Edge'
+                    else 'Unknown'
+                end as edition_name
+            from version_processed as vp
+        ),
+        version_final as
+        (
+            select
+                vp.[product_version],
+                vp.[version],
+                case
+                    when vp.[major] = 10 and vp.[minor] = 5 then '2008 R2'
+                    else cast(vp.[version] as varchar(5))
+                end as [version_name],
+                vp.major,
+                vp.minor,
+                vp.edition,
+                vp.edition_id,
+                vp.edition_name,
+                vp.engine_edition_name,
+                vp.is_localdb,
+                vp.[level],
+                vp.[update_level],
+                vp.cpu_architecture
+            from version_parsed as vp
+        )
+        select
+            *
+        from version_final
+    );
+
+GO
+
+go
+
+-- ---------------------------------------------
+-- helpers/functions/is_sql_server.sql
+-- ---------------------------------------------
+create or alter function m.is_sql_server
+(
+    @version int
+)
+returns bit
 as
 begin
-    set nocount on;
+    return case
+        when (select [version] from m.server_version()) = @version
+        then 1
+        else 0
+    end;
+end;
+go
 
-    if @InputString is null
-    begin
-        print null;
-        return;
-    end
 
-    if @ChunkSize <= 0 or @ChunkSize > 4000
-        set @ChunkSize = 4000;
+-- ---------------------------------------------
+-- _minimum_supported_server.sql
+-- ---------------------------------------------
+create or alter function m._minimum_supported_server()
+returns int
+as
+begin
+    return isnull((select [version] from m.server_version()), 2017)
+end
+go
 
-    declare @Len int = datalength(@InputString) / 2; -- nvarchar: 2 bytes per char
-    declare @Pos int = 1;
 
-    while @Pos <= @Len
-    begin
-        print substring(@InputString, @Pos, @ChunkSize);
-        set @Pos += @ChunkSize;
-    end
+-- ---------------------------------------------
+-- _is_minimum_supported_server.sql
+-- ---------------------------------------------
+create or alter function m._is_minimum_supported_server()
+returns bit
+as
+begin
+    return (
+        case when m._minimum_supported_server() > 2017 then 1 else 0 end
+    )
 end
 go
 
@@ -1010,25 +1181,6 @@ go
 
 
 -- ---------------------------------------------
--- helpers/functions/is_sql_server.sql
--- ---------------------------------------------
-create or alter function m.is_sql_server
-(
-    @version int
-)
-returns bit
-as
-begin
-    return case
-        when (select [version] from m.server_version()) = @version
-        then 1
-        else 0
-    end;
-end;
-go
-
-
--- ---------------------------------------------
 -- helpers/functions/is_whitespace.sql
 -- ---------------------------------------------
 -- =============================================
@@ -1063,6 +1215,375 @@ begin
         else 0
     end;
 end;
+go
+
+
+-- ---------------------------------------------
+-- helpers/functions/is_json_array.sql
+-- ---------------------------------------------
+declare @is_sql_server_2025_up bit =
+    case when m._minimum_supported_server() >= 2025 then 1 else 0 end
+
+declare @_is_json_array_query nvarchar(max) = N'
+create or alter function m.is_json_array
+(
+    @json nvarchar(max)
+)
+returns bit
+as
+begin' +
+    case when @is_sql_server_2025_up = 0 then N'
+    return case
+        when isjson(@json) = 1 and left(ltrim(@json), 1) = N''['' then 1
+        else 0
+    end;' else N'
+    return case when isjson(@json, ARRAY) = 1 then 1 else 0 end;' end + N'
+end'
+
+exec(@_is_json_array_query)
+go
+
+
+-- ---------------------------------------------
+-- helpers/functions/json_api.sql
+-- ---------------------------------------------
+create or alter function m.json_type_name
+(
+    @type tinyint
+)
+returns varchar(20)
+as
+begin
+    return case @type
+            when 0 then 'null'
+            when 1 then 'string'
+            when 2 then 'number'
+            when 3 then 'bool'
+            when 4 then 'array'
+            when 5 then 'object'
+        end
+end
+go
+
+create or alter function m.json_bool
+(
+    @json nvarchar(max),
+    @path nvarchar(4000)
+)
+returns bit
+as
+begin
+    return case when json_value(@json, @path) is null then null
+				when json_value(@json, @path) in ('true', '1') then 1 else 0 end;
+end
+go
+
+create or alter function m.json_byte
+(
+    @json nvarchar(max),
+    @path nvarchar(4000)
+)
+returns tinyint
+as
+begin
+    return try_cast(json_value(@json, @path) as tinyint);
+end
+go
+
+create or alter function m.json_int16
+(
+    @json nvarchar(max),
+    @path nvarchar(4000)
+)
+returns smallint
+as
+begin
+    return try_cast(json_value(@json, @path) as smallint);
+end
+go
+
+create or alter function m.json_int32
+(
+    @json nvarchar(max),
+    @path nvarchar(4000)
+)
+returns int
+as
+begin
+    return try_cast(json_value(@json, @path) as int);
+end
+go
+
+create or alter function m.json_int
+(
+    @json nvarchar(max),
+    @path nvarchar(4000)
+)
+returns int
+as
+begin
+    return try_cast(json_value(@json, @path) as int);
+end
+go
+
+create or alter function m.json_int64
+(
+    @json   nvarchar(max),
+    @path   nvarchar(4000)
+)
+returns bigint
+as
+begin
+    return try_cast(json_value(@json, @path) as bigint);
+end
+go
+
+-- =============================================================================
+-- json_item
+-- -----------------------------------------------------------------------------
+-- Returns the element at position @index from a JSON array. If @json is not
+-- a JSON array, or @index is out of range, returns NULL.
+-- The returned value preserves its JSON type (object/array/scalar).
+-- =============================================================================
+create or alter function m.json_item
+(
+    @json  nvarchar(max),
+    @index int
+)
+returns nvarchar(max)
+as
+begin
+    declare @result nvarchar(max);
+
+    if m.is_json_array(@json) = 0
+        return null;
+
+    select @result = j.[value]
+    from openjson(@json) as j
+    where j.[key] = cast(@index as nvarchar(20));
+
+    return @result;
+end
+go
+
+create or alter function m.json_float
+(
+    @json nvarchar(max),
+    @path nvarchar(4000)
+)
+returns float
+as
+begin
+    return try_cast(json_value(@json, @path) as float);
+end
+go
+
+create or alter function m.json_exists
+(
+    @json nvarchar(max),
+    @path nvarchar(4000)
+)
+returns bit
+as
+begin
+    return case when json_value(@json, @path) is null then 0 else 1 end;
+end
+go
+
+
+-- ---------------------------------------------
+-- helpers/functions/json_string.sql
+-- ---------------------------------------------
+create or alter function m._json_split_path
+(
+    @path nvarchar(4000)
+)
+returns table
+as
+return
+(
+    select
+        segment        = seg.s,
+        is_array_index = case when left(seg.s, 1) = N'[' then 1 else 0 end,
+        array_index    = case when left(seg.s, 1) = N'[' then try_cast(substring(seg.s, 2, len(seg.s) - 2) as int) else null end,
+        rest           = case when dot.pos is null then null else substring(p.norm, dot.pos + 1, len(p.norm) - dot.pos) end
+    from
+        (select norm = case when @path like N'$.%' then substring(@path, 3, len(@path) - 2) else @path end) as p
+    cross apply
+        (select pos = charindex(N'.', p.norm)) as dot
+    cross apply
+        (select pos = charindex(N'[', p.norm)) as brk
+    cross apply
+        (select first_delim = case
+            when dot.pos = 0 then brk.pos
+            when brk.pos = 0 then dot.pos
+            else case when dot.pos < brk.pos then dot.pos else brk.pos end
+        end) as fd
+    cross apply
+        (select s = case when fd.first_delim = 0 then p.norm
+                         else substring(p.norm, 1, fd.first_delim - 1) end) as seg
+);
+go
+
+create or alter function m._json_normalize_path
+(
+    @path nvarchar(4000)
+)
+returns nvarchar(4000)
+as
+begin
+    declare @p nvarchar(4000) = case when @path like N'$.%' then substring(@path, 3, len(@path) - 2) else @path end;
+    declare @pos int = charindex(N'[', @p);
+
+    while @pos > 0
+    begin
+        if @pos > 1 and substring(@p, @pos - 1, 1) <> N'.'
+        begin
+            set @p = stuff(@p, @pos, 0, N'.');
+            set @pos = @pos + 1;
+        end
+        set @pos = charindex(N'[', @p, @pos + 1);
+    end
+
+    -- collapse leading dot if the path started with '['
+    if left(@p, 1) = N'.'
+        set @p = substring(@p, 2, len(@p) - 1);
+
+    return @p;
+end
+go
+
+create or alter function m._json_split_path
+(
+    @norm nvarchar(4000)
+)
+returns table
+as
+return
+(
+    select
+        segment        = seg.s,
+        is_array_index = case when left(seg.s, 1) = N'[' then 1 else 0 end,
+        array_index    = case when left(seg.s, 1) = N'['
+                              then try_cast(substring(seg.s, 2, len(seg.s) - 2) as int)
+                              else null end,
+        rest           = case when dot.pos = 0 then null
+                              else substring(@norm, dot.pos + 1, len(@norm) - dot.pos) end
+    from
+        (select pos = charindex(N'.', @norm)) as dot
+    cross apply
+        (select s = case when dot.pos = 0 then @norm
+                         else substring(@norm, 1, dot.pos - 1) end) as seg
+);
+go
+
+-- =============================================================================
+-- json_string
+-- -----------------------------------------------------------------------------
+-- Extracts a scalar string value from a JSON document at the given path,
+-- returning nvarchar(max) so values exceeding 4000 characters are preserved.
+--
+-- Supported path syntax:
+--   - Top-level property:       $.name
+--   - Nested object properties: $.address.city.zip
+--   - Array indices:            $.items[0].name, $.matrix[1][2]
+--   - Leading "$." is optional; "name" and "$.name" are equivalent.
+-- =============================================================================
+create or alter function m.json_string_legacy
+(
+    @json nvarchar(max),
+    @path nvarchar(4000)
+)
+returns nvarchar(max)
+as
+begin
+    declare @result       nvarchar(max);
+    declare @norm         nvarchar(max);
+    declare @segment      nvarchar(max);
+    declare @rest         nvarchar(max);
+    declare @is_array_index bit;
+    declare @array_index  int;
+    declare @current      nvarchar(max) = @json;
+    declare @current_type int = null;  -- OPENJSON type of @current
+
+    set @norm = m._json_normalize_path(@path);
+
+    while 1 = 1
+    begin
+        select
+            @segment        = s.segment,
+            @is_array_index = s.is_array_index,
+            @array_index    = s.array_index,
+            @rest           = s.rest
+        from m._json_split_path(@norm) as s;
+
+        -- cannot descend into a scalar
+        if @current_type in (0, 1, 2, 3)
+            return null;
+
+        if @is_array_index = 1
+        begin
+            declare @elem nvarchar(max);
+            declare @elem_type int;
+            select @elem = j.[value], @elem_type = j.[type]
+            from openjson(@current) as j
+            where j.[key] = cast(@array_index as nvarchar(20));
+
+            set @current = @elem;
+            set @current_type = @elem_type;
+        end
+        else
+        begin
+            declare @next nvarchar(max);
+            declare @next_type int;
+            select @next = j.[value], @next_type = j.[type]
+            from openjson(@current) as j
+            where j.[key] = @segment;
+
+            set @current = @next;
+            set @current_type = @next_type;
+        end
+
+        if @current is null
+            return null;
+
+        if @rest is null
+        begin
+            if @current_type in (4, 5)  -- array, object
+                return null;
+
+            if @current_type = 0
+                return null;
+
+            return @current;
+        end
+
+        set @norm = @rest;
+    end
+
+    return @result;
+end
+go
+
+declare @is_sql_server_2025_up bit =
+    case when m._minimum_supported_server() >= 2025 then 1 else 0 end
+
+declare @_json_string_query nvarchar(max) = N'
+create or alter function m.json_string
+(
+    @json nvarchar(max),
+    @path nvarchar(4000)
+)
+returns nvarchar(max)
+as
+begin' +
+    case when @is_sql_server_2025_up = 1 then N'
+    return json_value(@json, @path returning nvarchar(max));'
+    else N'
+    return m.json_string_legacy(@json, @path);' end + N'
+end'
+
+exec(@_json_string_query)
 go
 
 
@@ -1718,132 +2239,6 @@ go
 
 
 -- ---------------------------------------------
--- helpers/functions/server_version.sql
--- ---------------------------------------------
--- =============================================
--- m.server_version
--- =============================================
--- returns Sql Server version info as a row.
---
-create or alter function m.server_version()
-returns table
-as
-    return
-    (
-        with version_info as
-        (
-            select
-                serverproperty('ProductVersion')		as [product_version],
-                serverproperty('ProductLevel')			as [level]			,
-                serverproperty('ProductMajorVersion')	as [major_version]	,
-                serverproperty('ProductMinorVersion')	as [minor_version]	,
-                serverproperty('ProductUpdateLevel')	as [update_level]	,
-                serverproperty('Edition')				as [edition]		,
-                SERVERPROPERTY('EditionID')				as [edition_id]		,
-                SERVERPROPERTY('EngineEdition')			as [engine_edition]	,
-                SERVERPROPERTY('IsLocalDB')				as [is_localdb]
-        ),
-        version_processed as
-        (
-            select
-				vi.[product_version],
-                isnull(vi.[major_version], PARSENAME(CAST(vi.[product_version] AS varchar(20)), 4)) AS major,
-                isnull(vi.[minor_version], PARSENAME(CAST(vi.[product_version] AS varchar(20)), 3)) AS minor,
-                vi.[level],
-                vi.[update_level],
-                vi.edition,
-                vi.edition_id,
-                vi.engine_edition,
-                vi.is_localdb
-            from version_info as vi
-        ),
-        version_parsed as
-        (
-            select
-                vp.[product_version],
-                case vp.major
-                    when '8'  then 2000
-                    when '9'  then 2005
-                    when '10' then 2008
-                    when '11' then 2012
-                    when '12' then 2014
-                    when '13' then 2016
-                    when '14' then 2017
-                    when '15' then 2019
-                    when '16' then 2022
-                    when '17' then 2025
-                    else -1
-                end as [version],
-                vp.major,
-                vp.minor,
-                vp.edition,
-                vp.edition_id,
-                vp.is_localdb,
-                vp.[level],
-                vp.[update_level],
-                case when cast(vp.edition as nvarchar(100)) like '%64-bit%' then 'x64' else 'x32' end as cpu_architecture,
-                case vp.engine_edition
-                    when 1 then 'Personal/Desktop'
-                    when 2 then 'Standard'
-                    when 3 then 'Enterprise'
-                    when 4 then 'Express'
-                    when 5 then 'SQL Database'
-                    when 6 then 'Azure Synapse Analytics'
-                    when 8 then 'Azure SQL Managed Instance'
-                    when 9 then 'Azure SQL Edge'
-                    when 11 then 'Azure Synapse serverless SQL pool'
-                    when 12 then 'Microsoft Fabric SQL database'
-                    else 'Unknown'
-                end as engine_edition_name,
-                case vp.edition_id
-                    when 1804890536		then 'Enterprise'
-                    when 1872460670		then 'Enterprise Edition: Core-based Licensing'
-                    when 610778273		then 'Enterprise Evaluation'
-                    when 284895786		then 'Business Intelligence'
-                    when -2117995310	then 'Developer or Developer Enterprise'
-                    when -1785266663	then 'Developer Standard'
-                    when -1592396055	then 'Express'
-                    when -133711905		then 'Express with Advanced Services'
-                    when -1534726760	then 'Standard'
-                    when 1293598313		then 'Web'
-                    when 1674378470		then 'SQL Database or Azure Synapse Analytics'
-                    when -1461570097	then 'Azure SQL Edge Developer'
-                    when 1994083197		then 'Azure SQL Edge'
-                    else 'Unknown'
-                end as edition_name
-            from version_processed as vp
-        ),
-        version_final as
-        (
-            select
-                vp.[product_version],
-                vp.[version],
-                case
-                    when vp.[major] = 10 and vp.[minor] = 5 then '2008 R2'
-                    else cast(vp.[version] as varchar(5))
-                end as [version_name],
-                vp.major,
-                vp.minor,
-                vp.edition,
-                vp.edition_id,
-                vp.edition_name,
-                vp.engine_edition_name,
-                vp.is_localdb,
-                vp.[level],
-                vp.[update_level],
-                vp.cpu_architecture
-            from version_parsed as vp
-        )
-        select
-            *
-        from version_final
-    );
-
-GO
-
-go
-
--- ---------------------------------------------
 -- helpers/functions/shift_left.sql
 -- ---------------------------------------------
 create or alter function m.shift_left(@a bigint, @n tinyint)
@@ -2239,32 +2634,6 @@ begin
         @a = @a,
         @b = @b,
         @result = @result output;
-end
-go
-
-
--- ---------------------------------------------
--- mold/functions/_internals/_minimum_supported_server.sql
--- ---------------------------------------------
-create or alter function m._minimum_supported_server()
-returns int
-as
-begin
-    return isnull((select [version] from m.server_version()), 2017)
-end
-go
-
-
--- ---------------------------------------------
--- mold/functions/_internals/_is_minimum_supported_server.sql
--- ---------------------------------------------
-create or alter function m._is_minimum_supported_server()
-returns bit
-as
-begin
-    return (
-        case when m._minimum_supported_server() > 2017 then 1 else 0 end
-    )
 end
 go
 
@@ -3980,13 +4349,13 @@ return
                     when r.type_name in (N'char', N'varchar', N'binary', N'varbinary') then
                         case
                             when lower(isnull(r.p1, N'')) = N'max' then -1
-                            when r.p1 is not null then TRY_CAST(r.p1 as int)
+                            when r.p1 is not null then try_cast(r.p1 as int)
                             else 1                                  -- default length is 1
                         end
                     when r.type_name in (N'nchar', N'nvarchar') then
                         case
                             when lower(isnull(r.p1, N'')) = N'max' then -1
-                            when r.p1 is not null then TRY_CAST(r.p1 as int)
+                            when r.p1 is not null then try_cast(r.p1 as int)
                             else 1                                  -- default length is 1 char
                         end
                     else null
@@ -3995,7 +4364,7 @@ return
             num_precision =
                 case
                     when r.type_name in (N'decimal', N'numeric') then
-                        case when r.p1 is not null then TRY_CAST(r.p1 as int)
+                        case when r.p1 is not null then try_cast(r.p1 as int)
                              else r.precision end
                     when r.type_name in (N'tinyint', N'smallint', N'int', N'bigint',
                                          N'money', N'smallmoney', N'float', N'real',
@@ -4008,11 +4377,11 @@ return
             num_scale =
                 case
                     when r.type_name in (N'decimal', N'numeric') then
-                        case when r.p2 is not null then TRY_CAST(r.p2 as int)
+                        case when r.p2 is not null then try_cast(r.p2 as int)
                              when r.p1 is not null then 0
                              else r.scale end
                     when r.type_name in (N'datetime2', N'datetimeoffset', N'time') then
-                        case when r.p1 is not null then TRY_CAST(r.p1 as int)
+                        case when r.p1 is not null then try_cast(r.p1 as int)
                              else r.scale end
                     when r.type_name in (N'money', N'smallmoney') then r.scale
                     else null
@@ -4021,7 +4390,7 @@ return
             frac_scale =
                 case
                     when r.type_name in (N'datetime2', N'datetimeoffset', N'time') then
-                        case when r.p1 is not null then TRY_CAST(r.p1 as int)
+                        case when r.p1 is not null then try_cast(r.p1 as int)
                              else r.scale end
                     else null
                 end,
@@ -4031,13 +4400,13 @@ return
                     when r.type_name in (N'nchar', N'nvarchar') then
                         case
                             when lower(isnull(r.p1, N'')) = N'max' then -1
-                            when r.p1 is not null then TRY_CAST(r.p1 as int) * 2
+                            when r.p1 is not null then try_cast(r.p1 as int) * 2
                             else 2                                  -- 1 char = 2 bytes
                         end
                     when r.type_name in (N'char', N'varchar', N'binary', N'varbinary') then
                         case
                             when lower(isnull(r.p1, N'')) = N'max' then -1
-                            when r.p1 is not null then TRY_CAST(r.p1 as int)
+                            when r.p1 is not null then try_cast(r.p1 as int)
                             else 1                                  -- default length is 1 byte
                         end
                     else r.max_length
@@ -4052,16 +4421,16 @@ return
                     when r.type_name in (N'char', N'varchar', N'nchar', N'nvarchar',
                                          N'binary', N'varbinary')
                          and not (lower(r.p1) = N'max'
-                                  or (TRY_CAST(r.p1 as int) is not null and TRY_CAST(r.p1 as int) > 0))
+                                  or (try_cast(r.p1 as int) is not null and try_cast(r.p1 as int) > 0))
                         then 1
                     when r.type_name in (N'decimal', N'numeric')
-                         and (TRY_CAST(r.p1 as int) is null
-                              or TRY_CAST(r.p1 as int) not between 1 and 38
-                              or (r.p2 is not null and (TRY_CAST(r.p2 as int) is null or TRY_CAST(r.p2 as int) < 0))
-                              or (r.p2 is not null and TRY_CAST(r.p2 as int) > TRY_CAST(r.p1 as int)))
+                         and (try_cast(r.p1 as int) is null
+                              or try_cast(r.p1 as int) not between 1 and 38
+                              or (r.p2 is not null and (try_cast(r.p2 as int) is null or try_cast(r.p2 as int) < 0))
+                              or (r.p2 is not null and try_cast(r.p2 as int) > try_cast(r.p1 as int)))
                         then 1
                     when r.type_name in (N'datetime2', N'datetimeoffset', N'time')
-                         and (TRY_CAST(r.p1 as int) is null or TRY_CAST(r.p1 as int) not between 0 and 7)
+                         and (try_cast(r.p1 as int) is null or try_cast(r.p1 as int) not between 0 and 7)
                         then 1
                     when r.type_name not in (N'char', N'varchar', N'nchar', N'nvarchar',
                                              N'binary', N'varbinary',
@@ -4096,14 +4465,14 @@ return
 
                     when r.type_name in (N'decimal', N'numeric') then
                         r.type_name + N'('
-                        + cast(isnull(TRY_CAST(r.p1 as int), r.precision) as nvarchar(20))
+                        + cast(isnull(try_cast(r.p1 as int), r.precision) as nvarchar(20))
                         + N','
-                        + cast(isnull(TRY_CAST(r.p2 as int), 0) as nvarchar(20))
+                        + cast(isnull(try_cast(r.p2 as int), 0) as nvarchar(20))
                         + N')'
 
                     when r.type_name in (N'datetime2', N'datetimeoffset', N'time') then
                         r.type_name + N'('
-                        + cast(isnull(TRY_CAST(r.p1 as int), r.scale) as nvarchar(20))
+                        + cast(isnull(try_cast(r.p1 as int), r.scale) as nvarchar(20))
                         + N')'
 
                     when r.is_user_defined = 1 and r.schema_part is not null then
@@ -7494,7 +7863,7 @@ return
                            and tr.parent_id = p.object_id
                      )
                      then 1 else 0 end
-        from            parsed                           p
+        from            parsed                          p
             inner join  sys.sql_expression_dependencies d on d.referenced_id = p.object_id and d.referenced_class = 1
             inner join  sys.objects                     o on o.object_id = d.referencing_id
         where o.type in
@@ -7594,8 +7963,7 @@ return
             end
     from            all_deps        d
         cross join  parsed          p
-        left join   sys.sql_modules m
-            on m.object_id = d.object_id
+        left join   sys.sql_modules m on m.object_id = d.object_id
     where d.dependency is not null
       and
       (
@@ -10687,12 +11055,14 @@ begin
 
     select
         @column_ref = j.[name],
-        @dry_run = isnull(TRY_CAST(json_value(@_spec, N'$.dryRun') as bit), 0),
-        @timeout = isnull(TRY_CAST(json_value(@_spec, N'$.timeout') as int), 10000)
+        @dry_run   = isnull(j.[dryRun], 0),
+        @timeout   = isnull(j.[timeout], 10000)
     from openjson(@_spec)
     with
     (
-        [name] nvarchar(1035) N'$.name'
+        [name]    nvarchar(1035) N'$.name',
+        [dryRun]  nvarchar(10)   N'$.dryRun',
+        [timeout] nvarchar(20)   N'$.timeout'
     ) j;
 
     if m.is_empty(@column_ref) = 1
@@ -10846,133 +11216,127 @@ go
 
 set quoted_identifier on;
 go
--- =============================================
--- m.create_column
--- =============================================
--- Creates or converges a column on a table from a JSON spec. Idempotent:
--- re-running with the same @spec is safe and produces no side effects.
---
--- Input:
---   @spec  JSON document with the following shape:
---
---   {
---     "table":        "sales.Products",          -- required, dotted name
---     "name":         "DiscountPrice",           -- required
---     "type":         "int",                     -- required unless "computed"
---     "nullable":     true,                      -- optional, default false
---     "sparse":       true,                      -- optional, default false
---     "identity":     { "seed": 1, "increment": 1 },  -- optional
---     "default":      "0",                       -- optional, SQL expression
---     "default_name": "DF_Products_DiscountPrice",-- optional
---     "computed":     { "expression": "Qty * Price", "persisted": true }, -- optional
---     "dryRun":       false,                     -- optional, default false
---     "timeout":      10000                      -- optional, lock timeout ms
---   }
---
---   "type" follows T-SQL declaration syntax and is parsed by parse_type
---   (e.g. 'varchar(100)', 'decimal(18,2)', 'nvarchar(max)', 'datetime2(7)').
---   When "computed" is supplied, "type" and the identity/sparse/default fields
---   are ignored; the computed expression and persisted flag are the contract.
---
--- Result:
---   Returns one row:  status, detail
---     status  'CREATED' | 'ALTERED' | 'NO CHANGE' | 'DRY RUN'
---     detail  human-readable summary, or the T-SQL that would be run for
---             a dry run. On error, no row is returned; the caller gets a
---             throw instead. The status row is the pipeline's control
---             signal; informational messages are returned only through
---             this result row (no duplicate message-stream output).
---
--- Behavior:
---   create  (column absent)
---     Adds the column with type, nullable, sparse, identity, computed,
---     and default (if supplied) in one alter table.
---
---   alter   (column present)
---     - type       : widening, narrowing (with data check), or lateral
---                    nvarchar<->varchar (with data and collation checks),
---                    as classified by _column_type_change. Family changes
---                    and unsupported conversions are refused.
---     - nullable   : toggled; null -> not null scans existing rows first.
---     - sparse     : toggled.
---     - default    : added or replaced only when "default" is supplied;
---                    delegated to create_default inside the same
---                    transaction and lock.
---     - identity   : must match the existing column; cannot be added to
---                    or removed from an existing column.
---     - computed   : expression and persisted flag must match the
---                    existing column; the formula cannot be changed.
---
---   The default is never touched when "default" is absent from @spec,
---   even if the column currently has one. To remove a default, use
---   drop_default explicitly.
---
--- Safety:
---   - sp_getapplock on db.schema.table, exclusive, for the duration of
---     the transaction. Concurrent create_column calls on the same table
---     serialize instead of racing.
---   - Uses a transaction when called standalone, or a savepoint when called
---     inside a caller-owned transaction. It commits/rolls back only a
---     transaction it started; caller-owned transactions remain caller-owned.
---   - Any committable failure rolls back this helper's work. If a caller-owned
---     transaction becomes uncommittable, the caller must roll it back.
---   - Column dependencies (index, FK, computed column, view, module) are
---     detected via column_dependencies and refuse the alter with a
---     message naming the blocker. Drop or alter the dependent object
---     first, or apply the change manually.
---
--- Reserved error states:
---   50000  invalid @spec (missing table/name/type)
---   50001  target table does not exist
---   50002  invalid type declaration
---   50003  could not acquire app lock within timeout
---   50010  column has a blocking dependency
---   50011  existing column is IDENTITY; cannot convert
---   50012  existing column is not IDENTITY; cannot convert
---   50013  existing column is computed; cannot convert
---   50014  existing column is not computed; cannot convert
---   50015  computed expression differs from existing column
---   50016  type change is forbidden (different family or unsupported)
---   50017  existing rows would not fit the target type or not null
---   50018  Unicode-to-non-Unicode change requires an explicit collate
---   50019  specified collation matches the current one (no-op change)
---   50020  caller transaction is not committable
---
--- Examples:
---   exec m.create_column @spec = N'{
---     "table": "sales.Products",
---     "name": "DiscountPrice",
---     "type": "int",
---     "nullable": true,
---     "default": "0"
---   }';
---
---   exec m.create_column @spec = N'{
---     "table": "sales.Products",
---     "name": "Total",
---     "computed": { "expression": "Qty * Price", "persisted": true }
---   }';
---
---   exec m.create_column @spec = N'{
---     "table": "sales.Products",
---     "name": "Notes",
---     "type": "nvarchar(500)",
---     "nullable": true,
---     "dryRun": true
---   }';
---
--- Depends on:
---      m.parse_table_name
---      m.table_exists
---      m.parse_type
---      m.column_exists
---      m.column_info
---      m.column_dependencies
---      m.computed_definition_equals
---      m._column_type_change
---      m.default_exists
---      m.create_default
--- =============================================
+/* =============================================
+   m.create_column
+   =============================================
+   Creates or converges a single column on a table from a JSON spec.
+   Idempotent: re-running with the same @spec is safe and produces no
+   side effects.
+
+   Input:
+     @spec  JSON document with the following shape:
+
+     {
+       "table":        "sales.Products",
+       "name":         "DiscountPrice",
+       "type":         "int",
+       "nullable":     true,
+       "sparse":       true,
+       "identity":     { "seed": 1, "increment": 1 },
+       "default":      "0",
+       "default_name": "DF_Products_DiscountPrice",
+       "computed":     { "expression": "Qty * Price", "persisted": true },
+       "dryRun":       false,
+       "timeout":      10000
+     }
+
+     "type" follows T-SQL declaration syntax and is parsed by parse_type
+     (e.g. 'varchar(100)', 'decimal(18,2)', 'nvarchar(max)', 'datetime2(7)').
+     When "computed" is supplied, "type" and the identity/sparse/default fields
+     are ignored; the computed expression and persisted flag are the contract.
+
+   Result:
+     Returns one row:  status, detail
+       status  'CREATED' | 'ALTERED' | 'NO CHANGE' | 'DRY RUN'
+       detail  human-readable summary, or the T-SQL that would be run for
+               a dry run. On error, no row is returned; the caller gets a
+               throw instead.
+
+   Behavior:
+     create  (column absent)
+       Adds the column with type, nullable, sparse, identity, computed,
+       and default (if supplied) in one alter table.
+
+     alter   (column present)
+       - type       : widening, narrowing (with data check), or lateral
+                      nvarchar<->varchar (with data and collation checks),
+                      as classified by _column_type_change. Family changes
+                      and unsupported conversions are refused.
+       - nullable   : toggled; null -> not null scans existing rows first.
+       - sparse     : toggled.
+       - default    : added or replaced only when "default" is supplied;
+                      delegated to create_default inside the same
+                      transaction and lock.
+       - identity   : must match the existing column; cannot be added to
+                      or removed from an existing column.
+       - computed   : expression and persisted flag must match the
+                      existing column; the formula cannot be changed.
+
+     The default is never touched when "default" is absent from @spec.
+     To remove a default, use drop_default explicitly.
+
+   Safety:
+     - sp_getapplock on create_column:db.schema.table, exclusive, for the
+       duration of the transaction.
+     - Uses a transaction when called standalone, or a savepoint when called
+       inside a caller-owned transaction.
+     - Any committable failure rolls back this helper's work. If a caller-owned
+       transaction becomes uncommittable, the caller must roll it back.
+     - Column dependencies (index, FK, computed column, view, module) are
+       detected via column_dependencies and refuse the alter.
+
+   Raises:
+     50000  invalid @spec (missing table/name/type or nullable conflict)
+     50001  target table does not exist
+     50002  invalid type declaration
+     50003  could not acquire app lock within timeout
+     50010  column has a blocking dependency
+     50011  existing column is IDENTITY; cannot convert
+     50012  existing column is not IDENTITY; cannot convert
+     50013  existing column is computed; cannot convert
+     50014  existing column is not computed; cannot convert
+     50015  computed expression differs from existing column
+     50016  type change is forbidden (different family or unsupported)
+     50017  existing rows would not fit the target type or not null
+     50018  Unicode-to-non-Unicode change requires an explicit collate
+     50019  specified collation matches the current one (no-op change)
+     50020  caller transaction is not committable
+
+   Depends on:
+     m.parse_table_name
+     m.table_exists
+     m.parse_type
+     m.column_exists
+     m.column_info
+     m.column_dependencies
+     m.computed_definition_equals
+     m._column_type_change
+     m.default_exists
+     m.create_default
+
+   Examples:
+     exec m.create_column @spec = N'{
+       "table": "sales.Products",
+       "name": "DiscountPrice",
+       "type": "int",
+       "nullable": true,
+       "default": "0"
+     }';
+
+     exec m.create_column @spec = N'{
+       "table": "sales.Products",
+       "name": "Total",
+       "computed": { "expression": "Qty * Price", "persisted": true }
+     }';
+
+     exec m.create_column @spec = N'{
+       "table": "sales.Products",
+       "name": "Notes",
+       "type": "nvarchar(500)",
+       "nullable": true,
+       "dryRun": true
+     }';
+   ============================================= */
 create or alter procedure m.create_column
 (
     @spec nvarchar(max)
@@ -11011,13 +11375,13 @@ begin
             @default      = j.[default],
             @default_name = j.default_name,
             @identity     = case when j.[identity] is not null then 1 else 0 end,
-            @seed         = TRY_CAST(json_value(@spec, '$.identity.seed')      as bigint),
-            @increment    = TRY_CAST(json_value(@spec, '$.identity.increment') as bigint),
+            @seed         = isnull(json_value(j.[identity], '$.seed'), 0),
+            @increment    = isnull(json_value(j.[identity], '$.increment'), 0),
             @computed     = case when j.computed is not null then 1 else 0 end,
-            @expression   = json_value(@spec, '$.computed.expression'),
-            @persisted    = isnull(TRY_CAST(json_value(@spec, '$.computed.persisted') as bit), 0),
-            @dry_run      = isnull(TRY_CAST(json_value(@spec, '$.dryRun')  as bit), 0),
-            @timeout      = isnull(TRY_CAST(json_value(@spec, '$.timeout') as int), 10000)
+            @expression   = json_value(j.computed, '$.expression'),
+            @persisted    = isnull(try_cast(json_value(j.computed, '$.persisted') as bit), 0),
+            @dry_run      = isnull(try_cast(json_value(@spec, '$.dryRun') as bit), 0),
+            @timeout      = isnull(try_cast(json_value(@spec, '$.timeout') as int), 10000)
         from openjson(@spec)
         with
         (
@@ -11128,7 +11492,7 @@ begin
         -- 4. Applock + transaction
         ------------------------------------------------------------------
         declare @lock_resource nvarchar(255) =
-            N'create_column:' + quotename(@db) + N'.' + quotename(@schema) + N'.' + quotename(@tbl);
+            left(N'create_column:' + quotename(@db) + N'.' + quotename(@schema) + N'.' + quotename(@tbl), 255);
 
         declare @lock_rc int;
         declare @started_transaction bit = 0;
@@ -11174,6 +11538,11 @@ begin
                 declare @ddl nvarchar(max) =
                     N'alter table ' + @full_table + N' ADD ' + quotename(@name) + N' ';
 
+                if @computed = 1 and @expression is null
+                begin
+                    ;throw 50000, N'create_column: "computed.expression" is required when "computed" is provided.', 1;
+                end
+
                 if @computed = 1
                 begin
                     set @ddl += N'as (' + @expression + N')'
@@ -11207,8 +11576,6 @@ begin
 
                 if @started_transaction = 1
                     commit transaction;
-
-                declare @msg_new nvarchar(4000) = N'create_column: ' + @full_column + N' -> CREATED';
 
                 select status = N'CREATED', detail = N'column added';
                 return;
@@ -11281,48 +11648,7 @@ begin
             from @ci;
 
             ------------------------------------------------------------------
-            -- 7. Dependency gate
-            ------------------------------------------------------------------
-            declare @deps table (dependency nvarchar(1000), type nvarchar(64));
-            insert @deps
-            select dependency, type
-            from m.column_dependencies(@full_column);
-
-            declare @blocker nvarchar(1000), @blocker_type nvarchar(64);
-            select top (1)
-                   @blocker      = dependency,
-                   @blocker_type = type
-            from @deps
-            where type in (N'index', N'foreign key', N'computed column', N'view', N'module')
-            order by
-                case type
-                    when N'index'           then 1
-                    when N'foreign key'     then 2
-                    when N'computed column' then 3
-                    when N'view'            then 4
-                    when N'module'          then 5
-                    else 99
-                end;
-
-            if @blocker is not null
-            begin
-                declare @dep_msg nvarchar(4000) =
-                    N'create_column: cannot alter column because it is referenced by '
-                    + case @blocker_type
-                          when N'index'           then N'index '
-                          when N'foreign key'     then N'foreign key '
-                          when N'computed column' then N'computed column '
-                          when N'view'            then N'view '
-                          when N'module'          then N'module '
-                          else N'dependency '
-                      end
-                    + @blocker
-                    + N'. Drop or alter the dependent object first, or change the column manually.';
-                ;throw 50010, @dep_msg, 1;
-            end
-
-            ------------------------------------------------------------------
-            -- 8. Identity and computed must match, not change
+            -- 7. Identity and computed must match, not change
             ------------------------------------------------------------------
             if (select is_identity from @cur) = 1 and @identity = 0
             begin
@@ -11352,7 +11678,7 @@ begin
             end
 
             ------------------------------------------------------------------
-            -- 9. Build the alter statements needed
+            -- 8. Build the alter statements needed
             ------------------------------------------------------------------
             declare @alter_type       bit = 0,
                     @alter_nullable   bit = 0,
@@ -11361,7 +11687,7 @@ begin
                     @new_type         nvarchar(4000),
                     @new_collation    sysname;
 
-            -- 9a. Type change
+            -- 8a. Type change
             if @computed = 0
             begin
                 declare @from_type      nvarchar(128) = (select type_name       from @cur),
@@ -11408,7 +11734,7 @@ begin
                         declare @chk nvarchar(max) =
                             N'select @b = count(*) from ' + @full_table
                             + N' where ' + quotename(@name) + N' is not null and ('
-                            + N'TRY_CAST(' + quotename(@name) + N' as '
+                            + N'try_cast(' + quotename(@name) + N' as '
                             + (select normalized_type from @t) + N') is null';
 
                         -- Detect silent truncation when narrowing varchar or nvarchar.
@@ -11462,7 +11788,7 @@ begin
                 end
             end
 
-            -- 9b. Nullable
+            -- 8b. Nullable
             if (select is_nullable from @cur) <> @nullable
             begin
                 if (select is_nullable from @cur) = 1 and @nullable = 0
@@ -11481,14 +11807,62 @@ begin
                 set @alter_nullable = 1;
             end
 
-            -- 9c. Sparse
+            -- 8c. Sparse
             if (select is_sparse from @cur) <> @sparse
                 set @alter_sparse = 1;
 
-            -- 9d. Default: delegate to create_default, only when @default is supplied
+            -- 8d. Default: delegate to create_default, only when @default is supplied
             if @default is not null
                and m.default_exists(@full_column, @default) = 0
                 set @alter_default = 1;
+
+            ------------------------------------------------------------------
+            -- 9. Dependency gate (only when column-level DDL is needed)
+            ------------------------------------------------------------------
+            declare @deps table (dependency nvarchar(1000), type nvarchar(64));
+            insert @deps
+            select dependency, type
+            from m.column_dependencies(@full_column);
+
+            declare @blocker nvarchar(1000), @blocker_type nvarchar(64);
+            select top (1)
+                @blocker      = dependency,
+                @blocker_type = type
+            from @deps
+            where type in (N'index', N'foreign key', N'computed column', N'view', N'module')
+            order by
+                case type
+                    when N'index'           then 1
+                    when N'foreign key'     then 2
+                    when N'computed column' then 3
+                    when N'view'            then 4
+                    when N'module'          then 5
+                    else 99
+                end;
+
+            if @blocker is not null
+            and (
+                    (select is_identity from @cur) = 1
+                    or (select is_computed from @cur) = 1
+                    or @alter_type = 1
+                    or @alter_nullable = 1
+                    or @alter_sparse = 1
+            )
+            begin
+                declare @dep_msg nvarchar(4000) =
+                    N'create_column: cannot alter column because it is referenced by '
+                    + case @blocker_type
+                        when N'index'           then N'index '
+                        when N'foreign key'     then N'foreign key '
+                        when N'computed column' then N'computed column '
+                        when N'view'            then N'view '
+                        when N'module'          then N'module '
+                        else N'dependency '
+                    end
+                    + @blocker
+                    + N'. Drop or alter the dependent object first, or change the column manually.';
+                ;throw 50010, @dep_msg, 1;
+            end
 
             ------------------------------------------------------------------
             -- 10. No change?
@@ -11535,24 +11909,14 @@ begin
             if @dry_run = 1
             begin
 
-                if @alter_default = 1
-                begin
-                    declare @dry_default nvarchar(max) =
-                        N'exec ' + quotename(N'm') + N'.create_default @column = '
-                        + quotename(@full_column, '''') + N', @value = '
-                        + quotename(@default, '''')
-                        + case when @default_name is not null
-                                    then N', @name = ' + quotename(@default_name, '''')
-                                    else N'' end + N';';
-                end
-
                 if @started_transaction = 1
                     commit transaction;
 
-                select status = N'DRY RUN', detail = @ddl2
-                       + case when @alter_default = 1
-                                   then N' -- plus create_default for ' + @full_column
-                                   else N'' end;
+                select status = N'DRY RUN', detail =
+                    case when @ddl2 <> N'' then @ddl2 else N'' end
+                    + case when @alter_default = 1
+                            then N' -- plus create_default for ' + @full_column
+                            else N'' end;
                 return;
             end
 
@@ -11570,8 +11934,6 @@ begin
 
             if @started_transaction = 1
                 commit transaction;
-
-            declare @msg_alt nvarchar(4000) = N'create_column: ' + @full_column + N' -> ALTERED';
 
             select status = N'ALTERED', detail = @ddl2
                    + case when @alter_default = 1
@@ -11604,6 +11966,19 @@ begin
 end
 go
 
+/* =============================================
+   m.create_col
+   =============================================
+   Thin wrapper; all behavior and errors are those of m.create_column.
+
+   Example:
+     exec m.create_col @spec = N'{
+       "table": "sales.Products",
+       "name": "DiscountPrice",
+       "type": "int",
+       "nullable": true
+     }';
+   ============================================= */
 create or alter procedure m.create_col
 (
     @spec nvarchar(max)
@@ -11697,13 +12072,15 @@ begin
     select
         @from_ref = j.[from],
         @to       = j.[to],
-        @dry_run  = isnull(try_cast(json_value(@_spec, N'$.dryRun') as bit), 0),
-        @timeout  = isnull(try_cast(json_value(@_spec, N'$.timeout') as int), 10000)
+        @dry_run  = isnull(j.[dryRun], 0),
+        @timeout  = isnull(j.[timeout], 10000)
     from openjson(@_spec)
     with
     (
-        [from] nvarchar(1035) N'$.from',
-        [to]   nvarchar(256)  N'$.to'
+        [from]   nvarchar(1035) N'$.from',
+        [to]     nvarchar(256)  N'$.to',
+        [dryRun] bit            N'$.dryRun',
+        [timeout] int           N'$.timeout'
     ) j;
 
     if m.is_empty(@from_ref) = 1
@@ -12548,19 +12925,19 @@ begin
         return;
 
     select
-        @name = j.[name],
-        @child = j.[child],
-        @parent = j.[parent],
+        @name        = j.[name],
+        @child       = j.[child],
+        @parent      = j.[parent],
         @delete_rule = lower(isnull(j.[onDelete], N'no_action')),
         @update_rule = lower(isnull(j.[onUpdate], N'no_action')),
-        @dry_run = isnull(try_cast(json_value(@_spec, N'$.dryRun') as bit), 0),
-        @timeout = isnull(try_cast(json_value(@_spec, N'$.timeout') as int), 10000)
+        @dry_run     = isnull(try_cast(json_value(@_spec, N'$.dryRun') as bit), 0),
+        @timeout     = isnull(try_cast(json_value(@_spec, N'$.timeout') as int), 10000)
     from openjson(@_spec)
     with
     (
-        [name]       sysname        N'$.name',
-        [child]      nvarchar(2000) N'$.child',
-        [parent]     nvarchar(2000) N'$.parent',
+        [name]     sysname        N'$.name',
+        [child]    nvarchar(2000) N'$.child',
+        [parent]   nvarchar(2000) N'$.parent',
         [onDelete] nvarchar(20)   N'$.onDelete',
         [onUpdate] nvarchar(20)   N'$.onUpdate'
     ) j;
@@ -13058,9 +13435,9 @@ begin
         @clustered  = isnull(j.[clustered], 0),
         @filter     = j.[filter],
         @filegroup  = j.[filegroup],
-        @rebuild    = isnull(TRY_CAST(json_value(@_spec, N'$.rebuild') as bit), 0),
-        @dry_run    = isnull(TRY_CAST(json_value(@_spec, N'$.dryRun')  as bit), 0),
-        @timeout    = isnull(TRY_CAST(json_value(@_spec, N'$.timeout') as int), 10000)
+        @rebuild    = isnull(try_cast(json_value(@_spec, N'$.rebuild') as bit), 0),
+        @dry_run    = isnull(try_cast(json_value(@_spec, N'$.dryRun')  as bit), 0),
+        @timeout    = isnull(try_cast(json_value(@_spec, N'$.timeout') as int), 10000)
     from openjson(@_spec)
     with
     (
@@ -13073,15 +13450,15 @@ begin
     ) j;
 
     select
-        @fillfactor       = isnull(TRY_CAST(json_value(@_spec, N'$.options.fillfactor') as int), 0),
-        @pad_index        = isnull(TRY_CAST(json_value(@_spec, N'$.options.pad_index') as bit), 0),
-        @stats_norecompute= isnull(TRY_CAST(json_value(@_spec, N'$.options.statistics_norecompute') as bit), 0),
-        @sort_tempdb      = isnull(TRY_CAST(json_value(@_spec, N'$.options.sort_in_tempdb') as bit), 0),
-        @ignore_dup_key   = isnull(TRY_CAST(json_value(@_spec, N'$.options.ignore_dup_key') as bit), 0),
-        @online           = isnull(TRY_CAST(json_value(@_spec, N'$.options.online') as bit), 0),
-        @allow_row_locks  = isnull(TRY_CAST(json_value(@_spec, N'$.options.allow_row_locks') as bit), 1),
-        @allow_page_locks = isnull(TRY_CAST(json_value(@_spec, N'$.options.allow_page_locks') as bit), 1),
-        @opt_seq_key      = isnull(TRY_CAST(json_value(@_spec, N'$.options.optimize_for_sequential_key') as bit), 0),
+        @fillfactor       = isnull(try_cast(json_value(@_spec, N'$.options.fillfactor') as int), 0),
+        @pad_index        = isnull(try_cast(json_value(@_spec, N'$.options.pad_index') as bit), 0),
+        @stats_norecompute= isnull(try_cast(json_value(@_spec, N'$.options.statistics_norecompute') as bit), 0),
+        @sort_tempdb      = isnull(try_cast(json_value(@_spec, N'$.options.sort_in_tempdb') as bit), 0),
+        @ignore_dup_key   = isnull(try_cast(json_value(@_spec, N'$.options.ignore_dup_key') as bit), 0),
+        @online           = isnull(try_cast(json_value(@_spec, N'$.options.online') as bit), 0),
+        @allow_row_locks  = isnull(try_cast(json_value(@_spec, N'$.options.allow_row_locks') as bit), 1),
+        @allow_page_locks = isnull(try_cast(json_value(@_spec, N'$.options.allow_page_locks') as bit), 1),
+        @opt_seq_key      = isnull(try_cast(json_value(@_spec, N'$.options.optimize_for_sequential_key') as bit), 0),
         @data_compression = isnull(json_value(@_spec, N'$.options.data_compression'), N'NONE');
 
     if m.is_empty(@table) = 1
@@ -13514,35 +13891,37 @@ go
 -- Creates or converges a CHECK constraint on a table from a JSON
 -- specification. Idempotent: re-running the same @spec is safe.
 --
--- Input (@spec nvarchar(max)):
---   {
---     "name":                "CK_products_price",  -- optional (see default below)
---     "table":               "products",           -- required: Tbl | Schema.Tbl | Db.Schema.Tbl
---     "definition":          "[price] > 0",        -- required, non-empty raw CHECK expression
---     "disabled":            false,                -- optional; create/target a disabled constraint
---     "not_for_replication": false,                -- optional; emit CHECK NOT FOR REPLICATION
---     "rebuild":             false,                -- optional; force drop + add
---     "dryRun":              false,                -- optional
---     "timeout":             10000                 -- optional, app-lock timeout ms
---   }
+-- Input:
+--   @spec nvarchar(max)  JSON specification (see "JSON spec" below).
 --
+/* JSON spec:
+   {
+     "name":                "CK_products_price",  -- optional (see default below)
+     "table":               "products",           -- required: Tbl | Schema.Tbl | Db.Schema.Tbl
+     "definition":          "[price] > 0",        -- required, non-empty raw CHECK expression
+     "disabled":            false,                -- optional; create/target a disabled constraint
+     "not_for_replication": false,                -- optional; emit CHECK NOT FOR REPLICATION
+     "rebuild":             false,                -- optional; force drop + add
+     "dryRun":              false,                -- optional
+     "timeout":             10000                 -- optional, app-lock timeout ms
+   }
+*/
 --   Default name: CK_<table>_<8 hex chars of SHA2_256(
 --   _normalize_check_constraint(definition))>. When that base is longer than
 --   128 chars it becomes left(base, 119) + '_' + the 8 hex chars.
---
---   Generated DDL:
---     alter table <full_table> with check add constraint <name>
---         check [not for replication ](<definition>);
---   when "disabled": true one more statement follows on the next line:
---     alter table <full_table> nocheck constraint <name>;
---   A converge emits "alter table <full_table> drop constraint <name>;"
---   followed by those create statements.
 --
 -- Result: one row (status, detail).
 --   status  'CREATED' | 'ALTERED' | 'NO CHANGE' | 'DRY RUN'
 --   detail  human summary, or the SQL for a dry run.
 --
--- Behavior:
+-- Notes:
+--   - Generated DDL:
+--       alter table <full_table> with check add constraint <name>
+--           check [not for replication ](<definition>);
+--     when "disabled": true one more statement follows on the next line:
+--       alter table <full_table> nocheck constraint <name>;
+--     A converge emits "alter table <full_table> drop constraint <name>;"
+--     followed by those create statements.
 --   - The current state is read in ONE catalog query (sys.check_constraints)
 --     by parent_object_id and name.
 --   - Absent constraint    -> create (CREATED, or DRY RUN with the SQL).
@@ -13553,8 +13932,6 @@ go
 --     an index) blocks the create with 50010.
 --   - Temp tables ("table": "#t") are supported: their catalogs are read from
 --     tempdb and the DDL targets "tempdb.<schema>.<table>".
---
--- Convergence notes:
 --   - Compared attributes: the definition (after
 --     _normalize_check_constraint), "disabled" (is_disabled) and
 --     "not_for_replication" (is_not_for_replication). For an enabled
@@ -13564,7 +13941,7 @@ go
 --     ignored when "disabled": true.
 --   - "rebuild": true forces the drop + re-add even when unchanged.
 --
--- Reserved error states:
+-- Raises:
 --   50000  invalid @spec (bad JSON, missing/empty "table", supplied but empty
 --          "name", missing/non-string/empty "definition")
 --   50001  target table does not exist
@@ -13573,22 +13950,25 @@ go
 --   50020  caller transaction is not committable
 --
 -- Depends on:
+--      m._validate_json_spec
 --      m.is_empty
 --      m.parse_table_name
+--      m._normalize_check_constraint
 --      m.check_constraint_equals
 --
--- Examples:
---   exec m.create_check_constraint @spec = N'{
---       "name": "CK_products_price",
---       "table": "products",
---       "definition": "[price] > 0"
---   }';
---
---   exec m.create_check_constraint @spec = N'{
---       "table": "sales.Products",
---       "definition": "([price] > 0 and [price] < 10000)",
---       "dryRun": true
---   }';
+/* Examples:
+   exec m.create_check_constraint @spec = N'{
+       "name": "CK_products_price",
+       "table": "products",
+       "definition": "[price] > 0"
+   }';
+
+   exec m.create_check_constraint @spec = N'{
+       "table": "sales.Products",
+       "definition": "([price] > 0 and [price] < 10000)",
+       "dryRun": true
+   }';
+*/
 -- =============================================
 create or alter procedure m.create_check_constraint
     @spec nvarchar(max)
@@ -13620,21 +14000,21 @@ begin
     -- A scalar-typed OpenJSON column yields null for a JSON array or object,
     -- which is exactly the "definition must be a string" check.
     select
-        @name                = j.[name],
-        @table               = j.[table],
-        @definition          = j.[definition],
-        @disabled            = isnull(try_cast(json_value(@_spec, N'$.disabled') as bit), 0),
-        @not_for_replication = isnull(try_cast(json_value(@_spec, N'$.not_for_replication') as bit), 0),
-        @rebuild             = isnull(try_cast(json_value(@_spec, N'$.rebuild') as bit), 0),
-        @dry_run             = isnull(try_cast(json_value(@_spec, N'$.dryRun') as bit), 0),
-        @timeout             = isnull(try_cast(json_value(@_spec, N'$.timeout') as int), 10000)
-    from openjson(@_spec)
-    with
-    (
-        [name]       sysname        N'$.name',
-        [table]      nvarchar(1000) N'$.table',
-        [definition] nvarchar(max)  N'$.definition'
-    ) j;
+    @name                = j.[name],
+    @table               = j.[table],
+    @definition          = j.[definition],
+    @disabled            = isnull(try_cast(json_value(@_spec, N'$.disabled')            as bit), 0),
+    @not_for_replication = isnull(try_cast(json_value(@_spec, N'$.not_for_replication') as bit), 0),
+    @rebuild             = isnull(try_cast(json_value(@_spec, N'$.rebuild')             as bit), 0),
+    @dry_run             = isnull(try_cast(json_value(@_spec, N'$.dryRun')              as bit), 0),
+    @timeout             = isnull(try_cast(json_value(@_spec, N'$.timeout')             as int), 10000)
+from openjson(@_spec)
+with
+(
+    [name]       sysname        N'$.name',
+    [table]      nvarchar(1000) N'$.table',
+    [definition] nvarchar(max)  N'$.definition'
+) j;
 
     if m.is_empty(@table) = 1
         throw 50000, N'create_check_constraint: "table" is required.', 1;
@@ -13903,6 +14283,23 @@ begin
 end;
 go
 
+-- =============================================
+-- m.create_cc
+-- =============================================
+-- Alias for m.create_check_constraint.
+--
+-- Notes:
+--   - Thin wrapper; all behavior and errors are those of
+--     m.create_check_constraint.
+--
+/* Examples:
+   exec m.create_cc @spec = N'{
+       "name": "CK_products_price",
+       "table": "products",
+       "definition": "[price] > 0"
+   }';
+*/
+-- =============================================
 create or alter procedure m.create_cc
     @spec nvarchar(max)
 as
@@ -15813,9 +16210,9 @@ begin
     select
         @name       = j.[name],
         @table      = j.[table],
-        @force_drop = isnull(TRY_CAST(json_value(@_spec, N'$.forceDrop') as bit), 0),
-        @dry_run    = isnull(TRY_CAST(json_value(@_spec, N'$.dryRun')  as bit), 0),
-        @timeout    = isnull(TRY_CAST(json_value(@_spec, N'$.timeout') as int), 10000)
+        @force_drop = isnull(try_cast(json_value(@_spec, N'$.forceDrop') as bit), 0),
+        @dry_run    = isnull(try_cast(json_value(@_spec, N'$.dryRun')  as bit), 0),
+        @timeout    = isnull(try_cast(json_value(@_spec, N'$.timeout') as int), 10000)
     from openjson(@_spec)
     with
     (
@@ -16749,8 +17146,8 @@ begin
     select
         @name    = j.[name],
         @table   = j.[table],
-        @dry_run = isnull(TRY_CAST(json_value(@_spec, N'$.dryRun')  as bit), 0),
-        @timeout = isnull(TRY_CAST(json_value(@_spec, N'$.timeout') as int), 10000)
+        @dry_run = isnull(try_cast(json_value(@_spec, N'$.dryRun')  as bit), 0),
+        @timeout = isnull(try_cast(json_value(@_spec, N'$.timeout') as int), 10000)
     from openjson(@_spec)
     with
     (
@@ -17064,8 +17461,8 @@ begin
         @name       sysname        = json_value(@_spec, N'$.name'),
         @table      nvarchar(1000) = json_value(@_spec, N'$.table'),
         @definition nvarchar(max)  = json_value(@_spec, N'$.definition'),
-        @dry_run    bit            = isnull(try_cast(json_value(@_spec, N'$.dryRun')  as bit), 0),
-        @timeout    int            = isnull(try_cast(json_value(@_spec, N'$.timeout') as int), 10000);
+        @dry_run    bit            = isnull(m.json_bool(@_spec, N'$.dryRun'), 0),
+        @timeout    int            = isnull(m.json_int(@_spec, N'$.timeout'), 10000);
 
     declare @has_name bit =
         case when m.is_empty(@name) = 1 then 0 else 1 end;
@@ -17247,6 +17644,18 @@ begin
 end;
 go
 
+-- =============================================
+-- m.drop_cc
+-- =============================================
+-- Thin wrapper; all behavior and errors are those of
+-- m.drop_check_constraint.
+--
+/* Example:
+   exec m.drop_cc @spec = N'{
+      "name": "CK_products_price", "table": "products"
+    }';
+*/
+-- =============================================
 create or alter procedure m.drop_cc
     @spec nvarchar(max)
 as
@@ -17959,8 +18368,8 @@ begin
     select
         @name    = j.[name],
         @table   = j.[table],
-        @dry_run = isnull(TRY_CAST(json_value(@_spec, N'$.dryRun')  as bit), 0),
-        @timeout = isnull(TRY_CAST(json_value(@_spec, N'$.timeout') as int), 10000)
+        @dry_run = isnull(try_cast(json_value(@_spec, N'$.dryRun')  as bit), 0),
+        @timeout = isnull(try_cast(json_value(@_spec, N'$.timeout') as int), 10000)
     from openjson(@_spec)
     with
     (

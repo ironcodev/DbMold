@@ -121,9 +121,9 @@ begin
         @clustered  = isnull(j.[clustered], 0),
         @filter     = j.[filter],
         @filegroup  = j.[filegroup],
-        @rebuild    = isnull(TRY_CAST(json_value(@_spec, N'$.rebuild') as bit), 0),
-        @dry_run    = isnull(TRY_CAST(json_value(@_spec, N'$.dryRun')  as bit), 0),
-        @timeout    = isnull(TRY_CAST(json_value(@_spec, N'$.timeout') as int), 10000)
+        @rebuild    = isnull(try_cast(json_value(@_spec, N'$.rebuild') as bit), 0),
+        @dry_run    = isnull(try_cast(json_value(@_spec, N'$.dryRun')  as bit), 0),
+        @timeout    = isnull(try_cast(json_value(@_spec, N'$.timeout') as int), 10000)
     from openjson(@_spec)
     with
     (
@@ -136,15 +136,15 @@ begin
     ) j;
 
     select
-        @fillfactor       = isnull(TRY_CAST(json_value(@_spec, N'$.options.fillfactor') as int), 0),
-        @pad_index        = isnull(TRY_CAST(json_value(@_spec, N'$.options.pad_index') as bit), 0),
-        @stats_norecompute= isnull(TRY_CAST(json_value(@_spec, N'$.options.statistics_norecompute') as bit), 0),
-        @sort_tempdb      = isnull(TRY_CAST(json_value(@_spec, N'$.options.sort_in_tempdb') as bit), 0),
-        @ignore_dup_key   = isnull(TRY_CAST(json_value(@_spec, N'$.options.ignore_dup_key') as bit), 0),
-        @online           = isnull(TRY_CAST(json_value(@_spec, N'$.options.online') as bit), 0),
-        @allow_row_locks  = isnull(TRY_CAST(json_value(@_spec, N'$.options.allow_row_locks') as bit), 1),
-        @allow_page_locks = isnull(TRY_CAST(json_value(@_spec, N'$.options.allow_page_locks') as bit), 1),
-        @opt_seq_key      = isnull(TRY_CAST(json_value(@_spec, N'$.options.optimize_for_sequential_key') as bit), 0),
+        @fillfactor       = isnull(try_cast(json_value(@_spec, N'$.options.fillfactor') as int), 0),
+        @pad_index        = isnull(try_cast(json_value(@_spec, N'$.options.pad_index') as bit), 0),
+        @stats_norecompute= isnull(try_cast(json_value(@_spec, N'$.options.statistics_norecompute') as bit), 0),
+        @sort_tempdb      = isnull(try_cast(json_value(@_spec, N'$.options.sort_in_tempdb') as bit), 0),
+        @ignore_dup_key   = isnull(try_cast(json_value(@_spec, N'$.options.ignore_dup_key') as bit), 0),
+        @online           = isnull(try_cast(json_value(@_spec, N'$.options.online') as bit), 0),
+        @allow_row_locks  = isnull(try_cast(json_value(@_spec, N'$.options.allow_row_locks') as bit), 1),
+        @allow_page_locks = isnull(try_cast(json_value(@_spec, N'$.options.allow_page_locks') as bit), 1),
+        @opt_seq_key      = isnull(try_cast(json_value(@_spec, N'$.options.optimize_for_sequential_key') as bit), 0),
         @data_compression = isnull(json_value(@_spec, N'$.options.data_compression'), N'NONE');
 
     if $(SchemaName).is_empty(@table) = 1

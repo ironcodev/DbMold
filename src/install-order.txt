@@ -2,12 +2,18 @@
 # One file per line. Lines starting with # are ignored.
 
 00_schema.sql
+helpers/procedures/printl.sql
 01_config.sql
 02_debug.sql
 
 helpers/_start.sql
 helpers/procedures/_json_equals_init.sql
-helpers/procedures/printl.sql
+
+helpers/functions/server_version.sql
+helpers/functions/is_sql_server.sql
+
+_minimum_supported_server.sql
+_is_minimum_supported_server.sql
 
 helpers/functions/trim_whitespace.sql
 helpers/functions/trim_invisible_characters.sql
@@ -28,8 +34,10 @@ helpers/functions/hex_to_varbinary.sql
 helpers/functions/is_integer.sql
 helpers/functions/is_decimal.sql
 helpers/functions/is_zero.sql
-helpers/functions/is_sql_server.sql
 helpers/functions/is_whitespace.sql
+helpers/functions/is_json_array.sql
+helpers/functions/json_api.sql
+helpers/functions/json_string.sql
 helpers/functions/json_array_equals.sql
 helpers/functions/json_object_equals.sql
 helpers/functions/json_equals.sql
@@ -37,7 +45,6 @@ helpers/functions/list_equals.sql
 helpers/functions/pad_left.sql
 helpers/functions/pad_right.sql
 helpers/functions/quote.sql
-helpers/functions/server_version.sql
 helpers/functions/shift_left.sql
 helpers/functions/shift_right.sql
 helpers/functions/string_compare.sql
@@ -47,9 +54,6 @@ helpers/functions/varbinary_to_hex.sql
 helpers/functions/pagination_info.sql
 
 helpers/procedures/str_compare.sql
-
-mold/functions/_internals/_minimum_supported_server.sql
-mold/functions/_internals/_is_minimum_supported_server.sql
 
 mold/functions/_internals/_canon_ident_brackets.sql
 mold/functions/_internals/_collapse_ws_outside_literals.sql

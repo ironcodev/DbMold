@@ -75,13 +75,15 @@ begin
     select
         @from_ref = j.[from],
         @to       = j.[to],
-        @dry_run  = isnull(try_cast(json_value(@_spec, N'$.dryRun') as bit), 0),
-        @timeout  = isnull(try_cast(json_value(@_spec, N'$.timeout') as int), 10000)
+        @dry_run  = isnull(j.[dryRun], 0),
+        @timeout  = isnull(j.[timeout], 10000)
     from openjson(@_spec)
     with
     (
-        [from] nvarchar(1035) N'$.from',
-        [to]   nvarchar(256)  N'$.to'
+        [from]   nvarchar(1035) N'$.from',
+        [to]     nvarchar(256)  N'$.to',
+        [dryRun] bit            N'$.dryRun',
+        [timeout] int           N'$.timeout'
     ) j;
 
     if $(SchemaName).is_empty(@from_ref) = 1

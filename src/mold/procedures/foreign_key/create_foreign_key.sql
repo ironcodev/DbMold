@@ -61,19 +61,19 @@ begin
         return;
 
     select
-        @name = j.[name],
-        @child = j.[child],
-        @parent = j.[parent],
+        @name        = j.[name],
+        @child       = j.[child],
+        @parent      = j.[parent],
         @delete_rule = lower(isnull(j.[onDelete], N'no_action')),
         @update_rule = lower(isnull(j.[onUpdate], N'no_action')),
-        @dry_run = isnull(try_cast(json_value(@_spec, N'$.dryRun') as bit), 0),
-        @timeout = isnull(try_cast(json_value(@_spec, N'$.timeout') as int), 10000)
+        @dry_run     = isnull(try_cast(json_value(@_spec, N'$.dryRun') as bit), 0),
+        @timeout     = isnull(try_cast(json_value(@_spec, N'$.timeout') as int), 10000)
     from openjson(@_spec)
     with
     (
-        [name]       sysname        N'$.name',
-        [child]      nvarchar(2000) N'$.child',
-        [parent]     nvarchar(2000) N'$.parent',
+        [name]     sysname        N'$.name',
+        [child]    nvarchar(2000) N'$.child',
+        [parent]   nvarchar(2000) N'$.parent',
         [onDelete] nvarchar(20)   N'$.onDelete',
         [onUpdate] nvarchar(20)   N'$.onUpdate'
     ) j;

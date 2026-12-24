@@ -3,133 +3,127 @@ go
 
 set quoted_identifier on;
 go
--- =============================================
--- $(SchemaName).create_column
--- =============================================
--- Creates or converges a column on a table from a JSON spec. Idempotent:
--- re-running with the same @spec is safe and produces no side effects.
---
--- Input:
---   @spec  JSON document with the following shape:
---
---   {
---     "table":        "sales.Products",          -- required, dotted name
---     "name":         "DiscountPrice",           -- required
---     "type":         "int",                     -- required unless "computed"
---     "nullable":     true,                      -- optional, default false
---     "sparse":       true,                      -- optional, default false
---     "identity":     { "seed": 1, "increment": 1 },  -- optional
---     "default":      "0",                       -- optional, SQL expression
---     "default_name": "DF_Products_DiscountPrice",-- optional
---     "computed":     { "expression": "Qty * Price", "persisted": true }, -- optional
---     "dryRun":       false,                     -- optional, default false
---     "timeout":      10000                      -- optional, lock timeout ms
---   }
---
---   "type" follows T-SQL declaration syntax and is parsed by parse_type
---   (e.g. 'varchar(100)', 'decimal(18,2)', 'nvarchar(max)', 'datetime2(7)').
---   When "computed" is supplied, "type" and the identity/sparse/default fields
---   are ignored; the computed expression and persisted flag are the contract.
---
--- Result:
---   Returns one row:  status, detail
---     status  'CREATED' | 'ALTERED' | 'NO CHANGE' | 'DRY RUN'
---     detail  human-readable summary, or the T-SQL that would be run for
---             a dry run. On error, no row is returned; the caller gets a
---             throw instead. The status row is the pipeline's control
---             signal; informational messages are returned only through
---             this result row (no duplicate message-stream output).
---
--- Behavior:
---   create  (column absent)
---     Adds the column with type, nullable, sparse, identity, computed,
---     and default (if supplied) in one alter table.
---
---   alter   (column present)
---     - type       : widening, narrowing (with data check), or lateral
---                    nvarchar<->varchar (with data and collation checks),
---                    as classified by _column_type_change. Family changes
---                    and unsupported conversions are refused.
---     - nullable   : toggled; null -> not null scans existing rows first.
---     - sparse     : toggled.
---     - default    : added or replaced only when "default" is supplied;
---                    delegated to create_default inside the same
---                    transaction and lock.
---     - identity   : must match the existing column; cannot be added to
---                    or removed from an existing column.
---     - computed   : expression and persisted flag must match the
---                    existing column; the formula cannot be changed.
---
---   The default is never touched when "default" is absent from @spec,
---   even if the column currently has one. To remove a default, use
---   drop_default explicitly.
---
--- Safety:
---   - sp_getapplock on db.schema.table, exclusive, for the duration of
---     the transaction. Concurrent create_column calls on the same table
---     serialize instead of racing.
---   - Uses a transaction when called standalone, or a savepoint when called
---     inside a caller-owned transaction. It commits/rolls back only a
---     transaction it started; caller-owned transactions remain caller-owned.
---   - Any committable failure rolls back this helper's work. If a caller-owned
---     transaction becomes uncommittable, the caller must roll it back.
---   - Column dependencies (index, FK, computed column, view, module) are
---     detected via column_dependencies and refuse the alter with a
---     message naming the blocker. Drop or alter the dependent object
---     first, or apply the change manually.
---
--- Reserved error states:
---   50000  invalid @spec (missing table/name/type)
---   50001  target table does not exist
---   50002  invalid type declaration
---   50003  could not acquire app lock within timeout
---   50010  column has a blocking dependency
---   50011  existing column is IDENTITY; cannot convert
---   50012  existing column is not IDENTITY; cannot convert
---   50013  existing column is computed; cannot convert
---   50014  existing column is not computed; cannot convert
---   50015  computed expression differs from existing column
---   50016  type change is forbidden (different family or unsupported)
---   50017  existing rows would not fit the target type or not null
---   50018  Unicode-to-non-Unicode change requires an explicit collate
---   50019  specified collation matches the current one (no-op change)
---   50020  caller transaction is not committable
---
--- Examples:
---   exec m.create_column @spec = N'{
---     "table": "sales.Products",
---     "name": "DiscountPrice",
---     "type": "int",
---     "nullable": true,
---     "default": "0"
---   }';
---
---   exec m.create_column @spec = N'{
---     "table": "sales.Products",
---     "name": "Total",
---     "computed": { "expression": "Qty * Price", "persisted": true }
---   }';
---
---   exec m.create_column @spec = N'{
---     "table": "sales.Products",
---     "name": "Notes",
---     "type": "nvarchar(500)",
---     "nullable": true,
---     "dryRun": true
---   }';
---
--- Depends on:
---      $(SchemaName).parse_table_name
---      $(SchemaName).table_exists
---      $(SchemaName).parse_type
---      $(SchemaName).column_exists
---      $(SchemaName).column_info
---      $(SchemaName).column_dependencies
---      $(SchemaName).computed_definition_equals
---      $(SchemaName)._column_type_change
---      $(SchemaName).default_exists
---      $(SchemaName).create_default
--- =============================================
+/* =============================================
+   $(SchemaName).create_column
+   =============================================
+   Creates or converges a single column on a table from a JSON spec.
+   Idempotent: re-running with the same @spec is safe and produces no
+   side effects.
+
+   Input:
+     @spec  JSON document with the following shape:
+
+     {
+       "table":        "sales.Products",
+       "name":         "DiscountPrice",
+       "type":         "int",
+       "nullable":     true,
+       "sparse":       true,
+       "identity":     { "seed": 1, "increment": 1 },
+       "default":      "0",
+       "default_name": "DF_Products_DiscountPrice",
+       "computed":     { "expression": "Qty * Price", "persisted": true },
+       "dryRun":       false,
+       "timeout":      10000
+     }
+
+     "type" follows T-SQL declaration syntax and is parsed by parse_type
+     (e.g. 'varchar(100)', 'decimal(18,2)', 'nvarchar(max)', 'datetime2(7)').
+     When "computed" is supplied, "type" and the identity/sparse/default fields
+     are ignored; the computed expression and persisted flag are the contract.
+
+   Result:
+     Returns one row:  status, detail
+       status  'CREATED' | 'ALTERED' | 'NO CHANGE' | 'DRY RUN'
+       detail  human-readable summary, or the T-SQL that would be run for
+               a dry run. On error, no row is returned; the caller gets a
+               throw instead.
+
+   Behavior:
+     create  (column absent)
+       Adds the column with type, nullable, sparse, identity, computed,
+       and default (if supplied) in one alter table.
+
+     alter   (column present)
+       - type       : widening, narrowing (with data check), or lateral
+                      nvarchar<->varchar (with data and collation checks),
+                      as classified by _column_type_change. Family changes
+                      and unsupported conversions are refused.
+       - nullable   : toggled; null -> not null scans existing rows first.
+       - sparse     : toggled.
+       - default    : added or replaced only when "default" is supplied;
+                      delegated to create_default inside the same
+                      transaction and lock.
+       - identity   : must match the existing column; cannot be added to
+                      or removed from an existing column.
+       - computed   : expression and persisted flag must match the
+                      existing column; the formula cannot be changed.
+
+     The default is never touched when "default" is absent from @spec.
+     To remove a default, use drop_default explicitly.
+
+   Safety:
+     - sp_getapplock on create_column:db.schema.table, exclusive, for the
+       duration of the transaction.
+     - Uses a transaction when called standalone, or a savepoint when called
+       inside a caller-owned transaction.
+     - Any committable failure rolls back this helper's work. If a caller-owned
+       transaction becomes uncommittable, the caller must roll it back.
+     - Column dependencies (index, FK, computed column, view, module) are
+       detected via column_dependencies and refuse the alter.
+
+   Raises:
+     50000  invalid @spec (missing table/name/type or nullable conflict)
+     50001  target table does not exist
+     50002  invalid type declaration
+     50003  could not acquire app lock within timeout
+     50010  column has a blocking dependency
+     50011  existing column is IDENTITY; cannot convert
+     50012  existing column is not IDENTITY; cannot convert
+     50013  existing column is computed; cannot convert
+     50014  existing column is not computed; cannot convert
+     50015  computed expression differs from existing column
+     50016  type change is forbidden (different family or unsupported)
+     50017  existing rows would not fit the target type or not null
+     50018  Unicode-to-non-Unicode change requires an explicit collate
+     50019  specified collation matches the current one (no-op change)
+     50020  caller transaction is not committable
+
+   Depends on:
+     $(SchemaName).parse_table_name
+     $(SchemaName).table_exists
+     $(SchemaName).parse_type
+     $(SchemaName).column_exists
+     $(SchemaName).column_info
+     $(SchemaName).column_dependencies
+     $(SchemaName).computed_definition_equals
+     $(SchemaName)._column_type_change
+     $(SchemaName).default_exists
+     $(SchemaName).create_default
+
+   Examples:
+     exec m.create_column @spec = N'{
+       "table": "sales.Products",
+       "name": "DiscountPrice",
+       "type": "int",
+       "nullable": true,
+       "default": "0"
+     }';
+
+     exec m.create_column @spec = N'{
+       "table": "sales.Products",
+       "name": "Total",
+       "computed": { "expression": "Qty * Price", "persisted": true }
+     }';
+
+     exec m.create_column @spec = N'{
+       "table": "sales.Products",
+       "name": "Notes",
+       "type": "nvarchar(500)",
+       "nullable": true,
+       "dryRun": true
+     }';
+   ============================================= */
 create or alter procedure $(SchemaName).create_column
 (
     @spec nvarchar(max)
@@ -168,13 +162,13 @@ begin
             @default      = j.[default],
             @default_name = j.default_name,
             @identity     = case when j.[identity] is not null then 1 else 0 end,
-            @seed         = TRY_CAST(json_value(@spec, '$.identity.seed')      as bigint),
-            @increment    = TRY_CAST(json_value(@spec, '$.identity.increment') as bigint),
+            @seed         = isnull(json_value(j.[identity], '$.seed'), 0),
+            @increment    = isnull(json_value(j.[identity], '$.increment'), 0),
             @computed     = case when j.computed is not null then 1 else 0 end,
-            @expression   = json_value(@spec, '$.computed.expression'),
-            @persisted    = isnull(TRY_CAST(json_value(@spec, '$.computed.persisted') as bit), 0),
-            @dry_run      = isnull(TRY_CAST(json_value(@spec, '$.dryRun')  as bit), 0),
-            @timeout      = isnull(TRY_CAST(json_value(@spec, '$.timeout') as int), 10000)
+            @expression   = json_value(j.computed, '$.expression'),
+            @persisted    = isnull(try_cast(json_value(j.computed, '$.persisted') as bit), 0),
+            @dry_run      = isnull(try_cast(json_value(@spec, '$.dryRun') as bit), 0),
+            @timeout      = isnull(try_cast(json_value(@spec, '$.timeout') as int), 10000)
         from openjson(@spec)
         with
         (
@@ -285,7 +279,7 @@ begin
         -- 4. Applock + transaction
         ------------------------------------------------------------------
         declare @lock_resource nvarchar(255) =
-            N'create_column:' + quotename(@db) + N'.' + quotename(@schema) + N'.' + quotename(@tbl);
+            left(N'create_column:' + quotename(@db) + N'.' + quotename(@schema) + N'.' + quotename(@tbl), 255);
 
         declare @lock_rc int;
         declare @started_transaction bit = 0;
@@ -331,6 +325,11 @@ begin
                 declare @ddl nvarchar(max) =
                     N'alter table ' + @full_table + N' ADD ' + quotename(@name) + N' ';
 
+                if @computed = 1 and @expression is null
+                begin
+                    ;throw 50000, N'create_column: "computed.expression" is required when "computed" is provided.', 1;
+                end
+
                 if @computed = 1
                 begin
                     set @ddl += N'as (' + @expression + N')'
@@ -364,8 +363,6 @@ begin
 
                 if @started_transaction = 1
                     commit transaction;
-
-                declare @msg_new nvarchar(4000) = N'create_column: ' + @full_column + N' -> CREATED';
 
                 select status = N'CREATED', detail = N'column added';
                 return;
@@ -438,48 +435,7 @@ begin
             from @ci;
 
             ------------------------------------------------------------------
-            -- 7. Dependency gate
-            ------------------------------------------------------------------
-            declare @deps table (dependency nvarchar(1000), type nvarchar(64));
-            insert @deps
-            select dependency, type
-            from $(SchemaName).column_dependencies(@full_column);
-
-            declare @blocker nvarchar(1000), @blocker_type nvarchar(64);
-            select top (1)
-                   @blocker      = dependency,
-                   @blocker_type = type
-            from @deps
-            where type in (N'index', N'foreign key', N'computed column', N'view', N'module')
-            order by
-                case type
-                    when N'index'           then 1
-                    when N'foreign key'     then 2
-                    when N'computed column' then 3
-                    when N'view'            then 4
-                    when N'module'          then 5
-                    else 99
-                end;
-
-            if @blocker is not null
-            begin
-                declare @dep_msg nvarchar(4000) =
-                    N'create_column: cannot alter column because it is referenced by '
-                    + case @blocker_type
-                          when N'index'           then N'index '
-                          when N'foreign key'     then N'foreign key '
-                          when N'computed column' then N'computed column '
-                          when N'view'            then N'view '
-                          when N'module'          then N'module '
-                          else N'dependency '
-                      end
-                    + @blocker
-                    + N'. Drop or alter the dependent object first, or change the column manually.';
-                ;throw 50010, @dep_msg, 1;
-            end
-
-            ------------------------------------------------------------------
-            -- 8. Identity and computed must match, not change
+            -- 7. Identity and computed must match, not change
             ------------------------------------------------------------------
             if (select is_identity from @cur) = 1 and @identity = 0
             begin
@@ -509,7 +465,7 @@ begin
             end
 
             ------------------------------------------------------------------
-            -- 9. Build the alter statements needed
+            -- 8. Build the alter statements needed
             ------------------------------------------------------------------
             declare @alter_type       bit = 0,
                     @alter_nullable   bit = 0,
@@ -518,7 +474,7 @@ begin
                     @new_type         nvarchar(4000),
                     @new_collation    sysname;
 
-            -- 9a. Type change
+            -- 8a. Type change
             if @computed = 0
             begin
                 declare @from_type      nvarchar(128) = (select type_name       from @cur),
@@ -565,7 +521,7 @@ begin
                         declare @chk nvarchar(max) =
                             N'select @b = count(*) from ' + @full_table
                             + N' where ' + quotename(@name) + N' is not null and ('
-                            + N'TRY_CAST(' + quotename(@name) + N' as '
+                            + N'try_cast(' + quotename(@name) + N' as '
                             + (select normalized_type from @t) + N') is null';
 
                         -- Detect silent truncation when narrowing varchar or nvarchar.
@@ -619,7 +575,7 @@ begin
                 end
             end
 
-            -- 9b. Nullable
+            -- 8b. Nullable
             if (select is_nullable from @cur) <> @nullable
             begin
                 if (select is_nullable from @cur) = 1 and @nullable = 0
@@ -638,14 +594,62 @@ begin
                 set @alter_nullable = 1;
             end
 
-            -- 9c. Sparse
+            -- 8c. Sparse
             if (select is_sparse from @cur) <> @sparse
                 set @alter_sparse = 1;
 
-            -- 9d. Default: delegate to create_default, only when @default is supplied
+            -- 8d. Default: delegate to create_default, only when @default is supplied
             if @default is not null
                and $(SchemaName).default_exists(@full_column, @default) = 0
                 set @alter_default = 1;
+
+            ------------------------------------------------------------------
+            -- 9. Dependency gate (only when column-level DDL is needed)
+            ------------------------------------------------------------------
+            declare @deps table (dependency nvarchar(1000), type nvarchar(64));
+            insert @deps
+            select dependency, type
+            from $(SchemaName).column_dependencies(@full_column);
+
+            declare @blocker nvarchar(1000), @blocker_type nvarchar(64);
+            select top (1)
+                @blocker      = dependency,
+                @blocker_type = type
+            from @deps
+            where type in (N'index', N'foreign key', N'computed column', N'view', N'module')
+            order by
+                case type
+                    when N'index'           then 1
+                    when N'foreign key'     then 2
+                    when N'computed column' then 3
+                    when N'view'            then 4
+                    when N'module'          then 5
+                    else 99
+                end;
+
+            if @blocker is not null
+            and (
+                    (select is_identity from @cur) = 1
+                    or (select is_computed from @cur) = 1
+                    or @alter_type = 1
+                    or @alter_nullable = 1
+                    or @alter_sparse = 1
+            )
+            begin
+                declare @dep_msg nvarchar(4000) =
+                    N'create_column: cannot alter column because it is referenced by '
+                    + case @blocker_type
+                        when N'index'           then N'index '
+                        when N'foreign key'     then N'foreign key '
+                        when N'computed column' then N'computed column '
+                        when N'view'            then N'view '
+                        when N'module'          then N'module '
+                        else N'dependency '
+                    end
+                    + @blocker
+                    + N'. Drop or alter the dependent object first, or change the column manually.';
+                ;throw 50010, @dep_msg, 1;
+            end
 
             ------------------------------------------------------------------
             -- 10. No change?
@@ -692,24 +696,14 @@ begin
             if @dry_run = 1
             begin
 
-                if @alter_default = 1
-                begin
-                    declare @dry_default nvarchar(max) =
-                        N'exec ' + quotename(N'$(SchemaName)') + N'.create_default @column = '
-                        + quotename(@full_column, '''') + N', @value = '
-                        + quotename(@default, '''')
-                        + case when @default_name is not null
-                                    then N', @name = ' + quotename(@default_name, '''')
-                                    else N'' end + N';';
-                end
-
                 if @started_transaction = 1
                     commit transaction;
 
-                select status = N'DRY RUN', detail = @ddl2
-                       + case when @alter_default = 1
-                                   then N' -- plus create_default for ' + @full_column
-                                   else N'' end;
+                select status = N'DRY RUN', detail =
+                    case when @ddl2 <> N'' then @ddl2 else N'' end
+                    + case when @alter_default = 1
+                            then N' -- plus create_default for ' + @full_column
+                            else N'' end;
                 return;
             end
 
@@ -727,8 +721,6 @@ begin
 
             if @started_transaction = 1
                 commit transaction;
-
-            declare @msg_alt nvarchar(4000) = N'create_column: ' + @full_column + N' -> ALTERED';
 
             select status = N'ALTERED', detail = @ddl2
                    + case when @alter_default = 1
@@ -761,6 +753,19 @@ begin
 end
 go
 
+/* =============================================
+   $(SchemaName).create_col
+   =============================================
+   Thin wrapper; all behavior and errors are those of $(SchemaName).create_column.
+
+   Example:
+     exec m.create_col @spec = N'{
+       "table": "sales.Products",
+       "name": "DiscountPrice",
+       "type": "int",
+       "nullable": true
+     }';
+   ============================================= */
 create or alter procedure $(SchemaName).create_col
 (
     @spec nvarchar(max)

@@ -49,12 +49,14 @@ begin
 
     select
         @column_ref = j.[name],
-        @dry_run = isnull(TRY_CAST(json_value(@_spec, N'$.dryRun') as bit), 0),
-        @timeout = isnull(TRY_CAST(json_value(@_spec, N'$.timeout') as int), 10000)
+        @dry_run   = isnull(j.[dryRun], 0),
+        @timeout   = isnull(j.[timeout], 10000)
     from openjson(@_spec)
     with
     (
-        [name] nvarchar(1035) N'$.name'
+        [name]    nvarchar(1035) N'$.name',
+        [dryRun]  nvarchar(10)   N'$.dryRun',
+        [timeout] nvarchar(20)   N'$.timeout'
     ) j;
 
     if $(SchemaName).is_empty(@column_ref) = 1

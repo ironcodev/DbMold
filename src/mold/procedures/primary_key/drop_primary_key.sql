@@ -71,8 +71,8 @@ begin
     select
         @name    = j.[name],
         @table   = j.[table],
-        @dry_run = isnull(TRY_CAST(json_value(@_spec, N'$.dryRun')  as bit), 0),
-        @timeout = isnull(TRY_CAST(json_value(@_spec, N'$.timeout') as int), 10000)
+        @dry_run = isnull(try_cast(json_value(@_spec, N'$.dryRun')  as bit), 0),
+        @timeout = isnull(try_cast(json_value(@_spec, N'$.timeout') as int), 10000)
     from openjson(@_spec)
     with
     (

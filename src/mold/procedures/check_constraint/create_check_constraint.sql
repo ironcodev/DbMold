@@ -113,21 +113,21 @@ begin
     -- A scalar-typed OpenJSON column yields null for a JSON array or object,
     -- which is exactly the "definition must be a string" check.
     select
-        @name                = j.[name],
-        @table               = j.[table],
-        @definition          = j.[definition],
-        @disabled            = isnull(try_cast(json_value(@_spec, N'$.disabled') as bit), 0),
-        @not_for_replication = isnull(try_cast(json_value(@_spec, N'$.not_for_replication') as bit), 0),
-        @rebuild             = isnull(try_cast(json_value(@_spec, N'$.rebuild') as bit), 0),
-        @dry_run             = isnull(try_cast(json_value(@_spec, N'$.dryRun') as bit), 0),
-        @timeout             = isnull(try_cast(json_value(@_spec, N'$.timeout') as int), 10000)
-    from openjson(@_spec)
-    with
-    (
-        [name]       sysname        N'$.name',
-        [table]      nvarchar(1000) N'$.table',
-        [definition] nvarchar(max)  N'$.definition'
-    ) j;
+    @name                = j.[name],
+    @table               = j.[table],
+    @definition          = j.[definition],
+    @disabled            = isnull(try_cast(json_value(@_spec, N'$.disabled')            as bit), 0),
+    @not_for_replication = isnull(try_cast(json_value(@_spec, N'$.not_for_replication') as bit), 0),
+    @rebuild             = isnull(try_cast(json_value(@_spec, N'$.rebuild')             as bit), 0),
+    @dry_run             = isnull(try_cast(json_value(@_spec, N'$.dryRun')              as bit), 0),
+    @timeout             = isnull(try_cast(json_value(@_spec, N'$.timeout')             as int), 10000)
+from openjson(@_spec)
+with
+(
+    [name]       sysname        N'$.name',
+    [table]      nvarchar(1000) N'$.table',
+    [definition] nvarchar(max)  N'$.definition'
+) j;
 
     if $(SchemaName).is_empty(@table) = 1
         throw 50000, N'create_check_constraint: "table" is required.', 1;
