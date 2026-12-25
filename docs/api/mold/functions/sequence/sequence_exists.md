@@ -91,7 +91,7 @@ if m.sequence_exists(N'sales.invoice_numbers') = 0
 
 ---
 
-## Idempotency
+## Convergence
 
 Pure read — safe to call any number of times.
 

@@ -222,7 +222,7 @@ exec m.create_table @spec = N'{
 
 ---
 
-## Idempotency
+## Convergence
 
 Convergent and additive. Re-running the same spec is a no-op: a new table is
 created once, and an existing table has missing columns added and matching

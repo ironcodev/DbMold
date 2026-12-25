@@ -184,7 +184,7 @@ exec m.create_primary_key @spec = N'{
 
 ---
 
-## Idempotency
+## Convergence
 
 Convergent. Creating an already-matching primary key is a no-op; re-running is safe.
 

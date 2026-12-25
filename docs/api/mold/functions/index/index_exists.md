@@ -84,7 +84,7 @@ if index_exists('sales.Products', N'["Code"]', null) = 1
 
 ---
 
-## Idempotency
+## Convergence
 
 Pure read — safe to call any number of times.
 

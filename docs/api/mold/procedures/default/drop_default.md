@@ -84,7 +84,7 @@ exec m.drop_default @spec = N'{
 
 ---
 
-## Idempotency
+## Convergence
 
 Convergent. Dropping an already-missing default is a no-op; re-running is safe.
 

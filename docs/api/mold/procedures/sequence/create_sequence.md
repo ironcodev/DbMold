@@ -235,7 +235,7 @@ exec m.create_sequence @spec = N'{
 
 ---
 
-## Idempotency
+## Convergence
 
 Convergent. Re-running the same spec returns `NO CHANGE` and changes nothing.
 A changed spec is applied atomically; a failed recreate restores the original

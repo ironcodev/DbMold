@@ -166,7 +166,7 @@ exec m.create_index @spec = N'{
 
 ---
 
-## Idempotency
+## Convergence
 
 Convergent. Creating an already-matching index is a no-op; re-running is safe.
 

@@ -101,7 +101,7 @@ select m.type_exists(N'int');
 
 ---
 
-## Idempotency
+## Convergence
 
 Pure read — safe to call any number of times.
 

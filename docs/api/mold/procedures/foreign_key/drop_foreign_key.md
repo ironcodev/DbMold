@@ -97,7 +97,7 @@ exec m.drop_foreign_key @spec = N'{
 
 ---
 
-## Idempotency
+## Convergence
 
 Convergent. Dropping an already-missing FK is a no-op; re-running is safe.
 

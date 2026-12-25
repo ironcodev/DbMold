@@ -140,7 +140,7 @@ type is referenced by dependent objects; drop them first.
 
 ---
 
-## Idempotency
+## Convergence
 
 Convergent. Dropping an already-missing type is a no-op, and re-running a
 successful drop returns `NO CHANGE`; re-running is safe.

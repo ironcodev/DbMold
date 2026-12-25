@@ -6,12 +6,14 @@
 -- index names that contain the old column name are renamed too.
 --
 -- Input (@spec nvarchar(1000)):
---   {
---     "from":    "sales.Products.Price",  -- required, full column reference
---     "to":      "RealPrice",             -- required, new column name
---     "dryRun":  false,                   -- optional, default false
---     "timeout": 10000                    -- optional, lock timeout ms
---   }
+/*
+     {
+       "from":    "sales.Products.Price",  -- required, full column reference
+       "to":      "RealPrice",             -- required, new column name
+       "dryRun":  false,                   -- optional, default false
+       "timeout": 10000                    -- optional, lock timeout ms
+     }
+*/
 --
 --   "from" accepts 'Table.Column', 'Schema.Table.Column',
 --   'Db.Schema.Table.Column', or '[sales].[My.Table].[My.Column]'.
@@ -43,6 +45,33 @@
 --   50010 dependency block (indexed computed column, name collision)
 --   50020 caller transaction is not committable
 --
+-- Raises:
+--   50000 invalid spec / invalid column reference / target column exists
+--   50003 app-lock timeout
+--   50010 dependency block (indexed computed column, name collision)
+--   50020 caller transaction is not committable
+--
+/*
+Examples:
+   Input (@spec nvarchar(1000))
+   {
+     "from":    "sales.Products.Price",
+     "to":      "RealPrice",
+     "dryRun":  false,
+     "timeout": 10000
+   }
+
+     exec m.rename_column @spec = N'{
+       "from": "sales.Products.Price",
+       "to":   "RealPrice"
+     }';
+
+     exec m.rename_column @spec = N'{
+       "from":   "sales.Products.Price",
+       "to":     "RealPrice",
+       "dryRun": true
+     }';
+*/
 -- Depends on:
 --      $(SchemaName)._validate_json_spec
 --      $(SchemaName).is_empty
@@ -851,6 +880,17 @@ begin
 end;
 go
 
+/* =============================================
+   $(SchemaName).ren_col
+   =============================================
+   Thin wrapper; all behavior and errors are those of $(SchemaName).rename_column.
+
+   Example:
+     exec m.ren_col @spec = N'{
+       "from": "sales.Products.Price",
+       "to":   "RealPrice"
+     }';
+   ============================================= */
 create or alter procedure $(SchemaName).ren_col
     @spec nvarchar(1000)
 as

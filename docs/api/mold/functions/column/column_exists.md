@@ -77,7 +77,7 @@ if column_exists('sales.Products.DiscountPrice') = 1
 
 ---
 
-## Idempotency
+## Convergence
 
 Pure read. Safe to call any number of times.
 

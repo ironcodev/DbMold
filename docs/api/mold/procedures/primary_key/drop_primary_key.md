@@ -116,7 +116,7 @@ exec m.drop_primary_key @spec = N'{
 
 ---
 
-## Idempotency
+## Convergence
 
 Convergent. Dropping an already-missing primary key (or a table that no longer
 exists) is a no-op; re-running is safe.

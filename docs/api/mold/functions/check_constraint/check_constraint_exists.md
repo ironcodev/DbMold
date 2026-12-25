@@ -108,7 +108,7 @@ if m.check_constraint_exists('sales.Products', null, null) = 1
 
 ---
 
-## Idempotency
+## Convergence
 
 Pure read — safe to call any number of times.
 

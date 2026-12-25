@@ -78,7 +78,10 @@ On error, no row is returned; the procedure `throw`s instead.
   dependent computed column, blocks the operation with error `50010`; drop the
   index/constraint first.
 - Owns a transaction and an application lock on the table.
-
+- A `to` value longer than 128 characters raises error `50000`.
+- A `to` value equal to the current column name (under the database collation)
+  is a `NO CHANGE` no-op.
+  
 ---
 
 ## Examples
@@ -116,7 +119,18 @@ exec m.rename_column @spec = N'{
 
 ---
 
-## Idempotency
+## Errors
+
+On error, no row is returned; the procedure `throw`s with one of these states:
+
+| State | Meaning |
+|-------|---------|
+| `50000` | Invalid `@spec` (missing/invalid `from`, missing/invalid `to`, `to` exceeds 128 characters, cross-database reference, target column already exists) |
+| `50003` | Could not acquire app lock within timeout |
+| `50010` | Dependency block (indexed computed column, check constraint on computed column, dependent computed column, name collision, or renamed object name exceeds 128 characters) |
+| `50020` | Caller transaction is not committable |
+
+## Convergence
 
 The rename itself is a one-way operation: after it succeeds, `from` no longer
 exists, so re-running the same call is a `NO CHANGE` warning and a no-op. A

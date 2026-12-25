@@ -142,7 +142,7 @@ end
 
 ---
 
-## Idempotency
+## Convergence
 
 `mold.table_exists` is a **pure read** — it does not modify anything.
 It is safe to call any number of times, from any context, with any

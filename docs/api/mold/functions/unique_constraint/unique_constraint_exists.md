@@ -95,7 +95,7 @@ if m.unique_constraint_exists('sales.Products', N'[{"name":"Code","sort":"desc"}
 
 ---
 
-## Idempotency
+## Convergence
 
 Pure read — safe to call any number of times.
 

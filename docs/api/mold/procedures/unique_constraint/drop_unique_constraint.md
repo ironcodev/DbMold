@@ -136,7 +136,7 @@ exec m.drop_unique_constraint @spec = N'{
 
 ---
 
-## Idempotency
+## Convergence
 
 Convergent. Dropping an already-missing constraint is a no-op; re-running is
 safe.

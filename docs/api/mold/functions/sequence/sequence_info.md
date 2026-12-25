@@ -114,7 +114,7 @@ if exists (select 1 from m.sequence_info(N'dbo.order_numbers'))
 
 ---
 
-## Idempotency
+## Convergence
 
 Pure read — safe to call any number of times.
 

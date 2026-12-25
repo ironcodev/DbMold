@@ -123,7 +123,7 @@ exec m.drop_index @spec = N'{
 
 ---
 
-## Idempotency
+## Convergence
 
 Convergent. Dropping an already-missing index is a no-op; re-running is safe.
 

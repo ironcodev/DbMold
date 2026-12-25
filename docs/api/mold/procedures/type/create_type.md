@@ -328,7 +328,7 @@ exec m.create_type @spec = N'{
 
 ---
 
-## Idempotency
+## Convergence
 
 Convergent. Re-running the same spec returns `NO CHANGE` and changes nothing.
 A changed spec is applied atomically; a failed recreate rolls back, restoring

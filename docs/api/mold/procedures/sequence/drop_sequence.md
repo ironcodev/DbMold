@@ -123,7 +123,7 @@ exec m.drop_sequence @spec = N'{ "name": "sales.invoice_numbers" }';
 
 ---
 
-## Idempotency
+## Convergence
 
 Convergent. Dropping an already-missing sequence is a no-op, and re-running a
 successful drop returns `NO CHANGE`; re-running is safe.

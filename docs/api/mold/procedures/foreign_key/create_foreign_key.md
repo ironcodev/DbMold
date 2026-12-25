@@ -106,7 +106,7 @@ exec m.create_foreign_key @spec = N'{
 
 ---
 
-## Idempotency
+## Convergence
 
 Convergent. Re-running the same spec is a no-op; changing the rules or the
 constraint name replaces the constraint.
