@@ -1,43 +1,71 @@
--- =============================================
--- $(SchemaName).create_table
--- =============================================
--- Creates a new table or converges an existing table additively from a JSON
--- specification. Idempotent: re-running the same spec is safe.
---
--- Input (@spec nvarchar(max)):
---   { "name": "schema.table", "columns": [ { "name", "type", ... } ],
---     "primaryKey": ..., "filegroups": { "data", "textImage" },
---     "dryRun": bool, "timeout": int }
---
--- Result: one row (status, detail).
---   status  'CREATED' | 'ALTERED' | 'NO CHANGE' | 'DRY RUN'
---   detail  human-readable summary, or the generated SQL for a dry run.
---
--- Behavior:
---   - New table: emits and executes one create table (columns + primary key)
---     via _create_table_build_sql.
---   - Existing table: validates compatibility via
---     _create_table_validate_existing, then converges columns via
---     _create_table_apply_columns (delegating to create_column).
---   - Foreign keys and ordinary indexes are out of scope; unspecified columns
---     are never dropped or altered. The operation is additive/convergent, not
---     a destructive schema synchronizer.
---   - Owns a transaction and an application lock on
---     create_table:db.schema.table; inside a caller-owned transaction it uses
---     a savepoint.
---
--- Depends on:
---      $(SchemaName).parse_table_name
---      $(SchemaName)._create_table_parse_spec @spec;
---      $(SchemaName)._create_table_validate_existing;
---      $(SchemaName)._create_table_apply_columns;
---      $(SchemaName)._create_table_validate_columns;
---      $(SchemaName)._create_table_validate_primary_key;
---      $(SchemaName)._create_table_validate_filegroups;
---      $(SchemaName)._create_table_inspect;
---      $(SchemaName)._create_table_build_sql;
+/*=============================================
+  $(SchemaName).create_table
+  =============================================
 
--- =============================================
+  Creates a new table or converges an existing table additively from a JSON
+  specification. Idempotent: re-running the same spec is safe.
+
+  Input (@spec nvarchar(max)):
+    {
+      "name":       "schema.table",       -- required
+      "columns":    [ { "name", "type", ... } ], -- required, nonempty
+      "primaryKey": ...,                  -- optional
+      "filegroups": { "data", "textImage" }, -- optional
+      "dryRun":     false,                -- optional
+      "timeout":    10000                 -- optional; app-lock timeout ms
+    }
+
+  Result: one row (status, detail).
+    status  'CREATED' | 'ALTERED' | 'NO CHANGE' | 'DRY RUN'
+    detail  human-readable summary, or the generated SQL for a dry run.
+
+  Notes:
+    - New table: emits and executes one create table (columns + primary key)
+      via _create_table_build_sql.
+    - Existing table: validates compatibility via
+      _create_table_validate_existing, then converges columns via
+      _create_table_apply_columns (delegating to create_column).
+    - Foreign keys and ordinary indexes are out of scope; unspecified columns
+      are never dropped or altered. The operation is additive/convergent, not
+      a destructive schema synchronizer.
+    - Owns a transaction and an application lock on
+      create_table:db.schema.table; inside a caller-owned transaction it uses
+      a savepoint.
+
+  Raises:
+    50000  invalid @spec (bad JSON, missing/invalid properties, unknown or
+           duplicate properties, invalid name/columns/primaryKey/filegroups)
+    50003  could not acquire app-lock within timeout
+    50020  caller transaction is not committable
+
+  Examples:
+    exec $(SchemaName).create_table @spec = N'{
+      "name": "sales.Products",
+      "columns": [
+        { "name": "Id", "type": "int", "identity": { "seed": 1, "increment": 1 } },
+        { "name": "Name", "type": "nvarchar(200)", "nullable": false }
+      ],
+      "primaryKey": "Id"
+    }';
+
+    exec $(SchemaName).create_table @spec = N'{
+      "name": "sales.Products",
+      "columns": [ { "name": "Id", "type": "int" } ],
+      "dryRun": true
+    }';
+
+  Depends on:
+    $(SchemaName)._validate_json_spec
+    $(SchemaName).parse_table_name
+    $(SchemaName)._create_table_parse_spec
+    $(SchemaName)._create_table_validate_columns
+    $(SchemaName)._create_table_validate_primary_key
+    $(SchemaName)._create_table_validate_filegroups
+    $(SchemaName)._create_table_inspect
+    $(SchemaName)._create_table_build_sql
+    $(SchemaName)._create_table_validate_existing
+    $(SchemaName)._create_table_apply_columns
+============================================= */
 create or alter procedure $(SchemaName).create_table
     @spec nvarchar(max)
 as

@@ -1,46 +1,59 @@
--- =============================================
--- $(SchemaName).rename_table
--- =============================================
--- Renames a table based on a JSON specification.
---
--- Input (@spec nvarchar(1000)):
---   {
---     "from":    "sales.Products",   -- required, source table
---     "to":      "Products1",        -- required, new table name
---     "dryRun":  false | true | "report",
---                 false    = do it
---                 true     = return the SQL that would run
---                 "report" = return dependency diagnostics, do nothing
---     "timeout": 10000               -- optional, lock timeout ms
---   }
---
--- Result: one row (status, detail).
---   status  'RENAMED' | 'NO CHANGE' | 'DRY RUN' | 'REPORT'
---   detail  human summary, generated SQL, or dependency report
---
--- Behavior:
---   - A missing table prints a warning and is a no-op ('NO CHANGE').
---   - Owns a transaction and an application lock on the table.
---   - Non-schema-bound views / modules that name the old table are NOT
---     refreshed (sp_refreshview cannot rewrite a FROM clause). They are
---     reported in `detail` so the caller can fix them manually.
---   - Modules that do not contain the old table name but are known to
---     depend on it (e.g. via synonym / dynamic SQL) are refreshed.
---
--- Error states:
---   50000 invalid spec / invalid table reference / target table exists
---   50003 app-lock timeout
---   50010 dependency block (schema-bound or name collision)
---   50020 caller transaction is not committable
---   50030 sp_rename failed
---
--- Depends on:
---      $(SchemaName)._validate_json_spec
---      $(SchemaName).is_empty
---      $(SchemaName).parse_table_name
---      $(SchemaName).table_exists
---      $(SchemaName).table_dependencies
--- =============================================
+/*=============================================
+  $(SchemaName).rename_table
+  =============================================
+
+  Renames a table based on a JSON specification.
+
+  Input (@spec nvarchar(1000)):
+    {
+      "from":    "sales.Products",   -- required, source table
+      "to":      "Products1",        -- required, new table name
+      "dryRun":  false | true | "report",
+                  false    = do it
+                  true     = return the SQL that would run
+                  "report" = return dependency diagnostics, do nothing
+      "timeout": 10000               -- optional, lock timeout ms
+    }
+
+  Result: one row (status, detail).
+    status  'RENAMED' | 'NO CHANGE' | 'DRY RUN' | 'REPORT'
+    detail  human summary, generated SQL, or dependency report
+
+  Notes:
+    - A missing table prints a warning and is a no-op ('NO CHANGE').
+    - Owns a transaction and an application lock on the table.
+    - Non-schema-bound views / modules that name the old table are NOT
+      refreshed (sp_refreshview cannot rewrite a FROM clause). They are
+      reported in `detail` so the caller can fix them manually.
+    - Modules that do not contain the old table name but are known to
+      depend on it (e.g. via synonym / dynamic SQL) are refreshed.
+
+  Raises:
+    50000  invalid spec / invalid table reference / target table exists /
+           cross-database or schema mismatch / temp table name
+    50003  app-lock timeout
+    50010  dependency block (schema-bound or name collision)
+    50020  caller transaction is not committable
+    50030  sp_rename failed
+
+  Examples:
+    exec $(SchemaName).rename_table @spec = N'{
+      "from": "sales.Products",
+      "to": "sales.Products1"
+    }';
+
+    exec $(SchemaName).rename_table @spec = N'{
+      "from": "sales.Products",
+      "to": "sales.Products1",
+      "dryRun": true
+    }';
+
+  Depends on:
+    $(SchemaName)._validate_json_spec
+    $(SchemaName).is_empty
+    $(SchemaName).parse_table_name
+    $(SchemaName).table_dependencies
+============================================= */
 create or alter procedure $(SchemaName).rename_table
 (
     @spec nvarchar(1000)

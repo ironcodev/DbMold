@@ -1,42 +1,64 @@
--- =============================================
--- $(SchemaName).drop_table
--- =============================================
--- Drops a table (and, as needed, its incoming foreign keys) from a JSON
--- specification. Idempotent: a missing table is a silent no-op.
---
--- Input (@spec nvarchar(max)):
---   {
---     "name":                    "sales.Products", -- required, table reference
---     "dropFk":                  true,             -- optional, default true
---     "dropData":                false,            -- optional, default false
---     "allowLogicalDependencies": false,           -- optional, default false
---     "dryRun":                  false,            -- optional
---     "timeout":                 10000             -- optional
---   }
---
---   "name" accepts 'Table', 'Schema.Table', or 'Db.Schema.Table'.
---
--- Result: one row (status, detail).
---   status  'DROPPED' | 'NO CHANGE' | 'DRY RUN'
---   detail  human summary, or the SQL for a dry run.
---
--- Behavior:
---   - A missing table is a silent no-op ('NO CHANGE').
---   - Cross-database references are not supported.
---   - Incoming foreign keys are dropped first only when "dropFk" is true;
---     otherwise the call is refused. Outgoing foreign keys disappear with
---     the table and are not dropped separately.
---   - A nonempty table is dropped only when "dropData" is true.
---   - Schema-bound dependencies and security policies always prevent the drop.
---   - Logical dependencies (for example, non-schema-bound views and modules)
---     prevent the drop unless "allowLogicalDependencies" is true.
---   - Owns a transaction and an application lock on the table.
---
--- Depends on:
---      $(SchemaName).is_empty
---      $(SchemaName).parse_table_name
---      $(SchemaName).table_dependencies
--- =============================================
+/*=============================================
+  $(SchemaName).drop_table
+  =============================================
+
+  Drops a table (and, as needed, its incoming foreign keys) from a JSON
+  specification. Idempotent: a missing table is a silent no-op.
+
+  Input (@spec nvarchar(max)):
+    {
+      "name":                      "sales.Products", -- required, table reference
+      "dropFk":                    true,             -- optional, default true
+      "dropData":                  false,            -- optional, default false
+      "allowLogicalDependencies":  false,            -- optional, default false
+      "dryRun":                    false,            -- optional
+      "timeout":                   10000             -- optional
+    }
+
+  Result: one row (status, detail).
+    status  'DROPPED' | 'NO CHANGE' | 'DRY RUN'
+    detail  human summary, or the SQL for a dry run.
+
+  Notes:
+    - A missing table is a silent no-op ('NO CHANGE').
+    - Cross-database references are not supported.
+    - Incoming foreign keys are dropped first only when "dropFk" is true;
+      otherwise the call is refused. Outgoing foreign keys disappear with
+      the table and are not dropped separately.
+    - A nonempty table is dropped only when "dropData" is true.
+    - Schema-bound dependencies and security policies always prevent the drop.
+    - Logical dependencies (for example, non-schema-bound views and modules)
+      prevent the drop unless "allowLogicalDependencies" is true.
+    - Owns a transaction and an application lock on the table; inside a
+      caller-owned transaction it uses a savepoint.
+
+  Raises:
+    50000  invalid @spec (bad JSON, missing/invalid name, cross-database
+           name), security policy present, schema-bound dependencies present,
+           logical dependencies present without allowLogicalDependencies,
+           table contains data without dropData, incoming FKs present
+           without dropFk
+    50003  could not acquire app-lock within timeout
+    50020  caller transaction is not committable
+
+  Examples:
+    exec $(SchemaName).drop_table @spec = N'{
+      "name": "sales.Products"
+    }';
+
+    exec $(SchemaName).drop_table @spec = N'{
+      "name": "sales.Products",
+      "dropFk": true,
+      "dropData": true,
+      "dryRun": true
+    }';
+
+  Depends on:
+    $(SchemaName)._validate_json_spec
+    $(SchemaName).is_empty
+    $(SchemaName).parse_table_name
+    $(SchemaName).table_dependencies
+============================================= */
 create or alter procedure $(SchemaName).drop_table
     @spec nvarchar(max)
 as

@@ -162,6 +162,14 @@ are preserved.
 
 ---
 
+## Errors
+
+| Error   | When                                                              |
+|---------|-------------------------------------------------------------------|
+| `50000` | Invalid `@spec`: bad JSON, missing/invalid properties, unknown or duplicate properties, invalid `name`/`columns`/`primaryKey`/`filegroups`. |
+| `50003` | Could not acquire the application lock within `timeout`.          |
+| `50020` | The caller-owned transaction is not committable.                  |
+
 ## Examples
 
 ### Create a table with a primary key
