@@ -1,50 +1,50 @@
--- =============================================
--- $(SchemaName).drop_sequence
--- =============================================
--- Drops a SEQUENCE object from a JSON specification. Idempotent: a missing
--- sequence is a silent no-op.
---
--- Input (@spec nvarchar(max)):
---   {
---     "name":    "order_numbers", -- required: Seq | Schema.Seq | Db.Schema.Seq
---     "dryRun":  false,           -- optional
---     "timeout": 10000            -- optional; accepted for consistency
---                                 -- (no app-lock is taken)
---   }
---
---   "name" accepts the same forms as sequence_info/sequence_exists.
---
--- Result: one row (status, detail).
---   status  'DROPPED' | 'NO CHANGE' | 'DRY RUN'
---   detail  human summary, or the SQL for a dry run.
---
--- Behavior:
---   - A missing sequence (or a missing schema) is a silent no-op.
---   - DDL: drop sequence if exists [schema].[name];
---   - Uses a transaction; no application lock (DROP SEQUENCE takes a Sch-M
---     lock). Dependencies (for example a default constraint that uses
---     NEXT VALUE FOR the sequence) block the drop; the native SQL Server
---     error is rethrown and the transaction is rolled back.
---   - Current database only. Sequences are schema-scoped objects; temp
---     sequences are not supported.
---
--- Reserved error states:
---   50000  invalid @spec (bad JSON, missing/empty/invalid name,
---          cross-database name)
---
--- Depends on:
---      $(SchemaName).is_empty
---      $(SchemaName).parse_table_name
---      $(SchemaName).sequence_exists
---
--- Examples:
---   exec $(SchemaName).drop_sequence @spec = N'{ "name": "order_numbers" }';
---
---   exec $(SchemaName).drop_sequence @spec = N'{
---       "name": "sales.invoice_numbers",
---       "dryRun": true
---   }';
--- =============================================
+/*=============================================
+  $(SchemaName).drop_sequence
+  =============================================
+
+  Drops a SEQUENCE object from a JSON specification. Idempotent: a missing
+  sequence or a non-existent target schema is a silent no-op.
+
+  Input (@spec nvarchar(max)):
+    {
+      "name":    "order_numbers", -- required: Seq | Schema.Seq | Db.Schema.Seq
+      "dryRun":  false,           -- optional
+      "timeout": 10000            -- optional; accepted for consistency
+                                  -- (no app-lock is taken)
+    }
+
+  Result: one row (status, detail).
+    status  'DROPPED' | 'NO CHANGE' | 'DRY RUN'
+    detail  human summary, or the SQL for a dry run.
+
+  Notes:
+    - A missing sequence (or a missing schema) is a silent no-op.
+    - DDL: drop sequence if exists [schema].[name];
+    - Uses a transaction; no application lock (DROP SEQUENCE takes a Sch-M
+      lock). Dependencies (for example a default constraint that uses
+      NEXT VALUE FOR the sequence) block the drop; the native SQL Server
+      error is rethrown and the transaction is rolled back.
+    - Current database only. Sequences are schema-scoped objects; temp
+      sequences are not supported.
+
+  Raises:
+    50000  invalid @spec (bad JSON, missing/empty/invalid name,
+           cross-database name, temp name)
+
+  Examples:
+    exec $(SchemaName).drop_sequence @spec = N'{ "name": "order_numbers" }';
+
+    exec $(SchemaName).drop_sequence @spec = N'{
+        "name": "sales.invoice_numbers",
+        "dryRun": true
+    }';
+
+  Depends on:
+    $(SchemaName)._validate_json_spec
+    $(SchemaName).is_empty
+    $(SchemaName).parse_table_name
+    $(SchemaName).sequence_exists
+============================================= */
 create or alter procedure $(SchemaName).drop_sequence
     @spec nvarchar(max)
 as
@@ -142,6 +142,15 @@ begin
 end;
 go
 
+/*=============================================
+  $(SchemaName).drop_seq
+  =============================================
+
+  Thin wrapper; all behavior and errors are those of $(SchemaName).drop_sequence.
+
+  Example:
+    exec $(SchemaName).drop_seq @spec = N'{ "name": "order_numbers" }';
+============================================= */
 create or alter procedure $(SchemaName).drop_seq
     @spec nvarchar(max)
 as

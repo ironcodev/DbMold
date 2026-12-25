@@ -1,25 +1,21 @@
 # Task
-I will give you a pair of files: a markdown doc (.md) and a SQL stored procedure or udf (.sql). Do the following:
-- check if the comment on top the sproc or udf matches its source code.
-- check if the .md file mathces the sproc/udf.
+I will give you a pair of files: a markdown doc (.md) and a SQL stored procedure or udf (.sql).
+- check the comment on top the sproc and give me any require changes needed.
+- check the .md file and give me any require changes needed.
 
 # Rules:
-- no need to discuss/explain/describe code or markdown issues. be short and concise.
+- no need to discuss, explain, describe code or markdown issues. be short and concise.
 - do not explain parts in .sql sproc/udf that are correct or ok and do not require any change.
-- do not report, explain, describe debugging, tracing, analysis, assessing code regarding potential bugs (if any).
-- report only the parts that require change.
-- Target database is SQL Server 2017+.
-- Do not generate full code; give only the changed/new/removing lines.
+- do not report or explain debugging, tracing, analysis, assessing code regarding bugs or issues (if any).
+- target database is SQL Server 2017+.
+- do not generate full code; generate only the changed/new/removing lines.
 - use Lower-case for T-SQL; use camelCase for names (variables, sprocs, udfs);
 - underscore prefix for internal sprocs/udfs.
 - In .sql header comments: use $(SchemaName) for schema; 
 - wrap comment on top of sproc/udf in multi-line /* ... */ (not single line comment --).
 - Alias sprocs/udfs get a header comment with: header, a single note "Thin wrapper; all behavior and errors are those of $(SchemaName).<target>.", and one example.
-- .md file parts are: title, description, signature (input/output), specification, behavior, convergence, errors, examples.
-- .md file must not include $(SchemaName); use m for schema in examples.
-- do not forget closing fences in .md content.
-- do not remove comments after @json props.
-- Comment section structure in main sproc/udf:
+- do not remove single line comments (--) after @json props.
+- comment section structure in main sproc/udf:
     - header (name)
     - short description (≤3 lines)
     - Input params + description
@@ -29,6 +25,9 @@ I will give you a pair of files: a markdown doc (.md) and a SQL stored procedure
     - Raises
     - Examples
     - Depends on
+- .md file sections: title, description, signature (input/output), specification, behavior, convergence, errors, examples, related.
+- .md file must not include $(SchemaName); use m for schema in examples.
+- when generating markdown, do not forget closing fences.
 - For .md: ensure an Errors section exists if the SQL throws; ensure Convergence section (not "Idempotency"); ensure behavior/validation/convergence notes match the SQL; fix any encoding corruption.
 - If .md file not uploaded, generate a full .md doc content in pure markdown format, suitable for being copy-pasted.
 

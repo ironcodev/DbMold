@@ -800,6 +800,14 @@ begin
 end;
 go
 
+/*  =============================================
+    $(SchemaName).create_seq
+    =============================================
+    Thin wrapper; all behavior and errors are those of $(SchemaName).create_sequence.
+
+    Example:
+        exec $(SchemaName).create_seq @spec = N'{ "name": "order_numbers" }';
+    ============================================= */
 create or alter procedure $(SchemaName).create_seq
     @spec nvarchar(max)
 as
