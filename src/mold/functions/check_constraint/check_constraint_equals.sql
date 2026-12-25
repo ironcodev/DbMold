@@ -1,26 +1,33 @@
--- =============================================
--- $(SchemaName).check_constraint_equals
--- =============================================
--- Returns 1 if the two given check constraint definitions are equal,
--- 0 otherwise.
---
---   Input
---      name                type            desc
--- ===================== =============== ==================
---      @cc_definition_a  nvarchar(max)  definition 1
---      @cc_definition_b  nvarchar(max)  definition 2
---
---  Output: bit
---
--- Examples:
---   $(SchemaName).check_constraint_equals(N'Price > 0', '[Price] > (0)') ==> returns 1
---   $(SchemaName).check_constraint_equals(N'Price > 0', 'Price >= 0') ==> returns 0
---
--- Depends on:
---      $(SchemaName)._normalize_check_constraint_for_compare
---
--- Alternate name: $(SchemaName).cc_equals
--- =============================================
+/*=============================================
+  $(SchemaName).check_constraint_equals
+  =============================================
+
+  Returns 1 if the two given check constraint definitions are equal,
+  0 otherwise.
+
+  Input:
+    @cc_definition_a  nvarchar(max)  definition 1
+    @cc_definition_b  nvarchar(max)  definition 2
+
+  Result: bit (1 = equal, 0 = not equal).
+
+  Notes:
+    - Both definitions are normalized via
+      $(SchemaName)._normalize_check_constraint_for_compare before comparison.
+    - Comparison is case-sensitive (Latin1_General_BIN2).
+    - Two NULL definitions are equal (returns 1); one NULL and one non-NULL
+      returns 0.
+
+  Raises:
+    None.
+
+  Examples:
+    $(SchemaName).check_constraint_equals(N'Price > 0', '[Price] > (0)') ==> returns 1
+    $(SchemaName).check_constraint_equals(N'Price > 0', 'Price >= 0') ==> returns 0
+
+  Depends on:
+    $(SchemaName)._normalize_check_constraint_for_compare
+============================================= */
 create or alter function $(SchemaName).check_constraint_equals
 (
     @cc_definition_a nvarchar(max),
@@ -39,6 +46,16 @@ begin
 end
 go
 
+/*=============================================
+  $(SchemaName).cc_equals
+  =============================================
+
+  Thin wrapper; all behavior and errors are those of
+  $(SchemaName).check_constraint_equals.
+
+  Example:
+    $(SchemaName).cc_equals(N'Price > 0', '[Price] > (0)') ==> returns 1
+============================================= */
 create or alter function $(SchemaName).cc_equals
 (
     @cc_definition_a nvarchar(max),

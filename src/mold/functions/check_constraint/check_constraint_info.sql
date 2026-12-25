@@ -1,38 +1,41 @@
--- =============================================
--- $(SchemaName).check_constraint_info
--- =============================================
--- Returns check constraint information as a table
---  if given table has a CHECK CONSTRAINT matching given,
---  column/table/constraint name, otherwise returns nothing (no rows).
---
---  Input
---   name              type                       desc
--- ========== ========================= ============================
---   @name    $(SchemaName).object_name column/table/constraint name
---
--- Notes:
---  - Current database only.
---  - Temp tables not supported.
---  - Check is done against rows in sys.check_constraints.
---  - @name is ...
---      - a column name (together with its table), e.g. Users.Age
---      - a table name
---      - a check-constraint name.
---
--- Filters:
---   @name
---      - column name      -> 1 if at least one check constraint found on the given column.
---      - table name       -> 1 if at least one check constraint found on the given table.
---      - constraint name  -> 1 if a check constraint matching given name is found.
---
--- Examples:
---   select * from $(SchemaName).check_constraint_info(N'dbo.Users.Age')
---   select * from $(SchemaName).check_constraint_info(N'dbo.Users')
---   select * from $(SchemaName).check_constraint_info(N'CK_Users_Age')
---
--- Depends on:
---      $(SchemaName).parse_constraint_name
--- =============================================
+/*=============================================
+  $(SchemaName).check_constraint_info
+  =============================================
+
+  Returns check constraint information as a table when the given table has a
+  CHECK CONSTRAINT matching the given column/table/constraint name; otherwise
+  returns no rows.
+
+  Input:
+    @name  $(SchemaName).object_name  column/table/constraint name
+
+  Result: table with one row per matching check constraint:
+    constraint_name, constraint_object_id, parent_object_id, parent_object,
+    parent_column_id, parent_column, definition, create_date, modify_date,
+    ms_shipped, disabled, not_for_replication, not_trusted, published,
+    schema_published, system_named, uses_database_collation.
+
+  Notes:
+    - Current database only; temp tables not supported.
+    - Check is done against rows in sys.check_constraints.
+    - @name may be a column name (with its table), a table name, or a
+      check-constraint name.
+    - For a table-level check constraint (@name is a column name), matches
+      either by parent_column_id or by a LIKE match on the normalized
+      definition.
+
+  Raises:
+    None.
+
+  Examples:
+    select * from $(SchemaName).check_constraint_info(N'dbo.Users.Age')
+    select * from $(SchemaName).check_constraint_info(N'dbo.Users')
+    select * from $(SchemaName).check_constraint_info(N'CK_Users_Age')
+
+  Depends on:
+    $(SchemaName).parse_constraint_name
+    $(SchemaName)._normalize_check_constraint
+============================================= */
 create or alter function $(SchemaName).check_constraint_info
 (
     @name      $(SchemaName).object_name
@@ -136,6 +139,16 @@ begin
 end
 go
 
+/*=============================================
+  $(SchemaName).cc_info
+  =============================================
+
+  Thin wrapper; all behavior and errors are those of
+  $(SchemaName).check_constraint_info.
+
+  Example:
+    select * from $(SchemaName).cc_info(N'dbo.Users');
+============================================= */
 create or alter function $(SchemaName).cc_info
 (
     @name $(SchemaName).object_name

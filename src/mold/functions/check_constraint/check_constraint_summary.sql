@@ -1,33 +1,39 @@
--- =============================================
--- $(SchemaName).check_constraint_summary
--- =============================================
--- Returns summarized check constraint information as a table
---  if given table has a CHECK CONSTRAINT matching given,
---  column/table/constraint name, otherwise returns nothing (no rows).
---
---  Input
---   name             type                         desc
--- ========== ========================= ============================
---   @name    $(SchemaName).object_name column/table/constraint name
---
--- Notes:
---  - Current database only.
---  - Temp tables not supported.
---  - Check is done against rows in sys.check_constraints.
---  - @name is ...
---      - a column name (together with its table), e.g. Users.Age
---      - a table name
---      - a check-constraint name.
---
--- Filters:
---   @name
---      - column name      -> 1 if at least one check constraint found on the given column.
---      - table name       -> 1 if at least one check constraint found on the given table.
---      - constraint name  -> 1 if a check constraint matching given name is found.
---
--- Depends on:
---      $(SchemaName).check_constraint_info
--- =============================================
+/*=============================================
+  $(SchemaName).check_constraint_summary
+  =============================================
+
+  Returns summarized check constraint information as a table when the given
+  table has a CHECK CONSTRAINT matching the given column/table/constraint
+  name; otherwise returns no rows.
+
+  Input:
+    @name  $(SchemaName).object_name  column/table/constraint name
+
+  Result: table with one row per matching check constraint:
+    constraint_object_id, constraint_name, parent_object, parent_column,
+    definition (normalized), disabled, options (JSON).
+
+  Notes:
+    - Current database only; temp tables not supported.
+    - Check is done against rows in sys.check_constraints.
+    - @name may be a column name (with its table), a table name, or a
+      check-constraint name.
+    - "definition" is normalized via
+      $(SchemaName)._normalize_check_constraint_for_compare.
+    - "options" is a JSON object with the boolean flags ms_shipped,
+      not_for_replication, not_trusted, published, schema_published,
+      system_named, and uses_database_collation.
+
+  Raises:
+    None.
+
+  Examples:
+    select * from $(SchemaName).check_constraint_summary(N'dbo.Users.Age');
+
+  Depends on:
+    $(SchemaName).check_constraint_info
+    $(SchemaName)._normalize_check_constraint_for_compare
+============================================= */
 create or alter function $(SchemaName).check_constraint_summary
 (
     @name      $(SchemaName).object_name
@@ -59,6 +65,16 @@ return
     )
 go
 
+/*=============================================
+  $(SchemaName).cc_summary
+  =============================================
+
+  Thin wrapper; all behavior and errors are those of
+  $(SchemaName).check_constraint_summary.
+
+  Example:
+    select * from $(SchemaName).cc_summary(N'dbo.Users');
+============================================= */
 create or alter function $(SchemaName).cc_summary
 (
     @name $(SchemaName).object_name

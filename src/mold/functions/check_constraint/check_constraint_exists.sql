@@ -1,53 +1,55 @@
--- =============================================
--- $(SchemaName).check_constraint_exists
--- =============================================
--- Returns 1 if given table has a CHECK CONSTRAINT matching given definition,
--- and/or column/table/constraint name, otherwise returns 0.
---
---  Input
---      name                type                    desc
--- ===================== ========================= ============================
---      @name          $(SchemaName).object_name   column/table/constraint name
---      @definition     nvarchar(max)              check constraint definition (optional)
---
--- Notes:
---  - Current database only.
---  - Temp tables not supported.
---  - Check is done against rows in sys.check_constraints.
---  - @name is ...
---      - a column name (together with its table), e.g. Users.Age
---      - a table name
---      - a check-constraint name.
---  - @definition is a CHECK expression string, e.g. 'Age >= 0'. It is
---    compared with check_constraint_equals(cc.definition, @definition).
---  - A @definition that normalizes to the empty string (blank / whitespace only)
---    is treated as "no definition filter".
---  - if @definition is provided a check constraint must exists matching given definiton.
---  - The comparison is structural, not semantic: expressions that differ
---     only in whitespace, identifier quoting, parentheses or letter case
---     compare equal, and grouping parentheses are collapsed
---     (e.g. 'a and (b or c)' vs '(a and b) or c').
---
--- Filters:
---   @name only
---      - column name      -> 1 if at least one check constraint found on the given column.
---      - table name       -> 1 if at least one check constraint found on the given table.
---      - constraint name  -> 1 if a check constraint matching given name is found.
---   @name and @definition -> 1 if a check constraint matching given name and definition is found.
---
--- Examples:
---   select $(SchemaName).check_constraint_exists(N'dbo.Users.Age', null)
---   select $(SchemaName).check_constraint_exists(N'dbo.Users.Age', N'Age >= 0')
---   select $(SchemaName).check_constraint_exists(N'dbo.Users', null)
---   select $(SchemaName).check_constraint_exists(N'dbo.Users', N'Age >= 0')
---   select $(SchemaName).check_constraint_exists(N'CK_Users_Age', null)
---   select $(SchemaName).check_constraint_exists(N'CK_Users_Age', N'Age >= 0')
---
--- Depends on:
---      $(SchemaName).is_empty
---      $(SchemaName).parse_constraint_name
---      $(SchemaName).check_constraint_equals
--- =============================================
+/*=============================================
+  $(SchemaName).check_constraint_exists
+  =============================================
+
+  Returns 1 if the given table has a CHECK CONSTRAINT matching the given
+  definition and/or name, otherwise returns 0.
+
+  Input:
+    @name        $(SchemaName).object_name   table/column/constraint name
+    @definition  nvarchar(max)               check constraint definition (optional)
+
+  Result: bit (1 = exists, 0 = not found).
+
+  Notes:
+    - Current database only; temp tables not supported.
+    - Check is done against rows in sys.check_constraints.
+    - @name may be a column name (with its table), a table name, or a
+      check-constraint name.
+    - @definition is a CHECK expression string, e.g. 'Age >= 0'. It is
+      compared with check_constraint_equals(cc.definition, @definition).
+    - A @definition that normalizes to the empty string (blank / whitespace
+      only) is treated as "no definition filter".
+    - If @definition is provided, a check constraint matching the given
+      definition must exist.
+    - The comparison is structural, not semantic: expressions that differ
+      only in whitespace, identifier quoting, parentheses or letter case
+      compare equal, and grouping parentheses are collapsed
+      (e.g. 'a and (b or c)' vs '(a and b) or c').
+
+  Filters:
+    @name only
+      - column name      -> 1 if at least one check constraint found on the column.
+      - table name       -> 1 if at least one check constraint found on the table.
+      - constraint name  -> 1 if a check constraint matching the name is found.
+    @name and @definition -> 1 if a check constraint matching name and definition is found.
+
+  Raises:
+    None.
+
+  Examples:
+    select $(SchemaName).check_constraint_exists(N'dbo.Users.Age', null)
+    select $(SchemaName).check_constraint_exists(N'dbo.Users.Age', N'Age >= 0')
+    select $(SchemaName).check_constraint_exists(N'dbo.Users', null)
+    select $(SchemaName).check_constraint_exists(N'dbo.Users', N'Age >= 0')
+    select $(SchemaName).check_constraint_exists(N'CK_Users_Age', null)
+    select $(SchemaName).check_constraint_exists(N'CK_Users_Age', N'Age >= 0')
+
+  Depends on:
+    $(SchemaName).is_empty
+    $(SchemaName).parse_constraint_name
+    $(SchemaName).check_constraint_equals
+============================================= */
 create or alter function $(SchemaName).check_constraint_exists
 (
     @name      $(SchemaName).object_name,
@@ -98,6 +100,16 @@ begin
 end
 go
 
+/*=============================================
+  $(SchemaName).cc_exists
+  =============================================
+
+  Thin wrapper; all behavior and errors are those of
+  $(SchemaName).check_constraint_exists.
+
+  Example:
+    select $(SchemaName).cc_exists(N'dbo.Users', N'Age >= 0');
+============================================= */
 create or alter function $(SchemaName).cc_exists
 (
     @name      $(SchemaName).object_name,
