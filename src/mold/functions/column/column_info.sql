@@ -4,99 +4,66 @@ go
 set quoted_identifier on
 go
 
--- =============================================
--- $(SchemaName).column_info
--- =============================================
--- Returns one row per column with detailed information,
--- or an empty result set if the specified column or table does not exist.
---
--- Input formats:
---   'Table.Column'                  -> dbo.Table.Column
---   'Schema.Table.Column'           -> Schema.Table.Column
---   'Db.Schema.Table.Column'        -> Db.Schema.Table.Column
---   '[sales].[My.Table].[My.Column]'-> sales.[My.Table].[My.Column]
---
--- Notes:
---   - does not support cross database inquiery.
---   - max_length is the raw sys.columns value, in bytes; -1 means (max).
---   - length is the character count for nchar/nvarchar, the byte count
---     for char/varchar/binary/varbinary, and -1 for (max). It is
---     determined from system_type_id so UDTs based on those types are
---     handled correctly.
---   - is_xml is 1 for the xml system type; is_xml_document is the
---     separate flag from sys.columns that constrains the xml to document
---     form.
---   - default_value is normalized via _normalize_default; default_name
---     is the raw constraint name.
---   - parent_column contains the comma-separated list of distinct,
---     fully qualified referenced columns when this column participates
---     in one or more outgoing foreign keys; null otherwise.
---     For composite FKs, each child column maps to its corresponding
---     referenced column.
---   - parent_column is populated only for the child (referencing) side
---     of an FK. To find columns referencing this column, query
---     column_foreign_keys() or sys.foreign_key_columns.
---   - is_primary_key is 1 when the column is part of the primary key.
---   - primary_key_constraint is the name of the primary key constraint
---     when the column participates in the PK, null otherwise.
---   - is_primary_key is 1 when the column is part of the primary key.
---   - parent_column is null for the parent (referenced) side of an FK;
---     to find "who references me", query sys.foreign_key_columns with
---     referenced_object_id / referenced_column_id instead.
---   - primary_key_constraint is the name of the primary key constraint
---     when the column participates in the PK, null otherwise.
---   - parent_column and foreign_key_constraint are both null for the
---     referenced (parent) side of an FK; the join reports the child side.
---
--- Returned table:
--- (
---	    [object_id]                       int,
---	    [db]                              sysname,
---	    [schema_name]                     sysname,
---	    [table_name]                      sysname,
---	    [original_column_name]            sysname,
---	    [column_name]                     sysname,
---	    [column_id]                       int,
---	    [type_name]                       sysname,
---	    [type_schema_id]                  int,
---	    [type_schema_name]                sysname,
---	    [user_type_id]                    int,
---	    [system_type_id]                  int,
---	    [has_user_defined_type]           bit,
---	    [has_assembly_type]               bit,
---	    [max_length]                      int,
---	    [length]                          int,
---	    [precision]                       int,
---	    [scale]                           int,
---	    [collation_name]                  sysname,
---	    [is_nullable]                     bit,
---	    [is_identity]                     bit,
---	    [is_computed]                     bit,
---	    [is_persisted]                    bit,
---	    [is_sparse]                       bit,
---	    [is_filestream]                   bit,
---	    [is_xml]                          bit,
---	    [is_xml_document]                 bit,
---	    [xml_schema_collection_id]        int,
---	    [xml_schema_collection_name]      sysname,
---	    [xml_schema_collection_schema_id] int,
---	    [xml_schema_collection_schema_name] sysname,
---	    [is_rowguidcol]                   bit,
---	    [default_value]                   nvarchar(max),
---	    [default_name]                    sysname,
---	    [computed_definition]             nvarchar(max),
---	    [column_description]              nvarchar(max),
---	    [parent_column]                   nvarchar(max),    -- fully qualified parent column(s) when column participates in an FK, else null
---	    [is_primary_key]                  bit,  -- 1 when the column participates in the PK, else 0
---	    [primary_key_constraint]          sysname   -- name of the PK constraint, null if not in the PK
--- )
---
--- Dependens on:
---      $(SchemaName).parse_column_name
---      $(SchemaName).parse_table_name
---      $(SchemaName)._normalize_default
---      $(SchemaName)._string_length
--- =============================================
+/*=============================================
+  $(SchemaName).column_info
+  =============================================
+
+  Returns one row per column with detailed information, or an empty result set
+  if the specified column or table does not exist.
+
+  Input:
+    @column  $(SchemaName).object_name  column reference
+      'Table.Column'                   -> dbo.Table.Column
+      'Schema.Table.Column'            -> Schema.Table.Column
+      'Db.Schema.Table.Column'         -> Db.Schema.Table.Column
+      '[sales].[My.Table].[My.Column]' -> sales.[My.Table].[My.Column]
+
+  Result: table with one row per matching column:
+    object_id, db, schema_name, table_name, original_column_name, column_name,
+    column_id, type, type_name, type_schema_id, type_schema_name, user_type_id,
+    system_type_id, has_user_defined_type, has_assembly_type, max_length,
+    length, precision, scale, collation_name, is_nullable, is_identity,
+    is_computed, is_persisted, is_sparse, is_filestream, is_xml,
+    is_xml_document, xml_schema_collection_id, xml_schema_collection_name,
+    xml_schema_collection_schema_id, xml_schema_collection_schema_name,
+    is_rowguidcol, default_value, default_name, computed_definition,
+    column_description, parent_column, is_primary_key, primary_key_constraint.
+
+  Notes:
+    - Current database only; cross-database queries are not supported.
+    - max_length is the raw sys.columns value, in bytes; -1 means (max).
+    - length is the character count for nchar/nvarchar, the byte count for
+      char/varchar/binary/varbinary, and -1 for (max). It is determined from
+      system_type_id so UDTs based on those types are handled correctly.
+    - is_xml is 1 for the xml system type; is_xml_document is the separate
+      flag from sys.columns that constrains the xml to document form.
+    - default_value is normalized via _normalize_default; default_name is the
+      raw constraint name.
+    - parent_column contains the comma-separated list of distinct, fully
+      qualified referenced columns when this column participates in one or
+      more outgoing foreign keys; null otherwise. For composite FKs, each
+      child column maps to its corresponding referenced column.
+    - parent_column is populated only for the child (referencing) side of an
+      FK. To find columns referencing this column, query
+      column_foreign_keys() or sys.foreign_key_columns.
+    - is_primary_key is 1 when the column is part of the primary key.
+    - primary_key_constraint is the name of the primary key constraint when
+      the column participates in the PK, null otherwise.
+
+  Raises:
+    None.
+
+  Examples:
+    select * from $(SchemaName).column_info(N'dbo.Users.Age');
+    select * from $(SchemaName).column_info(N'sales.Products');
+
+  Depends on:
+    $(SchemaName).parse_column_name
+    $(SchemaName).parse_table_name
+    $(SchemaName)._normalize_default
+    $(SchemaName)._string_length
+    $(SchemaName)._column_type
+============================================= */
 create or alter function $(SchemaName).column_info
 (
     @column $(SchemaName).object_name
@@ -228,6 +195,16 @@ return
 );
 go
 
+/*=============================================
+  $(SchemaName).col_info
+  =============================================
+
+  Thin wrapper; all behavior and errors are those of
+  $(SchemaName).column_info.
+
+  Example:
+    select * from $(SchemaName).col_info(N'dbo.Users.Age');
+============================================= */
 create or alter function $(SchemaName).col_info
 (
     @column $(SchemaName).object_name
