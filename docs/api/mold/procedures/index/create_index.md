@@ -166,6 +166,19 @@ exec m.create_index @spec = N'{
 
 ---
 
+## Errors
+
+On error, no row is returned; the procedure `throw`s with one of these states:
+
+| State | Meaning |
+|-------|---------|
+| `50000` | Invalid `@spec` (missing `table`/`columns`, invalid column or include list, duplicate key column, bad option, bad enum, invalid sort order) |
+| `50001` | Target table does not exist |
+| `50003` | Could not acquire app lock within timeout |
+| `50010` | Existing index cannot be converged (clustered/filegroup/constraint) |
+| `50011` | Table already has a clustered index |
+| `50020` | Caller transaction is not committable |
+
 ## Convergence
 
 Convergent. Creating an already-matching index is a no-op; re-running is safe.

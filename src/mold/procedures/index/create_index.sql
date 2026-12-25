@@ -5,31 +5,33 @@
 -- Idempotent: re-running the same @spec is safe.
 --
 -- Input (@spec nvarchar(max)):
---   {
---     "name":      "IX_products_code",   -- optional (see default below)
---     "table":     "products",           -- required: Tbl | Schema.Tbl | Db.Schema.Tbl
---     "columns":   [ "code" ],           -- required; each entry is a name or {"name":..., "sort":"asc|desc"}
---     "include":   [ "price" ],          -- optional; INCLUDE columns (nonclustered only)
---     "unique":    false,                -- optional, default false
---     "clustered": false,                -- optional, default false
---     "filter":    "code is not null",   -- optional; filtered-index where predicate
---     "filegroup": "primary",            -- optional; omit to inherit the table's filegroup
---     "rebuild":   false,                -- optional; force a rebuild even when unchanged
---     "dryRun":    false,                -- optional
---     "timeout":   10000,                -- optional, lock timeout ms
---     "options": {
---       "fillfactor": 0,                 -- 0 = server default
---       "pad_index": false,
---       "statistics_norecompute": false,
---       "sort_in_tempdb": false,
---       "ignore_dup_key": false,         -- requires "unique": true
---       "online": false,
---       "allow_row_locks": true,
---       "allow_page_locks": true,
---       "optimize_for_sequential_key": false,
---       "data_compression": "NONE"       -- NONE (default) | ROW | PAGE; NONE omits the clause
---     }
---   }
+/*
+   {
+     "name":      "IX_products_code",   -- optional (see default below)
+     "table":     "products",           -- required: Tbl | Schema.Tbl | Db.Schema.Tbl
+     "columns":   [ "code" ],           -- required; each entry is a name or {"name":..., "sort":"asc|desc"}
+     "include":   [ "price" ],          -- optional; INCLUDE columns (nonclustered only)
+     "unique":    false,                -- optional, default false
+     "clustered": false,                -- optional, default false
+     "filter":    "code is not null",   -- optional; filtered-index where predicate
+     "filegroup": "primary",            -- optional; omit to inherit the table's filegroup
+     "rebuild":   false,                -- optional; force a rebuild even when unchanged
+     "dryRun":    false,                -- optional
+     "timeout":   10000,                -- optional, lock timeout ms
+     "options": {
+       "fillfactor": 0,                 -- 0 = server default
+       "pad_index": false,
+       "statistics_norecompute": false,
+       "sort_in_tempdb": false,
+       "ignore_dup_key": false,         -- requires "unique": true
+       "online": false,
+       "allow_row_locks": true,
+       "allow_page_locks": true,
+       "optimize_for_sequential_key": false,
+       "data_compression": "NONE"       -- NONE (default) | ROW | PAGE; NONE omits the clause
+     }
+   }
+*/
 --
 --   Default name: IX_<table>_<col1>X<col2>... (truncated to 128 chars with a
 --   hash suffix when too long).
@@ -59,20 +61,40 @@
 --   - "filegroup" and clustered <-> nonclustered changes cannot be done via
 --     DROP_EXISTING, so a mismatch is refused rather than silently ignored.
 --
--- Reserved error states:
---   50000  invalid @spec (missing table/columns, bad option, bad enum, ...)
+-- Raises:
+--   50000  invalid @spec (missing table/columns, invalid column or include
+--          list, duplicate key column, bad option, bad enum, invalid sort order)
 --   50001  target table does not exist
 --   50003  could not acquire app lock within timeout
 --   50010  existing index cannot be converged (clustered/filegroup/constraint)
 --   50011  table already has a clustered index
 --   50020  caller transaction is not committable
 --
+-- Examples:
+/*
+   exec $(SchemaName).create_index @spec = N'{
+     "table": "sales.Products",
+     "columns": [ "Code" ],
+     "include": [ "Price" ]
+   }';
+
+   exec $(SchemaName).create_index @spec = N'{
+     "name": "UX_Products_Code_active",
+     "table": "sales.Products",
+     "columns": [ "Code" ],
+     "unique": true,
+     "filter": "[DeletedAt] is null"
+   }';
+*/
+--
 -- Depends on:
+--      $(SchemaName)._validate_json_spec
 --      $(SchemaName).is_empty
 --      $(SchemaName).parse_table_name
 --      $(SchemaName)._index_column_info
 --      $(SchemaName).index_info
 --      $(SchemaName).index_filter_equals
+--      $(SchemaName)._is_sql_server_2019_up
 -- =============================================
 create or alter procedure $(SchemaName).create_index
     @spec nvarchar(max)
@@ -557,6 +579,17 @@ begin
 end;
 go
 
+/* =============================================
+   $(SchemaName).create_ix
+   =============================================
+   Thin wrapper; all behavior and errors are those of $(SchemaName).create_index.
+
+   Example:
+     exec $(SchemaName).create_ix @spec = N'{
+       "table": "sales.Products",
+       "columns": [ "Code" ]
+     }';
+   ============================================= */
 create or alter procedure $(SchemaName).create_ix
     @spec nvarchar(max)
 as
