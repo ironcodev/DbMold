@@ -5,15 +5,17 @@
 -- index (or no match) is a silent no-op.
 --
 -- Input (@spec nvarchar(max)):
---   {
---     "name":      "IX_products_code", -- optional (index name)
---     "table":     "products",         -- optional (required with "columns")
---     "columns":   [ "code" ],         -- optional (alternative to "name")
---     "forceDrop": false,              -- optional; allow dropping a PK/unique constraint
---     "dryRun":    false,              -- optional
---     "timeout": 10000                 -- optional; accepted for consistency
---                                      -- (no app-lock is taken)
---   }
+/*
+   {
+     "name":      "IX_products_code", -- optional (index name)
+     "table":     "products",         -- optional (required with "columns")
+     "columns":   [ "code" ],         -- optional (alternative to "name")
+     "forceDrop": false,              -- optional; allow dropping a PK/unique constraint
+     "dryRun":    false,              -- optional
+     "timeout": 10000                 -- optional; accepted for consistency
+                                      -- (no app-lock is taken)
+   }
+*/
 --
 --   "table" accepts 'Table', 'Schema.Table', or 'Db.Schema.Table'.
 --   "columns" entries are a plain name (ascending) or an object
@@ -38,7 +40,27 @@
 --     With "forceDrop": true it is dropped via alter table ... drop constraint.
 --   - Uses a transaction; no application lock (drop index takes a Sch-M lock).
 --
+-- Raises:
+--   50000  invalid @spec (neither name nor columns supplied, name and columns
+--          mutually exclusive, columns without table, invalid sort order,
+--          columns/name match more than one index, or PK/unique constraint
+--          without forceDrop)
+--
+-- Examples:
+/*
+   exec $(SchemaName).drop_index @spec = N'{
+     "name": "IX_Products_Code",
+     "table": "sales.Products"
+   }';
+
+   exec $(SchemaName).drop_index @spec = N'{
+     "table": "sales.Products",
+     "columns": [ "Code" ]
+   }';
+*/
+--
 -- Depends on:
+--      $(SchemaName)._validate_json_spec
 --      $(SchemaName).is_empty
 --      $(SchemaName).parse_table_name
 --      $(SchemaName)._index_column_info
@@ -258,7 +280,17 @@ begin
 end;
 go
 
+/* =============================================
+   $(SchemaName).drop_ix
+   =============================================
+   Thin wrapper; all behavior and errors are those of $(SchemaName).drop_index.
 
+   Example:
+     exec $(SchemaName).drop_ix @spec = N'{
+       "name": "IX_Products_Code",
+       "table": "sales.Products"
+     }';
+   ============================================= */
 create or alter procedure $(SchemaName).drop_ix
     @spec nvarchar(max)
 as

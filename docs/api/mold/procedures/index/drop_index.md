@@ -44,15 +44,15 @@ On error, no row is returned; the procedure `throw`s instead.
 
 | Property  | Type      | Required | Default | Description                                  |
 |-----------|-----------|----------|---------|----------------------------------------------|
-| `name`    | string    | yes\*    | —       | Index name.                                  |
-| `columns` | array  | yes\*    | —       | Key columns; each is `"name"` or `{"name":"…","sort":"asc"/"desc"}`. |
-| `table`   | string    | no\*\*   | —       | Table: `Tbl`, `Schema.Tbl`, or `Db.Schema.Tbl`. |
+| `name`    | string    | yes*    | —       | Index name.                                  |
+| `columns` | array     | yes*    | —       | Key columns; each is `"name"` or `{"name":"…","sort":"asc"/"desc"}`. |
+| `table`   | string    | no**    | —       | Table: `Tbl`, `Schema.Tbl`, or `Db.Schema.Tbl`. |
 | `dryRun`  | boolean   | no       | `false` | Generate SQL without executing it.           |
 | `forceDrop` | boolean | no       | `false` | Drop a PK/unique constraint via `drop constraint`. |
 | `timeout` | integer   | no       | `10000` | Accepted for consistency (no app-lock is taken). |
 
-\* Exactly one of `name` / `columns` is required; they are mutually exclusive.
-\*\* `table` is required when using `columns`, and optional when using `name`.
+* Exactly one of `name` / `columns` is required; they are mutually exclusive.
+** `table` is required when using `columns`, and optional when using `name`.
 
 ---
 
@@ -122,6 +122,14 @@ exec m.drop_index @spec = N'{
 ```
 
 ---
+
+## Errors
+
+On error, no row is returned; the procedure `throw`s with one of these states:
+
+| State | Meaning |
+|-------|---------|
+| `50000` | Invalid `@spec` (neither `name` nor `columns` supplied, `name` and `columns` mutually exclusive, `columns` without `table`, invalid sort order, `columns`/`name` match more than one index, or PK/unique constraint without `forceDrop`) |
 
 ## Convergence
 
