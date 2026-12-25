@@ -1,4 +1,4 @@
-create or alter function $(SchemaName)._is_minimum_supported_server()
+create or alter function $(SchemaName)._is_sql_server_2019_up()
 returns bit
 as
 begin

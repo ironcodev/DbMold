@@ -147,9 +147,9 @@ On error, no row is returned; the procedure `throw`s with one of these states:
 
 | State | Meaning |
 |-------|---------|
-| `50000` | Invalid `@spec` (missing `table`/`name`/`type`, or nullable conflict) |
-| `50001` | Target table does not exist |
-| `50002` | Invalid type declaration |
+| `50000` | Invalid `@spec` (missing `table`/`name`/`type` or computed expression, nullable conflict, identity nullable, sparse not nullable) |
+| `50001` | Target table does not exist, or cross-database operation attempted |
+| `50002` | Invalid type declaration, or nullable conflict (explicit `nullable: false` but `type` has `?`) |
 | `50003` | Could not acquire app lock within timeout |
 | `50010` | Column has a blocking dependency |
 | `50011` | Existing column is IDENTITY; cannot convert |

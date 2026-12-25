@@ -58,6 +58,9 @@ go
                       or removed from an existing column.
        - computed   : expression and persisted flag must match the
                       existing column; the formula cannot be changed.
+    dryRun (any path)
+       Performs all validation and dependency checks, then returns the
+       T-SQL that would be run without executing it.
 
      The default is never touched when "default" is absent from @spec.
      To remove a default, use drop_default explicitly.
@@ -73,9 +76,9 @@ go
        detected via column_dependencies and refuse the alter.
 
    Raises:
-     50000  invalid @spec (missing table/name/type or nullable conflict)
-     50001  target table does not exist
-     50002  invalid type declaration
+     50000  invalid @spec (missing table/name/type or computed expression)
+     50001  target table does not exist, or cross-database operation attempted
+     50002  invalid type declaration, or nullable conflict
      50003  could not acquire app lock within timeout
      50010  column has a blocking dependency
      50011  existing column is IDENTITY; cannot convert
@@ -162,8 +165,8 @@ begin
             @default      = j.[default],
             @default_name = j.default_name,
             @identity     = case when j.[identity] is not null then 1 else 0 end,
-            @seed         = isnull(json_value(j.[identity], '$.seed'), 0),
-            @increment    = isnull(json_value(j.[identity], '$.increment'), 0),
+            @seed         = try_cast(json_value(j.[identity], '$.seed') as bigint),
+            @increment    = try_cast(json_value(j.[identity], '$.increment') as bigint),
             @computed     = case when j.computed is not null then 1 else 0 end,
             @expression   = json_value(j.computed, '$.expression'),
             @persisted    = isnull(try_cast(json_value(j.computed, '$.persisted') as bit), 0),
@@ -178,9 +181,9 @@ begin
             [nullable]     bit            '$.nullable',
             [sparse]       bit            '$.sparse',
             [default]      nvarchar(max)  '$.default',
-            default_name   nvarchar(500)  '$.default_name',
+            [default_name] nvarchar(500)  '$.default_name',
             [identity]     nvarchar(max)  '$.identity'   as JSON,
-            computed       nvarchar(max)  '$.computed'   as JSON
+            [computed]     nvarchar(max)  '$.computed'   as JSON
         ) as j;
 
         if @table is null or @name is null
@@ -196,22 +199,24 @@ begin
         ------------------------------------------------------------------
         -- 2. Resolve names, validate table
         ------------------------------------------------------------------
-        declare @db     sysname, @schema sysname, @tbl sysname;
+        declare @db sysname, @schema sysname, @tbl sysname, @object_id int;
 
-        select @db = [db], @schema = [schema], @tbl = [table]
+        select @db = [db], @schema = [schema], @tbl = [table], @object_id = [object_id]
         from $(SchemaName).parse_table_name(@table);
 
-        if @db is null set @db = db_name();
-        if @schema is null set @schema = N'dbo';
+        if @db <> db_name()
+        begin
+            ;throw 50001, N'create_column: cross-database operations are not supported.', 1;
+        end
 
-        if $(SchemaName).table_exists(@table) = 0
+        if isnull(@object_id, 0) = 0
         begin
             ;throw 50001, N'create_column: target table does not exist.', 1;
         end
 
         declare @full_table  nvarchar(1500) = quotename(@schema) + N'.' + quotename(@tbl);
         declare @full_column nvarchar(1500) = @full_table + N'.' + quotename(@name);
-        declare @msg_type    nvarchar(2048)
+        declare @msg_type    nvarchar(2048);
 
         ------------------------------------------------------------------
         -- 3. Validate type (unless computed)
@@ -223,7 +228,7 @@ begin
             user_type_id     int,
             is_user_defined  bit,
             is_valid         bit,
-            validation_error nvarchar(max),
+            validation_error nvarchar(2000),
             collation_name   nvarchar(500),
             char_length      int,
             byte_length      int,
@@ -237,18 +242,18 @@ begin
         begin
             insert @t
             select
-                normalized_type,
-                type_name,
-                system_type_id,
-                user_type_id,
-                is_user_defined,
-                is_valid,
+                normalized_type ,
+                type_name       ,
+                system_type_id  ,
+                user_type_id    ,
+                is_user_defined ,
+                is_valid        ,
                 validation_error,
-                collation_name,
-                char_length,
-                byte_length,
-                precision,
-                scale,
+                collation_name  ,
+                char_length     ,
+                byte_length     ,
+                precision       ,
+                scale           ,
                 fractional_scale,
                 is_nullable
             from $(SchemaName).parse_type(@type);
@@ -273,6 +278,16 @@ begin
             set @msg_type =
                 N'create_column: nullabality conflict. column is set explicitly not nullable, but its "type" says it is nullable.';
             ;throw 50002, @msg_type, 1;
+        end
+
+        if @identity = 1 and @nullable = 1
+        begin
+            ;throw 50000, N'create_column: identity columns cannot be nullable.', 1;
+        end
+
+        if @sparse = 1 and @nullable = 0
+        begin
+            ;throw 50000, N'create_column: sparse columns must be nullable.', 1;
         end
 
         ------------------------------------------------------------------
@@ -371,42 +386,10 @@ begin
             ------------------------------------------------------------------
             -- 6. alter path: read current state
             ------------------------------------------------------------------
-            declare @ci table (
-                type_name            nvarchar(500),
-                system_type_id       int,
-                user_type_id         int,
-                max_length           int,
-                [precision]          int,
-                scale                int,
-                collation_name       nvarchar(500),
-                is_nullable          bit,
-                is_identity          bit,
-                is_computed          bit,
-                is_sparse            bit,
-                default_value   nvarchar(max),
-                computed_definition  nvarchar(max)
-            );
-
-            insert @ci
-            select
-                type_name,
-                system_type_id,
-                user_type_id,
-                max_length,
-                [precision],
-                scale,
-                collation_name,
-                is_nullable,
-                is_identity,
-                is_computed,
-                is_sparse,
-                default_value,
-                computed_definition
-            from $(SchemaName).column_info(@full_column);
-
             declare @cur table (
                 type_name           nvarchar(500),
                 system_type_id      int,
+                user_type_id        int,
                 max_length          int,
                 [precision]         int,
                 scale               int,
@@ -418,21 +401,23 @@ begin
                 default_value       nvarchar(max),
                 computed_definition nvarchar(max)
             );
+
             insert @cur
             select
-                type_name,
-                system_type_id,
-                max_length,
-                [precision],
-                scale,
-                collation_name,
-                is_nullable,
-                is_identity,
-                is_computed,
-                is_sparse,
-                default_value,
+                type_name       ,
+                system_type_id  ,
+                user_type_id    ,
+                max_length      ,
+                [precision]     ,
+                scale           ,
+                collation_name  ,
+                is_nullable     ,
+                is_identity     ,
+                is_computed     ,
+                is_sparse       ,
+                default_value   ,
                 computed_definition
-            from @ci;
+            from $(SchemaName).column_info(@full_column);
 
             ------------------------------------------------------------------
             -- 7. Identity and computed must match, not change
@@ -629,7 +614,7 @@ begin
 
             if @blocker is not null
             and (
-                    (select is_identity from @cur) = 1
+                       (select is_identity from @cur) = 1
                     or (select is_computed from @cur) = 1
                     or @alter_type = 1
                     or @alter_nullable = 1

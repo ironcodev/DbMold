@@ -59,7 +59,7 @@
       "skip": true
     },
     "create_column": {
-      "skip": false
+      "skip": true
     },
     "rename_column": {
       "skip": true

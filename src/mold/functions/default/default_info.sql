@@ -93,29 +93,31 @@ begin
         system_named 
     )
     select
-        d.name                     as constraint_name      ,
-        d.object_id                as constraint_object_id ,
+        dc.name                     as constraint_name      ,
+        dc.object_id                as constraint_object_id ,
 
-        d.parent_object_id                                 ,
-        quotename(object_schema_name(d.parent_object_id))
+        dc.parent_object_id                                 ,
+        quotename(object_schema_name(dc.parent_object_id))
             + '.' +
-        quotename(object_name(d.parent_object_id))         ,
-        d.parent_column_id                                 ,
-        c.name                                              ,
-        d.[definition]                                     ,
+        quotename(object_name(dc.parent_object_id))         ,
+        dc.parent_column_id                                 ,
+        col_name(dc.parent_object_id, dc.parent_column_id) ,
+        dc.[definition]                                     ,
 
-        d.create_date                                      ,
-        d.modify_date                                      ,
+        dc.create_date                                      ,
+        dc.modify_date                                      ,
 
-        d.is_ms_shipped           as ms_shipped            ,
-        d.is_published            as published             ,
-        d.is_schema_published     as schema_published      ,
-        d.is_system_named         as system_named
-    from            sys.default_constraints d
-        inner join  sys.columns             c   on d.parent_column_id = c.column_id and d.parent_object_id = c.object_id
+        dc.is_ms_shipped           as ms_shipped            ,
+        dc.is_published            as published             ,
+        dc.is_schema_published     as schema_published      ,
+        dc.is_system_named         as system_named
+    from            sys.default_constraints dc
     where 1 = 1
-        and (d.object_id = @object_id or d.parent_object_id = @parent_object_id)
-        and (c.name = @column or @column is null)
+        and (dc.object_id = @object_id or dc.parent_object_id = @parent_object_id)
+        and (
+                @column is null
+                or dc.parent_column_id = columnproperty(@parent_object_id, @column, 'columnid')
+            )
 
     return;
 end

@@ -13,7 +13,7 @@ helpers/functions/server_version.sql
 helpers/functions/is_sql_server.sql
 
 _minimum_supported_server.sql
-_is_minimum_supported_server.sql
+_is_sql_server_2019_up.sql
 
 helpers/functions/trim_whitespace.sql
 helpers/functions/trim_invisible_characters.sql

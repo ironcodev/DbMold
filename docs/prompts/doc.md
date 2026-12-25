@@ -18,7 +18,6 @@ only report those parts that require change.
 - depends on
 - examples
 
-
 # comment section parts of alias sproc/udf
 - header
 - single note as: Thin wrapper; all behavior and errors are those of $(SchemaName)....
@@ -35,12 +34,16 @@ only report those parts that require change.
 - examples
 
 # rules:
-- no need to discuss/explain/describe. just do the task.
+- no need to discuss/explain/describe code. just do the task.
+- assume that target database is SQL Server 2017+.
+- do not write or discuss with me your analysis, debuging,
+tacing, logic assessing, troubleshooting process. do not speek about what is right and correct.
+- report bugs if and only if you find a bug and you cannot directly present its fix and you do require
+my confirmation. otherwise, just produce source code lines to fix the bug or issue (no ned to full rewrite the entire code).
 - use multi-line comment /* ... */ instead of single line --
   for json spec and examles in comment lines on top of sproc/udfs,
   so that, the user can copy/paste them easier.
-- target database is SQL Server 2017+.
-- do not generate full code. just give me the changed/new line(s).
+- do not generate full code. just write the changed/new/deleted line(s).
 - do not forget closing fences in .md content.
 - do not include $(SchemaName) in .md doc
 - use lower-case for T-SQL codes.

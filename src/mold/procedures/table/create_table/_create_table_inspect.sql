@@ -187,7 +187,7 @@ begin
             i.[ignore_dup_key],
             i.[allow_row_locks],
             i.[allow_page_locks],
-            ' + (case when $(SchemaName)._is_minimum_supported_server() = 1 then N'i.[optimize_for_sequential_key],' else N'0,' end) + N'
+            ' + (case when $(SchemaName)._is_sql_server_2019_up() = 1 then N'i.[optimize_for_sequential_key],' else N'0,' end) + N'
             coalesce(s.[no_recompute], 0),
             case when ds.[type] = N''FG'' then ds.[name] end
         from            sys.key_constraints kc

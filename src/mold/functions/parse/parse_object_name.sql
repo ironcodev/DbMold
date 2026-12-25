@@ -87,9 +87,9 @@ begin
 		set @name = @part3 + isnull(N'.' + @part4, N'')
 	end
 
-	set @object_id = $(SchemaName).object_id(@db, @schema, @name, @type)
 	set @db = $(SchemaName)._resolve_db(@db, @name)
 	set @schema = $(SchemaName)._resolve_schema(@db, @schema, @name);
+	set @object_id = $(SchemaName).object_id(@db, @schema, @name, @type)
 
 	insert into @result
 	(

@@ -89,7 +89,7 @@
 -- Depends on:
 --      $(SchemaName).is_empty
 --      $(SchemaName).parse_table_name
---      $(SchemaName)._is_minimum_supported_server
+--      $(SchemaName)._is_sql_server_2019_up
 --      $(SchemaName)._index_column_info
 -- =============================================
 create or alter procedure $(SchemaName).create_unique_constraint
@@ -295,7 +295,7 @@ begin
         insert @with_terms (term) values (N'ALLOW_ROW_LOCKS = off');
     if @allow_page_locks = 0
         insert @with_terms (term) values (N'ALLOW_PAGE_LOCKS = off');
-    if @opt_seq_key = 1 and $(SchemaName)._is_minimum_supported_server() = 1
+    if @opt_seq_key = 1 and $(SchemaName)._is_sql_server_2019_up() = 1
         insert @with_terms (term) values (N'OPTIMIZE_FOR_SEQUENTIAL_KEY = on');
 
     -- DATA_COMPRESSION is only emitted for ROW / PAGE. NONE is the default
@@ -398,7 +398,7 @@ begin
             ignore_dup_key              = i.ignore_dup_key,
             allow_row_locks             = i.allow_row_locks,
             allow_page_locks            = i.allow_page_locks,
-            optimize_for_sequential_key = ' + (case when $(SchemaName)._is_minimum_supported_server() = 1 then N'i.[optimize_for_sequential_key],' else N'0,' end) + N'
+            optimize_for_sequential_key = ' + (case when $(SchemaName)._is_sql_server_2019_up() = 1 then N'i.[optimize_for_sequential_key],' else N'0,' end) + N'
             no_recompute                = s.no_recompute,
             data_space_id               = i.data_space_id,
             data_space_name             = ds.[name],';

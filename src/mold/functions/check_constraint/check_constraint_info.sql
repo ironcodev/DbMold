@@ -108,7 +108,7 @@ begin
             + '.' +
         quotename(object_name(cc.parent_object_id))         ,
         cc.parent_column_id                                 ,
-        c.name                                              ,
+        col_name(cc.parent_object_id, cc.parent_column_id)  ,
         cc.[definition]                                     ,
 
         cc.create_date                                      ,
@@ -123,10 +123,14 @@ begin
         cc.is_system_named         as system_named          ,
         cc.uses_database_collation
     from            sys.check_constraints   cc
-        inner join  sys.columns             c   on cc.parent_column_id = c.column_id and cc.parent_object_id = c.object_id
     where 1 = 1
         and (cc.object_id = @object_id or cc.parent_object_id = @parent_object_id)
-        and (c.name = @column or @column is null)
+        and (
+                @column is null
+                or cc.parent_column_id = columnproperty(@parent_object_id, @column, 'columnid')
+                or (cc.parent_column_id = 0
+                    and $(SchemaName)._normalize_check_constraint(cc.definition) like N'%' + lower(@column) + N'%')
+            )
 
     return;
 end

@@ -38,7 +38,7 @@ begin
     -- ---------------------------------------------------------
     -- 1. Validate inputs.
     -- ---------------------------------------------------------
-    if @column is null or ltrim(rtrim(@column)) = N''
+    if $(SchemaName).is_empty(@column) = 1
     begin
         raiserror('create_default: @column is required.', 16, 1);
         return;
@@ -53,16 +53,23 @@ begin
     -- ---------------------------------------------------------
     -- 2. Parse the column reference.
     -- ---------------------------------------------------------
-    declare @db sysname, @schema sysname, @table sysname, @col sysname;
+    declare @db         sysname,
+            @schema     sysname,
+            @table      sysname,
+            @col        sysname,
+            @object_id  int,
+            @full_name $(SchemaName).object_name;
 
     select
-        @db     = isnull(p.[db], db_name()),
-        @schema = p.[schema],
-        @table  = p.[table],
-        @col    = p.[column]
+        @object_id  = [object_id]   ,
+        @db         = p.[db]        ,
+        @schema     = p.[schema]    ,
+        @table      = p.[table]     ,
+        @col        = p.[column]    ,
+        @full_name  = p.[quoted_table]
     from $(SchemaName).parse_column_name(@column) p;
 
-    if @db is null or @schema is null or @table is null or @col is null
+    if @object_id is null or @col is null
     begin
         raiserror('create_default: invalid column reference "%s".', 16, 1, @column);
         return;
@@ -71,11 +78,7 @@ begin
     -- ---------------------------------------------------------
     -- 3. Verify the table and column exist.
     -- ---------------------------------------------------------
-    declare @full_name nvarchar(1000) =
-        quotename(@db) + N'.' + quotename(@schema) + N'.' + quotename(@table);
-
-    declare @table_id int = object_id(@full_name, N'U');
-    if @table_id is null
+    if @object_id is null
     begin
         raiserror('create_default: table "%s" does not exist.', 16, 1, @full_name);
         return;
@@ -83,7 +86,7 @@ begin
 
     if not exists (
         select 1 from sys.columns
-        where object_id = @table_id and name = @col
+        where object_id = @object_id and name = @col
     )
     begin
         raiserror('create_default: column "%s" does not exist on "%s".', 16, 1, @col, @full_name);
@@ -103,7 +106,7 @@ begin
     join sys.columns c
       on c.object_id = dc.parent_object_id
      and c.column_id = dc.parent_column_id
-    where dc.parent_object_id = @table_id
+    where dc.parent_object_id = @object_id
       and c.name = @col;
 
     if @existing_constraint is not null

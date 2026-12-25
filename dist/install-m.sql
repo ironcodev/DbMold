@@ -512,9 +512,9 @@ go
 
 
 -- ---------------------------------------------
--- _is_minimum_supported_server.sql
+-- _is_sql_server_2019_up.sql
 -- ---------------------------------------------
-create or alter function m._is_minimum_supported_server()
+create or alter function m._is_sql_server_2019_up()
 returns bit
 as
 begin
@@ -1569,6 +1569,36 @@ declare @is_sql_server_2025_up bit =
     case when m._minimum_supported_server() >= 2025 then 1 else 0 end
 
 declare @_json_string_query nvarchar(max) = N'
+-- =============================================================================
+-- json_string
+-- -----------------------------------------------------------------------------
+-- Extracts a scalar string value from a JSON document at the given path,
+-- returning nvarchar(max) so values exceeding 4000 characters are preserved.
+--
+-- Supported path syntax:
+--   - Top-level property:       $.name
+--   - Nested object properties: $.address.city.zip
+--   - Array indices:            $.items[0].name, $.matrix[1][2]
+--   - Leading "$." is optional; "name" and "$.name" are equivalent.
+--
+-- Limitations:
+--   - Only scalar values are returned. If the path resolves to an object or
+--     array, the function returns NULL.
+--   - Property names containing a literal ''.'' or ''['' cannot be addressed,
+--     because the path is split on those characters.
+--   - Negative or non-numeric array indices are treated as no-match (NULL).
+--   - Returns NULL if the path does not exist, or if the path attempts to
+--     descend past a scalar value.
+--   - Recursive scalar UDF: not inlineable. Each recursion level performs a
+--     full OPENJSON scan of the current sub-document. Avoid in high-frequency
+--     queries over large JSON documents.
+--
+-- Version behavior:
+--   - On SQL Server 2025+, dispatches to json_value(@json, @path RETURNING
+--     nvarchar(max)).
+--   - On older versions, dispatches to json_string_legacy, which walks the
+--     JSON object graph segment by segment using OPENJSON.
+-- =============================================================================
 create or alter function m.json_string
 (
     @json nvarchar(max),
@@ -4005,9 +4035,9 @@ begin
 		set @name = @part3 + isnull(N'.' + @part4, N'')
 	end
 
-	set @object_id = m.object_id(@db, @schema, @name, @type)
 	set @db = m._resolve_db(@db, @name)
 	set @schema = m._resolve_schema(@db, @schema, @name);
+	set @object_id = m.object_id(@db, @schema, @name, @type)
 
 	insert into @result
 	(
@@ -4141,9 +4171,9 @@ begin
 		set @column = @part4
 	end
 
-	set @object_id = m.object_id(@db, @schema, @table, N'U')
 	set @db = m._resolve_db(@db, @table)
 	set @schema = m._resolve_schema(@db, @schema, @table);
+	set @object_id = m.object_id(@db, @schema, @table, N'U')
 
 	if @db = N'tempdb' and @object_id is not null
 		set @real_table = (select name from tempdb.sys.tables where object_id = @object_id)
@@ -4635,9 +4665,9 @@ begin
 		set @column = @part4
 	end
 
-	set @object_id = m.object_id(@db, @schema, @table, N'U')
 	set @db = m._resolve_db(@db, @table)
 	set @schema = m._resolve_schema(@db, @schema, @table);
+	set @object_id = m.object_id(@db, @schema, @table, N'U')
 
 	if @db = N'tempdb' and @object_id is not null
 		set @real_table = (select name from tempdb.sys.tables where object_id = @object_id)
@@ -5818,7 +5848,7 @@ return
             + '.' +
             quotename(object_name(cc.parent_object_id))         as parent_object            ,
             cc.parent_column_id                                 as parent_column_id         ,
-            c.name                                              as parent_column            ,
+            col_name(cc.parent_object_id, cc.parent_column_id)  as parent_column            ,
             cc.definition                                       as definition               ,
             cc.create_date                                      as create_date              ,
             cc.modify_date                                      as modify_date              ,
@@ -5831,11 +5861,16 @@ return
             cc.uses_database_collation                          as uses_database_collation  ,
             cc.is_system_named                                  as system_named             ,
             cast(null as int)                                   as unique_index_id
-    from        sys.check_constraints   cc
-        inner join  sys.columns         c   on cc.parent_column_id = c.column_id and cc.parent_object_id = c.object_id
-        inner join  parsed              p   on p.object_id = cc.parent_object_id
-        cross join  want w
-    where   w.cc = 1 and (p.[column] is null or c.name = p.[column])
+    from            sys.check_constraints   cc
+        inner join  parsed                  p on p.object_id = cc.parent_object_id
+        cross join  want                    w
+    where   w.cc = 1
+      and   (
+                p.[column] is null
+                or cc.parent_column_id = columnproperty(p.object_id, p.[column], 'columnid')
+                or (cc.parent_column_id = 0
+                    and m._normalize_check_constraint(cc.definition) like N'%' + lower(p.[column]) + N'%')
+            )
 
     union all
     -- Default constraints
@@ -5847,7 +5882,7 @@ return
             + '.' +
             quotename(object_name(dc.parent_object_id))         as parent_object            ,
             dc.parent_column_id                                 as parent_column_id         ,
-            c.name                                              as parent_column            ,
+            col_name(dc.parent_object_id, dc.parent_column_id)  as parent_column            ,
             dc.definition                                       as definition               ,
             dc.create_date                                      as create_date              ,
             dc.modify_date                                      as modify_date              ,
@@ -5861,10 +5896,13 @@ return
             dc.is_system_named                                  as system_named             ,
             null                                                as unique_index_id
     from            sys.default_constraints dc
-        inner join  sys.columns             c   on dc.parent_column_id = c.column_id and dc.parent_object_id = c.object_id
-        inner join  parsed                  p   on p.object_id = dc.parent_object_id
-        cross join want w
-    where   w.d = 1 and (p.[column] is null or c.name = p.[column])
+        inner join  parsed                  p on p.object_id = dc.parent_object_id
+        cross join  want                    w
+    where   w.d = 1
+      and   (
+                p.[column] is null
+                or dc.parent_column_id = columnproperty(p.object_id, p.[column], 'columnid')
+            )
 
     union all
     -- Unique constraints (via their backing unique index)
@@ -5889,16 +5927,17 @@ return
             cast(0 as bit)                                      as uses_database_collation  ,
             kc.is_system_named                                  as system_named             ,
             kc.unique_index_id                                  as unique_index_id
-    from        sys.key_constraints     kc
-        join    sys.index_columns       ic  on ic.object_id = kc.parent_object_id and ic.index_id = kc.unique_index_id
-        join    parsed                  p   on p.object_id = kc.parent_object_id
-        cross join want w
+    from            sys.key_constraints     kc
+        join        sys.index_columns       ic  on ic.object_id = kc.parent_object_id and ic.index_id = kc.unique_index_id
+        join        parsed                  p   on p.object_id = kc.parent_object_id
+        cross join  want                    w
     where   w.uc = 1
       and   kc.type = 'UQ'
       and   ic.key_ordinal > 0
       and   (
                 p.[column] is null
-                or ic.column_id = columnproperty(p.object_id, p.[column], 'columnid')
+                or
+                ic.column_id = columnproperty(p.object_id, p.[column], 'columnid')
             )
 
     union all
@@ -5924,14 +5963,15 @@ return
             cast(0 as bit)                                          as uses_database_collation  ,
             fk.is_system_named                                      as system_named             ,
             null                                                    as unique_index_id
-    from        sys.foreign_keys        fk
-        join    sys.foreign_key_columns fkc on fkc.constraint_object_id = fk.object_id
-        join    parsed                  p   on p.object_id = fkc.parent_object_id
-        cross join want w
+    from            sys.foreign_keys        fk
+        join        sys.foreign_key_columns fkc on fkc.constraint_object_id = fk.object_id
+        join        parsed                  p   on p.object_id = fkc.parent_object_id
+        cross join  want w
     where   w.fkc = 1
       and   (
                 p.[column] is null
-                or fkc.parent_column_id = columnproperty(p.object_id, p.[column], 'columnid')
+                or
+                fkc.parent_column_id = columnproperty(p.object_id, p.[column], 'columnid')
             )
 );
 go
@@ -7481,29 +7521,31 @@ begin
         system_named 
     )
     select
-        d.name                     as constraint_name      ,
-        d.object_id                as constraint_object_id ,
+        dc.name                     as constraint_name      ,
+        dc.object_id                as constraint_object_id ,
 
-        d.parent_object_id                                 ,
-        quotename(object_schema_name(d.parent_object_id))
+        dc.parent_object_id                                 ,
+        quotename(object_schema_name(dc.parent_object_id))
             + '.' +
-        quotename(object_name(d.parent_object_id))         ,
-        d.parent_column_id                                 ,
-        c.name                                              ,
-        d.[definition]                                     ,
+        quotename(object_name(dc.parent_object_id))         ,
+        dc.parent_column_id                                 ,
+        col_name(dc.parent_object_id, dc.parent_column_id) ,
+        dc.[definition]                                     ,
 
-        d.create_date                                      ,
-        d.modify_date                                      ,
+        dc.create_date                                      ,
+        dc.modify_date                                      ,
 
-        d.is_ms_shipped           as ms_shipped            ,
-        d.is_published            as published             ,
-        d.is_schema_published     as schema_published      ,
-        d.is_system_named         as system_named
-    from            sys.default_constraints d
-        inner join  sys.columns             c   on d.parent_column_id = c.column_id and d.parent_object_id = c.object_id
+        dc.is_ms_shipped           as ms_shipped            ,
+        dc.is_published            as published             ,
+        dc.is_schema_published     as schema_published      ,
+        dc.is_system_named         as system_named
+    from            sys.default_constraints dc
     where 1 = 1
-        and (d.object_id = @object_id or d.parent_object_id = @parent_object_id)
-        and (c.name = @column or @column is null)
+        and (dc.object_id = @object_id or dc.parent_object_id = @parent_object_id)
+        and (
+                @column is null
+                or dc.parent_column_id = columnproperty(@parent_object_id, @column, 'columnid')
+            )
 
     return;
 end
@@ -8558,7 +8600,7 @@ go
 --
 -- Depends on:
 --      m.parse_column_names
---      m._is_minimum_supported_server
+--      m._is_sql_server_2019_up
 -- =============================================
 declare @_index_info_query nvarchar(max)
 
@@ -8567,242 +8609,273 @@ set @_index_info_query = N'create or alter function m.index_info
     @table nvarchar(4000),
     @name  nvarchar(4000)
 )
-returns table
+returns @result table
+(
+    [object_id]                     int,
+    [db]                            sysname,
+    [schema_name]                   sysname,
+    [table_name]                    sysname,
+    [index_id]                      int,
+    [index_name]                    sysname,
+    [type]                          tinyint,
+    [type_desc]                     nvarchar(60),
+    [is_unique]                     bit,
+    [is_primary_key]                bit,
+    [is_unique_constraint]          bit,
+    [is_disabled]                   bit,
+    [has_filter]                    bit,
+    [filter_definition]             nvarchar(max),
+    [fill_factor]                   tinyint,
+    [is_padded]                     bit,
+    [ignore_dup_key]                bit,
+    [allow_row_locks]               bit,
+    [allow_page_locks]              bit,
+    [optimize_for_sequential_key]   bit,
+    [no_recompute]                  bit,
+    [data_space_name]               sysname,
+    [data_compression]              tinyint,
+    [key_columns]                   nvarchar(max),
+    [include_columns]               nvarchar(max)
+)
 as
-    return
+begin
+    -- Materialize @table parse ONCE.
+    declare @table_cols table
     (
-        with
-        -- @name parsed as an object name (may carry db / schema segments).
-        name_obj as
-        (
-            select
-                pon.[object_id],
-                pon.[db],
-                pon.[schema],
-                pon.[name]
-            from m.parse_object_name(@name, null) pon
-            where m.is_empty(@name) = 0
-        ),
-        -- @table parsed either as table(+columns) or as a bare table name.
-        table_cols as
-        (
-            select
-                pcl.[object_id],
-                pcl.[db],
-                pcl.[schema],
-                pcl.[table],
-                pcl.[column],
-                pcl.[ord],
-                pcl.[sort],
-                pcl.[sort_valid]
-            from m.parse_column_names(@table) pcl
-            where pcl.[object_id] is not null
-        ),
-        table_obj as
-        (
-            select top (1)
-                t.[object_id],
-                t.[db],
-                t.[schema],
-                t.[table]
-            from
-            (
-                select
-                    tc.[object_id], tc.[db], tc.[schema], tc.[table]
-                from table_cols tc
-                group by tc.[object_id], tc.[db], tc.[schema], tc.[table]
-                union all
-                select
-                    pt.[object_id], pt.[db], pt.[schema], pt.[table]
-                from m.parse_table_name(@table) pt
-                where pt.[object_id] is not null
-                  and not exists (select 1 from table_cols)
-            ) t
-        ),
-        -- Column spec from @table, only meaningful when columns were actually supplied.
-                -- Column spec from @table, only meaningful when columns were actually supplied.
-        table_spec as
-        (
-            select
-                key_columns = string_agg(
-                    quotename(
-                        case
-                            when len(tc.[column]) >= 2
-                             and left(tc.[column], 1) = N''[''
-                             and right(tc.[column], 1) = N'']''
-                                then substring(tc.[column], 2, len(tc.[column]) - 2)
-                            else tc.[column]
-                        end
-                    )
-                    + case
-                        when tc.sort_valid = 1 and lower(tc.[sort]) = N''desc'' then N'' DESC''
-                        else N''''
-                      end,
-                    N'', '') within group (order by tc.[ord])
-            from table_cols tc
-            where tc.[object_id] = (select [object_id] from table_obj)
-              and tc.[column] is not null
-        ),
-        -- Candidate index objects.
-        cand as
-        (
-            select
-                i.[object_id],
-                i.index_id,
-                i.name,
-                o.schema_id,
-                s.name as schema_name
-            from sys.indexes i
-            inner join sys.objects o on o.[object_id] = i.[object_id] and o.type = N''U''
-            inner join sys.schemas s on s.schema_id = o.schema_id
-            where i.index_id > 0
-              and i.is_hypothetical = 0
-        ),
-        -- Apply @table constraint.
-        after_table as
-        (
-            select c.*
-            from cand c
-            where m.is_empty(@table) = 1
-               or exists (
-                    select 1
-                    from table_obj tob
-                    where tob.[object_id] = c.[object_id]
-               )
-        ),
-        -- Apply @name constraint (object-level when parse_object_name resolved it,
-        -- otherwise by name; db/schema segments narrow further when present).
-        after_name as
-        (
-            select c.*
-            from after_table c
-            where m.is_empty(@name) = 1
-               or exists (
-                    select 1
-                    from name_obj n
-                    where (
-                            -- name match (always required)
-                            c.name = n.[name]
-                            -- if object_id resolved (e.g. an index), require it
-                            and (n.[object_id] is null or n.[object_id] = c.[object_id])
-                            -- schema segment, when provided
-                            and (n.[schema] is null or n.[schema] = c.schema_name)
-                            -- db segment, when provided
-                            and (n.[db] is null or n.[db] = db_name())
-                          )
-               )
-        ),
-        -- Apply column-spec constraint (only when columns were actually supplied).
-        after_cols as
-        (
-            select c.*
-            from after_name c
-            where not exists (select 1 from table_spec where key_columns is not null)
-               or exists (
-                    select 1
-                    from
-                    (
-                        select key_columns = string_agg(
-                                quotename(col.name)
-                                + case when ic.is_descending_key = 1 then N'' DESC'' else N'''' end,
-                                N'', '') within group (order by ic.key_ordinal)
-                        from sys.index_columns ic
-                        inner join sys.columns col
-                            on col.[object_id] = ic.[object_id]
-                           and col.column_id   = ic.column_id
-                        where ic.[object_id] = c.[object_id]
-                          and ic.index_id    = c.index_id
-                          and ic.is_included_column = 0
-                          and ic.key_ordinal > 0
-                    ) kc
-                    where lower(kc.key_columns) = lower((select key_columns from table_spec))
-               )
-        ),
-        target as
-        (
-            select [object_id], index_id from after_cols
-        )'
-set @_index_info_query = @_index_info_query + N'
-        select
-            [object_id]                     = i.[object_id],
-            [db]                            = db_name(),
-            [schema_name]                   = s.name,
-            [table_name]                    = o.name,
+        [object_id] int,
+        [db]        sysname,
+        [schema]    sysname,
+        [table]     sysname,
+        [column]    sysname,
+        [ord]       int,
+        [sort]      varchar(4),
+        [sort_valid] bit
+    );
 
-            [index_id]                      = i.index_id,
-            [index_name]                    = i.name,
-            [type]                          = i.[type],
-            [type_desc]                     = i.type_desc,
+    insert @table_cols
+    select pcl.[object_id], pcl.[db], pcl.[schema], pcl.[table],
+           pcl.[column], pcl.[ord], pcl.[sort], pcl.[sort_valid]
+    from m.parse_column_names(@table) pcl
+    where pcl.[object_id] is not null;
 
-            [is_unique]                     = i.is_unique,
-            [is_primary_key]                = i.is_primary_key,
-            [is_unique_constraint]          = i.is_unique_constraint,
-            [is_disabled]                   = i.is_disabled,
+    -- Resolve the table object: prefer column-derived rows, else parse_table_name ONCE.
+    declare @table_obj_id int;
+    declare @table_obj_db sysname;
+    declare @table_obj_schema sysname;
+    declare @table_obj_table sysname;
 
-            [has_filter]                    = i.has_filter,
-            [filter_definition]             = i.filter_definition,
+    select top (1)
+        @table_obj_id     = [object_id],
+        @table_obj_db     = [db],
+        @table_obj_schema = [schema],
+        @table_obj_table  = [table]
+    from @table_cols;
 
-            [fill_factor]                   = i.fill_factor,
-            [is_padded]                     = i.is_padded,
-            [ignore_dup_key]                = i.ignore_dup_key,
-            [allow_row_locks]               = i.allow_row_locks,
-            [allow_page_locks]              = i.allow_page_locks,
-            [optimize_for_sequential_key]   = ' + (case when m._is_minimum_supported_server() = 1 then N'i.optimize_for_sequential_key' else '0' end) + N',
+    if @table_obj_id is null and m.is_empty(@table) = 0
+    begin
+        select top (1)
+            @table_obj_id     = pt.[object_id],
+            @table_obj_db     = pt.[db],
+            @table_obj_schema = pt.[schema],
+            @table_obj_table  = pt.[table]
+        from m.parse_table_name(@table) pt
+        where pt.[object_id] is not null;
+    end
 
-            [no_recompute]                  = st.no_recompute,
-            [data_space_name]               = ds.name,
-            [data_compression]              = cmp.data_compression,
+    -- Column spec from @table, computed ONCE.
+    declare @table_spec nvarchar(max);
+    select @table_spec = string_agg(
+        quotename(
+            case
+                when len(tc.[column]) >= 2
+                 and left(tc.[column], 1) = N''[''
+                 and right(tc.[column], 1) = N'']''
+                    then substring(tc.[column], 2, len(tc.[column]) - 2)
+                else tc.[column]
+            end
+        )
+        + case
+            when tc.sort_valid = 1 and lower(tc.[sort]) = N''desc'' then N'' DESC''
+            else N'''' 
+          end,
+        N'', '') within group (order by tc.[ord])
+    from @table_cols tc
+    where tc.[object_id] = @table_obj_id
+      and tc.[column] is not null;
 
-            [key_columns]                   = kc.key_columns,
-            [include_columns]               = inc.include_columns
-        from            target          t
-            inner join  sys.indexes     i      on i.[object_id] = t.[object_id]
-                                              and i.index_id = t.index_id
-            inner join  sys.objects     o      on o.[object_id] = i.[object_id]
-                                              and o.type = N''U''
-            inner join  sys.schemas     s      on s.schema_id = o.schema_id
-            left join   sys.stats       st     on st.[object_id] = i.[object_id]
-                                              and st.stats_id = i.index_id
-            left join   sys.data_spaces ds     on ds.data_space_id = i.data_space_id
-            outer apply
-            (
-                select data_compression = max(pd.data_compression)
-                from sys.partitions pd
-                where pd.[object_id] = i.[object_id]
-                  and pd.index_id   = i.index_id
-                having count(distinct pd.data_compression) = 1
-            ) cmp
-            outer apply
-            (
-                select key_columns = string_agg(
-                        quotename(col.name)
-                        + case when ic.is_descending_key = 1 then N'' DESC'' else N'''' end,
-                        N'', '') within group (order by ic.key_ordinal)
-                from            sys.index_columns ic
-                    inner join  sys.columns      col
-                        on col.[object_id] = ic.[object_id]
-                       and col.column_id   = ic.column_id
-                where ic.[object_id] = i.[object_id]
-                  and ic.index_id    = i.index_id
-                  and ic.is_included_column = 0
-                  and ic.key_ordinal > 0
-            ) kc
-            outer apply
-            (
-                select include_columns = string_agg(quotename(col.name), N'', '')
-                                            within group (order by ic.index_column_id)
-                from            sys.index_columns ic
-                    inner join  sys.columns      col
-                        on col.[object_id] = ic.[object_id]
-                       and col.column_id   = ic.column_id
-                where ic.[object_id] = i.[object_id]
-                  and ic.index_id    = i.index_id
-                  and ic.is_included_column = 1
-            ) inc
-    );'
+    -- Materialize @name parse ONCE (only when non-empty).
+    declare @name_obj table
+    (
+        [object_id] int,
+        [db]        sysname,
+        [schema]    sysname,
+        [name]      sysname
+    );
+
+    if m.is_empty(@name) = 0
+    begin
+        insert @name_obj
+        select pon.[object_id], pon.[db], pon.[schema], pon.[name]
+        from m.parse_object_name(@name, null) pon;
+    end
+
+    -- Candidate index objects, pre-filtered by @table.
+    declare @cand table
+    (
+        [object_id]   int,
+        index_id      int,
+        name          sysname,
+        schema_name   sysname
+    );
+
+    insert @cand
+    select i.[object_id], i.index_id, i.name, s.name
+    from sys.indexes i
+    inner join sys.objects o on o.[object_id] = i.[object_id] and o.type = N''U''
+    inner join sys.schemas s on s.schema_id = o.schema_id
+    where i.index_id > 0
+      and i.is_hypothetical = 0
+      and (
+            m.is_empty(@table) = 1
+            or i.[object_id] = @table_obj_id
+          );
+
+    -- Apply @name constraint.
+    declare @after_name table
+    (
+        [object_id]   int,
+        index_id      int,
+        name          sysname,
+        schema_name   sysname
+    );
+
+    insert @after_name
+    select c.[object_id], c.index_id, c.name, c.schema_name
+    from @cand c
+    left join @name_obj n
+        on c.name = n.[name]
+       and (n.[object_id] is null or n.[object_id] = c.[object_id])
+       and (n.[schema] is null or n.[schema] = c.schema_name)
+       and (n.[db] is null or n.[db] = db_name())
+    where m.is_empty(@name) = 1
+       or n.[name] is not null;
+
+    -- Key columns + include columns per candidate index (single pass each).
+    declare @idx_key_cols table
+    (
+        [object_id] int,
+        index_id    int,
+        key_columns nvarchar(max)
+    );
+
+    insert @idx_key_cols
+    select
+        ic.[object_id],
+        ic.index_id,
+        string_agg(
+            quotename(col.name)
+            + case when ic.is_descending_key = 1 then N'' DESC'' else N'''' end,
+            N'', '') within group (order by ic.key_ordinal)
+    from sys.index_columns ic
+    inner join sys.columns col
+        on col.[object_id] = ic.[object_id]
+       and col.column_id   = ic.column_id
+    where ic.is_included_column = 0
+      and ic.key_ordinal > 0
+      and ic.[object_id] in (select [object_id] from @after_name)
+    group by ic.[object_id], ic.index_id;
+
+    declare @idx_inc_cols table
+    (
+        [object_id] int,
+        index_id    int,
+        include_columns nvarchar(max)
+    );
+
+    insert @idx_inc_cols
+    select
+        ic.[object_id],
+        ic.index_id,
+        string_agg(
+            quotename(col.name),
+            N'', '') within group (order by ic.index_column_id)
+    from sys.index_columns ic
+    inner join sys.columns col
+        on col.[object_id] = ic.[object_id]
+       and col.column_id   = ic.column_id
+    where ic.is_included_column = 1
+      and ic.[object_id] in (select [object_id] from @after_name)
+    group by ic.[object_id], ic.index_id;
+
+    -- Apply column-spec constraint and emit.
+    insert @result
+    select
+        [object_id]                     = i.[object_id],
+        [db]                            = db_name(),
+        [schema_name]                   = s.name,
+        [table_name]                    = o.name,
+
+        [index_id]                      = i.index_id,
+        [index_name]                    = i.name,
+        [type]                          = i.[type],
+        [type_desc]                     = i.type_desc,
+
+        [is_unique]                     = i.is_unique,
+        [is_primary_key]                = i.is_primary_key,
+        [is_unique_constraint]          = i.is_unique_constraint,
+        [is_disabled]                   = i.is_disabled,
+
+        [has_filter]                    = i.has_filter,
+        [filter_definition]             = i.filter_definition,
+
+        [fill_factor]                   = i.fill_factor,
+        [is_padded]                     = i.is_padded,
+        [ignore_dup_key]                = i.ignore_dup_key,
+        [allow_row_locks]               = i.allow_row_locks,
+        [allow_page_locks]              = i.allow_page_locks,
+        [optimize_for_sequential_key]   = ' + (case when m._is_sql_server_2019_up() = 1 then N'i.optimize_for_sequential_key' else '0' end) + N',
+
+        [no_recompute]                  = st.no_recompute,
+        [data_space_name]               = ds.name,
+        [data_compression]              = cmp.data_compression,
+
+        [key_columns]                   = kc.key_columns,
+        [include_columns]               = inc.include_columns
+    from @after_name t
+    inner join sys.indexes i
+        on i.[object_id] = t.[object_id]
+       and i.index_id    = t.index_id
+    inner join sys.objects o
+        on o.[object_id] = i.[object_id]
+       and o.type = N''U''
+    inner join sys.schemas s
+        on s.schema_id = o.schema_id
+    left join sys.stats st
+        on st.[object_id] = i.[object_id]
+       and st.stats_id    = i.index_id
+    left join sys.data_spaces ds
+        on ds.data_space_id = i.data_space_id
+    left join @idx_key_cols kc
+        on kc.[object_id] = i.[object_id]
+       and kc.index_id    = i.index_id
+    left join @idx_inc_cols inc
+        on inc.[object_id] = i.[object_id]
+       and inc.index_id    = i.index_id
+    outer apply
+    (
+        select data_compression = max(pd.data_compression)
+        from sys.partitions pd
+        where pd.[object_id] = i.[object_id]
+          and pd.index_id   = i.index_id
+        having count(distinct pd.data_compression) = 1
+    ) cmp
+    where @table_spec is null
+       or lower(kc.key_columns) = lower(@table_spec);
+
+    return;
+end'
 
 exec(@_index_info_query);
-
 go
 
 create or alter function m.ix_info
@@ -8946,7 +9019,7 @@ go
 --
 -- Depends on:
 --      m.parse_table_name
---      m._is_minimum_supported_server
+--      m._is_sql_server_2019_up
 -- =============================================
 declare @_table_primary_key_query nvarchar(max)
 
@@ -8993,7 +9066,7 @@ set @_table_primary_key_query = @_table_primary_key_query + N'
             [ignore_dup_key]                = i.ignore_dup_key,
             [allow_row_locks]               = i.allow_row_locks,
             [allow_page_locks]              = i.allow_page_locks,
-            [optimize_for_sequential_key]   = ' + (case when m._is_minimum_supported_server() = 1 then N'i.optimize_for_sequential_key' else 'convert(bit, 0)' end) + N',
+            [optimize_for_sequential_key]   = ' + (case when m._is_sql_server_2019_up() = 1 then N'i.optimize_for_sequential_key' else 'convert(bit, 0)' end) + N',
 
             [no_recompute]                  = st.no_recompute,
             [data_space_name]               = ds.name,
@@ -9515,7 +9588,7 @@ begin
             + '.' +
         quotename(object_name(cc.parent_object_id))         ,
         cc.parent_column_id                                 ,
-        c.name                                              ,
+        col_name(cc.parent_object_id, cc.parent_column_id)  ,
         cc.[definition]                                     ,
 
         cc.create_date                                      ,
@@ -9530,10 +9603,14 @@ begin
         cc.is_system_named         as system_named          ,
         cc.uses_database_collation
     from            sys.check_constraints   cc
-        inner join  sys.columns             c   on cc.parent_column_id = c.column_id and cc.parent_object_id = c.object_id
     where 1 = 1
         and (cc.object_id = @object_id or cc.parent_object_id = @parent_object_id)
-        and (c.name = @column or @column is null)
+        and (
+                @column is null
+                or cc.parent_column_id = columnproperty(@parent_object_id, @column, 'columnid')
+                or (cc.parent_column_id = 0
+                    and m._normalize_check_constraint(cc.definition) like N'%' + lower(@column) + N'%')
+            )
 
     return;
 end
@@ -10880,7 +10957,7 @@ begin
     -- ---------------------------------------------------------
     -- 1. Validate inputs.
     -- ---------------------------------------------------------
-    if @column is null or ltrim(rtrim(@column)) = N''
+    if m.is_empty(@column) = 1
     begin
         raiserror('create_default: @column is required.', 16, 1);
         return;
@@ -10895,16 +10972,23 @@ begin
     -- ---------------------------------------------------------
     -- 2. Parse the column reference.
     -- ---------------------------------------------------------
-    declare @db sysname, @schema sysname, @table sysname, @col sysname;
+    declare @db         sysname,
+            @schema     sysname,
+            @table      sysname,
+            @col        sysname,
+            @object_id  int,
+            @full_name m.object_name;
 
     select
-        @db     = isnull(p.[db], db_name()),
-        @schema = p.[schema],
-        @table  = p.[table],
-        @col    = p.[column]
+        @object_id  = [object_id]   ,
+        @db         = p.[db]        ,
+        @schema     = p.[schema]    ,
+        @table      = p.[table]     ,
+        @col        = p.[column]    ,
+        @full_name  = p.[quoted_table]
     from m.parse_column_name(@column) p;
 
-    if @db is null or @schema is null or @table is null or @col is null
+    if @object_id is null or @col is null
     begin
         raiserror('create_default: invalid column reference "%s".', 16, 1, @column);
         return;
@@ -10913,11 +10997,7 @@ begin
     -- ---------------------------------------------------------
     -- 3. Verify the table and column exist.
     -- ---------------------------------------------------------
-    declare @full_name nvarchar(1000) =
-        quotename(@db) + N'.' + quotename(@schema) + N'.' + quotename(@table);
-
-    declare @table_id int = object_id(@full_name, N'U');
-    if @table_id is null
+    if @object_id is null
     begin
         raiserror('create_default: table "%s" does not exist.', 16, 1, @full_name);
         return;
@@ -10925,7 +11005,7 @@ begin
 
     if not exists (
         select 1 from sys.columns
-        where object_id = @table_id and name = @col
+        where object_id = @object_id and name = @col
     )
     begin
         raiserror('create_default: column "%s" does not exist on "%s".', 16, 1, @col, @full_name);
@@ -10945,7 +11025,7 @@ begin
     join sys.columns c
       on c.object_id = dc.parent_object_id
      and c.column_id = dc.parent_column_id
-    where dc.parent_object_id = @table_id
+    where dc.parent_object_id = @object_id
       and c.name = @col;
 
     if @existing_constraint is not null
@@ -11271,6 +11351,9 @@ go
                       or removed from an existing column.
        - computed   : expression and persisted flag must match the
                       existing column; the formula cannot be changed.
+    dryRun (any path)
+       Performs all validation and dependency checks, then returns the
+       T-SQL that would be run without executing it.
 
      The default is never touched when "default" is absent from @spec.
      To remove a default, use drop_default explicitly.
@@ -11286,9 +11369,9 @@ go
        detected via column_dependencies and refuse the alter.
 
    Raises:
-     50000  invalid @spec (missing table/name/type or nullable conflict)
+     50000  invalid @spec (missing table/name/type or computed expression)
      50001  target table does not exist
-     50002  invalid type declaration
+     50002  invalid type declaration or nullable conflict
      50003  could not acquire app lock within timeout
      50010  column has a blocking dependency
      50011  existing column is IDENTITY; cannot convert
@@ -11375,8 +11458,8 @@ begin
             @default      = j.[default],
             @default_name = j.default_name,
             @identity     = case when j.[identity] is not null then 1 else 0 end,
-            @seed         = isnull(json_value(j.[identity], '$.seed'), 0),
-            @increment    = isnull(json_value(j.[identity], '$.increment'), 0),
+            @seed         = try_cast(json_value(j.[identity], '$.seed') as bigint),
+            @increment    = try_cast(json_value(j.[identity], '$.increment') as bigint),
             @computed     = case when j.computed is not null then 1 else 0 end,
             @expression   = json_value(j.computed, '$.expression'),
             @persisted    = isnull(try_cast(json_value(j.computed, '$.persisted') as bit), 0),
@@ -11391,9 +11474,9 @@ begin
             [nullable]     bit            '$.nullable',
             [sparse]       bit            '$.sparse',
             [default]      nvarchar(max)  '$.default',
-            default_name   nvarchar(500)  '$.default_name',
+            [default_name] nvarchar(500)  '$.default_name',
             [identity]     nvarchar(max)  '$.identity'   as JSON,
-            computed       nvarchar(max)  '$.computed'   as JSON
+            [computed]     nvarchar(max)  '$.computed'   as JSON
         ) as j;
 
         if @table is null or @name is null
@@ -11409,22 +11492,24 @@ begin
         ------------------------------------------------------------------
         -- 2. Resolve names, validate table
         ------------------------------------------------------------------
-        declare @db     sysname, @schema sysname, @tbl sysname;
+        declare @db sysname, @schema sysname, @tbl sysname, @object_id int;
 
-        select @db = [db], @schema = [schema], @tbl = [table]
+        select @db = [db], @schema = [schema], @tbl = [table], @object_id = [object_id]
         from m.parse_table_name(@table);
 
-        if @db is null set @db = db_name();
-        if @schema is null set @schema = N'dbo';
+        if @db <> db_name()
+        begin
+            ;throw 50001, N'create_column: cross-database operations are not supported.', 1;
+        end
 
-        if m.table_exists(@table) = 0
+        if isnull(@object_id, 0) = 0
         begin
             ;throw 50001, N'create_column: target table does not exist.', 1;
         end
 
         declare @full_table  nvarchar(1500) = quotename(@schema) + N'.' + quotename(@tbl);
         declare @full_column nvarchar(1500) = @full_table + N'.' + quotename(@name);
-        declare @msg_type    nvarchar(2048)
+        declare @msg_type    nvarchar(2048);
 
         ------------------------------------------------------------------
         -- 3. Validate type (unless computed)
@@ -11436,7 +11521,7 @@ begin
             user_type_id     int,
             is_user_defined  bit,
             is_valid         bit,
-            validation_error nvarchar(max),
+            validation_error nvarchar(2000),
             collation_name   nvarchar(500),
             char_length      int,
             byte_length      int,
@@ -11450,18 +11535,18 @@ begin
         begin
             insert @t
             select
-                normalized_type,
-                type_name,
-                system_type_id,
-                user_type_id,
-                is_user_defined,
-                is_valid,
+                normalized_type ,
+                type_name       ,
+                system_type_id  ,
+                user_type_id    ,
+                is_user_defined ,
+                is_valid        ,
                 validation_error,
-                collation_name,
-                char_length,
-                byte_length,
-                precision,
-                scale,
+                collation_name  ,
+                char_length     ,
+                byte_length     ,
+                precision       ,
+                scale           ,
                 fractional_scale,
                 is_nullable
             from m.parse_type(@type);
@@ -11486,6 +11571,16 @@ begin
             set @msg_type =
                 N'create_column: nullabality conflict. column is set explicitly not nullable, but its "type" says it is nullable.';
             ;throw 50002, @msg_type, 1;
+        end
+
+        if @identity = 1 and @nullable = 1
+        begin
+            ;throw 50000, N'create_column: identity columns cannot be nullable.', 1;
+        end
+
+        if @sparse = 1 and @nullable = 0
+        begin
+            ;throw 50000, N'create_column: sparse columns must be nullable.', 1;
         end
 
         ------------------------------------------------------------------
@@ -11584,42 +11679,10 @@ begin
             ------------------------------------------------------------------
             -- 6. alter path: read current state
             ------------------------------------------------------------------
-            declare @ci table (
-                type_name            nvarchar(500),
-                system_type_id       int,
-                user_type_id         int,
-                max_length           int,
-                [precision]          int,
-                scale                int,
-                collation_name       nvarchar(500),
-                is_nullable          bit,
-                is_identity          bit,
-                is_computed          bit,
-                is_sparse            bit,
-                default_value   nvarchar(max),
-                computed_definition  nvarchar(max)
-            );
-
-            insert @ci
-            select
-                type_name,
-                system_type_id,
-                user_type_id,
-                max_length,
-                [precision],
-                scale,
-                collation_name,
-                is_nullable,
-                is_identity,
-                is_computed,
-                is_sparse,
-                default_value,
-                computed_definition
-            from m.column_info(@full_column);
-
             declare @cur table (
                 type_name           nvarchar(500),
                 system_type_id      int,
+                user_type_id        int,
                 max_length          int,
                 [precision]         int,
                 scale               int,
@@ -11631,21 +11694,23 @@ begin
                 default_value       nvarchar(max),
                 computed_definition nvarchar(max)
             );
+
             insert @cur
             select
-                type_name,
-                system_type_id,
-                max_length,
-                [precision],
-                scale,
-                collation_name,
-                is_nullable,
-                is_identity,
-                is_computed,
-                is_sparse,
-                default_value,
+                type_name       ,
+                system_type_id  ,
+                user_type_id    ,
+                max_length      ,
+                [precision]     ,
+                scale           ,
+                collation_name  ,
+                is_nullable     ,
+                is_identity     ,
+                is_computed     ,
+                is_sparse       ,
+                default_value   ,
                 computed_definition
-            from @ci;
+            from m.column_info(@full_column);
 
             ------------------------------------------------------------------
             -- 7. Identity and computed must match, not change
@@ -11842,7 +11907,7 @@ begin
 
             if @blocker is not null
             and (
-                    (select is_identity from @cur) = 1
+                       (select is_identity from @cur) = 1
                     or (select is_computed from @cur) = 1
                     or @alter_type = 1
                     or @alter_nullable = 1
@@ -13605,7 +13670,7 @@ begin
         set @with_base += N'ALLOW_ROW_LOCKS = off, ';
     if @allow_page_locks = 0
         set @with_base += N'ALLOW_PAGE_LOCKS = off, ';
-    if @opt_seq_key = 1 and m._is_minimum_supported_server() = 1
+    if @opt_seq_key = 1 and m._is_sql_server_2019_up() = 1
         set @with_base += N'OPTIMIZE_FOR_SEQUENTIAL_KEY = on, ';
 
     -- DATA_COMPRESSION is only emitted for ROW / PAGE. NONE is the default
@@ -16506,7 +16571,7 @@ go
 -- Depends on:
 --      m.is_empty
 --      m.parse_table_name
---      m._is_minimum_supported_server
+--      m._is_sql_server_2019_up
 --      m._index_column_info
 -- =============================================
 create or alter procedure m.create_unique_constraint
@@ -16712,7 +16777,7 @@ begin
         insert @with_terms (term) values (N'ALLOW_ROW_LOCKS = off');
     if @allow_page_locks = 0
         insert @with_terms (term) values (N'ALLOW_PAGE_LOCKS = off');
-    if @opt_seq_key = 1 and m._is_minimum_supported_server() = 1
+    if @opt_seq_key = 1 and m._is_sql_server_2019_up() = 1
         insert @with_terms (term) values (N'OPTIMIZE_FOR_SEQUENTIAL_KEY = on');
 
     -- DATA_COMPRESSION is only emitted for ROW / PAGE. NONE is the default
@@ -16815,7 +16880,7 @@ begin
             ignore_dup_key              = i.ignore_dup_key,
             allow_row_locks             = i.allow_row_locks,
             allow_page_locks            = i.allow_page_locks,
-            optimize_for_sequential_key = ' + (case when m._is_minimum_supported_server() = 1 then N'i.[optimize_for_sequential_key],' else N'0,' end) + N'
+            optimize_for_sequential_key = ' + (case when m._is_sql_server_2019_up() = 1 then N'i.[optimize_for_sequential_key],' else N'0,' end) + N'
             no_recompute                = s.no_recompute,
             data_space_id               = i.data_space_id,
             data_space_name             = ds.[name],';
@@ -17762,7 +17827,7 @@ go
 --      m.is_empty
 --      m.parse_table_name
 --      m._index_column_info
---      m._is_minimum_supported_server
+--      m._is_sql_server_2019_up
 --      m.primary_key_info
 -- =============================================
 create or alter procedure m.create_primary_key
@@ -17966,7 +18031,7 @@ begin
         insert @with_terms (term) values (N'ALLOW_ROW_LOCKS = off');
     if @allow_page_locks = 0
         insert @with_terms (term) values (N'ALLOW_PAGE_LOCKS = off');
-    if @opt_seq_key = 1 and m._is_minimum_supported_server() = 1
+    if @opt_seq_key = 1 and m._is_sql_server_2019_up() = 1
         insert @with_terms (term) values (N'OPTIMIZE_FOR_SEQUENTIAL_KEY = on');
 
     -- DATA_COMPRESSION is only emitted for ROW / PAGE. NONE is the default
@@ -21298,7 +21363,7 @@ begin
             i.[ignore_dup_key],
             i.[allow_row_locks],
             i.[allow_page_locks],
-            ' + (case when m._is_minimum_supported_server() = 1 then N'i.[optimize_for_sequential_key],' else N'0,' end) + N'
+            ' + (case when m._is_sql_server_2019_up() = 1 then N'i.[optimize_for_sequential_key],' else N'0,' end) + N'
             coalesce(s.[no_recompute], 0),
             case when ds.[type] = N''FG'' then ds.[name] end
         from            sys.key_constraints kc
@@ -21755,7 +21820,7 @@ begin
             + N', IGNORE_DUP_KEY = ' + case when @pk_ignore_dup_key = 1 then N'on' else N'off' end
             + N', ALLOW_ROW_LOCKS = ' + case when @pk_allow_row_locks = 1 then N'on' else N'off' end
             + N', ALLOW_PAGE_LOCKS = ' + case when @pk_allow_page_locks = 1 then N'on' else N'off' end
-            + case when m._is_minimum_supported_server() = 1 then
+            + case when m._is_sql_server_2019_up() = 1 then
             N', OPTIMIZE_FOR_SEQUENTIAL_KEY = ' + case when @pk_optimize_for_sequential_key = 1 then N'on' else N'off' end
             else '' end
             + N', STATISTICS_NORECOMPUTE = ' + case when @pk_statistics_norecompute = 1 then N'on' else N'off' end

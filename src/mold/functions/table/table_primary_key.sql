@@ -33,7 +33,7 @@
 --
 -- Depends on:
 --      $(SchemaName).parse_table_name
---      $(SchemaName)._is_minimum_supported_server
+--      $(SchemaName)._is_sql_server_2019_up
 -- =============================================
 declare @_table_primary_key_query nvarchar(max)
 
@@ -80,7 +80,7 @@ set @_table_primary_key_query = @_table_primary_key_query + N'
             [ignore_dup_key]                = i.ignore_dup_key,
             [allow_row_locks]               = i.allow_row_locks,
             [allow_page_locks]              = i.allow_page_locks,
-            [optimize_for_sequential_key]   = ' + (case when $(SchemaName)._is_minimum_supported_server() = 1 then N'i.optimize_for_sequential_key' else 'convert(bit, 0)' end) + N',
+            [optimize_for_sequential_key]   = ' + (case when $(SchemaName)._is_sql_server_2019_up() = 1 then N'i.optimize_for_sequential_key' else 'convert(bit, 0)' end) + N',
 
             [no_recompute]                  = st.no_recompute,
             [data_space_name]               = ds.name,

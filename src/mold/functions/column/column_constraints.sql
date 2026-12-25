@@ -56,7 +56,7 @@ return
             + '.' +
             quotename(object_name(cc.parent_object_id))         as parent_object            ,
             cc.parent_column_id                                 as parent_column_id         ,
-            c.name                                              as parent_column            ,
+            col_name(cc.parent_object_id, cc.parent_column_id)  as parent_column            ,
             cc.definition                                       as definition               ,
             cc.create_date                                      as create_date              ,
             cc.modify_date                                      as modify_date              ,
@@ -69,11 +69,16 @@ return
             cc.uses_database_collation                          as uses_database_collation  ,
             cc.is_system_named                                  as system_named             ,
             cast(null as int)                                   as unique_index_id
-    from        sys.check_constraints   cc
-        inner join  sys.columns         c   on cc.parent_column_id = c.column_id and cc.parent_object_id = c.object_id
-        inner join  parsed              p   on p.object_id = cc.parent_object_id
-        cross join  want w
-    where   w.cc = 1 and (p.[column] is null or c.name = p.[column])
+    from            sys.check_constraints   cc
+        inner join  parsed                  p on p.object_id = cc.parent_object_id
+        cross join  want                    w
+    where   w.cc = 1
+      and   (
+                p.[column] is null
+                or cc.parent_column_id = columnproperty(p.object_id, p.[column], 'columnid')
+                or (cc.parent_column_id = 0
+                    and $(SchemaName)._normalize_check_constraint(cc.definition) like N'%' + lower(p.[column]) + N'%')
+            )
 
     union all
     -- Default constraints
@@ -85,7 +90,7 @@ return
             + '.' +
             quotename(object_name(dc.parent_object_id))         as parent_object            ,
             dc.parent_column_id                                 as parent_column_id         ,
-            c.name                                              as parent_column            ,
+            col_name(dc.parent_object_id, dc.parent_column_id)  as parent_column            ,
             dc.definition                                       as definition               ,
             dc.create_date                                      as create_date              ,
             dc.modify_date                                      as modify_date              ,
@@ -99,10 +104,13 @@ return
             dc.is_system_named                                  as system_named             ,
             null                                                as unique_index_id
     from            sys.default_constraints dc
-        inner join  sys.columns             c   on dc.parent_column_id = c.column_id and dc.parent_object_id = c.object_id
-        inner join  parsed                  p   on p.object_id = dc.parent_object_id
-        cross join want w
-    where   w.d = 1 and (p.[column] is null or c.name = p.[column])
+        inner join  parsed                  p on p.object_id = dc.parent_object_id
+        cross join  want                    w
+    where   w.d = 1
+      and   (
+                p.[column] is null
+                or dc.parent_column_id = columnproperty(p.object_id, p.[column], 'columnid')
+            )
 
     union all
     -- Unique constraints (via their backing unique index)
@@ -127,16 +135,17 @@ return
             cast(0 as bit)                                      as uses_database_collation  ,
             kc.is_system_named                                  as system_named             ,
             kc.unique_index_id                                  as unique_index_id
-    from        sys.key_constraints     kc
-        join    sys.index_columns       ic  on ic.object_id = kc.parent_object_id and ic.index_id = kc.unique_index_id
-        join    parsed                  p   on p.object_id = kc.parent_object_id
-        cross join want w
+    from            sys.key_constraints     kc
+        join        sys.index_columns       ic  on ic.object_id = kc.parent_object_id and ic.index_id = kc.unique_index_id
+        join        parsed                  p   on p.object_id = kc.parent_object_id
+        cross join  want                    w
     where   w.uc = 1
       and   kc.type = 'UQ'
       and   ic.key_ordinal > 0
       and   (
                 p.[column] is null
-                or ic.column_id = columnproperty(p.object_id, p.[column], 'columnid')
+                or
+                ic.column_id = columnproperty(p.object_id, p.[column], 'columnid')
             )
 
     union all
@@ -162,14 +171,15 @@ return
             cast(0 as bit)                                          as uses_database_collation  ,
             fk.is_system_named                                      as system_named             ,
             null                                                    as unique_index_id
-    from        sys.foreign_keys        fk
-        join    sys.foreign_key_columns fkc on fkc.constraint_object_id = fk.object_id
-        join    parsed                  p   on p.object_id = fkc.parent_object_id
-        cross join want w
+    from            sys.foreign_keys        fk
+        join        sys.foreign_key_columns fkc on fkc.constraint_object_id = fk.object_id
+        join        parsed                  p   on p.object_id = fkc.parent_object_id
+        cross join  want w
     where   w.fkc = 1
       and   (
                 p.[column] is null
-                or fkc.parent_column_id = columnproperty(p.object_id, p.[column], 'columnid')
+                or
+                fkc.parent_column_id = columnproperty(p.object_id, p.[column], 'columnid')
             )
 );
 go

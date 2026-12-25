@@ -173,6 +173,36 @@ declare @is_sql_server_2025_up bit =
     case when $(SchemaName)._minimum_supported_server() >= 2025 then 1 else 0 end
 
 declare @_json_string_query nvarchar(max) = N'
+-- =============================================================================
+-- json_string
+-- -----------------------------------------------------------------------------
+-- Extracts a scalar string value from a JSON document at the given path,
+-- returning nvarchar(max) so values exceeding 4000 characters are preserved.
+--
+-- Supported path syntax:
+--   - Top-level property:       $.name
+--   - Nested object properties: $.address.city.zip
+--   - Array indices:            $.items[0].name, $.matrix[1][2]
+--   - Leading "$." is optional; "name" and "$.name" are equivalent.
+--
+-- Limitations:
+--   - Only scalar values are returned. If the path resolves to an object or
+--     array, the function returns NULL.
+--   - Property names containing a literal ''.'' or ''['' cannot be addressed,
+--     because the path is split on those characters.
+--   - Negative or non-numeric array indices are treated as no-match (NULL).
+--   - Returns NULL if the path does not exist, or if the path attempts to
+--     descend past a scalar value.
+--   - Recursive scalar UDF: not inlineable. Each recursion level performs a
+--     full OPENJSON scan of the current sub-document. Avoid in high-frequency
+--     queries over large JSON documents.
+--
+-- Version behavior:
+--   - On SQL Server 2025+, dispatches to json_value(@json, @path RETURNING
+--     nvarchar(max)).
+--   - On older versions, dispatches to json_string_legacy, which walks the
+--     JSON object graph segment by segment using OPENJSON.
+-- =============================================================================
 create or alter function $(SchemaName).json_string
 (
     @json nvarchar(max),

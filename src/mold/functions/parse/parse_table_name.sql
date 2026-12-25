@@ -105,9 +105,9 @@ begin
 		set @column = @part4
 	end
 
-	set @object_id = $(SchemaName).object_id(@db, @schema, @table, N'U')
 	set @db = $(SchemaName)._resolve_db(@db, @table)
 	set @schema = $(SchemaName)._resolve_schema(@db, @schema, @table);
+	set @object_id = $(SchemaName).object_id(@db, @schema, @table, N'U')
 
 	if @db = N'tempdb' and @object_id is not null
 		set @real_table = (select name from tempdb.sys.tables where object_id = @object_id)

@@ -210,7 +210,7 @@ begin
     end;
     else if @scenario = N'pk_optimize_for_sequential_key'
     begin
-        if $(SchemaName)._is_minimum_supported_server() = 1
+        if $(SchemaName)._is_sql_server_2019_up() = 1
             update #create_table_primary_key
             set [optimize_for_sequential_key] = 1, [optimize_for_sequential_key_supplied] = 1;
         else
