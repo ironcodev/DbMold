@@ -70,6 +70,8 @@ On error, no row is returned; the procedure `throw`s instead.
 
 ---
 
+---
+
 ## Examples
 
 ### Drop a column
@@ -100,7 +102,17 @@ exec m.drop_column @spec = N'{
 
 ---
 
-## Idempotency
+## Errors
+
+On error, no row is returned; the procedure `throw`s with one of these states:
+
+| State | Meaning |
+|-------|---------|
+| `50000` | Invalid `@spec` (missing/invalid `name`, cross-database reference, column contains data with `dropData: false`, or column participates in foreign keys with `dropFk: false`) |
+| `50003` | Could not acquire app lock within timeout |
+| `50020` | Caller transaction is not committable |
+
+## Convergence
 
 Convergent. Dropping an already-missing column is a no-op; re-running is safe.
 

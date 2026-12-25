@@ -5,14 +5,14 @@
 -- specification. Idempotent: a missing column is a silent no-op.
 --
 -- Input (@spec nvarchar(max)):
---   {
---     "name":     "sales.Products.OldPrice",   -- required, full column reference
---     "dropFk":   true,                         -- optional, default true
---     "dropData": false,                        -- optional, default false
---     "dryRun":   false,                        -- optional
---     "timeout":  10000                         -- optional
---   }
---
+/*   {
+       "name":     "sales.Products.OldPrice",    -- required, full column reference
+       "dropFk":   true,                         -- optional, default true
+       "dropData": false,                        -- optional, default false
+       "dryRun":   false,                        -- optional
+       "timeout":  10000                         -- optional
+     }
+*/
 --   "name" accepts 'Table.Column', 'Schema.Table.Column',
 --   'Db.Schema.Table.Column', or '[sales].[My.Table].[My.Column]'.
 --
@@ -29,10 +29,30 @@
 --     true; otherwise the call is refused.
 --   - Owns a transaction and an application lock on the table.
 --
+-- Raises:
+--     50000  invalid @spec (missing/invalid name, cross-database reference,
+--            column contains data with dropData: false, or column participates
+--            in foreign keys with dropFk: false)
+--     50003  could not acquire app lock within timeout
+--     50020  caller transaction is not committable
+--
+/*
+    Examples:
+     exec $(SchemaName).drop_column @spec = N'{
+       "name": "sales.Products.OldPrice"
+     }';
+
+     exec $(SchemaName).drop_column @spec = N'{
+       "name": "sales.Products.OldPrice",
+       "dropData": true
+     }';
+*/
 -- Depends on:
+--      $(SchemaName)._validate_json_spec
 --      $(SchemaName).is_empty
---      $(SchemaName).parse_colum_name
+--      $(SchemaName).parse_column_name
 --      $(SchemaName).column_foreign_keys
+--      $(SchemaName).quote_name
 -- =============================================
 create or alter procedure $(SchemaName).drop_column
     @spec nvarchar(max)
@@ -229,6 +249,16 @@ begin
 end;
 go
 
+/* =============================================
+   $(SchemaName).drop_col
+   =============================================
+   Thin wrapper; all behavior and errors are those of $(SchemaName).drop_column.
+
+   Example:
+     exec $(SchemaName).drop_col @spec = N'{
+       "name": "sales.Products.OldPrice"
+     }';
+   ============================================= */
 create or alter procedure $(SchemaName).drop_col
     @spec nvarchar(max)
 as
