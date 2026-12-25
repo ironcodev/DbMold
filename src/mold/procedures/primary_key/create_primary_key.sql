@@ -10,29 +10,31 @@
 -- and re-adding it; when "name" is omitted the existing name is kept as-is.
 --
 -- Input (@spec nvarchar(max)):
---   {
---     "name":       "PK_products_id",    -- optional (see default below)
---     "table":      "products",          -- required: Tbl | Schema.Tbl | Db.Schema.Tbl
---     "columns":    [ "id" ],            -- required, non-empty; each entry is a
---                                        --   name or {"name":..., "sort":"asc|desc"}
---     "clustered":  true,                -- optional, default true
---     "filegroup":  "primary",           -- optional; omit to inherit the table's filegroup
---     "rebuild":    false,               -- optional; force drop+add when unchanged
---     "dryRun":     false,               -- optional
---     "timeout":    10000,               -- optional, app-lock timeout ms
---     "options": {
---       "fillfactor": 0,                 -- 0 = server default
---       "pad_index": false,
---       "statistics_norecompute": false,
---       "sort_in_tempdb": false,
---       "ignore_dup_key": false,
---       "online": false,
---       "allow_row_locks": true,
---       "allow_page_locks": true,
---       "optimize_for_sequential_key": false,
---       "data_compression": "NONE"       -- NONE (default) | ROW | PAGE; NONE omits the clause
---     }
---   }
+/*
+   {
+     "name":       "PK_products_id",    -- optional (see default below)
+     "table":      "products",          -- required: Tbl | Schema.Tbl | Db.Schema.Tbl
+     "columns":    [ "id" ],            -- required, non-empty; each entry is a
+                                        --   name or {"name":..., "sort":"asc|desc"}
+     "clustered":  true,                -- optional, default true
+     "filegroup":  "primary",           -- optional; omit to inherit the table's filegroup
+     "rebuild":    false,               -- optional; force drop+add when unchanged
+     "dryRun":     false,               -- optional
+     "timeout":    10000,               -- optional, app-lock timeout ms
+     "options": {
+       "fillfactor": 0,                 -- 0 = server default
+       "pad_index": false,
+       "statistics_norecompute": false,
+       "sort_in_tempdb": false,
+       "ignore_dup_key": false,
+       "online": false,
+       "allow_row_locks": true,
+       "allow_page_locks": true,
+       "optimize_for_sequential_key": false,
+       "data_compression": "NONE"       -- NONE (default) | ROW | PAGE; NONE omits the clause
+     }
+   }
+*/
 --
 --   Default name: PK_<table>_<col1>X<col2>... (truncated to 128 chars with a
 --   '_' + 8 hex chars of HASHBYTES('SHA2_256', <base>) suffix when too long).
@@ -76,7 +78,7 @@
 --     PAGE are compared and applied on create/rebuild.
 --   - "rebuild": true forces the drop + re-add even when unchanged.
 --
--- Reserved error states:
+-- Raises:
 --   50000  invalid @spec (missing table/columns, bad option, bad enum,
 --          invalid sort order, unknown / duplicate / nullable key column, ...)
 --   50001  target table does not exist
@@ -86,7 +88,26 @@
 --   50011  the table already has a clustered index (clustered PK requested)
 --   50020  caller transaction is not committable
 --
+-- Examples:
+/*
+   exec $(SchemaName).create_primary_key @spec = N'{
+     "table": "sales.Products",
+     "columns": [ "Id" ]
+   }';
+
+   exec $(SchemaName).create_primary_key @spec = N'{
+     "name": "PK_Products_Tenant_Code",
+     "table": "sales.Products",
+     "columns": [
+       "TenantId",
+       { "name": "Code", "sort": "desc" }
+     ],
+     "clustered": false
+   }';
+*/
+--
 -- Depends on:
+--      $(SchemaName)._validate_json_spec
 --      $(SchemaName).is_empty
 --      $(SchemaName).parse_table_name
 --      $(SchemaName)._index_column_info
@@ -609,6 +630,17 @@ begin
 end;
 go
 
+/* =============================================
+   $(SchemaName).create_pk
+   =============================================
+   Thin wrapper; all behavior and errors are those of $(SchemaName).create_primary_key.
+
+   Example:
+     exec $(SchemaName).create_pk @spec = N'{
+       "table": "sales.Products",
+       "columns": [ "Id" ]
+     }';
+   ============================================= */
 create or alter procedure $(SchemaName).create_pk
     @spec nvarchar(max)
 as
