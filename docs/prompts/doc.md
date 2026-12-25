@@ -54,4 +54,21 @@ my confirmation. otherwise, just produce source code lines to fix the bug or iss
 
 =============================================
 
+- in main udf/sp, for Examples and Input (@spec ...), do not add equal signs after starting and ending comment marker.
+use this:
+
+```sql
+/*
+...
+*/
+```
+
+instead of this
+
+```sql
+/* =============================================
+   ...
+   ============================================= */
+```
+
 - use $(SchemaName) instead of m for schema in comment section in .sql file.

@@ -5,12 +5,14 @@
 -- missing foreign key is a silent no-op.
 --
 -- Input (@spec nvarchar(max)):
---   {
---     "name":    "FK_OrderDetails_OrderId",    -- optional
---     "column":  "sales.OrderDetails.OrderId", -- optional
---     "dryRun":  false,
---     "timeout": 10000
---   }
+/*
+   {
+     "name":    "FK_OrderDetails_OrderId",    -- optional
+     "column":  "sales.OrderDetails.OrderId", -- optional
+     "dryRun":  false,
+     "timeout": 10000
+   }
+*/
 --
 --   At least one of "name" / "column" is required.
 --   "column" accepts 'schema.table.column' or, for composite keys,
@@ -29,9 +31,31 @@
 --   - A missing FK (or missing column/table) is a silent 'NO CHANGE'.
 --   - Uses a transaction (no app-lock; alter table takes Sch-M locks).
 --
+-- Raises:
+--   50000  invalid @spec (neither name nor column supplied, invalid column
+--          reference, cross-database reference, column is a subset of a
+--          composite FK, or name and column do not correspond to the same FK)
+--
+-- Examples:
+/*
+   exec $(SchemaName).drop_foreign_key @spec = N'{
+     "name": "FK_OrderDetails_OrderId"
+   }';
+
+   exec $(SchemaName).drop_foreign_key @spec = N'{
+     "column": "sales.Orders.Id"
+   }';
+
+   exec $(SchemaName).drop_foreign_key @spec = N'{
+     "name":   "FK_OrderDetails_OrderId",
+     "column": "sales.OrderDetails.OrderId"
+   }';
+*/
+--
 -- Depends on:
+--      $(SchemaName)._validate_json_spec
 --      $(SchemaName).is_empty
---      $(SchemaName).parse_colum_list
+--      $(SchemaName).parse_column_names
 -- =============================================
 create or alter procedure $(SchemaName).drop_foreign_key
     @spec nvarchar(max)
@@ -345,6 +369,16 @@ begin
 end;
 go
 
+/* =============================================
+   $(SchemaName).drop_fk
+   =============================================
+   Thin wrapper; all behavior and errors are those of $(SchemaName).drop_foreign_key.
+
+   Example:
+     exec $(SchemaName).drop_fk @spec = N'{
+       "name": "FK_OrderDetails_OrderId"
+     }';
+   ============================================= */
 create or alter procedure $(SchemaName).drop_fk
     @spec nvarchar(max)
 as

@@ -97,6 +97,14 @@ exec m.drop_foreign_key @spec = N'{
 
 ---
 
+## Errors
+
+On error, no row is returned; the procedure `throw`s with one of these states:
+
+| State | Meaning |
+|-------|---------|
+| `50000` | Invalid `@spec` (neither `name` nor `column` supplied, invalid column reference, cross-database reference, `column` is a subset of a composite FK, or `name` and `column` do not correspond to the same foreign key) |
+
 ## Convergence
 
 Convergent. Dropping an already-missing FK is a no-op; re-running is safe.
