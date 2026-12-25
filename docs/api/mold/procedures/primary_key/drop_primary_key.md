@@ -75,15 +75,6 @@ On error, no row is returned; the procedure `throw`s instead.
 - With `dryRun: true` the SQL is returned in `detail` and nothing is executed.
 - Uses a transaction; no application lock (the drop takes a Sch-M lock).
 
-### Error states
-
-| Number  | Condition                                          |
-|---------|----------------------------------------------------|
-| `50000` | Invalid JSON specification.                        |
-| `50000` | Missing or empty `table`.                          |
-| `50000` | Empty `name`.                                      |
-| `50010` | The primary key is referenced by a foreign key.    |
-
 ---
 
 ## Examples
@@ -115,6 +106,15 @@ exec m.drop_primary_key @spec = N'{
 ```
 
 ---
+
+## Errors
+
+| Number  | Condition                                          |
+|---------|----------------------------------------------------|
+| `50000` | Invalid JSON specification.                        |
+| `50000` | Missing or empty `table`.                          |
+| `50000` | Empty `name`.                                      |
+| `50010` | The primary key is referenced by a foreign key.    |
 
 ## Convergence
 

@@ -49,7 +49,7 @@ my confirmation. otherwise, just produce source code lines to fix the bug or iss
 - use lower-case for T-SQL codes.
 - use camcel-case for naming variables, sprocs, udfs, etc.
 - use underscore as prefix for internal sprocs/udfs.
-- do not remove comments after @jsdn props even when using multi-line comments.
+- do not remove comments after @json props even when using multi-line comments.
 - do not add long lines containing equal signs like below
 
 =============================================

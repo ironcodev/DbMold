@@ -1,53 +1,55 @@
--- =============================================
--- $(SchemaName).drop_primary_key
--- =============================================
--- Drops a table's primary key from a JSON specification. Idempotent: a
--- missing table, missing primary key, or a supplied name that does not match
--- is a silent no-op.
---
--- Input (@spec nvarchar(max)):
---   {
---     "table":   "products",    -- required: Tbl | Schema.Tbl | Db.Schema.Tbl
---     "name":    "PK_products", -- optional; when supplied, only drop a PK
---                               -- with this exact name
---     "dryRun":  false,         -- optional
---     "timeout": 10000          -- optional; accepted for consistency
---                               -- (no app-lock is taken)
---   }
---
--- Result: one row (status, detail).
---   status  'DROPPED' | 'NO CHANGE' | 'DRY RUN'
---   detail  human summary, or the SQL for a dry run.
---
--- Behavior:
---   - The table is resolved with parse_table_name; its primary key is read
---     with primary_key_info.
---   - A missing table, a table without a primary key, or a supplied "name"
---     that does not match the table's primary key is a silent no-op.
---   - A primary key referenced by a foreign key cannot be dropped: the
---     procedure throws 50010 ("drop the foreign key first").
---   - DDL: alter table <Schema>.<Tbl> drop constraint <Name>;
---     (a primary-key constraint has no "drop ... if exists" form).
---   - Uses a transaction; no application lock (the drop takes a Sch-M lock).
---
--- Error states:
---   50000  invalid JSON specification
---   50000  missing or empty "table"
---   50000  empty "name"
---   50010  the primary key is referenced by a foreign key
---
--- Examples:
---   exec $(SchemaName).drop_primary_key @spec = N'{
---     "table": "products" }';
---
---   exec $(SchemaName).drop_primary_key @spec = N'{
---     "table": "products", "name": "PK_products", "dryRun": true }';
---
--- Depends on:
---      $(SchemaName).is_empty
---      $(SchemaName).parse_table_name
---      $(SchemaName).primary_key_info
--- =============================================
+/* =============================================
+   $(SchemaName).drop_primary_key
+   =============================================
+
+Drops a table's primary key from a JSON specification. Idempotent: a missing
+table, missing primary key, or a supplied name that does not match is a
+silent no-op.
+
+Input (@spec nvarchar(max)):
+    {
+      "table":   "products",    -- required: Tbl | Schema.Tbl | Db.Schema.Tbl
+      "name":    "PK_products", -- optional; when supplied, only drop a PK
+                                -- with this exact name
+      "dryRun":  false,         -- optional
+      "timeout": 10000          -- optional; accepted for consistency
+                                -- (no app-lock is taken)
+    }
+
+Result: one row (status, detail).
+    status  'DROPPED' | 'NO CHANGE' | 'DRY RUN'
+    detail  human summary, or the SQL for a dry run.
+
+Notes:
+    - The table is resolved with parse_table_name; its primary key is read
+      with primary_key_info.
+    - A missing table, a table without a primary key, or a supplied "name"
+      that does not match the table's primary key is a silent no-op.
+    - A primary key referenced by a foreign key cannot be dropped: the
+      procedure throws 50010 ("drop the foreign key first").
+    - DDL: alter table <Schema>.<Tbl> drop constraint <Name>;
+      (a primary-key constraint has no "drop ... if exists" form).
+    - Uses a transaction; no application lock (the drop takes a Sch-M lock).
+
+Raises:
+    50000  invalid JSON specification
+    50000  missing or empty "table"
+    50000  empty "name"
+    50010  the primary key is referenced by a foreign key
+
+Examples:
+    exec $(SchemaName).drop_primary_key @spec = N'{
+      "table": "products" }';
+
+    exec $(SchemaName).drop_primary_key @spec = N'{
+      "table": "products", "name": "PK_products", "dryRun": true }';
+
+Depends on:
+    $(SchemaName)._validate_json_spec
+    $(SchemaName).is_empty
+    $(SchemaName).parse_table_name
+    $(SchemaName).primary_key_info
+============================================= */
 create or alter procedure $(SchemaName).drop_primary_key
     @spec nvarchar(max)
 as
@@ -174,6 +176,14 @@ begin
 end;
 go
 
+/*  =============================================
+    $(SchemaName).drop_pk
+    =============================================
+    Thin wrapper; all behavior and errors are those of $(SchemaName).drop_primary_key.
+
+    Example:
+        exec $(SchemaName).drop_pk @spec = N'{ "table": "products" }';
+    ============================================= */
 create or alter procedure $(SchemaName).drop_pk
     @spec nvarchar(max)
 as
