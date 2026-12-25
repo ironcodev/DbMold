@@ -5,15 +5,17 @@
 -- Idempotent: re-running the same spec is safe.
 --
 -- Input (@spec nvarchar(max)):
---   {
---     "name":       "FK_OrderDetails_Orders",       -- optional constraint name
---     "child":      "sales.OrderDetails.OrderId",   -- referencing column(s)
---     "parent":     "sales.Orders.Id",              -- referenced column(s)
---     "onDelete":   "cascade",                      -- optional
---     "onUpdate":   "no_action",                    -- optional
---     "dryRun":     false,
---     "timeout":    10000
---   }
+/*
+   {
+     "name":       "FK_OrderDetails_Orders",       -- optional constraint name
+     "child":      "sales.OrderDetails.OrderId",   -- referencing column(s)
+     "parent":     "sales.Orders.Id",              -- referenced column(s)
+     "onDelete":   "cascade",                      -- optional
+     "onUpdate":   "no_action",                    -- optional
+     "dryRun":     false,
+     "timeout":    10000
+   }
+*/
 --
 --   "child" is the referencing (foreign-key) side; "parent" is the referenced
 --   (primary-key / unique) side. Both accept 'schema.table.column' or, for
@@ -33,7 +35,30 @@
 --     rolls back to the original constraint).
 --   - Owns a transaction and an application lock on the child table.
 --
+-- Raises:
+--   50000  invalid @spec (missing child/parent, invalid onDelete/onUpdate,
+--          invalid column list, child/parent count mismatch, cross-database,
+--          missing column, parent columns not a PK/unique constraint)
+--   50001  child or parent table does not exist
+--   50003  could not acquire app lock within timeout
+--   50020  caller transaction is not committable
+--
+-- Examples:
+/*
+   exec $(SchemaName).create_foreign_key @spec = N'{
+     "child":  "sales.OrderDetails.OrderId",
+     "parent": "sales.Orders.Id"
+   }';
+
+   exec $(SchemaName).create_foreign_key @spec = N'{
+     "name":       "FK_OrderLines_Orders",
+     "child":      "sales.OrderLines(OrderId,LineNo)",
+     "parent":     "sales.Orders(Id,Version)",
+     "onDelete":   "cascade"
+   }';
+*/
 -- Depends on:
+--      $(SchemaName)._validate_json_spec
 --      $(SchemaName).is_empty
 --      $(SchemaName).parse_column_names
 -- =============================================
@@ -434,6 +459,17 @@ begin
 end;
 go
 
+/* =============================================
+   $(SchemaName).create_fk
+   =============================================
+   Thin wrapper; all behavior and errors are those of $(SchemaName).create_foreign_key.
+
+   Example:
+     exec $(SchemaName).create_fk @spec = N'{
+       "child":  "sales.OrderDetails.OrderId",
+       "parent": "sales.Orders.Id"
+     }';
+   ============================================= */
 create or alter procedure $(SchemaName).create_fk
     @spec nvarchar(max)
 as
