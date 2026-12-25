@@ -84,6 +84,16 @@ exec m.drop_default @spec = N'{
 
 ---
 
+## Errors
+
+On error, no row is returned; the procedure `throw`s with one of these states:
+
+| State | Meaning |
+|-------|---------|
+| `50000` | Invalid `@spec` (missing/invalid `name`, cross-database reference) |
+| `50003` | Could not acquire app lock within timeout |
+| `50020` | Caller transaction is not committable |
+
 ## Convergence
 
 Convergent. Dropping an already-missing default is a no-op; re-running is safe.

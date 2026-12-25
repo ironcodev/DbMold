@@ -4,13 +4,13 @@
 -- Drops the DEFAULT constraint on a column from a JSON specification.
 -- Idempotent: a missing column, table, or default is a silent no-op.
 --
--- Input (@spec nvarchar(max)):
---   {
---     "name":    "sales.Products.Price",   -- required, full column reference
---     "dryRun":  false,                     -- optional, default false
---     "timeout": 10000                      -- optional, lock timeout ms
---   }
---
+/* Input (@spec nvarchar(max)):
+     {
+       "name":    "sales.Products.Price",   -- required, full column reference
+       "dryRun":  false,                     -- optional, default false
+       "timeout": 10000                      -- optional, lock timeout ms
+     }
+*/
 --   "name" accepts 'Table.Column', 'Schema.Table.Column',
 --   'Db.Schema.Table.Column', or '[sales].[My.Table].[My.Column]'.
 --
@@ -24,9 +24,26 @@
 --   - When a default constraint exists, it is dropped.
 --   - Owns a transaction and an application lock on the table.
 --
+-- Raises:
+--   50000  invalid @spec (missing/invalid name, cross-database reference)
+--   50003  could not acquire app lock within timeout
+--   50020  caller transaction is not committable
+--
+/*
+Examples:
+     exec $(SchemaName).drop_default @spec = N'{
+       "name": "sales.Products.Price"
+     }';
+
+     exec $(SchemaName).drop_default @spec = N'{
+       "name": "sales.Products.Price",
+       "dryRun": true
+     }';
+*/
 -- Depends on:
+--      $(SchemaName)._validate_json_spec
 --      $(SchemaName).is_empty
---      $(SchemaName).parse_colum_name
+--      $(SchemaName).parse_column_name
 -- =============================================
 create or alter procedure $(SchemaName).drop_default
     @spec nvarchar(max)
@@ -191,6 +208,16 @@ begin
 end;
 go
 
+/* =============================================
+   $(SchemaName).drop_def
+   =============================================
+   Thin wrapper; all behavior and errors are those of $(SchemaName).drop_default.
+
+   Example:
+     exec $(SchemaName).drop_def @spec = N'{
+       "name": "sales.Products.Price"
+     }';
+   ============================================= */
 create or alter procedure $(SchemaName).drop_def
     @spec nvarchar(max)
 as
