@@ -4,7 +4,7 @@ Renames a column from a JSON specification. Dependent computed columns are
 saved, dropped and re-created with the new name; related constraint and index
 names that contain the old column name are renamed too.
 
-> Use `m` for the schema if you installed `dist/install-m.sql`.
+
 
 ---
 
@@ -84,6 +84,17 @@ On error, no row is returned; the procedure `throw`s instead.
   
 ---
 
+## Errors
+
+On error, no row is returned; the procedure `throw`s with one of these states:
+
+| State | Meaning |
+|-------|---------|
+| `50000` | Invalid `@spec` (missing/invalid `from`, missing/invalid `to`, `to` exceeds 128 characters, cross-database reference, target column already exists) |
+| `50003` | Could not acquire app lock within timeout |
+| `50010` | Dependency block (indexed computed column, check constraint on computed column, dependent computed column, name collision, or renamed object name exceeds 128 characters) |
+| `50020` | Caller transaction is not committable |
+
 ## Examples
 
 ### Rename a column
@@ -118,17 +129,6 @@ exec m.rename_column @spec = N'{
 ```
 
 ---
-
-## Errors
-
-On error, no row is returned; the procedure `throw`s with one of these states:
-
-| State | Meaning |
-|-------|---------|
-| `50000` | Invalid `@spec` (missing/invalid `from`, missing/invalid `to`, `to` exceeds 128 characters, cross-database reference, target column already exists) |
-| `50003` | Could not acquire app lock within timeout |
-| `50010` | Dependency block (indexed computed column, check constraint on computed column, dependent computed column, name collision, or renamed object name exceeds 128 characters) |
-| `50020` | Caller transaction is not committable |
 
 ## Convergence
 

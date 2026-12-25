@@ -3,7 +3,7 @@
 Drops a column (and, as needed, its default and foreign keys) from a JSON
 specification. Idempotent: a missing column is a silent no-op.
 
-> Use `m` for the schema if you installed `dist/install-m.sql`.
+
 
 ---
 
@@ -70,7 +70,15 @@ On error, no row is returned; the procedure `throw`s instead.
 
 ---
 
----
+## Errors
+
+On error, no row is returned; the procedure `throw`s with one of these states:
+
+| State | Meaning |
+|-------|---------|
+| `50000` | Invalid `@spec` (missing/invalid `name`, cross-database reference, column contains data with `dropData: false`, or column participates in foreign keys with `dropFk: false`) |
+| `50003` | Could not acquire app lock within timeout |
+| `50020` | Caller transaction is not committable |
 
 ## Examples
 
@@ -101,16 +109,6 @@ exec m.drop_column @spec = N'{
 ```
 
 ---
-
-## Errors
-
-On error, no row is returned; the procedure `throw`s with one of these states:
-
-| State | Meaning |
-|-------|---------|
-| `50000` | Invalid `@spec` (missing/invalid `name`, cross-database reference, column contains data with `dropData: false`, or column participates in foreign keys with `dropFk: false`) |
-| `50003` | Could not acquire app lock within timeout |
-| `50020` | Caller transaction is not committable |
 
 ## Convergence
 

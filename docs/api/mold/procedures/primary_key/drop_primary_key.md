@@ -4,7 +4,7 @@ Drops a table's primary key from a JSON specification. Idempotent: a missing
 table, a missing primary key, or a supplied name that does not match is a
 silent no-op.
 
-> Use `m` for the schema if you installed `dist/install-m.sql`.
+
 
 ---
 
@@ -77,6 +77,15 @@ On error, no row is returned; the procedure `throw`s instead.
 
 ---
 
+## Errors
+
+| Number  | Condition                                          |
+|---------|----------------------------------------------------|
+| `50000` | Invalid JSON specification.                        |
+| `50000` | Missing or empty `table`.                          |
+| `50000` | Empty `name`.                                      |
+| `50010` | The primary key is referenced by a foreign key.    |
+
 ## Examples
 
 ### Drop the table's primary key
@@ -106,15 +115,6 @@ exec m.drop_primary_key @spec = N'{
 ```
 
 ---
-
-## Errors
-
-| Number  | Condition                                          |
-|---------|----------------------------------------------------|
-| `50000` | Invalid JSON specification.                        |
-| `50000` | Missing or empty `table`.                          |
-| `50000` | Empty `name`.                                      |
-| `50010` | The primary key is referenced by a foreign key.    |
 
 ## Convergence
 

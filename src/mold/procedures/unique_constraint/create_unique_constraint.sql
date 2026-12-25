@@ -1,97 +1,102 @@
--- =============================================
--- $(SchemaName).create_unique_constraint
--- =============================================
--- Creates or converges a UNIQUE constraint on a table from a JSON
--- specification. Idempotent: re-running the same @spec is safe.
---
--- Input (@spec nvarchar(max)):
---   {
---     "name":       "UQ_products_code",  -- optional (see default below)
---     "table":      "products",          -- required: Tbl | Schema.Tbl | Db.Schema.Tbl
---     "definition": [ "code",            -- required, non-empty; each entry is a
---                     {"name":"price",   --   name or {"name":..., "sort":"asc|desc"}
---                      "sort":"desc"} ],
---     "clustered":  false,               -- optional, default false
---     "filegroup":  "primary",           -- optional; omit to inherit the table's filegroup
---     "rebuild":    false,               -- optional; force a rebuild even when unchanged
---     "dryRun":     false,               -- optional
---     "timeout":    10000,               -- optional, lock timeout ms
---     "options": {
---       "fillfactor": 0,                 -- 0 = server default
---       "pad_index": false,
---       "statistics_norecompute": false,
---       "sort_in_tempdb": false,
---       "ignore_dup_key": false,         -- allowed: the constraint is unique
---       "online": false,
---       "allow_row_locks": true,
---       "allow_page_locks": true,
---       "optimize_for_sequential_key": false,
---       "data_compression": "NONE"       -- NONE (default) | ROW | PAGE; NONE omits the clause
---     }
---   }
---
---   Default name: UQ_<table>_<col1>X<col2>... (truncated to 128 chars with a
---   '_' + 8 hex chars of HASHBYTES('SHA2_256', <base>) suffix when too long).
---
---   Generated DDL:
---     alter table <Schema>.<Tbl> add constraint <name> unique [clustered|
---     nonclustered] (<key list>) with (<options>) on <filegroup>;
---   A converge emits "alter table ... drop constraint <name>;" followed by
---   that same add statement (DROP_EXISTING is not a valid alter-table option).
---
--- Result: one row (status, detail).
---   status  'CREATED' | 'ALTERED' | 'NO CHANGE' | 'DRY RUN'
---   detail  human summary, or the SQL for a dry run.
---
--- Behavior:
---   - The current state is read in ONE catalog query (sys.key_constraints
---     left joined to sys.indexes on the UNIQUE constraint's unique_index_id).
---   - Absent constraint    -> create (CREATED, or DRY RUN with the SQL).
---   - Present & identical  -> NO CHANGE (unless "rebuild": true).
---   - Present & different  -> drop constraint + add constraint, in the same
---     transaction (ALTERED, or DRY RUN with the SQL).
---   - The constraint converges by the NAME in the spec (explicit, or the
---     derived default); a differently named UNIQUE constraint on the same
---     columns is not matched.
---   - A disabled constraint is re-enabled by the converge (ALTERED).
---   - Temp tables ("table": "#t") are supported: their catalogs are read from
---     tempdb and the DDL targets "tempdb.dbo.[#t]".
---
--- Convergence notes:
---   - Compared attributes: key columns and their sort order, clustered-ness,
---     FILLFACTOR, PAD_INDEX, IGNORE_DUP_KEY, ALLOW_ROW_LOCKS,
---     ALLOW_PAGE_LOCKS, OPTIMIZE_FOR_SEQUENTIAL_KEY, STATISTICS_NORECOMPUTE
---     and DATA_COMPRESSION.
---   - The build-time-only options -- "sort_in_tempdb" and "online" -- are not
---     stored by SQL Server, so they are applied only when the constraint is
---     created or rebuilt; they never, by themselves, trigger a rebuild.
---   - "data_compression": "NONE" is the default and means "no compression,
---     do not specify it"; it does not participate in convergence. ROW and
---     PAGE are compared and applied on create/rebuild.
---   - A clustered-ness mismatch is refused (50010) rather than converged: a
---     drop + re-add would silently decide the table's clustering, so the
---     caller drops the constraint manually instead. A filegroup mismatch is
---     converged like any other option (the re-add targets the new filegroup).
---   - "rebuild": true forces the drop + re-add even when unchanged.
---
--- Reserved error states:
---   50000  invalid @spec (missing table/definition, bad option, bad enum,
---          invalid sort order, unknown or duplicate column, ...)
---   50001  target table does not exist
---   50003  could not acquire app lock within timeout
---   50010  existing object cannot be converged: the name is a primary key, a
---          plain index or a different constraint type, or the constraint's
---          clustered-ness differs -- drop it manually
---   50011  the table already has a clustered index (clustered constraint asked
---          for and no such unique constraint exists)
---   50020  caller transaction is not committable
---
--- Depends on:
---      $(SchemaName).is_empty
---      $(SchemaName).parse_table_name
---      $(SchemaName)._is_sql_server_2019_up
---      $(SchemaName)._index_column_info
--- =============================================
+/*=============================================
+  $(SchemaName).create_unique_constraint
+  =============================================
+
+  Creates or converges a UNIQUE constraint on a table from a JSON
+  specification. Idempotent: re-running the same @spec is safe.
+
+  Input (@spec nvarchar(max)):
+    {
+      "name":       "UQ_products_code",  -- optional (see default below)
+      "table":      "products",          -- required: Tbl | Schema.Tbl | Db.Schema.Tbl
+      "definition": [ "code",            -- required, non-empty; each entry is a
+                      {"name":"price",   --   name or {"name":..., "sort":"asc|desc"}
+                       "sort":"desc"} ],
+      "clustered":  false,               -- optional, default false
+      "filegroup":  "primary",           -- optional; omit to inherit the table's filegroup
+      "rebuild":    false,               -- optional; force a rebuild even when unchanged
+      "dryRun":     false,               -- optional
+      "timeout":    10000,               -- optional, lock timeout ms
+      "options": {
+        "fillfactor": 0,                 -- 0 = server default
+        "pad_index": false,
+        "statistics_norecompute": false,
+        "sort_in_tempdb": false,
+        "ignore_dup_key": false,         -- allowed: the constraint is unique
+        "online": false,
+        "allow_row_locks": true,
+        "allow_page_locks": true,
+        "optimize_for_sequential_key": false,
+        "data_compression": "NONE"       -- NONE (default) | ROW | PAGE; NONE omits the clause
+      }
+    }
+
+  Result: one row (status, detail).
+    status  'CREATED' | 'ALTERED' | 'NO CHANGE' | 'DRY RUN'
+    detail  human summary, or the SQL for a dry run.
+
+  Notes:
+    - Default name: UQ_<table>_<col1>X<col2>... (truncated to 128 chars with a
+      '_' + 8 hex chars of HASHBYTES('SHA2_256', <base>) suffix when too long).
+    - Generated DDL:
+        alter table <Schema>.<Tbl> add constraint <name> unique
+        [clustered|nonclustered] (<key list>) with (<options>) on <filegroup>;
+      A converge emits "alter table ... drop constraint <name>;" followed by
+      that same add statement (DROP_EXISTING is not a valid alter-table option).
+    - The current state is read in ONE catalog query (sys.key_constraints
+      left joined to sys.indexes on the UNIQUE constraint's unique_index_id).
+    - Absent constraint -> create (CREATED, or DRY RUN with the SQL).
+    - Present & identical -> NO CHANGE (unless "rebuild": true).
+    - Present & different -> drop constraint + add constraint, in the same
+      transaction (ALTERED, or DRY RUN with the SQL).
+    - The constraint converges by the NAME in the spec (explicit, or the
+      derived default); a differently named UNIQUE constraint on the same
+      columns is not matched.
+    - A disabled constraint is re-enabled by the converge (ALTERED).
+    - Temp tables ("table": "#t") are supported: their catalogs are read from
+      tempdb and the DDL targets "tempdb.dbo.[#t]".
+    - Compared attributes: key columns and their sort order, clustered-ness,
+      FILLFACTOR, PAD_INDEX, IGNORE_DUP_KEY, ALLOW_ROW_LOCKS,
+      ALLOW_PAGE_LOCKS, OPTIMIZE_FOR_SEQUENTIAL_KEY, STATISTICS_NORECOMPUTE
+      and DATA_COMPRESSION.
+    - Build-time-only options ("sort_in_tempdb", "online") are not stored by
+      SQL Server; they are applied only on create/rebuild and never trigger a
+      rebuild. "data_compression": "NONE" is the default and never participates.
+    - A clustered-ness mismatch is refused (50010) rather than converged. A
+      filegroup mismatch is converged like any other option.
+    - "rebuild": true forces the drop + re-add even when unchanged.
+
+  Raises:
+    50000  invalid @spec (missing table/definition, bad option, bad enum,
+           invalid sort order, unknown or duplicate column, ...)
+    50001  target table does not exist
+    50003  could not acquire app lock within timeout
+    50010  existing object cannot be converged: the name is a primary key, a
+           plain index or a different constraint type, or the constraint's
+           clustered-ness differs -- drop it manually
+    50011  the table already has a clustered index (clustered constraint asked
+           for and no such unique constraint exists)
+    50020  caller transaction is not committable
+
+  Examples:
+    exec $(SchemaName).create_unique_constraint @spec = N'{
+        "name": "UQ_products_code",
+        "table": "sales.Products",
+        "definition": [ "Code" ]
+    }';
+
+    exec $(SchemaName).create_unique_constraint @spec = N'{
+        "table": "sales.Products",
+        "definition": [ "Code", {"name": "Price", "sort": "desc"} ]
+    }';
+
+  Depends on:
+    $(SchemaName)._validate_json_spec
+    $(SchemaName).is_empty
+    $(SchemaName).parse_table_name
+    $(SchemaName)._is_sql_server_2019_up
+    $(SchemaName)._index_column_info
+============================================= */
 create or alter procedure $(SchemaName).create_unique_constraint
     @spec nvarchar(max)
 as
@@ -619,6 +624,16 @@ begin
 end;
 go
 
+/*=============================================
+  $(SchemaName).create_uc
+  =============================================
+
+  Thin wrapper; all behavior and errors are those of
+  $(SchemaName).create_unique_constraint.
+
+  Example:
+    exec $(SchemaName).create_uc @spec = N'{ "table": "sales.Products", "definition": ["Code"] }';
+============================================= */
 create or alter procedure $(SchemaName).create_uc
     @spec nvarchar(max)
 as

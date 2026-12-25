@@ -3,7 +3,7 @@
 Drops the `DEFAULT` constraint on a column from a JSON specification.
 Idempotent: a missing column, table, or default is a silent no-op.
 
-> Use `m` for the schema if you installed `dist/install-m.sql`.
+
 
 ---
 
@@ -63,6 +63,16 @@ On error, no row is returned; the procedure `throw`s instead.
 
 ---
 
+## Errors
+
+On error, no row is returned; the procedure `throw`s with one of these states:
+
+| State | Meaning |
+|-------|---------|
+| `50000` | Invalid `@spec` (missing/invalid `name`, cross-database reference) |
+| `50003` | Could not acquire app lock within timeout |
+| `50020` | Caller transaction is not committable |
+
 ## Examples
 
 ### Drop a default
@@ -83,16 +93,6 @@ exec m.drop_default @spec = N'{
 ```
 
 ---
-
-## Errors
-
-On error, no row is returned; the procedure `throw`s with one of these states:
-
-| State | Meaning |
-|-------|---------|
-| `50000` | Invalid `@spec` (missing/invalid `name`, cross-database reference) |
-| `50003` | Could not acquire app lock within timeout |
-| `50020` | Caller transaction is not committable |
 
 ## Convergence
 

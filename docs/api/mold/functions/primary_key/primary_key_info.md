@@ -4,7 +4,7 @@ Returns the primary key of a table, as catalog metadata. A table has at most one
 primary key, so the result holds 0 or 1 row. Read-only: it never changes the
 schema.
 
-> Use `m` for the schema if you installed `dist/install-m.sql`.
+
 
 ---
 

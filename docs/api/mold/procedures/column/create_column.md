@@ -3,7 +3,7 @@
 Creates or converges a single column on a table from a JSON specification.
 Idempotent: re-running with the same spec is safe and produces no side effects.
 
-> Use `m` for the schema if you installed `dist/install-m.sql`.
+
 
 ---
 
@@ -92,6 +92,28 @@ trailing `?` marks the column nullable (`varchar(100)?`).
 
 ---
 
+## Errors
+
+On error, no row is returned; the procedure `throw`s with one of these states:
+
+| State | Meaning |
+|-------|---------|
+| `50000` | Invalid `@spec` (missing `table`/`name`/`type` or computed expression, nullable conflict, identity nullable, sparse not nullable) |
+| `50001` | Target table does not exist, or cross-database operation attempted |
+| `50002` | Invalid type declaration, or nullable conflict (explicit `nullable: false` but `type` has `?`) |
+| `50003` | Could not acquire app lock within timeout |
+| `50010` | Column has a blocking dependency |
+| `50011` | Existing column is IDENTITY; cannot convert |
+| `50012` | Existing column is not IDENTITY; cannot convert |
+| `50013` | Existing column is computed; cannot convert |
+| `50014` | Existing column is not computed; cannot convert |
+| `50015` | Computed expression differs from existing column |
+| `50016` | Type change is forbidden (different family or unsupported) |
+| `50017` | Existing rows would not fit the target type or not null |
+| `50018` | Unicode-to-non-Unicode change requires an explicit collate |
+| `50019` | Specified collation matches the current one (no-op change) |
+| `50020` | Caller transaction is not committable |
+
 ## Examples
 
 ### Add a nullable column
@@ -140,28 +162,6 @@ exec m.create_column @spec = N'{
 ```
 
 ---
-
-## Errors
-
-On error, no row is returned; the procedure `throw`s with one of these states:
-
-| State | Meaning |
-|-------|---------|
-| `50000` | Invalid `@spec` (missing `table`/`name`/`type` or computed expression, nullable conflict, identity nullable, sparse not nullable) |
-| `50001` | Target table does not exist, or cross-database operation attempted |
-| `50002` | Invalid type declaration, or nullable conflict (explicit `nullable: false` but `type` has `?`) |
-| `50003` | Could not acquire app lock within timeout |
-| `50010` | Column has a blocking dependency |
-| `50011` | Existing column is IDENTITY; cannot convert |
-| `50012` | Existing column is not IDENTITY; cannot convert |
-| `50013` | Existing column is computed; cannot convert |
-| `50014` | Existing column is not computed; cannot convert |
-| `50015` | Computed expression differs from existing column |
-| `50016` | Type change is forbidden (different family or unsupported) |
-| `50017` | Existing rows would not fit the target type or not null |
-| `50018` | Unicode-to-non-Unicode change requires an explicit collate |
-| `50019` | Specified collation matches the current one (no-op change) |
-| `50020` | Caller transaction is not committable |
 
 ## Convergence
 

@@ -2,7 +2,7 @@
 
 Creates or syncs a DEFAULT constraint on a column. Idempotent: re-running with the same value is a no-op.
 
-> Use `m` for the schema if you installed `dist/install-m.sql`.
+
 
 ---
 

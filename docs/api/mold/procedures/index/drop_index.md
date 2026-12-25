@@ -3,7 +3,7 @@
 Drops an index from a JSON specification. Idempotent: a missing index (or no
 match) is a silent no-op.
 
-> Use `m` for the schema if you installed `dist/install-m.sql`.
+
 
 ---
 
@@ -85,6 +85,14 @@ On error, no row is returned; the procedure `throw`s instead.
 
 ---
 
+## Errors
+
+On error, no row is returned; the procedure `throw`s with one of these states:
+
+| State | Meaning |
+|-------|---------|
+| `50000` | Invalid `@spec` (neither `name` nor `columns` supplied, `name` and `columns` mutually exclusive, `columns` without `table`, invalid sort order, `columns`/`name` match more than one index, or PK/unique constraint without `forceDrop`) |
+
 ## Examples
 
 ### Drop by name and table
@@ -122,14 +130,6 @@ exec m.drop_index @spec = N'{
 ```
 
 ---
-
-## Errors
-
-On error, no row is returned; the procedure `throw`s with one of these states:
-
-| State | Meaning |
-|-------|---------|
-| `50000` | Invalid `@spec` (neither `name` nor `columns` supplied, `name` and `columns` mutually exclusive, `columns` without `table`, invalid sort order, `columns`/`name` match more than one index, or PK/unique constraint without `forceDrop`) |
 
 ## Convergence
 

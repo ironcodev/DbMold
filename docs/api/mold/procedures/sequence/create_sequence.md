@@ -3,7 +3,7 @@
 Creates or converges a `SEQUENCE` object from a JSON specification. Idempotent:
 re-running the same `@spec` is safe.
 
-> Use `m` for the schema if you installed `dist/install-m.sql`.
+
 
 ---
 
@@ -146,6 +146,16 @@ Omitted options are resolved to their defaults **before** convergence:
 
 ---
 
+## Errors
+
+| Number  | Meaning                                                        |
+|---------|----------------------------------------------------------------|
+| `50000` | Invalid `@spec`: bad JSON, missing/empty/invalid `name`, cross-database name, target schema that does not exist, a legacy (`start_with`/`increment_by`/`min_value`/`max_value`) property, non-integer numeric option, `increment = 0`, `min > max`, an increment magnitude greater than `max - min`, `start` outside the bounds, value outside the type range, `cache_size` without `cache`, or empty/nullable type. |
+| `50002` | Invalid or unsupported `type`, including a user-defined type or a non-zero scale. |
+| `50003` | Could not acquire the app lock within `timeout`.               |
+| `50010` | Another object already uses the resolved name; drop it manually first. |
+| `50020` | The caller transaction is not committable.                     |
+
 ## Examples
 
 ### Create a sequence
@@ -205,18 +215,6 @@ exec m.create_sequence @spec = N'{
   "rebuild": true
 }';
 ```
-
----
-
-## Errors
-
-| Number  | Meaning                                                        |
-|---------|----------------------------------------------------------------|
-| `50000` | Invalid `@spec`: bad JSON, missing/empty/invalid `name`, cross-database name, target schema that does not exist, a legacy (`start_with`/`increment_by`/`min_value`/`max_value`) property, non-integer numeric option, `increment = 0`, `min > max`, an increment magnitude greater than `max - min`, `start` outside the bounds, value outside the type range, `cache_size` without `cache`, or empty/nullable type. |
-| `50002` | Invalid or unsupported `type`, including a user-defined type or a non-zero scale. |
-| `50003` | Could not acquire the app lock within `timeout`.               |
-| `50010` | Another object already uses the resolved name; drop it manually first. |
-| `50020` | The caller transaction is not committable.                     |
 
 ---
 

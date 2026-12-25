@@ -3,7 +3,7 @@
 Returns whether a **check constraint** matching the given filters exists on a
 table in the current database.
 
-> Use `m` for the schema if you installed `dist/install-m.sql`.
+
 
 ---
 

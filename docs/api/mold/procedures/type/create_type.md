@@ -4,8 +4,6 @@ Creates or converges a user-defined **type** from a JSON specification:
 either an alias (user-defined data) type using `base_type`, or a table type
 using `columns`. Idempotent: re-running the same `@spec` is safe.
 
-> Use `m` for the schema if you installed `dist/install-m.sql`.
-
 ---
 
 ## Signature
@@ -20,6 +18,7 @@ create or alter procedure create_type
 | `@spec`   | `nvarchar(max)` | JSON specification. See "Specification". |
 
 **Returns:** one row — `status`, `detail`.
+
 
 | Column   | Type            | Description                                     |
 |----------|-----------------|-------------------------------------------------|
@@ -196,10 +195,6 @@ create type [dbo].[phone_list] as table
   type names are not supported.
 
 ---
-
-## Convergence
-
-Convergence is keyed by type **name** (the resolved `schema.name`).
 
 ### Alias types
 

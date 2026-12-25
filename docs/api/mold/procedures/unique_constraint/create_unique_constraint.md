@@ -3,8 +3,6 @@
 Creates or converges a `UNIQUE` constraint on a table from a JSON
 specification. Idempotent: re-running the same `@spec` is safe.
 
-> Use `m` for the schema if you installed `dist/install-m.sql`.
-
 ---
 
 ## Signature
@@ -91,11 +89,6 @@ On error, no row is returned; the procedure `throw`s instead.
   savepoint inside the caller's transaction).
 - A `clustered` constraint is refused with `50011` when the table already has a
   clustered index.
-
----
-
-## Convergence
-
 - Keyed by constraint **name** (explicit or derived). A differently named
   unique constraint on the same columns is not matched.
 - Present and identical in key columns (including sort order),

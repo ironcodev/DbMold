@@ -3,7 +3,7 @@
 Returns whether a **sequence** matching the given name exists in the current
 database. The function never raises.
 
-> Use `m` for the schema if you installed `dist/install-m.sql`.
+
 
 ---
 

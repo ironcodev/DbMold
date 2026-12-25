@@ -1,57 +1,57 @@
--- =============================================
--- $(SchemaName).drop_type
--- =============================================
--- Drops a user-defined TYPE from a JSON specification. Idempotent: a missing
--- type or a missing target schema is a silent no-op.
---
--- Input (@spec nvarchar(max)):
---   {
---     "name":    "dbo.phone_number", -- required: Type | Schema.Type | Db.Schema.Type
---     "dryRun":  false,              -- optional
---     "timeout": 10000               -- optional; accepted for consistency
---                                    -- (no app-lock is taken)
---   }
---
---   "name" accepts the same forms as type_exists.
---
--- Result: one row (status, detail).
---   status  'DROPPED' | 'NO CHANGE' | 'DRY RUN'
---   detail  human summary, or the SQL for a dry run.
---
--- Behavior:
---   - A missing schema or a missing type is a silent no-op, checked before
---     the dry-run path.
---   - DDL: drop type [schema].[name];
---   - dryRun = 1 returns that SQL without executing it and without running
---     the dependency gate.
---   - Before the drop, a dependency gate throws 50010 when a column, a
---     parameter, or a $(SchemaName).type_dependencies entry uses the
---     existing type.
---   - Uses a transaction; no application lock (DROP TYPE takes a Sch-M
---     lock). Native SQL Server errors are rethrown and a transaction it
---     started is rolled back.
---   - Current database only. Types are schema-scoped objects; temp types
---     are not supported.
---
--- Reserved error states:
---   50000  invalid @spec (bad JSON, missing/empty/invalid name, temp name,
---          four-part name, cross-database name)
---   50010  dependent objects block the drop
---
--- Depends on:
---      $(SchemaName).is_empty
---      $(SchemaName).parse_table_name
---      $(SchemaName).type_exists
---      $(SchemaName).type_dependencies
---
--- Examples:
---   exec $(SchemaName).drop_type @spec = N'{ "name": "dbo.phone_number" }';
---
---   exec $(SchemaName).drop_type @spec = N'{
---       "name": "sales.money_amount",
---       "dryRun": true
---   }';
--- =============================================
+/*=============================================
+  $(SchemaName).drop_type
+  =============================================
+
+  Drops a user-defined TYPE from a JSON specification. Idempotent: a missing
+  type or a missing target schema is a silent no-op.
+
+  Input (@spec nvarchar(max)):
+    {
+      "name":    "dbo.phone_number", -- required: Type | Schema.Type | Db.Schema.Type
+      "dryRun":  false,              -- optional
+      "timeout": 10000               -- optional; accepted for consistency
+                                     -- (no app-lock is taken)
+    }
+
+  Result: one row (status, detail).
+    status  'DROPPED' | 'NO CHANGE' | 'DRY RUN'
+    detail  human summary, or the SQL for a dry run.
+
+  Notes:
+    - A missing schema or a missing type is a silent no-op, checked before
+      the dry-run path.
+    - DDL: drop type [schema].[name];
+    - dryRun = 1 returns that SQL without executing it and without running
+      the dependency gate.
+    - Before the drop, a dependency gate throws 50010 when a column, a
+      parameter, or a $(SchemaName).type_dependencies entry uses the
+      existing type.
+    - Uses a transaction; no application lock (DROP TYPE takes a Sch-M
+      lock). Native SQL Server errors are rethrown and a transaction it
+      started is rolled back.
+    - Current database only. Types are schema-scoped objects; temp types
+      are not supported.
+
+  Raises:
+    50000  invalid @spec (bad JSON, missing/empty/invalid name, temp name,
+           four-part name, cross-database name)
+    50010  dependent objects block the drop
+
+  Examples:
+    exec $(SchemaName).drop_type @spec = N'{ "name": "dbo.phone_number" }';
+
+    exec $(SchemaName).drop_type @spec = N'{
+        "name": "sales.money_amount",
+        "dryRun": true
+    }';
+
+  Depends on:
+    $(SchemaName)._validate_json_spec
+    $(SchemaName).is_empty
+    $(SchemaName).parse_table_name
+    $(SchemaName).type_exists
+    $(SchemaName).type_dependencies
+============================================= */
 create or alter procedure $(SchemaName).drop_type
     @spec nvarchar(max)
 as

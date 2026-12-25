@@ -3,7 +3,7 @@
 Drops a check constraint from a JSON specification. Idempotent: a missing
 table, a missing constraint (or no match) is a silent no-op.
 
-> Use `m` for the schema if you installed `dist/install-m.sql`.
+
 
 ---
 

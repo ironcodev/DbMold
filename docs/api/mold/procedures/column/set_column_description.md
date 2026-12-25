@@ -2,7 +2,7 @@
 
 Sets the `MS_Description` extended property on a column. Adds the property when absent, updates it when present.
 
-> Use `m` for the schema if you installed `dist/install-m.sql`.
+
 
 ---
 

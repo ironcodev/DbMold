@@ -3,7 +3,7 @@
 Drops foreign key constraints from a JSON specification. Idempotent: a missing
 foreign key is a silent no-op.
 
-> Use `m` for the schema if you installed `dist/install-m.sql`.
+
 
 ---
 
@@ -68,6 +68,14 @@ On error, no row is returned; the procedure `throw`s instead.
 
 ---
 
+## Errors
+
+On error, no row is returned; the procedure `throw`s with one of these states:
+
+| State | Meaning |
+|-------|---------|
+| `50000` | Invalid `@spec` (neither `name` nor `column` supplied, invalid column reference, cross-database reference, `column` is a subset of a composite FK, or `name` and `column` do not correspond to the same foreign key) |
+
 ## Examples
 
 ### Drop by name
@@ -96,14 +104,6 @@ exec m.drop_foreign_key @spec = N'{
 ```
 
 ---
-
-## Errors
-
-On error, no row is returned; the procedure `throw`s with one of these states:
-
-| State | Meaning |
-|-------|---------|
-| `50000` | Invalid `@spec` (neither `name` nor `column` supplied, invalid column reference, cross-database reference, `column` is a subset of a composite FK, or `name` and `column` do not correspond to the same foreign key) |
 
 ## Convergence
 

@@ -4,7 +4,7 @@ Returns information about a `SEQUENCE` object in the current database, as
 catalog metadata. A name resolves to at most one sequence, so the result holds
 0 or 1 row. Read-only: it never changes the schema.
 
-> Use `m` for the schema if you installed `dist/install-m.sql`.
+
 
 ---
 

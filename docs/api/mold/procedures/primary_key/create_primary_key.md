@@ -7,7 +7,7 @@ A table has at most **one** primary key, so the primary key is identified by its
 **table**, not by its constraint name. A supplied `name` is compared like any other
 attribute; when it differs the constraint is renamed by dropping and re-adding it.
 
-> Use `m` for the schema if you installed `dist/install-m.sql`.
+
 
 ---
 
@@ -137,6 +137,19 @@ name renames the constraint.
 
 ---
 
+## Errors
+
+On error, no row is returned; the procedure `throw`s with one of these states:
+
+| State | Meaning |
+|-------|---------|
+| `50000` | Invalid `@spec` (missing `table`/`columns`, bad option, bad enum, invalid sort order, unknown/duplicate/nullable key column) |
+| `50001` | Target table does not exist |
+| `50003` | Could not acquire app lock within timeout |
+| `50010` | Cannot converge: clustered-ness differs, the requested name is already taken on the table, or a foreign key references the PK |
+| `50011` | The table already has a clustered index (clustered PK requested) |
+| `50020` | Caller transaction is not committable |
+
 ## Examples
 
 ### Add a clustered primary key
@@ -183,19 +196,6 @@ exec m.create_primary_key @spec = N'{
 ```
 
 ---
-
-## Errors
-
-On error, no row is returned; the procedure `throw`s with one of these states:
-
-| State | Meaning |
-|-------|---------|
-| `50000` | Invalid `@spec` (missing `table`/`columns`, bad option, bad enum, invalid sort order, unknown/duplicate/nullable key column) |
-| `50001` | Target table does not exist |
-| `50003` | Could not acquire app lock within timeout |
-| `50010` | Cannot converge: clustered-ness differs, the requested name is already taken on the table, or a foreign key references the PK |
-| `50011` | The table already has a clustered index (clustered PK requested) |
-| `50020` | Caller transaction is not committable |
 
 ## Convergence
 

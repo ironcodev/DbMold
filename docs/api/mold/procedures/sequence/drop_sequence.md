@@ -85,8 +85,6 @@ current database is supported, and sequences cannot be temporary objects.
 | `50000` | Invalid `@spec`: bad JSON, missing/empty `name`, invalid `name`, a temp name, or a cross-database name. |
 | Native SQL Server error | A dependent object blocks the drop; the error is rethrown and the transaction is rolled back. |
 
----
-
 ## Examples
 
 ### Drop a sequence

@@ -3,7 +3,7 @@
 Creates or converges a b-tree index on a table from a JSON specification.
 Idempotent: re-running the same spec is safe.
 
-> Use `m` for the schema if you installed `dist/install-m.sql`.
+
 
 ---
 
@@ -130,6 +130,19 @@ different names are treated as different indexes; create_index does not detect
 
 ---
 
+## Errors
+
+On error, no row is returned; the procedure `throw`s with one of these states:
+
+| State | Meaning |
+|-------|---------|
+| `50000` | Invalid `@spec` (missing `table`/`columns`, invalid column or include list, duplicate key column, bad option, bad enum, invalid sort order) |
+| `50001` | Target table does not exist |
+| `50003` | Could not acquire app lock within timeout |
+| `50010` | Existing index cannot be converged (clustered/filegroup/constraint) |
+| `50011` | Table already has a clustered index |
+| `50020` | Caller transaction is not committable |
+
 ## Examples
 
 ### Add a covering index
@@ -165,19 +178,6 @@ exec m.create_index @spec = N'{
 ```
 
 ---
-
-## Errors
-
-On error, no row is returned; the procedure `throw`s with one of these states:
-
-| State | Meaning |
-|-------|---------|
-| `50000` | Invalid `@spec` (missing `table`/`columns`, invalid column or include list, duplicate key column, bad option, bad enum, invalid sort order) |
-| `50001` | Target table does not exist |
-| `50003` | Could not acquire app lock within timeout |
-| `50010` | Existing index cannot be converged (clustered/filegroup/constraint) |
-| `50011` | Table already has a clustered index |
-| `50020` | Caller transaction is not committable |
 
 ## Convergence
 

@@ -1,76 +1,68 @@
--- =============================================
--- $(SchemaName).drop_unique_constraint
--- =============================================
--- Drops a unique constraint from a JSON specification. Idempotent: a missing
--- table, missing constraint (or no match) is a silent no-op.
---
--- Input (@spec nvarchar(max)):
---   {
---     "name":       "UQ_products_code", -- optional (constraint name)
---     "table":      "products",         -- optional (required with "definition")
---     "definition": [ "code",           -- optional (alternative to "name");
---                     { "name": "price", "sort": "desc" } ],  -- exact key columns
---     "dryRun":     false,              -- optional
---     "timeout":    10000               -- optional; accepted for consistency
---                                       -- (no app-lock is taken)
---   }
---
---   "table" accepts 'Table', 'Schema.Table', or 'Db.Schema.Table'.
---   "definition" entries are a plain name (ascending) or an object
---   {"name": ..., "sort": "asc"|"desc"}, and must match in order, including
---   the asc/desc direction.
---
---   Only UNIQUE CONSTRAINTS (sys.key_constraints.type = 'UQ') are candidates.
---   Plain unique indexes are never touched.
---
--- Resolution:
---   - "definition" + "table": drops the single unique constraint on that table
---     whose key columns equal the definition exactly (order + direction).
---   - "name" + "table": drops that unique constraint if it exists; otherwise a
---     silent no-op.
---   - "name" only: searches the whole database for that constraint name.
---     0 matches -> no-op; 1 match -> drop; 2+ matches -> error (specify "table").
---   - "definition" requires "table"; "name" and "definition" are mutually
---     exclusive.
---
--- Result: one row (status, detail).
---   status  'DROPPED' | 'NO CHANGE' | 'DRY RUN'
---   detail  human summary, or the SQL for a dry run.
---
--- Behavior:
---   - A missing table, missing constraint, or no match is a silent no-op.
---   - A "definition" that names a column the table does not have simply matches
---     nothing (silent no-op).
---   - A "definition" matching more than one unique constraint -> error
---     (specify "name").
---   - DDL: alter table <Schema>.<Tbl> drop constraint <Name>;
---     (a unique constraint has no "drop ... if exists" form).
---   - Uses a transaction; no application lock (the drop takes a Sch-M lock).
---   - Temp tables ("table": "#t") are supported: their catalogs are read from
---     tempdb and the DDL targets "tempdb.dbo.[#t]".
---
--- Error states:
---   50000  invalid JSON specification
---   50000  neither "name" nor "definition" given
---   50000  "name" and "definition" are both given
---   50000  "definition" without "table"
---   50000  a definition key column has an invalid sort order
---   50000  "definition" matches more than one unique constraint
---   50000  "name" matches more than one unique constraint
---
--- Examples:
---   exec $(SchemaName).drop_unique_constraint @spec = N'{
---     "name": "UQ_products_code", "table": "products" }';
---
---   exec $(SchemaName).drop_unique_constraint @spec = N'{
---     "table": "products",
---     "definition": [ "code", { "name": "price", "sort": "desc" } ] }';
---
--- Depends on:
---      $(SchemaName).is_empty
---      $(SchemaName).parse_table_name
---      $(SchemaName)._index_column_info
--- =============================================
+/*=============================================
+  $(SchemaName).drop_unique_constraint
+  =============================================
+
+  Drops a unique constraint from a JSON specification. Idempotent: a missing
+  table, missing constraint (or no match) is a silent no-op.
+
+  Input (@spec nvarchar(max)):
+    {
+      "name":       "UQ_products_code", -- optional (constraint name)
+      "table":      "products",         -- optional (required with "definition")
+      "definition": [ "code",           -- optional (alternative to "name");
+                      { "name": "price", "sort": "desc" } ], -- exact key columns
+      "dryRun":     false,              -- optional
+      "timeout":    10000               -- optional; accepted for consistency
+                                        -- (no app-lock is taken)
+    }
+
+  Result: one row (status, detail).
+    status  'DROPPED' | 'NO CHANGE' | 'DRY RUN'
+    detail  human summary, or the SQL for a dry run.
+
+  Notes:
+    - Only UNIQUE CONSTRAINTS (sys.key_constraints.type = 'UQ') are candidates.
+      Plain unique indexes are never touched.
+    - "definition" + "table": drops the single unique constraint on that table
+      whose key columns equal the definition exactly (order + direction).
+    - "name" + "table": drops that unique constraint if it exists; otherwise a
+      silent no-op.
+    - "name" only: searches the whole database for that constraint name.
+      0 matches -> no-op; 1 match -> drop; 2+ matches -> error (specify "table").
+    - "definition" requires "table"; "name" and "definition" are mutually
+      exclusive.
+    - A missing table, missing constraint, or no match is a silent no-op.
+    - A "definition" that names a column the table does not have simply matches
+      nothing (silent no-op).
+    - DDL: alter table <Schema>.<Tbl> drop constraint <Name>;
+      (a unique constraint has no "drop ... if exists" form).
+    - Uses a transaction; no application lock (the drop takes a Sch-M lock).
+    - Temp tables ("table": "#t") are supported: their catalogs are read from
+      tempdb and the DDL targets "tempdb.dbo.[#t]".
+
+  Raises:
+    50000  invalid JSON specification
+    50000  neither "name" nor "definition" given
+    50000  "name" and "definition" are both given
+    50000  "definition" without "table"
+    50000  a definition key column has an invalid sort order
+    50000  "definition" matches more than one unique constraint
+    50000  "name" matches more than one unique constraint
+
+  Examples:
+    exec $(SchemaName).drop_unique_constraint @spec = N'{
+      "name": "UQ_products_code", "table": "products" }';
+
+    exec $(SchemaName).drop_unique_constraint @spec = N'{
+      "table": "products",
+      "definition": [ "code", { "name": "price", "sort": "desc" } ] }';
+
+  Depends on:
+    $(SchemaName)._validate_json_spec
+    $(SchemaName).is_empty
+    $(SchemaName).parse_table_name
+    $(SchemaName)._index_column_info
+============================================= */
 create or alter procedure $(SchemaName).drop_unique_constraint
     @spec nvarchar(max)
 as
@@ -302,6 +294,16 @@ begin
 end;
 go
 
+/*=============================================
+  $(SchemaName).drop_uc
+  =============================================
+
+  Thin wrapper; all behavior and errors are those of
+  $(SchemaName).drop_unique_constraint.
+
+  Example:
+    exec $(SchemaName).drop_uc @spec = N'{ "name": "UQ_products_code", "table": "products" }';
+============================================= */
 create or alter procedure $(SchemaName).drop_uc
     @spec nvarchar(max)
 as

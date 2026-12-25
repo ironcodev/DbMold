@@ -3,7 +3,7 @@
 Creates a new table, or additively converges an existing table, from a JSON
 specification. Idempotent: re-running the same spec is safe.
 
-> Use `m` for the schema if you installed `dist/install-m.sql`.
+
 
 ---
 

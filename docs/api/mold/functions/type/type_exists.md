@@ -6,7 +6,7 @@ current database. The function never raises.
 A user-defined type is an alias type, a table type, or a CLR user type. System
 types such as `int` do not satisfy the predicate.
 
-> Use `m` for the schema if you installed `dist/install-m.sql`.
+
 
 ---
 

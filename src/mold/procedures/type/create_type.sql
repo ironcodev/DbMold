@@ -1,140 +1,100 @@
--- =============================================
--- $(SchemaName).create_type
--- =============================================
--- Creates or converges a user-defined TYPE from a JSON specification:
--- an alias (user-defined data) type via "base_type", or a table type via
--- "columns". Idempotent: re-running the same @spec is safe.
---
--- Input (@spec nvarchar(max)):
---   Alias type:
---   {
---     "name":      "dbo.phone_number",  -- required: Type | Schema.Type | Db.Schema.Type
---     "base_type": "varchar(20)",       -- required; base type declaration (parse_type)
---     "nullable":  false,               -- optional, default false
---     "rebuild":   false,               -- optional; force drop + create
---     "dryRun":    false,               -- optional
---     "timeout":   10000                -- optional, app-lock timeout ms
---   }
---
---   Table type:
---   {
---     "name":    "dbo.phone_list",      -- required: Type | Schema.Type | Db.Schema.Type
---     "columns": [                      -- required; one object per column
---       { "name": "phone",  "type": "varchar(20)", "nullable": false },
---       { "name": "is_primary", "type": "bit" }
---     ],
---     "rebuild": false,                 -- optional; force drop + create
---     "dryRun":  false,                 -- optional
---     "timeout": 10000                  -- optional, app-lock timeout ms
---   }
---
---   Exactly one of "base_type" or "columns" is required. "nullable" is only
---   valid with "base_type". The old property name "type" was renamed to
---   "base_type" and is rejected with a hint.
---
---   Alias base types are parsed by parse_type and must be one SQL Server
---   allows for an alias type: bigint, int, smallint, tinyint, binary,
---   varbinary, bit, char, nchar, nvarchar, varchar, date, datetime,
---   datetime2, datetimeoffset, smalldatetime, time, decimal, numeric,
---   float, real, image, money, smallmoney, sql_variant, text, ntext,
---   uniqueidentifier (and their synonyms). A user-defined or assembly type
---   cannot be the base type, and sysname, xml, geography, geometry,
---   hierarchyid, timestamp/rowversion are rejected with 50002.
---
---   Nullability (alias types): a trailing '?' on "base_type" means nullable.
---   "nullable" is optional and defaults to false (DbMold's default);
---   explicitly setting "nullable": false together with a trailing '?' is a
---   conflict.
---
---   Table type columns: each column object supports:
---     "name"     required, a nonempty identifier of at most 128 characters;
---     "type"     required, a T-SQL type declaration parsed by parse_type;
---     "nullable" optional JSON boolean, default false. A trailing '?' on
---                "type" also means nullable; an explicit false conflicts.
---   Column order is significant. Identity, default, computed, collation,
---   constraints, and indexes on a table type are not managed.
---
--- Generated DDL:
---   alias: create type [schema].[name] from <base_type> <null|not null>;
---   table: create type [schema].[name] as table
---          (
---              [column] <type> <null|not null>,
---              ...
---          );
---
--- Result: one row (status, detail).
---   status  'CREATED' | 'ALTERED' | 'NO CHANGE' | 'DRY RUN'
---   detail  human summary, or the SQL for a dry run.
---
--- Behavior:
---   - The current state is read from sys.types (and sys.columns for a table
---     type) under an exclusive application lock.
---   - Absent type            -> create (CREATED, or DRY RUN with the SQL).
---   - Present & identical    -> NO CHANGE.
---   - Present & different    -> drop type + create type in one batch
---     (ALTERED). SQL Server has no ALTER TYPE, so any difference recreates.
---   - "rebuild": true        -> recreate even when identical (ALTERED).
---   - Alias compared attributes: system_type_id (decimal 106 and numeric 108
---     are the same family), character/binary length for char, varchar, nchar,
---     nvarchar, binary, varbinary (nchar/nvarchar compared in characters,
---     -1 = max), precision + scale for decimal/numeric, scale for time,
---     datetime2, datetimeoffset, and is_nullable.
---   - Table type compared attributes: column count, column order, column
---     name, user_type_id, character/binary length, decimal/numeric precision
---     and scale, time-family scale, and is_nullable.
---   - An alias/table type kind mismatch throws 50010. Use the other property
---     or drop the type manually first.
---   - Before a recreate (and only when dryRun = 0) a dependency gate throws
---     50010 when a column, a parameter, or a $(SchemaName).type_dependencies
---     entry uses the existing type.
---   - An existing table type or CLR user type using an alias name throws
---     50010. A memory-optimized table type is not supported (50010).
---   - Current database only. Types are schema-scoped objects; temp type
---     names are not supported.
---
--- Reserved error states:
---   50000  invalid @spec (bad JSON, missing/empty/invalid name, missing
---          schema, four-part name, cross-database name, temp name, legacy
---          "type" property, both or neither of "base_type"/"columns",
---          "nullable" with "columns", invalid/empty columns JSON, unknown or
---          duplicate column property, invalid/duplicate column name,
---          missing/empty column type, non-boolean column nullable)
---   50002  invalid or unsupported base type or column type (a
---          user-defined/assembly base type, a system type outside the alias
---          base-type list, sysname, binary(max), char(max), nchar(max)), or
---          the nullable conflict
---   50003  could not acquire the app lock within timeout
---   50010  existing kind mismatch (alias vs table), an unsupported
---          memory-optimized table type, or dependent objects blocking a
---          recreate
---   50020  caller transaction is not committable
---
--- Depends on:
---      $(SchemaName).is_empty
---      $(SchemaName).parse_table_name
---      $(SchemaName).parse_type
---      $(SchemaName).type_dependencies
---
--- Examples:
---   exec $(SchemaName).create_type @spec = N'{
---       "name": "dbo.phone_number",
---       "base_type": "varchar(20)"
---   }';
---
---   exec $(SchemaName).create_type @spec = N'{
---       "name": "sales.money_amount",
---       "base_type": "decimal(10,2)",
---       "nullable": true
---   }';
---
---   exec $(SchemaName).create_type @spec = N'{
---       "name": "dbo.phone_list",
---       "columns": [
---           { "name": "phone", "type": "varchar(20)", "nullable": false },
---           { "name": "is_primary", "type": "bit" }
---       ]
---   }';
--- =============================================
+/*=============================================
+  $(SchemaName).create_type
+  =============================================
+
+  Creates or converges a user-defined TYPE from a JSON specification: an alias
+  (user-defined data) type via "base_type", or a table type via "columns".
+  Idempotent: re-running the same @spec is safe.
+
+  Input (@spec nvarchar(max)):
+    Alias type:
+    {
+      "name":      "dbo.phone_number",  -- required: Type | Schema.Type | Db.Schema.Type
+      "base_type": "varchar(20)",       -- required; base type declaration (parse_type)
+      "nullable":  false,               -- optional, default false
+      "rebuild":   false,               -- optional; force drop + create
+      "dryRun":    false,               -- optional
+      "timeout":   10000                -- optional, app-lock timeout ms
+    }
+
+    Table type:
+    {
+      "name":    "dbo.phone_list",      -- required: Type | Schema.Type | Db.Schema.Type
+      "columns": [                      -- required; one object per column
+        { "name": "phone",  "type": "varchar(20)", "nullable": false },
+        { "name": "is_primary", "type": "bit" }
+      ],
+      "rebuild": false,                 -- optional; force drop + create
+      "dryRun":  false,                 -- optional
+      "timeout": 10000                  -- optional, app-lock timeout ms
+    }
+
+    Exactly one of "base_type" or "columns" is required. "nullable" is only
+    valid with "base_type". The old property name "type" was renamed to
+    "base_type" and is rejected with a hint.
+
+  Result: one row (status, detail).
+    status  'CREATED' | 'ALTERED' | 'NO CHANGE' | 'DRY RUN'
+    detail  human summary, or the SQL for a dry run.
+
+  Notes:
+    - Current state is read from sys.types (and sys.columns for a table type)
+      under an exclusive application lock.
+    - Absent type -> create (CREATED, or DRY RUN with the SQL).
+    - Present & identical -> NO CHANGE.
+    - Present & different -> drop type + create type in one batch (ALTERED).
+      SQL Server has no ALTER TYPE, so any difference recreates.
+    - "rebuild": true -> recreate even when identical (ALTERED).
+    - Alias base types must be one SQL Server allows for an alias type;
+      user-defined/assembly base types, sysname, xml, geography, geometry,
+      hierarchyid, timestamp/rowversion are rejected with 50002.
+    - Nullability: a trailing '?' on "base_type" (or on a column "type")
+      means nullable. "nullable" defaults to false; an explicit false with a
+      trailing '?' is a conflict (50002).
+    - Table type columns: "name" (required, <=128 chars), "type" (required,
+      parse_type), "nullable" (optional JSON boolean, default false).
+      Column order is significant. Identity, default, computed, collation,
+      constraints, and indexes on a table type are not managed.
+    - An alias/table kind mismatch, a CLR type, a memory-optimized table
+      type, or dependent objects blocking a recreate throw 50010.
+    - Current database only. Types are schema-scoped; temp type names are not
+      supported.
+
+  Raises:
+    50000  invalid @spec (bad JSON, missing/empty/invalid name, missing
+           schema, four-part name, cross-database name, temp name, legacy
+           "type" property, both or neither of "base_type"/"columns",
+           "nullable" with "columns", invalid/empty columns JSON, unknown or
+           duplicate column property, invalid/duplicate column name,
+           missing/empty column type, non-boolean column nullable)
+    50002  invalid or unsupported base type or column type, or the nullable
+           conflict
+    50003  could not acquire the app lock within timeout
+    50010  existing kind mismatch (alias vs table), CLR type, memory-optimized
+           table type, or dependent objects blocking a recreate
+    50020  caller transaction is not committable
+
+  Examples:
+    exec $(SchemaName).create_type @spec = N'{
+        "name": "dbo.phone_number",
+        "base_type": "varchar(20)"
+    }';
+
+    exec $(SchemaName).create_type @spec = N'{
+        "name": "dbo.phone_list",
+        "columns": [
+            { "name": "phone", "type": "varchar(20)", "nullable": false },
+            { "name": "is_primary", "type": "bit" }
+        ]
+    }';
+
+  Depends on:
+    $(SchemaName)._validate_json_spec
+    $(SchemaName).is_empty
+    $(SchemaName).parse_table_name
+    $(SchemaName).parse_type
+    $(SchemaName).type_dependencies
+============================================= */
 create or alter procedure $(SchemaName).create_type
     @spec nvarchar(max)
 as

@@ -3,7 +3,7 @@
 Creates or converges a FOREIGN key constraint from a JSON specification.
 Idempotent: re-running the same spec is safe.
 
-> Use `m` for the schema if you installed `dist/install-m.sql`.
+
 
 ---
 
@@ -71,6 +71,17 @@ composite keys, `schema.table(col1,col2)`.
 
 ---
 
+## Errors
+
+On error, no row is returned; the procedure `throw`s with one of these states:
+
+| State | Meaning |
+|-------|---------|
+| `50000` | Invalid `@spec` (missing `child`/`parent`, invalid `onDelete`/`onUpdate`, invalid column list, child/parent column count mismatch, cross-database reference, missing column, or parent columns do not form a primary key or unique constraint) |
+| `50001` | Child or parent table does not exist |
+| `50003` | Could not acquire app lock within timeout |
+| `50020` | Caller transaction is not committable |
+
 ## Examples
 
 ### Create a foreign key
@@ -105,17 +116,6 @@ exec m.create_foreign_key @spec = N'{
 ```
 
 ---
-
-## Errors
-
-On error, no row is returned; the procedure `throw`s with one of these states:
-
-| State | Meaning |
-|-------|---------|
-| `50000` | Invalid `@spec` (missing `child`/`parent`, invalid `onDelete`/`onUpdate`, invalid column list, child/parent column count mismatch, cross-database reference, missing column, or parent columns do not form a primary key or unique constraint) |
-| `50001` | Child or parent table does not exist |
-| `50003` | Could not acquire app lock within timeout |
-| `50020` | Caller transaction is not committable |
 
 ## Convergence
 
