@@ -21,7 +21,21 @@
 --   @name    Optional constraint name. If null, the default name is
 --            DF_<table>_<column>.
 --
+-- Raises:
+--   raiserror 16: @column is required, @value is required, invalid column
+--   reference, table does not exist, column does not exist
+--
+/*
+   Examples:
+     exec m.create_default @column = N'sales.Products.Price',
+                            @value  = N'0';
+
+     exec m.create_default @column = N'sales.Products.Code',
+                            @value  = N'''x''',
+                            @name   = N'DF_Products_Code';
+*/
 -- Depends on:
+--      $(SchemaName).is_empty
 --      $(SchemaName).parse_column_name
 --      $(SchemaName).default_equals
 -- =============================================
@@ -147,6 +161,15 @@ begin
 end;
 go
 
+/* =============================================
+   $(SchemaName).create_def
+   =============================================
+   Thin wrapper; all behavior and errors are those of $(SchemaName).create_default.
+
+   Example:
+     exec m.create_def @column = N'sales.Products.Price',
+                        @value  = N'0';
+   ============================================= */
 create or alter procedure $(SchemaName).create_def
 (
     @column $(SchemaName).object_name,
