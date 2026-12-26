@@ -33,6 +33,18 @@ Schema-management helpers live under `src/mold/`. They are idempotent and focuse
 | [`create_seq`](mold/procedures/sequence/create_sequence.md) | [`create_sequence`](mold/procedures/sequence/create_sequence.md) |
 | [`create_uc`](mold/procedures/unique_constraint/create_unique_constraint.md) | [`create_unique_constraint`](mold/procedures/unique_constraint/create_unique_constraint.md) |
 
+### Enable / Disable
+| Name | Purpose |
+|------|---------|
+| [`disable_foreign_key`](mold/procedures/foreign_key/disable_foreign_key.md) | Disables a foreign key if it exists and is enabled. |
+| [`enable_foreign_key`](mold/procedures/foreign_key/enable_foreign_key.md) | Enables (and revalidates) a foreign key if it exists and is disabled. |
+
+#### Enable / Disable aliases
+| Alias | Target |
+|-------|--------|
+| [`disable_fk`](mold/procedures/foreign_key/disable_foreign_key.md) | [`disable_foreign_key`](mold/procedures/foreign_key/disable_foreign_key.md) |
+| [`enable_fk`](mold/procedures/foreign_key/enable_foreign_key.md) | [`enable_foreign_key`](mold/procedures/foreign_key/enable_foreign_key.md) |
+
 ### Rename
 | Name | Purpose |
 |------|---------|

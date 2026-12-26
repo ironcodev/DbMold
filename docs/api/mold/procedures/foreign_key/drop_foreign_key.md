@@ -116,5 +116,7 @@ Convergent. Dropping an already-missing FK is a no-op; re-running is safe.
 ## Related
 
 - [`create_foreign_key`](create_foreign_key.md) — create or sync a foreign key
+- [`disable_foreign_key`](disable_foreign_key.md) — disable a foreign key
+- [`enable_foreign_key`](enable_foreign_key.md) — enable a foreign key
 - [`drop_column`](drop_column.md) — drop a column (and its FKs)
 - [`column_foreign_keys`](column_foreign_keys.md) — list FKs on a column

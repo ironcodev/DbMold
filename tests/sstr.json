@@ -154,6 +154,12 @@
     "drop_foreign_key": {
       "skip": true
     },
+    "disable_foreign_key": {
+      "skip": false
+    },
+    "enable_foreign_key": {
+      "skip": false
+    },
     "drop_index": {
       "skip": true
     },
