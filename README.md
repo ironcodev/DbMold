@@ -157,6 +157,7 @@ get a "the column already exists" error.
 | **Existence Check:** | check object existence |  `table_exists`, `column_exists`, `default_exists`, etc. |
 | **Getting information:** | getting information for an object |  `column_info`, `index_info`, etc. |
 | **Dropping objects:** | drop an object |  `drop_table`, `drop_column`, `drop_default`, `drop_index`, etc. |
+| **Truncating data:** | empty a table | `truncate_table`, etc. |
 | **Parsing:** | parse a string |  `parse_table_name`, `parse_column_name`, `parse_type`, etc. |
 
 ### Target objects

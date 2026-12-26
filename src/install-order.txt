@@ -155,6 +155,7 @@ mold/procedures/foreign_key/drop_foreign_key.sql
 mold/procedures/foreign_key/disable_foreign_key.sql
 mold/procedures/foreign_key/enable_foreign_key.sql
 mold/procedures/table/drop_table.sql
+mold/procedures/table/truncate_table.sql
 mold/procedures/table/create_table/_create_table_parse_spec.sql
 mold/procedures/table/create_table/_create_table_validate_columns.sql
 mold/procedures/table/create_table/_create_table_validate_primary_key.sql

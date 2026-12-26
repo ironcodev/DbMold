@@ -155,10 +155,10 @@
       "skip": true
     },
     "disable_foreign_key": {
-      "skip": false
+      "skip": true
     },
     "enable_foreign_key": {
-      "skip": false
+      "skip": true
     },
     "drop_index": {
       "skip": true
@@ -180,6 +180,9 @@
     },
     "drop_table": {
       "skip": true
+    },
+    "truncate_table": {
+      "skip": false
     },
     "column_type_change": {
       "skip": true

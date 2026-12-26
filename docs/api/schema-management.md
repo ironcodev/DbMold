@@ -82,6 +82,16 @@ Schema-management helpers live under `src/mold/`. They are idempotent and focuse
 | [`drop_seq`](mold/procedures/sequence/drop_sequence.md) | [`drop_sequence`](mold/procedures/sequence/drop_sequence.md) |
 | [`drop_uc`](mold/procedures/unique_constraint/drop_unique_constraint.md) | [`drop_unique_constraint`](mold/procedures/unique_constraint/drop_unique_constraint.md) |
 
+### Truncate
+| Name | Purpose |
+|------|---------|
+| [`truncate_table`](mold/procedures/table/truncate_table.md) | Truncates a table, dropping and re-creating blocking incoming foreign keys and schema-bound/indexed views. |
+
+#### Truncate aliases
+| Alias | Target |
+|-------|--------|
+| [`truncate_tbl`](mold/procedures/table/truncate_table.md) | [`truncate_table`](mold/procedures/table/truncate_table.md) |
+
 ## Functions
 
 ### Existence checks
