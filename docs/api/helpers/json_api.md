@@ -125,21 +125,6 @@ range return `null` instead of raising a conversion error.
 
 ---
 
-## Convergence
-
-Pure read. Safe to call any number of times.
-
----
-
-## Errors
-
-The functions do not `throw`. Invalid JSON passed to `json_value`, `openjson`,
-or `is_json_array` raises the underlying SQL Server JSON parsing error.
-Conversion overflow for the numeric helpers is suppressed by `try_cast` and
-returns `null`.
-
----
-
 ## Examples
 
 ```sql

@@ -46,19 +46,6 @@ and a resulting trailing `'.'` removed as well.
 
 ---
 
-## Convergence
-
-Pure read. Safe to call any number of times; the same input always yields the
-same output.
-
----
-
-## Errors
-
-None. The function does not `throw`.
-
----
-
 ## Examples
 
 ```sql

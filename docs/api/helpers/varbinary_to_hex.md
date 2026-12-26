@@ -45,19 +45,6 @@ prefix; `null` when `@v` is `null`.
 
 ---
 
-## Convergence
-
-Pure function. Safe to call any number of times.
-
----
-
-## Errors
-
-- `@v` is `null`: returns `null` (no error).
-- No other error states are defined.
-
----
-
 ## Examples
 
 ```sql

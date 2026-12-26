@@ -62,19 +62,6 @@ until a character outside the set is found.
 
 ---
 
-## Convergence
-
-Pure read. Safe to call any number of times; the same input always yields the
-same output.
-
----
-
-## Errors
-
-None. The function does not `throw`.
-
----
-
 ## Examples
 
 ```sql

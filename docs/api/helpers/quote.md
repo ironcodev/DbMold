@@ -46,18 +46,6 @@ returns nvarchar(max)
 
 ---
 
-## Convergence
-
-Pure read/write-free scalar computation. Safe to call any number of times.
-
----
-
-## Errors
-
-None. The function does not `throw`.
-
----
-
 ## Examples
 
 ```sql

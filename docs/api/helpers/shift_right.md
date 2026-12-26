@@ -45,20 +45,6 @@ returns bigint
 
 ---
 
-## Convergence
-
-Pure deterministic read. Safe to call any number of times.
-
----
-
-## Errors
-
-No explicit `throw`. Arithmetic/conversion errors from `power` or the final
-conversion to `bigint` (for example overflow) are raised by SQL Server if they
-occur.
-
----
-
 ## Examples
 
 ```sql

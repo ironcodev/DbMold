@@ -138,27 +138,6 @@ returns nvarchar(max)
 
 ---
 
-## Convergence
-
-Pure read/comparison with no persistent state. Repeated calls with the same
-inputs and collation selectors return the same result. Equality of property
-names and string values depends on the supplied selectors or the database
-collation default. The helpers are dropped by the same script that creates the
-function.
-
----
-
-## Errors
-
-- The function body contains no explicit `throw` or `raiserror`.
-- JSON trimming and kind validation are delegated to `_json_equals_init`; the
-  function parses the resulting trimmed inputs with `openjson`.
-- `__json_object_equals_prop` and `__json_object_equals_value` do not validate
-  `@collation` beyond splitting it with `split_pair`; input without a usable
-  left/right pair returns `null`.
-
----
-
 ## Examples
 
 ```sql

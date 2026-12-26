@@ -69,27 +69,6 @@ The collation list is read from configuration key `compare-collations` via
 
 ---
 
-## Convergence
-
-Does not modify schema objects. Depends on external state read at call time
-(`compare-collations` configuration, `@fn_query_builder` existence, and any
-side effects of the builder function). Repeated calls with the same state
-produce the same `@query` behavior; callers commonly reset `@query` (or rely on
-`isnull(@query, N'')` for the first append).
-
----
-
-## Errors
-
-- Does not call `throw`.
-- Errors raised by `m.get_config`, `sp_executesql`, the generated batch, or the
-  invoked `@fn_query_builder` propagate to the caller.
-- `@fn_query_builder` and collation values are interpolated into dynamic SQL as
-  written; invalid identifiers or malformed values can produce T-SQL errors at
-  execution time.
-
----
-
 ## Examples
 
 ```sql

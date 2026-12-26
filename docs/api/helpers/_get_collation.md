@@ -65,18 +65,6 @@ Exactly one row is always returned.
 
 ---
 
-## Convergence
-
-Pure read from `_collation_map`. Safe to call any number of times.
-
----
-
-## Errors
-
-None. The function does not `throw`.
-
----
-
 ## Examples
 
 ```sql

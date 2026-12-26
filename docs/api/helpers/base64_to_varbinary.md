@@ -47,21 +47,6 @@ cast(N'' as xml).value('xs:base64Binary(sql:variable("@s"))', 'varbinary(max)')
 
 ---
 
-## Convergence
-
-Pure read. Deterministic and safe to call any number of times.
-
----
-
-## Errors
-
-- `@s is null` returns `null` (no error).
-- Malformed base64 input raises a runtime XQuery/XML conversion error from the
-  `.value(...)` call (SQL Server reports it as an XML parsing/conversion error);
-  the function does not catch it.
-
----
-
 ## Examples
 
 ```sql

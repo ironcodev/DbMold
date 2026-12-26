@@ -79,20 +79,6 @@ end of it; it is not a public API.
 
 ---
 
-## Convergence
-
-Pure read at call time; safe to call any number of times. The install script is
-idempotent: it uses `create or alter` for both functions and drops the temporary
-`dbo.__string_compare_case` helper at the end.
-
----
-
-## Errors
-
-None. The function does not `throw`; an unrecognized collation returns `null`.
-
----
-
 ## Examples
 
 ```sql

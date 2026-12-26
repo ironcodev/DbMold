@@ -40,18 +40,6 @@ returns nvarchar(max)
 
 ---
 
-## Convergence
-
-Pure deterministic read. Safe to call any number of times.
-
----
-
-## Errors
-
-No explicit `throw`. Any errors from `trim_left` or `trim_right` propagate.
-
----
-
 ## Examples
 
 ```sql

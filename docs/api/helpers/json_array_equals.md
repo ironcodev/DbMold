@@ -112,25 +112,6 @@ returns nvarchar(max)
 
 ---
 
-## Convergence
-
-Pure read/comparison with no persistent state. Repeated calls with the same
-inputs and collation selectors return the same result. String equality depends
-on the database collation default or the supplied collation selector. The
-helper is dropped by the same script that creates the function.
-
----
-
-## Errors
-
-- The function body contains no explicit `throw` or `raiserror`.
-- JSON trimming and kind validation are delegated to `_json_equals_init`; the
-  function parses the resulting trimmed inputs with `openjson`.
-- `__json_array_equals_case` does not validate `@collation` beyond splitting it
-  with `split_pair`; input without a usable left/right pair returns `null`.
-
----
-
 ## Examples
 
 ```sql

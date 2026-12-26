@@ -115,19 +115,6 @@ Walks the JSON graph segment by segment:
 
 ---
 
-## Convergence
-
-Pure read. Safe to call any number of times.
-
----
-
-## Errors
-
-The functions do not `throw`. Malformed JSON passed to `openjson` or
-`json_value` raises the underlying SQL Server JSON parsing error.
-
----
-
 ## Examples
 
 ```sql

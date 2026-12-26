@@ -69,24 +69,6 @@ create or alter procedure m._json_equals_init
 
 ---
 
-## Convergence
-
-Source-generation helper. It does not modify schema or data and produces the
-same appended text for the same inputs and `@query` value. It is normally used
-only during installation/upgrade generation.
-
----
-
-## Errors
-
-- Does not call `throw`.
-- Errors from referenced functions or invalid dynamic SQL text are raised by the
-  caller when the generated text is executed.
-- Parameter values are concatenated into the generated text as string literals;
-  callers are expected to pass fixed internal tokens/collation names.
-
----
-
 ## Examples
 
 ```sql

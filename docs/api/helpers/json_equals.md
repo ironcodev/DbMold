@@ -95,19 +95,6 @@ installed.
 
 ---
 
-## Convergence
-
-Pure read. Safe to call any number of times.
-
----
-
-## Errors
-
-None. The function does not `throw`; an unrecognized value collation yields
-`null` for the non-JSON comparison path.
-
----
-
 ## Examples
 
 ```sql

@@ -76,21 +76,6 @@ returns table
 
 ---
 
-## Convergence
-
-Pure read/write to a table variable. Safe to call any number of times.
-
----
-
-## Errors
-
-- The function does not explicitly `throw`.
-- Passing `null` for `@pages_length` computes a `null` `to_page`, and inserting
-  `null` into the `not null` table-variable column raises a SQL Server runtime
-  error (cannot insert NULL into a NOT NULL column).
-
----
-
 ## Examples
 
 ```sql

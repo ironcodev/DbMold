@@ -102,19 +102,6 @@ installed.
 
 ---
 
-## Convergence
-
-Pure read. Safe to call any number of times.
-
----
-
-## Errors
-
-None. The function does not `throw`; it returns `null` for an invalid collation
-or a `null` separator.
-
----
-
 ## Examples
 
 ```sql

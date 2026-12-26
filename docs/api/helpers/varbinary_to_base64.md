@@ -47,19 +47,6 @@ cast(N'' as xml).value('xs:base64Binary(sql:variable("@value"))', 'nvarchar(max)
 
 ---
 
-## Convergence
-
-Pure read. Deterministic and safe to call any number of times.
-
----
-
-## Errors
-
-- `@Value is null` returns `null` (no error).
-- No validation errors; any `varbinary(max)` input can be encoded.
-
----
-
 ## Examples
 
 ```sql

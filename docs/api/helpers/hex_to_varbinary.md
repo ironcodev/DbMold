@@ -46,21 +46,6 @@ returns varbinary(max)
 
 ---
 
-## Convergence
-
-Pure function. Safe to call any number of times.
-
----
-
-## Errors
-
-- `@s` is `null`: returns `null` (no error).
-- An odd number of hex digits is rejected by `xs:hexBinary`; the call raises an
-  error stating that `xs:hexBinary` requires an even number of digits.
-- Non-hex characters are rejected by `xs:hexBinary`.
-
----
-
 ## Examples
 
 ```sql

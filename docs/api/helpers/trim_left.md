@@ -58,18 +58,6 @@ characters in `@chars` is removed, or `@s` itself per the rules below.
 
 ---
 
-## Convergence
-
-Pure read. Safe to call any number of times.
-
----
-
-## Errors
-
-None. The function does not `throw` or `raiserror`.
-
----
-
 ## Examples
 
 ```sql

@@ -78,19 +78,6 @@ A code point is treated as whitespace when it is any of:
 
 ---
 
-## Convergence
-
-Pure read. Deterministic scalar functions with no side effects; safe to call any
-number of times.
-
----
-
-## Errors
-
-None. The functions do not `throw`.
-
----
-
 ## Examples
 
 ```sql

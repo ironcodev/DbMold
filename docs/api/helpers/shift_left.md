@@ -36,19 +36,6 @@ returns bigint
 
 ---
 
-## Convergence
-
-Pure read. Safe to call any number of times.
-
----
-
-## Errors
-
-None raised explicitly by the function. Arithmetic overflow on the
-multiplication branch follows SQL Server's normal overflow error behavior.
-
----
-
 ## Examples
 
 ```sql

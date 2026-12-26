@@ -56,18 +56,6 @@ returns bit
 
 ---
 
-## Convergence
-
-Pure read. Safe to call any number of times.
-
----
-
-## Errors
-
-None. The function does not `throw`.
-
----
-
 ## Examples
 
 ```sql

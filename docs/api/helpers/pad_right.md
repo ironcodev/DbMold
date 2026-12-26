@@ -55,18 +55,6 @@ Length is measured as `datalength(@x) / 2` (UTF-16 code units).
 
 ---
 
-## Convergence
-
-Pure read/compute. Safe to call any number of times.
-
----
-
-## Errors
-
-None. The function does not `throw`.
-
----
-
 ## Examples
 
 ```sql

@@ -51,19 +51,6 @@ characters, each emitted with `print`. The split uses
 
 ---
 
-## Convergence
-
-No schema changes and no state is written. Safe to call any number of times.
-
----
-
-## Errors
-
-None raised by the procedure itself. A `null` input is handled without
-error and the procedure does not `throw`.
-
----
-
 ## Examples
 
 ```sql
