@@ -1,43 +1,40 @@
--- =============================================
--- $(SchemaName).drop_foreign_key
--- =============================================
--- Drops foreign key constraints from a JSON specification. Idempotent: a
--- missing foreign key is a silent no-op.
---
--- Input (@spec nvarchar(max)):
-/*
-   {
-     "name":    "FK_OrderDetails_OrderId",    -- optional
-     "column":  "sales.OrderDetails.OrderId", -- optional
-     "dryRun":  false,
-     "timeout": 10000
-   }
-*/
---
---   At least one of "name" / "column" is required.
---   "column" accepts 'schema.table.column' or, for composite keys,
---   'schema.table(col1,col2)' (parsed by parse_column_names).
---
--- Result: one row (status, detail).
---   status  'DROPPED' | 'NO CHANGE' | 'DRY RUN'
---   detail  human summary, or the SQL for a dry run.
---
--- Behavior:
---   - "name" only: drops every FK in the database with that name.
---   - "column" only: drops every FK whose child or parent side matches those
---     columns. A column list that is only a subset of a composite FK raises.
---   - "name" + "column": cross-checks that the FKs named "name" are exactly the
---     FKs on "column"; a mismatch raises. A missing column is a silent no-op.
---   - A missing FK (or missing column/table) is a silent 'NO CHANGE'.
---   - Uses a transaction (no app-lock; alter table takes Sch-M locks).
---
--- Raises:
---   50000  invalid @spec (neither name nor column supplied, invalid column
---          reference, cross-database reference, column is a subset of a
---          composite FK, or name and column do not correspond to the same FK)
---
--- Examples:
-/*
+/*=============================================
+  $(SchemaName).drop_foreign_key
+  =============================================
+  Drops foreign key constraints from a JSON specification. Idempotent: a
+  missing foreign key is a silent no-op.
+
+  Input (@spec nvarchar(max)):
+  {
+    "name":    "FK_OrderDetails_OrderId",    -- optional
+    "column":  "sales.OrderDetails.OrderId", -- optional
+    "dryRun":  false,
+    "timeout": 10000
+  }
+
+  At least one of "name" / "column" is required.
+    "column" accepts 'schema.table.column' or, for composite keys,
+    'schema.table(col1,col2)' (parsed by parse_column_names).
+
+  Result: one row (status, detail).
+    status  'DROPPED' | 'NO CHANGE' | 'DRY RUN'
+    detail  human summary, or the SQL for a dry run.
+
+  Behavior:
+    - "name" only: drops every FK in the database with that name.
+    - "column" only: drops every FK whose child or parent side matches those
+      columns. A column list that is only a subset of a composite FK raises.
+    - "name" + "column": cross-checks that the FKs named "name" are exactly the
+      FKs on "column"; a mismatch raises. A missing column is a silent no-op.
+    - A missing FK (or missing column/table) is a silent 'NO CHANGE'.
+    - Uses a transaction (no app-lock; alter table takes Sch-M locks).
+
+  Raises:
+    50000  invalid @spec (neither name nor column supplied, invalid column
+           reference, cross-database reference, column is a subset of a
+           composite FK, or name and column do not correspond to the same FK)
+           
+  Examples:
    exec $(SchemaName).drop_foreign_key @spec = N'{
      "name": "FK_OrderDetails_OrderId"
    }';
@@ -50,13 +47,12 @@
      "name":   "FK_OrderDetails_OrderId",
      "column": "sales.OrderDetails.OrderId"
    }';
-*/
---
--- Depends on:
---      $(SchemaName)._validate_json_spec
---      $(SchemaName).is_empty
---      $(SchemaName).parse_column_names
--- =============================================
+
+Depends on:
+     $(SchemaName)._validate_json_spec
+     $(SchemaName).is_empty
+     $(SchemaName).parse_column_names
+============================================= */
 create or alter procedure $(SchemaName).drop_foreign_key
     @spec nvarchar(max)
 as
