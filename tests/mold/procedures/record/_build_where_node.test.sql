@@ -104,7 +104,7 @@ begin
     declare @result nvarchar(max);
     exec $(SchemaName)._build_where_node
         @json = N'{"a": 1}',
-        @depth = 33,
+        @depth = 32,
         @result = @result out;
 end;
 go

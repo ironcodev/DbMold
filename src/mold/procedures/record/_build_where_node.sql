@@ -11,8 +11,10 @@ begin
     if @json is null or isjson(@json) <> 1
         throw 50002, 'Invalid JSON condition.', 1;
 
-    if @depth > 32
+    if @depth >= 32
+    begin
         throw 50002, 'Maximum condition nesting depth exceeded.', 1;
+    end
 
     declare @root nchar(1) = left($(SchemaName).ltrim_whitespace(@json), 1);
     declare @child_depth int = @depth + 1;

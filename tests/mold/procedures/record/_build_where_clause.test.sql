@@ -218,6 +218,17 @@ begin
 end;
 go
 
+create or alter procedure dbo._build_where_clause_max_depth_internal
+as
+begin
+    declare @result nvarchar(max);
+    exec $(SchemaName)._build_where_node
+        @json = N'{"a": 1}',
+        @depth = 32,
+        @result = @result out;
+end;
+go
+
 -- 1. Builds primitive conditions and escapes string literals.
 create or alter procedure sstr.build_where_clause_should_build_primitives
 as
@@ -408,10 +419,10 @@ begin
     exec dbo._build_where_clause_setup;
 
     declare @result nvarchar(max);
-    declare @json nvarchar(max) =
-        replicate(N'[', 32) + N'{"a": 1}' + replicate(N']', 32);
-
-    exec $(SchemaName)._build_where_clause @json = @json, @result = @result out;
+    exec $(SchemaName)._build_where_node
+        @json = N'{"a": 1}',
+        @depth = 31,
+        @result = @result out;
     exec Assert.IsMaxNotNull @result;
 
     exec dbo._build_where_clause_teardown;
