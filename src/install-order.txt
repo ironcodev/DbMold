@@ -133,6 +133,10 @@ mold/functions/sequence/sequence_summary.sql
 mold/functions/sequence/sequence_exists.sql
 
 mold/procedures/_internals/_validate_json_spec.sql
+mold/procedures/record/_validate_where_expression_sql.sql
+mold/procedures/record/_validate_where_expression.sql
+mold/procedures/record/_build_where_node.sql
+mold/procedures/record/_build_where_clause.sql
 mold/procedures/default/create_default.sql
 mold/procedures/default/drop_default.sql
 mold/procedures/column/create_column.sql

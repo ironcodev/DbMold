@@ -10,7 +10,7 @@ begin
     if @json is null or isjson(@json) <> 1
         throw 50003, 'Invalid JSON condition.', 1;
 
-    declare @root nchar(1) = left(ltrim(@json), 1);
+    declare @root nchar(1) = left($(SchemaName).ltrim_whitespace(@json), 1);
 
     if @root not in (N'{', N'[')
         throw 50003, 'A condition must be a JSON object or array.', 1;

@@ -21,6 +21,7 @@ begin
     declare @tokens table
     (
         token_id int identity(1, 1) primary key,
+        start_pos int,
         token nvarchar(max),
         token_type varchar(16)
     );
@@ -176,8 +177,8 @@ begin
         else
             throw 50001, 'Expression contains an unsupported character.', 1;
 
-        insert into @tokens (token, token_type)
-        values (@token, @token_type);
+        insert into @tokens (start_pos, token, token_type)
+        values (@start, @token, @token_type);
     end;
 
     if not exists (select 1 from @tokens)
@@ -194,7 +195,26 @@ begin
     declare @safe_expression nvarchar(max) = N'';
     declare @normalized_expression nvarchar(max) = N'';
     declare @sql nvarchar(max);
-    declare @error_number int;
+    declare @paren_depth int;
+    declare @arg_count int;
+    declare @j int;
+    declare @saw_arg_token bit;
+    declare @jt nvarchar(max);
+    declare @jtype varchar(16);
+    declare @out_id int;
+    declare @out_count int;
+    declare @out_text nvarchar(max);
+    declare @out_safe_text nvarchar(max);
+    declare @out_role varchar(16);
+    declare @prev_role varchar(16);
+
+    declare @out table
+    (
+        out_id int identity(1, 1) primary key,
+        text nvarchar(max),
+        safe_text nvarchar(max),
+        role varchar(16)
+    );
 
     while @token_id <= @token_count
     begin
@@ -222,14 +242,69 @@ begin
                 )
                     throw 50001, 'Unsupported function.', 1;
 
-                set @normalized_expression += @function;
-                set @safe_expression += @function;
+                -- Validate function arity from token stream.
+                set @paren_depth = 0;
+                set @arg_count = 0;
+                set @saw_arg_token = 0;
+                set @j = @token_id + 1; -- points at '('
+
+                while @j <= @token_count
+                begin
+                    select @jt = token, @jtype = token_type
+                    from @tokens
+                    where token_id = @j;
+
+                    if @jtype = 'lparen'
+                    begin
+                        set @paren_depth += 1;
+                        if @paren_depth > 1
+                            set @saw_arg_token = 1;
+                    end
+                    else if @jtype = 'rparen'
+                    begin
+                        set @paren_depth -= 1;
+                        if @paren_depth = 0
+                        begin
+                            if @saw_arg_token = 1
+                                set @arg_count += 1;
+                            break;
+                        end;
+                    end
+                    else if @jtype = 'comma' and @paren_depth = 1
+                    begin
+                        if @saw_arg_token = 0
+                            throw 50001, 'Invalid function arguments.', 1;
+                        set @arg_count += 1;
+                        set @saw_arg_token = 0;
+                    end
+                    else
+                    begin
+                        if @paren_depth >= 1
+                            set @saw_arg_token = 1;
+                    end;
+
+                    set @j += 1;
+                end;
+
+                if @paren_depth <> 0
+                    throw 50001, 'Invalid function call.', 1;
+
+                if (@function in (N'lower', N'upper', N'len') and @arg_count <> 1)
+                    or (@function in (N'left', N'right', N'isnull') and @arg_count <> 2)
+                    or (@function = N'coalesce' and @arg_count < 2)
+                    throw 50001, 'Invalid function arity.', 1;
+
+                insert into @out (text, safe_text, role)
+                values (@function + N'(', @function + N'(', 'func_lparen');
+
                 set @token_id += 1;
             end
             else
             begin
                 -- Qualified identifier.
-                set @normalized_expression += quotename(@current);
+                insert into @out (text, safe_text, role)
+                values (quotename(@current), N'1', 'operand');
+
                 set @token_id += 1;
 
                 while @token_id <= @token_count
@@ -254,42 +329,88 @@ begin
                     if @current_type <> 'identifier'
                         throw 50001, 'Invalid qualified identifier.', 1;
 
-                    set @normalized_expression += N'.' + quotename(@part);
+                    insert into @out (text, safe_text, role)
+                    values (N'.' + quotename(@part), N'', 'suffix');
+
                     set @token_id += 1;
                 end;
 
-                set @safe_expression += N'1';
                 continue;
             end;
         end
         else if @current_type = 'string'
         begin
-            set @normalized_expression += N'N' + @current;
-            set @safe_expression += N'N''x''';
+            insert into @out (text, safe_text, role)
+            values (N'N' + @current, N'N''x''', 'operand');
         end
         else if @current_type = 'number'
         begin
-            set @normalized_expression += @current;
-            set @safe_expression += N'1';
+            insert into @out (text, safe_text, role)
+            values (@current, N'1', 'operand');
         end
         else
         begin
-            set @normalized_expression += @current;
-            set @safe_expression += @current;
+            insert into @out (text, safe_text, role)
+            values (@current, @current, @current_type);
         end;
 
         set @token_id += 1;
     end;
 
+    -- Normalize spacing between tokens and build the safe parser input.
+    set @out_id = 1;
+    set @out_count = (select count(*) from @out);
+    set @prev_role = null;
+
+    while @out_id <= @out_count
+    begin
+        select
+            @out_text = text,
+            @out_safe_text = safe_text,
+            @out_role = role
+        from @out
+        where out_id = @out_id;
+
+        if @prev_role is not null
+           and @out_role not in ('rparen', 'comma', 'dot', 'suffix')
+           and @prev_role not in ('lparen', 'func_lparen', 'dot')
+        begin
+            set @normalized_expression += N' ';
+            set @safe_expression += N' ';
+        end;
+
+        set @normalized_expression += @out_text;
+        set @safe_expression += @out_safe_text;
+        set @prev_role = @out_role;
+        set @out_id += 1;
+    end;
+
+    -- Reject comment-forming operator sequences.
+    if exists (
+        select 1
+        from @tokens a
+        join @tokens b on b.token_id = a.token_id + 1
+        where a.token_type = 'operator' and b.token_type = 'operator'
+          and b.start_pos = a.start_pos + len(a.token)
+          and (
+            (a.token = N'-' and b.token = N'-')
+            or (a.token = N'/' and b.token = N'*')
+            or (a.token = N'*' and b.token = N'/')
+          )
+    )
+        throw 50001, 'Expression contains an unsupported operator sequence.', 1;
+
     -- Ask SQL Server to parse the safe expression.
     set @sql = N'select ' + @safe_expression + N' as [value];';
 
     begin try
-        select @error_number = error_number
-        from sys.dm_exec_describe_first_result_set(@sql, null, 0)
-        where error_number is not null;
+        declare @col_count int;
+        declare @parse_error int;
 
-        if @error_number is not null
+        select @parse_error = min(error_number), @col_count = count(*)
+        from sys.dm_exec_describe_first_result_set(@sql, null, 0);
+
+        if @parse_error is not null or isnull(@col_count, 0) <> 1
             throw 50001, 'Invalid T-SQL expression.', 1;
     end try
     begin catch

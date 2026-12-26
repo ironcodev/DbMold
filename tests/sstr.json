@@ -182,7 +182,7 @@
       "skip": true
     },
     "truncate_table": {
-      "skip": false
+      "skip": true
     },
     "column_type_change": {
       "skip": true
@@ -216,6 +216,18 @@
     },
     "column_check_constraints": {
       "skip": true
+    },
+    "_validate_where_expression_sql": {
+      "skip": false
+    },
+    "_validate_where_expression": {
+      "skip": false
+    },
+    "_build_where_node": {
+      "skip": false
+    },
+    "_build_where_clause": {
+      "skip": false
     }
   }
 }

@@ -14,7 +14,7 @@ begin
     if @depth > 32
         throw 50002, 'Maximum condition nesting depth exceeded.', 1;
 
-    declare @root nchar(1) = left(ltrim(@json), 1);
+    declare @root nchar(1) = left($(SchemaName).ltrim_whitespace(@json), 1);
     declare @child_depth int = @depth + 1;
     declare @key nvarchar(4000);
     declare @value nvarchar(max);
@@ -28,6 +28,7 @@ begin
     declare @item_count int;
     declare @child nvarchar(max);
     declare @expect_condition bit;
+    declare @after_connector bit = 0;
     declare @connector nvarchar(3);
 
     declare @parts table
@@ -110,6 +111,8 @@ begin
                         item_type int
                     );
 
+                    delete from @in_values;
+
                     insert into @in_values (item_value, item_type)
                     select [value], [type]
                     from openjson(@operand);
@@ -158,6 +161,8 @@ begin
                         item_value nvarchar(max),
                         item_type int
                     );
+
+                    delete from @between_values;
 
                     insert into @between_values (item_value, item_type)
                     select [value], [type]
@@ -289,12 +294,13 @@ begin
                 if @child is null
                     throw 50002, 'A condition cannot be empty.', 1;
 
-                if exists (select 1 from @sequence)
+                if exists (select 1 from @sequence) and @after_connector = 0
                     insert into @sequence (segment) values (N'and');
 
                 insert into @sequence (segment)
                 values (N'(' + @child + N')');
 
+                set @after_connector = 0;
                 set @expect_condition = 0;
             end
             else
@@ -304,6 +310,7 @@ begin
                     insert into @sequence (segment)
                     values (lower(@value));
 
+                    set @after_connector = 1;
                     set @expect_condition = 1;
                 end
                 else if @type in (4, 5)
