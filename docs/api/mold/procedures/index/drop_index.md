@@ -3,6 +3,8 @@
 Drops an index from a JSON specification. Idempotent: a missing index (or no
 match) is a silent no-op.
 
+**Alias:** `drop_ix`.
+
 
 
 ---

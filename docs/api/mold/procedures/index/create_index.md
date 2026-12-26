@@ -3,6 +3,8 @@
 Creates or converges a b-tree index on a table from a JSON specification.
 Idempotent: re-running the same spec is safe.
 
+**Alias:** `create_ix`.
+
 
 
 ---

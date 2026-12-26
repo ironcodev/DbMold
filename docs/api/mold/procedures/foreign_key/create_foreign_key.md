@@ -3,6 +3,8 @@
 Creates or converges a FOREIGN key constraint from a JSON specification.
 Idempotent: re-running the same spec is safe.
 
+**Alias:** `create_fk`.
+
 
 
 ---

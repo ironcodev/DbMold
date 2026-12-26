@@ -3,6 +3,8 @@
 Drops foreign key constraints from a JSON specification. Idempotent: a missing
 foreign key is a silent no-op.
 
+**Alias:** `drop_fk`.
+
 
 
 ---

@@ -2,6 +2,8 @@
 
 Creates or syncs a DEFAULT constraint on a column. Idempotent: re-running with the same value is a no-op.
 
+**Alias:** `create_def`.
+
 
 
 ---

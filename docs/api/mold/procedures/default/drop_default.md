@@ -3,6 +3,8 @@
 Drops the `DEFAULT` constraint on a column from a JSON specification.
 Idempotent: a missing column, table, or default is a silent no-op.
 
+**Alias:** `drop_def`.
+
 
 
 ---

@@ -4,6 +4,8 @@ Drops a table's primary key from a JSON specification. Idempotent: a missing
 table, a missing primary key, or a supplied name that does not match is a
 silent no-op.
 
+**Alias:** `drop_pk`.
+
 
 
 ---

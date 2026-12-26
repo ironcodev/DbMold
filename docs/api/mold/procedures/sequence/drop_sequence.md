@@ -3,6 +3,8 @@
 Drops a `SEQUENCE` object from a JSON specification. Idempotent: a missing
 sequence or a non-existent target schema is a silent no-op.
 
+**Alias:** `drop_seq`.
+
 ---
 
 ## Signature

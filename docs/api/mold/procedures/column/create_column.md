@@ -3,6 +3,8 @@
 Creates or converges a single column on a table from a JSON specification.
 Idempotent: re-running with the same spec is safe and produces no side effects.
 
+**Alias:** `create_col`.
+
 
 
 ---

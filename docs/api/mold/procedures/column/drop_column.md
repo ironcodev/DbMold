@@ -3,6 +3,8 @@
 Drops a column (and, as needed, its default and foreign keys) from a JSON
 specification. Idempotent: a missing column is a silent no-op.
 
+**Alias:** `drop_col`.
+
 
 
 ---

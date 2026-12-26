@@ -3,6 +3,8 @@
 Creates or converges the primary key of a table from a JSON specification.
 Idempotent: re-running the same spec is safe.
 
+**Alias:** `create_pk`.
+
 A table has at most **one** primary key, so the primary key is identified by its
 **table**, not by its constraint name. A supplied `name` is compared like any other
 attribute; when it differs the constraint is renamed by dropping and re-adding it.
