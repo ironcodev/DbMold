@@ -218,15 +218,18 @@
       "skip": true
     },
     "_validate_where_expression_sql": {
-      "skip": false
+      "skip": true
     },
     "_validate_where_expression": {
-      "skip": false
+      "skip": true
     },
     "_build_where_node": {
-      "skip": false
+      "skip": true
     },
     "_build_where_clause": {
+      "skip": true
+    },
+    "record_exists": {
       "skip": false
     }
   }

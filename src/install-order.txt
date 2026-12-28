@@ -171,5 +171,6 @@ mold/procedures/table/create_table/_create_table_apply_columns.sql
 mold/procedures/table/create_table.sql
 mold/procedures/column/set_column_description.sql
 mold/procedures/table/rename_table.sql
+mold/procedures/record/record_exists.sql
 
 helpers/_end.sql
