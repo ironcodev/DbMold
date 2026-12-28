@@ -239,6 +239,9 @@
       "skip": true
     },
     "record_delete": {
+      "skip": true
+    },
+    "record_update": {
       "skip": false
     }
   }

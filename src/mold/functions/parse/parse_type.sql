@@ -123,6 +123,7 @@ return
             t.system_type_id,
             t.user_type_id,
             t.name        as type_name,
+            t.base_type,
             t.schema_id   as type_schema_id,
             t.is_user_defined,
             t.is_table_type,
@@ -134,8 +135,9 @@ return
         from argsplit as a
         outer apply
         (
-            select top (1) *
+            select top (1) t.*, s.name as base_type
             from sys.types as t
+                left join sys.types s on t.system_type_id = s.user_type_id
             where t.name = a.base_clean
               and (a.schema_part is null or t.schema_id = schema_id(a.schema_part))
             order by
@@ -155,6 +157,7 @@ return
             r.system_type_id,
             r.user_type_id,
             r.type_name,
+            r.base_type,
             r.type_schema_id,
             r.is_user_defined,
             r.is_table_type,
@@ -163,7 +166,7 @@ return
 
             is_max = case when lower(isnull(r.p1, N'')) = N'max' then 1 else 0 end,
 
-                        char_length =
+            char_length =
                 case
                     when r.type_name in (N'char', N'varchar', N'binary', N'varbinary') then
                         case
@@ -302,8 +305,9 @@ return
         from resolved as r
     )
     select
-        base_type_name     = i.base_clean,
+        base_type_clean    = i.base_clean,
         type_schema        = i.schema_part,
+        base_type_name     = i.base_type,
         type_name          = i.type_name,
         normalized_type    = i.normalized_type,
         args               = i.args,

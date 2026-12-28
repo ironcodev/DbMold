@@ -47,6 +47,7 @@ helpers/functions/pad_right.sql
 helpers/functions/quote.sql
 helpers/functions/shift_left.sql
 helpers/functions/shift_right.sql
+helpers/functions/sql_general_type.sql
 helpers/functions/string_compare.sql
 helpers/functions/string_equals.sql
 helpers/functions/varbinary_to_base64.sql
@@ -135,6 +136,7 @@ mold/functions/sequence/sequence_exists.sql
 mold/procedures/_internals/_validate_json_spec.sql
 mold/procedures/record/_validate_where_expression_sql.sql
 mold/procedures/record/_validate_where_expression.sql
+mold/procedures/record/_parse_sql_expression.sql
 mold/procedures/record/_build_where_node.sql
 mold/procedures/record/_build_where_clause.sql
 mold/procedures/default/create_default.sql
@@ -175,5 +177,6 @@ mold/procedures/record/record_exists.sql
 mold/procedures/record/record_insert.sql
 mold/procedures/record/record_bulk_insert.sql
 mold/procedures/record/record_delete.sql
+mold/procedures/record/record_update.sql
 
 helpers/_end.sql
