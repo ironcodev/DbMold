@@ -749,3 +749,105 @@ begin
     exec Assert.Equals @error, 50004, 'invalid onError value rejected';
 end
 go
+
+create or alter proc sstr.record_insert_result_table
+as
+begin
+    set nocount on;
+
+    if object_id(N'sstr.ri_rt_test', N'U') is not null
+        drop table sstr.ri_rt_test;
+
+    create table sstr.ri_rt_test
+    (
+        [Id] int identity(1, 1) not null primary key,
+        [Name] nvarchar(50) not null
+    );
+
+    if object_id(N'tempdb..#ri_rt_results') is not null
+        drop table #ri_rt_results;
+
+    create table #ri_rt_results
+    (
+        [status]   varchar(20),
+        [detail]   nvarchar(2000),
+        [identity] bigint
+    );
+
+    exec $(SchemaName).record_insert @spec = N'{
+        "table": "sstr.ri_rt_test",
+        "data": { "name": "x" },
+        "identity": "Id",
+        "resultTable": "#ri_rt_results"
+    }';
+
+    declare @count int = (select count(*) from #ri_rt_results);
+    exec Assert.Equals @count, 1, 'one row written to resultTable';
+
+    declare @status varchar(20) = (select [status] from #ri_rt_results);
+    exec Assert.Equals @status, 'INSERTED', 'status is INSERTED';
+
+    declare @id bigint = (select [identity] from #ri_rt_results);
+    exec Assert.Equals @id, 1, 'identity captured in resultTable';
+
+    -- Row is actually in the target table.
+    declare @row_count int = (select count(*) from sstr.ri_rt_test where [Id] = @id);
+    exec Assert.Equals @row_count, 1, 'row exists in target table';
+
+    drop table #ri_rt_results;
+    drop table sstr.ri_rt_test;
+end
+go
+
+create or alter proc sstr.record_insert_result_table_dry_run
+as
+begin
+    set nocount on;
+
+    if object_id(N'sstr.ri_rt_dry_test', N'U') is not null
+        drop table sstr.ri_rt_dry_test;
+
+    create table sstr.ri_rt_dry_test
+    (
+        [Id] int identity(1, 1) not null primary key,
+        [Name] nvarchar(50) not null
+    );
+
+    if object_id(N'tempdb..#ri_rt_dry_results') is not null
+        drop table #ri_rt_dry_results;
+
+    create table #ri_rt_dry_results
+    (
+        [status]   varchar(20),
+        [detail]   nvarchar(2000),
+        [identity] bigint
+    );
+
+    exec $(SchemaName).record_insert @spec = N'{
+        "table": "sstr.ri_rt_dry_test",
+        "data": { "name": "x" },
+        "identity": "Id",
+        "dryRun": true,
+        "resultTable": "#ri_rt_dry_results"
+    }';
+
+    declare @count int = (select count(*) from #ri_rt_dry_results);
+    exec Assert.Equals @count, 1, 'one DRY RUN row written to resultTable';
+
+    declare @status varchar(20) = (select [status] from #ri_rt_dry_results);
+    declare @detail nvarchar(2000) = (select [detail] from #ri_rt_dry_results);
+    declare @id bigint = (select [identity] from #ri_rt_dry_results);
+
+    exec Assert.Equals @status, 'DRY RUN', 'status is DRY RUN';
+    exec Assert.Equals @id, null, 'identity is null on dry run';
+
+    declare @has_insert bit = case when @detail like N'%insert into%' then 1 else 0 end;
+    exec Assert.Equals @has_insert, 1, 'detail contains generated SQL';
+
+    declare @table_count int = (select count(*) from sstr.ri_rt_dry_test);
+    exec Assert.Equals @table_count, 0, 'no row inserted on dry run';
+
+    drop table #ri_rt_dry_results;
+    drop table sstr.ri_rt_dry_test;
+end
+go

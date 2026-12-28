@@ -12,6 +12,7 @@
       "data":     { "name": "x", ... },  -- row payload: column name -> value
       "identity": "Id",                  -- optional; name of the identity column to report
       "dryRun":   false                  -- optional; if true, emit the generated SQL instead of executing it
+      "resultTable": "#tmp_results"      -- optional; write the result row into this table instead of returning it
     }
 
   Result: one row (status, detail, identity).
@@ -51,6 +52,13 @@
     - The insert is executed via sp_executesql; on success the row is
       reflected back as status 'INSERTED'. On dryRun, no insert happens
       and detail carries the generated SQL.
+    - "resultTable" is an optional string naming a table that must have
+      columns [status], [detail], [identity]. When supplied, the result
+      row is inserted into that table and no result set is returned via
+      select; the caller can then read the rows back itself. The table
+      name is resolved with $(SchemaName).parse_table_name, so temp
+      tables (#x) and schema/db-qualified names all work. Useful for
+      batch callers like record_bulk_insert.
 
   Raises:
     50000  spec failed JSON/object validation (_validate_json_spec)
@@ -115,7 +123,7 @@ begin
     (
         select 1
         from @properties
-        where lower(property_name) not in (N'table', N'data', N'identity', N'dryrun', N'onerror')
+        where lower(property_name) not in (N'table', N'data', N'identity', N'dryrun', N'onerror', N'resulttable')
     )
         throw 50004, 'Unsupported property in record_insert specification.', 1;
 
@@ -163,6 +171,20 @@ begin
     select @dry_run = case when property_type = 3 and property_value = N'true' then 1 else 0 end
     from @properties
     where lower(property_name) = N'dryrun';
+
+    -- resultTable (optional, string)
+    declare @result_table nvarchar(max);
+    declare @result_table_type int;
+
+    select @result_table = property_value, @result_table_type = property_type
+    from @properties
+    where lower(property_name) = N'resulttable';
+
+    if @result_table_type is not null and @result_table_type <> 1
+        throw 50004, 'The resultTable property must be a string.', 1;
+
+    if @result_table_type = 1 and len(ltrim(rtrim(@result_table))) = 0
+        throw 50004, 'The resultTable property cannot be empty.', 1;
 
     -- onError (optional, 'throw' | 'return'; default 'throw')
     declare @on_error nvarchar(20) = N'throw';
@@ -233,6 +255,60 @@ begin
 
         if @identity_column_id is null
             throw 50004, 'The specified identity column was not found or is not an identity column.', 1;
+    end;
+
+    -- Resolve the result table, if supplied.
+    declare @quoted_result_table $(SchemaName).object_name = null;
+
+    if @result_table is not null
+    begin
+        declare @result_table_info table
+        (
+            [object_id]     int null,
+            [db]            sysname null,
+            [schema]        sysname null,
+            [table]         sysname null,
+            [column]        sysname null,
+            [real_table]    sysname null,
+            [quoted_table]  $(SchemaName).object_name null,
+            [quoted_column] $(SchemaName).object_name null
+        );
+
+        insert into @result_table_info
+        select *
+        from $(SchemaName).parse_table_name(@result_table);
+
+        declare @rt_object_id int;
+
+        select
+            @rt_object_id = [object_id],
+            @quoted_result_table = [quoted_table]
+        from @result_table_info;
+
+        if @quoted_result_table is null
+            throw 50004, 'Invalid resultTable name.', 1;
+
+        if @rt_object_id is null
+            throw 50004, 'The resultTable was not found.', 1;
+
+        -- Verify the required columns exist.
+        declare @rt_db sysname;
+        select @rt_db = [db] from @result_table_info;
+
+        if @rt_db = N'tempdb'
+        begin
+            if not exists (select 1 from tempdb.sys.columns where object_id = @rt_object_id and name = N'status')
+            or not exists (select 1 from tempdb.sys.columns where object_id = @rt_object_id and name = N'detail')
+            or not exists (select 1 from tempdb.sys.columns where object_id = @rt_object_id and name = N'identity')
+                throw 50004, 'The resultTable must have columns [status], [detail], [identity].', 1;
+        end
+        else
+        begin
+            if not exists (select 1 from sys.columns where object_id = @rt_object_id and name = N'status')
+            or not exists (select 1 from sys.columns where object_id = @rt_object_id and name = N'detail')
+            or not exists (select 1 from sys.columns where object_id = @rt_object_id and name = N'identity')
+                throw 50004, 'The resultTable must have columns [status], [detail], [identity].', 1;
+        end;
     end;
 
     -- Build column/value lists from the data object.
@@ -308,12 +384,24 @@ begin
         set @sql =
             N'insert into ' + @quoted_table + N' (' + @col_list + N') values (' + @val_list + N');';
 
+    declare @stmt nvarchar(max)
+
     if @dry_run = 1
     begin
-        select
-            [status] = 'DRY RUN',
-            [detail] = @sql,
-            [identity] = cast(null as bigint);
+        if @quoted_result_table is not null
+        begin
+            set @stmt =
+                N'insert into ' + @quoted_result_table +
+                N' ([status], [detail], [identity]) values (N''DRY RUN'', @sql, null);';
+
+            exec sp_executesql @stmt, N'@sql nvarchar(max)', @sql = @sql;
+        end
+        else
+            select
+                [status] = 'DRY RUN',
+                [detail] = @sql,
+                [identity] = cast(null as bigint);
+
         return;
     end;
 
@@ -333,10 +421,19 @@ begin
                 N'error ' + cast(error_number() as nvarchar(20)) +
                 N': ' + error_message();
 
-            select
-                [status] = 'ERROR',
-                [detail] = @err_detail,
-                [identity] = cast(null as bigint);
+            if @quoted_result_table is not null
+            begin
+                set @stmt =
+                    N'insert into ' + @quoted_result_table +
+                    N' ([status], [detail], [identity]) values (N''ERROR'', @detail, null);';
+
+                exec sp_executesql @stmt, N'@detail nvarchar(2000)', @detail = @err_detail;
+            end
+            else
+                select
+                    [status] = 'ERROR',
+                    [detail] = @err_detail,
+                    [identity] = cast(null as bigint);
             return;
         end;
 
@@ -344,9 +441,22 @@ begin
         throw 50005, @msg, 1;
     end catch;
 
-    select
-        [status] = 'INSERTED',
-        [detail] = N'1 row inserted into ' + @quoted_table,
-        [identity] = @new_id;
+    if @quoted_result_table is not null
+    begin
+        set @stmt =
+            N'insert into ' + @quoted_result_table +
+            N' ([status], [detail], [identity]) values (N''INSERTED'', @detail, @id);';
+
+        declare @ok_detail nvarchar(2000) = N'1 row inserted into ' + @quoted_table;
+
+        exec sp_executesql @stmt,
+            N'@detail nvarchar(2000), @id bigint',
+            @detail = @ok_detail, @id = @new_id;
+    end
+    else
+        select
+            [status] = 'INSERTED',
+            [detail] = N'1 row inserted into ' + @quoted_table,
+            [identity] = @new_id;
 end;
 go

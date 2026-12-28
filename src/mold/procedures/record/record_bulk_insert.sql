@@ -116,7 +116,7 @@ begin
     -- Apply lock timeout for the duration of this procedure.
     -- Note: LOCK_TIMEOUT only governs lock waits, not CPU/IO time.
     if @timeout_ms <> -1
-        set lock_timeout @timeout_ms;
+        exec sp_executesql N'set lock_timeout @ms;', N'@ms int', @ms = @timeout_ms;
 
     -- Count items in data array.
     declare @item_count int = (select count(*) from openjson(@data));
@@ -124,15 +124,24 @@ begin
     if @item_count = 0
         throw 50006, 'The data array cannot be empty.', 1;
 
-    declare @result table
+    declare @item_json nvarchar(max);
+    declare @item_spec nvarchar(max);
+
+    -- Create the temp result table.
+    if object_id(N'tempdb..#bulk_result') is not null
+        drop table #bulk_result;
+
+    create table #bulk_result
     (
-        [status] varchar(20),
-        [detail] nvarchar(2000),
+        [status]   varchar(20),
+        [detail]   nvarchar(2000),
         [identity] bigint
     );
 
-    declare @item_json nvarchar(max);
-    declare @item_index int = 0;
+    set @use_txn = 1;
+    declare @started_txn bit = 0;
+
+    -- ... (timeout via sp_executesql set lock_timeout, same as before)
 
     declare data_cursor cursor local fast_forward for
         select [value] from openjson(@data) order by try_convert(int, [key]);
@@ -142,24 +151,25 @@ begin
 
     begin try
         if @use_txn = 1
+        begin
             begin transaction;
+            set @started_txn = 1;
+        end;
 
         while @@fetch_status = 0
         begin
-            set @item_index += 1;
-
-            declare @item_spec nvarchar(max) =
-                N'{"table":' + quotename(@table, '''') +
+            set @item_spec =
+                N'{"table":' + string_escape(@table, 'json') +
                 N',"data":' + @item_json +
                 case when @identity_col is not null
-                     then N',"identity":' + quotename(@identity_col, '''')
+                     then N',"identity":' + string_escape(@identity_col, 'json')
                      else N'' end +
                 case when @dry_run = 1
                      then N',"dryRun":true'
                      else N'' end +
+                N',"resultTable":"#bulk_result"' +
                 N'}';
 
-            insert into @result
             exec $(SchemaName).record_insert @spec = @item_spec;
 
             fetch next from data_cursor into @item_json;
@@ -168,23 +178,31 @@ begin
         close data_cursor;
         deallocate data_cursor;
 
-        if @use_txn = 1
+        if @started_txn = 1
             commit transaction;
     end try
     begin catch
-        if @use_txn = 1 and @@trancount > 0
-            rollback transaction;
+        if @started_txn = 1 and @@trancount > 0
+        begin
+            begin try
+                rollback transaction;
+            end try
+            begin catch
+            end catch;
+        end;
 
-        -- Restore default lock timeout.
-        set lock_timeout -1;
+        if @timeout_ms <> -1
+            exec sp_executesql N'set lock_timeout @ms;', N'@ms int', @ms = -1;
 
         declare @msg nvarchar(2000) = error_message();
         throw 50007, @msg, 1;
     end catch;
 
-    -- Restore default lock timeout.
-    set lock_timeout -1;
+    if @timeout_ms <> -1
+        exec sp_executesql N'set lock_timeout @ms;', N'@ms int', @ms = -1;
 
-    select [status], [detail], [identity] from @result;
+    select [status], [detail], [identity] from #bulk_result;
+
+    drop table #bulk_result;
 end;
 go
