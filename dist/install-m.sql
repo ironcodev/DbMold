@@ -11831,7 +11831,11 @@ begin
         declare @col_count int;
         declare @parse_error int;
 
-        select @parse_error = min(error_number), @col_count = count(*)
+        select @parse_error = min(error_number)
+        from sys.dm_exec_describe_first_result_set(@sql, null, 0)
+        where error_number is not null;
+
+        select @col_count = count(*)
         from sys.dm_exec_describe_first_result_set(@sql, null, 0);
 
         if @parse_error is not null or isnull(@col_count, 0) <> 1
@@ -11906,7 +11910,11 @@ begin
         declare @col_count int;
         declare @parse_error int;
 
-        select @parse_error = min(error_number), @col_count = count(*)
+        select @parse_error = min(error_number)
+        from sys.dm_exec_describe_first_result_set(@parse_sql, null, 0)
+        where error_number is not null;
+
+        select @col_count = count(*)
         from sys.dm_exec_describe_first_result_set(@parse_sql, null, 0);
 
         if @parse_error is not null or isnull(@col_count, 0) <> 1
@@ -25842,7 +25850,7 @@ go
   Input (@spec nvarchar(max)):
     {
       "table":     "dbo.Products",      -- table name; supports schema-, db- and temp-qualified forms
-      "condition": { "price": { ">": 100 } }, -- JSON object or array; see _build_where_node
+      "predicate": { "price": { ">": 100 } }, -- JSON object or array; see _build_where_node
       "dryRun":    false                -- optional; if true, emit the generated SQL instead of executing it
     }
 
@@ -25853,13 +25861,13 @@ go
   Notes:
     - @spec is validated with m._validate_json_spec (@type = 'object'),
       so null/empty/whitespace specs and non-object roots are rejected.
-    - Unknown properties are rejected; only "table", "condition" and "dryRun"
+    - Unknown properties are rejected; only "table", "predicate" and "dryRun"
       are accepted.
     - "table" is resolved with m.parse_table_name, which handles
       'Table', 'Schema.Table', 'Db.Schema.Table', bracketed names and
       temp tables (#x / ##x). An unresolvable name is rejected; a missing
       table raises "Table not found.".
-    - "condition" is compiled via m._build_where_clause, which
+    - "predicate" is compiled via m._build_where_clause, which
       rejects empty conditions, dangling/leading logical connectors and
       nesting deeper than 32 levels.
     - The existence check is emitted as
@@ -25871,13 +25879,13 @@ go
 
   Raises:
     50000  spec failed JSON/object validation (_validate_json_spec)
-    50001  a condition expression failed validation (_validate_where_expression)
-    50002  condition could not be compiled (_build_where_node)
+    50001  a predicate expression failed validation (_validate_where_expression)
+    50002  predicate could not be compiled (_build_where_node)
     50004  record_exists-specific validation failure:
-             - required property missing ("table" or "condition")
+             - required property missing ("table" or "predicate")
              - unknown property present
              - "table" not a non-empty string
-             - "condition" not a JSON object or array
+             - "predicate" not a JSON object or array
              - "dryRun" not a boolean
              - table name could not be resolved / table does not exist
              - generated WHERE clause was empty
@@ -25887,7 +25895,7 @@ Examples:
 
     exec m.record_exists @spec = N'{
       "table": "Products",
-      "condition": { "price": { ">": 100 } }
+      "predicate": { "price": { ">": 100 } }
     }', @result = @exists out;
 
     if @exists = 1
@@ -25895,7 +25903,7 @@ Examples:
 
     exec m.record_exists @spec = N'{
       "table": "dbo.Products",
-      "condition": [
+      "predicate": [
         { "price": { "between": [100, 200] } },
         "or",
         { "category": { "in": ["books", "music"] } }
@@ -25905,7 +25913,7 @@ Examples:
     -- inspect the SQL that would be executed without running it:
     exec m.record_exists @spec = N'{
       "table": "Products",
-      "condition": { "sku": "ABC-123" },
+      "predicate": { "sku": "ABC-123" },
       "dryRun": true
     }', @result = @exists out;
 
@@ -25940,7 +25948,7 @@ begin
         throw 50004, 'A record_exists specification is required.', 1;
 
     declare @table nvarchar(max);
-    declare @condition nvarchar(max);
+    declare @predicate nvarchar(max);
     declare @table_type int;
     declare @condition_type int;
 
@@ -25960,7 +25968,7 @@ begin
     (
         select 1
         from @properties
-        where lower(property_name) not in (N'table', N'condition', N'dryrun')
+        where lower(property_name) not in (N'table', N'predicate', N'dryrun')
     )
         throw 50004, 'Unsupported property in record_exists specification.', 1;
 
@@ -25977,18 +25985,18 @@ begin
     if @table_type <> 1 or len(ltrim(rtrim(@table))) = 0
         throw 50004, 'The table property must be a non-empty string.', 1;
 
-    -- Condition is required and must be a JSON object or array.
-    if (select count(*) from @properties where lower(property_name) = N'condition') <> 1
-        throw 50004, 'The record_exists specification must contain exactly one condition property.', 1;
+    -- predicate is required and must be a JSON object or array.
+    if (select count(*) from @properties where lower(property_name) = N'predicate') <> 1
+        throw 50004, 'The record_exists specification must contain exactly one predicate property.', 1;
 
     select
-        @condition = property_value,
+        @predicate = property_value,
         @condition_type = property_type
     from @properties
-    where lower(property_name) = N'condition';
+    where lower(property_name) = N'predicate';
 
     if @condition_type not in (4, 5)
-        throw 50004, 'The condition property must be a JSON object or array.', 1;
+        throw 50004, 'The predicate property must be a JSON object or array.', 1;
 
     -- Optional dryRun flag.
     declare @dry_run bit = 0;
@@ -26043,15 +26051,15 @@ begin
     if @object_id is null
         throw 50004, 'Table not found.', 1;
 
-    -- Build the WHERE clause from the condition.
+    -- Build the WHERE clause from the predicate.
     declare @where_clause nvarchar(max);
 
     exec m._build_where_clause
-        @json = @condition,
+        @json = @predicate,
         @result = @where_clause out;
 
     if @where_clause is null or len(ltrim(rtrim(@where_clause))) = 0
-        throw 50004, 'The condition produced an empty WHERE clause.', 1;
+        throw 50004, 'The predicate produced an empty WHERE clause.', 1;
 
     declare @sql nvarchar(max) =
         N'select @exists_out = case when exists (select 1 from ' +
@@ -26079,6 +26087,8 @@ go
 -- ---------------------------------------------
 -- mold/procedures/record/record_insert.sql
 -- ---------------------------------------------
+set ansi_warnings off
+go
 /*=============================================
   m.record_insert
   =============================================
@@ -26170,6 +26180,7 @@ begin
 
     declare @validated_spec nvarchar(max);
     declare @validated int;
+    declare @err_detail nvarchar(2000);
 
     exec @validated = m._validate_json_spec
         @owner = N'record_insert',
@@ -26299,8 +26310,16 @@ begin
 
     declare @object_id int;
     declare @quoted_table m.object_name;
+    declare @db sysname;
+    declare @schema sysname;
+    declare @table_only sysname;
 
-    select @object_id = [object_id], @quoted_table = [quoted_table]
+    select
+        @object_id = [object_id],
+        @quoted_table = [quoted_table],
+        @db = [db],
+        @schema = [schema],
+        @table_only = [table]
     from @table_info;
 
     if @quoted_table is null
@@ -26312,9 +26331,6 @@ begin
     -- Validate the identity column, if supplied.
     declare @quoted_identity_col m.object_name = null;
     declare @identity_column_id int = null;
-    declare @db sysname;
-
-    select @db = [db] from @table_info;
 
     if @identity_col is not null
     begin
@@ -26444,6 +26460,25 @@ begin
     if not exists (select 1 from @columns)
         throw 50004, 'The data object cannot be empty.', 1;
 
+    -- Verify all NOT NULL columns without default or identity are supplied.
+    declare @missing nvarchar(max);
+
+    select @missing = string_agg(ci.column_name, N', ') within group (order by ci.column_id)
+    from m.column_info(
+        quotename(@schema) + N'.' + quotename(@table_only)
+    ) ci
+    where ci.is_nullable = 0
+        and ci.is_identity = 0
+        and ci.is_computed = 0
+        and ci.default_value is null
+        and not exists (select 1 from @columns where column_name = ci.column_name);
+
+    if @missing is not null
+    begin
+        set @err_detail = 'Missing required column(s): ' + @missing;
+        throw 50004, @err_detail, 1;
+    end
+
     declare @col_list nvarchar(max);
     declare @val_list nvarchar(max);
 
@@ -26499,7 +26534,7 @@ begin
     begin catch
         if @on_error = N'return'
         begin
-            declare @err_detail nvarchar(2000) =
+            set @err_detail =
                 N'error ' + cast(error_number() as nvarchar(20)) +
                 N': ' + error_message();
 

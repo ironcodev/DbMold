@@ -30,7 +30,11 @@ begin
         declare @col_count int;
         declare @parse_error int;
 
-        select @parse_error = min(error_number), @col_count = count(*)
+        select @parse_error = min(error_number)
+        from sys.dm_exec_describe_first_result_set(@parse_sql, null, 0)
+        where error_number is not null;
+
+        select @col_count = count(*)
         from sys.dm_exec_describe_first_result_set(@parse_sql, null, 0);
 
         if @parse_error is not null or isnull(@col_count, 0) <> 1

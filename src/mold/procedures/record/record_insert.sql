@@ -89,6 +89,7 @@ begin
 
     declare @validated_spec nvarchar(max);
     declare @validated int;
+    declare @err_detail nvarchar(2000);
 
     exec @validated = $(SchemaName)._validate_json_spec
         @owner = N'record_insert',
@@ -218,8 +219,16 @@ begin
 
     declare @object_id int;
     declare @quoted_table $(SchemaName).object_name;
+    declare @db sysname;
+    declare @schema sysname;
+    declare @table_only sysname;
 
-    select @object_id = [object_id], @quoted_table = [quoted_table]
+    select
+        @object_id = [object_id],
+        @quoted_table = [quoted_table],
+        @db = [db],
+        @schema = [schema],
+        @table_only = [table]
     from @table_info;
 
     if @quoted_table is null
@@ -231,9 +240,6 @@ begin
     -- Validate the identity column, if supplied.
     declare @quoted_identity_col $(SchemaName).object_name = null;
     declare @identity_column_id int = null;
-    declare @db sysname;
-
-    select @db = [db] from @table_info;
 
     if @identity_col is not null
     begin
@@ -363,6 +369,25 @@ begin
     if not exists (select 1 from @columns)
         throw 50004, 'The data object cannot be empty.', 1;
 
+    -- Verify all NOT NULL columns without default or identity are supplied.
+    declare @missing nvarchar(max);
+
+    select @missing = string_agg(ci.column_name, N', ') within group (order by ci.column_id)
+    from $(SchemaName).column_info(
+        quotename(@schema) + N'.' + quotename(@table_only)
+    ) ci
+    where ci.is_nullable = 0
+        and ci.is_identity = 0
+        and ci.is_computed = 0
+        and ci.default_value is null
+        and not exists (select 1 from @columns where column_name = ci.column_name);
+
+    if @missing is not null
+    begin
+        set @err_detail = 'Missing required column(s): ' + @missing;
+        throw 50004, @err_detail, 1;
+    end
+
     declare @col_list nvarchar(max);
     declare @val_list nvarchar(max);
 
@@ -418,7 +443,7 @@ begin
     begin catch
         if @on_error = N'return'
         begin
-            declare @err_detail nvarchar(2000) =
+            set @err_detail =
                 N'error ' + cast(error_number() as nvarchar(20)) +
                 N': ' + error_message();
 

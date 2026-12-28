@@ -233,7 +233,7 @@
       "skip": true
     },
     "record_insert": {
-      "skip": true
+      "skip": false
     },
     "record_bulk_insert": {
       "skip": true
@@ -242,7 +242,7 @@
       "skip": true
     },
     "record_update": {
-      "skip": false
+      "skip": true
     }
   }
 }

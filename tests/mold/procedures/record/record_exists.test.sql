@@ -20,14 +20,14 @@ begin
 
     exec $(SchemaName).record_exists @spec = N'{
         "table": "sstr.re_basic_test",
-        "condition": { "price": { ">": 100 } }
+        "predicate": { "price": { ">": 100 } }
     }', @result = @exists out;
 
     exec Assert.Equals @exists, 1, 'a row with price > 100 exists';
 
     exec $(SchemaName).record_exists @spec = N'{
         "table": "sstr.re_basic_test",
-        "condition": { "price": { ">": 1000 } }
+        "predicate": { "price": { ">": 1000 } }
     }', @result = @exists out;
 
     exec Assert.Equals @exists, 0, 'no row with price > 1000 exists';
@@ -51,14 +51,14 @@ begin
 
     exec $(SchemaName).record_exists @spec = N'{
         "table": "sstr.re_eq_test",
-        "condition": { "name": "beta" }
+        "predicate": { "name": "beta" }
     }', @result = @exists out;
 
     exec Assert.Equals @exists, 1, 'name = beta exists';
 
     exec $(SchemaName).record_exists @spec = N'{
         "table": "sstr.re_eq_test",
-        "condition": { "name": "gamma" }
+        "predicate": { "name": "gamma" }
     }', @result = @exists out;
 
     exec Assert.Equals @exists, 0, 'name = gamma does not exist';
@@ -84,14 +84,14 @@ begin
     -- Object conditions are AND-connected.
     exec $(SchemaName).record_exists @spec = N'{
         "table": "sstr.re_multi_test",
-        "condition": { "price": { ">": 100 }, "active": true }
+        "predicate": { "price": { ">": 100 }, "active": true }
     }', @result = @exists out;
 
     exec Assert.Equals @exists, 1, 'price > 100 AND active = true exists (row 3)';
 
     exec $(SchemaName).record_exists @spec = N'{
         "table": "sstr.re_multi_test",
-        "condition": { "price": { ">": 100 }, "active": false, "id": 3 }
+        "predicate": { "price": { ">": 100 }, "active": false, "id": 3 }
     }', @result = @exists out;
 
     exec Assert.Equals @exists, 0, 'no row matches all three conditions';
@@ -116,7 +116,7 @@ begin
     -- Array with explicit OR connector.
     exec $(SchemaName).record_exists @spec = N'{
         "table": "sstr.re_or_test",
-        "condition": [
+        "predicate": [
             { "id": 1 },
             "or",
             { "price": 999 }
@@ -127,7 +127,7 @@ begin
 
     exec $(SchemaName).record_exists @spec = N'{
         "table": "sstr.re_or_test",
-        "condition": [
+        "predicate": [
             { "id": 99 },
             "or",
             { "price": 999 }
@@ -155,14 +155,14 @@ begin
 
     exec $(SchemaName).record_exists @spec = N'{
         "table": "sstr.re_in_test",
-        "condition": { "name": { "in": ["a", "z"] } }
+        "predicate": { "name": { "in": ["a", "z"] } }
     }', @result = @exists out;
 
     exec Assert.Equals @exists, 1, 'name in (a, z) exists';
 
     exec $(SchemaName).record_exists @spec = N'{
         "table": "sstr.re_in_test",
-        "condition": { "name": { "in": ["x", "y"] } }
+        "predicate": { "name": { "in": ["x", "y"] } }
     }', @result = @exists out;
 
     exec Assert.Equals @exists, 0, 'name in (x, y) does not exist';
@@ -186,14 +186,14 @@ begin
 
     exec $(SchemaName).record_exists @spec = N'{
         "table": "sstr.re_between_test",
-        "condition": { "price": { "between": [100, 200] } }
+        "predicate": { "price": { "between": [100, 200] } }
     }', @result = @exists out;
 
     exec Assert.Equals @exists, 1, 'price between 100 and 200 exists';
 
     exec $(SchemaName).record_exists @spec = N'{
         "table": "sstr.re_between_test",
-        "condition": { "price": { "between": [300, 400] } }
+        "predicate": { "price": { "between": [300, 400] } }
     }', @result = @exists out;
 
     exec Assert.Equals @exists, 0, 'price between 300 and 400 does not exist';
@@ -217,14 +217,14 @@ begin
 
     exec $(SchemaName).record_exists @spec = N'{
         "table": "sstr.re_like_test",
-        "condition": { "name": { "like": "alpha%" } }
+        "predicate": { "name": { "like": "alpha%" } }
     }', @result = @exists out;
 
     exec Assert.Equals @exists, 1, 'name like alpha% exists';
 
     exec $(SchemaName).record_exists @spec = N'{
         "table": "sstr.re_like_test",
-        "condition": { "name": { "like": "gamma%" } }
+        "predicate": { "name": { "like": "gamma%" } }
     }', @result = @exists out;
 
     exec Assert.Equals @exists, 0, 'name like gamma% does not exist';
@@ -249,7 +249,7 @@ begin
     -- JSON null -> "is null"
     exec $(SchemaName).record_exists @spec = N'{
         "table": "sstr.re_null_test",
-        "condition": { "note": null }
+        "predicate": { "note": null }
     }', @result = @exists out;
 
     exec Assert.Equals @exists, 1, 'a row with note is null exists';
@@ -258,7 +258,7 @@ begin
     -- The node builder maps "not" with operand_type 0 to "is not null".
     exec $(SchemaName).record_exists @spec = N'{
         "table": "sstr.re_null_test",
-        "condition": { "note": { "not": null } }
+        "predicate": { "note": { "not": null } }
     }', @result = @exists out;
 
     exec Assert.Equals @exists, 1, 'a row with note is not null exists';
@@ -281,7 +281,7 @@ begin
 
     exec $(SchemaName).record_exists @spec = N'{
         "table": "sstr.re_empty_test",
-        "condition": { "id": 1 }
+        "predicate": { "id": 1 }
     }', @result = @exists out;
 
     exec Assert.Equals @exists, 0, 'empty table has no matching row';
@@ -306,7 +306,7 @@ begin
         -- Fully qualified name: db.schema.table
     declare @spec nvarchar(max) = N'{
         "table": "' + db_name() + N'.sstr.re_qual_test",
-        "condition": { "id": 42 }
+        "predicate": { "id": 42 }
     }';
 
     exec $(SchemaName).record_exists @spec = @spec, @result = @exists out;
@@ -316,7 +316,7 @@ begin
     -- Schema-qualified name
     exec $(SchemaName).record_exists @spec = N'{
         "table": "sstr.re_qual_test",
-        "condition": { "id": 42 }
+        "predicate": { "id": 42 }
     }', @result = @exists out;
 
     exec Assert.Equals @exists, 1, 'schema.table resolves and matches';
@@ -340,7 +340,7 @@ begin
 
     exec $(SchemaName).record_exists @spec = N'{
         "table": "#re_temp_test",
-        "condition": { "price": { ">": 100 } }
+        "predicate": { "price": { ">": 100 } }
     }', @result = @exists out;
 
     exec Assert.Equals @exists, 1, 'temp table row matches';
@@ -359,7 +359,7 @@ begin
     declare @error int = 0;
     begin try
         exec $(SchemaName).record_exists @spec = N'{
-            "condition": { "id": 1 }
+            "predicate": { "id": 1 }
         }', @result = @exists out;
     end try
     begin catch
@@ -387,7 +387,7 @@ begin
         set @error = error_number();
     end catch;
 
-    exec Assert.Equals @error, 50004, 'missing condition property rejected';
+    exec Assert.Equals @error, 50004, 'missing predicate property rejected';
 end
 go
 
@@ -402,7 +402,7 @@ begin
     begin try
         exec $(SchemaName).record_exists @spec = N'{
             "table": "sstr.re_basic_test",
-            "condition": { "id": 1 },
+            "predicate": { "id": 1 },
             "bogus": true
         }', @result = @exists out;
     end try
@@ -503,7 +503,7 @@ begin
     begin try
         exec $(SchemaName).record_exists @spec = N'{
             "table": 123,
-            "condition": { "id": 1 }
+            "predicate": { "id": 1 }
         }', @result = @exists out;
     end try
     begin catch
@@ -525,7 +525,7 @@ begin
     begin try
         exec $(SchemaName).record_exists @spec = N'{
             "table": "sstr.no_such_re_table",
-            "condition": { "id": 1 }
+            "predicate": { "id": 1 }
         }', @result = @exists out;
     end try
     begin catch
@@ -547,14 +547,14 @@ begin
     begin try
         exec $(SchemaName).record_exists @spec = N'{
             "table": "sstr.re_basic_test",
-            "condition": 42
+            "predicate": 42
         }', @result = @exists out;
     end try
     begin catch
         set @error = error_number();
     end catch;
 
-    exec Assert.Equals @error, 50004, 'scalar condition rejected';
+    exec Assert.Equals @error, 50004, 'scalar predicate rejected';
 end
 go
 
@@ -573,7 +573,7 @@ begin
     begin try
         exec $(SchemaName).record_exists @spec = N'{
             "table": "sstr.re_ec_test",
-            "condition": {}
+            "predicate": {}
         }', @result = @exists out;
     end try
     begin catch
@@ -581,7 +581,7 @@ begin
     end catch;
 
     -- _build_where_node throws 50002 for empty object.
-    exec Assert.Equals @error, 50002, 'empty condition object rejected';
+    exec Assert.Equals @error, 50002, 'empty predicate object rejected';
 
     drop table sstr.re_ec_test;
 end
@@ -602,7 +602,7 @@ begin
     begin try
         exec $(SchemaName).record_exists @spec = N'{
             "table": "sstr.re_eca_test",
-            "condition": []
+            "predicate": []
         }', @result = @exists out;
     end try
     begin catch
@@ -610,7 +610,7 @@ begin
     end catch;
 
     -- _build_where_node throws 50002 for empty logical array.
-    exec Assert.Equals @error, 50002, 'empty condition array rejected';
+    exec Assert.Equals @error, 50002, 'empty predicate array rejected';
 
     drop table sstr.re_eca_test;
 end
@@ -631,7 +631,7 @@ begin
     begin try
         exec $(SchemaName).record_exists @spec = N'{
             "table": "sstr.re_dc_test",
-            "condition": [
+            "predicate": [
                 { "id": 1 },
                 "or"
             ]
@@ -663,7 +663,7 @@ begin
     begin try
         exec $(SchemaName).record_exists @spec = N'{
             "table": "sstr.re_lc_test",
-            "condition": [
+            "predicate": [
                 "and",
                 { "id": 1 }
             ]
@@ -692,7 +692,7 @@ begin
         -- table name with injection payload; parse_table_name / quote_name must neutralize it.
         exec $(SchemaName).record_exists @spec = N'{
             "table": "sstr.re_basic_test; drop table sstr.re_basic_test; --",
-            "condition": { "id": 1 }
+            "predicate": { "id": 1 }
         }', @result = @exists out;
     end try
     begin catch
@@ -720,7 +720,7 @@ begin
     begin try
         exec $(SchemaName).record_exists @spec = N'{
             "table": "sstr.re_inj_test",
-            "condition": { "id; drop table sstr.re_inj_test; --": 1 }
+            "predicate": { "id; drop table sstr.re_inj_test; --": 1 }
         }', @result = @exists out;
     end try
     begin catch
@@ -751,7 +751,7 @@ begin
 
     exec $(SchemaName).record_exists @spec = N'{
         "table": "sstr.re_bit_test",
-        "condition": { "id": 1 }
+        "predicate": { "id": 1 }
     }', @result = @exists out;
 
     -- Result must be exactly 1, not just non-null.
@@ -759,7 +759,7 @@ begin
 
     exec $(SchemaName).record_exists @spec = N'{
         "table": "sstr.re_bit_test",
-        "condition": { "id": 2 }
+        "predicate": { "id": 2 }
     }', @result = @exists out;
 
     exec Assert.Equals @exists, 0, 'result is bit 0';
