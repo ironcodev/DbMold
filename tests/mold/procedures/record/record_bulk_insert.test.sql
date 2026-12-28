@@ -124,7 +124,7 @@ begin
     create table sstr.rbi_txn_test
     (
         [Id] int identity(1, 1) not null primary key,
-        [Code] nvarchar(10) not null
+        [Code] nvarchar(10) not null unique
     );
     insert into sstr.rbi_txn_test ([Code]) values (N'DUP');
 
@@ -164,7 +164,7 @@ begin
     create table sstr.rbi_notxn_test
     (
         [Id] int identity(1, 1) not null primary key,
-        [Code] nvarchar(10) not null
+        [Code] nvarchar(10) not null unique
     );
     insert into sstr.rbi_notxn_test ([Code]) values (N'DUP');
 
@@ -340,5 +340,50 @@ begin
     exec Assert.Equals @count, 2, 'temp table bulk insert succeeded';
 
     drop table #rbi_temp_test;
+end
+go
+
+create or alter proc sstr.record_bulk_insert_stops_on_error_row
+as
+begin
+    set nocount on;
+
+    if object_id(N'sstr.rbi_errrow_test', N'U') is not null
+        drop table sstr.rbi_errrow_test;
+
+    create table sstr.rbi_errrow_test
+    (
+        [Id] int identity(1, 1) not null primary key,
+        [Code] nvarchar(10) not null unique
+    );
+
+    -- Insert three items where the second violates the unique constraint.
+    -- record_bulk_insert must stop at the second item and not attempt the third.
+    declare @error int = 0;
+    begin try
+        exec $(SchemaName).record_bulk_insert @spec = N'{
+            "table": "sstr.rbi_errrow_test",
+            "data": [
+                { "code": "A1" },
+                { "code": "A1" },
+                { "code": "A3" }
+            ],
+            "transaction": false
+        }';
+    end try
+    begin catch
+        set @error = error_number();
+    end catch;
+
+    exec Assert.Equals @error, 50007, 'bulk insert raised 50007 on duplicate row';
+
+    -- First row inserted; second failed; third was never attempted.
+    declare @a1 int = (select count(*) from sstr.rbi_errrow_test where [Code] = N'A1');
+    declare @a3 int = (select count(*) from sstr.rbi_errrow_test where [Code] = N'A3');
+
+    exec Assert.Equals @a1, 1, 'first row inserted';
+    exec Assert.Equals @a3, 0, 'loop stopped before third row';
+
+    drop table sstr.rbi_errrow_test;
 end
 go

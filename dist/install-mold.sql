@@ -25985,7 +25985,8 @@ go
       "table":    "dbo.Products",        -- target table; schema-, db- and temp-qualified forms supported
       "data":     { "name": "x", ... },  -- row payload: column name -> value
       "identity": "Id",                  -- optional; name of the identity column to report
-      "dryRun":   false                  -- optional; if true, emit the generated SQL instead of executing it
+      "dryRun":   false,                 -- optional; if true, emit the generated SQL instead of executing it
+      "onError": "throw",                -- optional if "return", it does not throws on errors. default is "throw".
       "resultTable": "#tmp_results"      -- optional; write the result row into this table instead of returning it
     }
 
@@ -26439,6 +26440,131 @@ go
 -- ---------------------------------------------
 -- mold/procedures/record/record_bulk_insert.sql
 -- ---------------------------------------------
+/*=============================================
+  mold.record_bulk_insert
+  =============================================
+
+  Inserts multiple rows into a table from a JSON array of row objects.
+  Each row is delegated to mold.record_insert, whose per-row
+  result is collected into a temp table via the resultTable mechanism
+  and returned to the caller as a result set.
+
+  Input (@spec nvarchar(max)):
+    {
+      "table":       "dbo.Products",     -- target table; schema-, db- and temp-qualified forms supported
+      "data":        [ { "name": "a" }, { "name": "b" } ], -- array of row objects (column name -> value)
+      "identity":    "Id",               -- optional; name of the identity column to report per row
+      "dryRun":      false,              -- optional; if true, each row produces a DRY RUN result
+      "transaction": true,               -- optional; default true. Wrap the whole batch in a transaction
+      "timeout":     5000                -- optional; lock timeout in ms, default -1 (infinite)
+    }
+
+  Result: one row per input item (status, detail, identity).
+    status    'INSERTED' | 'DRY RUN' | 'ERROR'
+    detail    human summary, or the generated SQL for a dry run
+    identity  value of the identity column for that row (or NULL when not requested)
+    Rows are returned in input order. On dry run the proc returns N rows, one per item.
+
+  Notes:
+    - @spec is validated with mold._validate_json_spec (@type = 'object'),
+      so null/empty/whitespace specs and non-object roots are rejected.
+    - Unknown properties are rejected; only "table", "data", "identity",
+      "dryRun", "transaction" and "timeout" are accepted.
+    - "table" is resolved with mold.parse_table_name, which handles
+      'Table', 'Schema.Table', 'Db.Schema.Table', bracketed names and
+      temp tables (#x / ##x).
+    - "data" must be a non-empty JSON array; each element is a JSON object
+      suitable as record_insert's "data" property. Arrays and nested objects
+      as values are rejected per record_insert's rules.
+    - Each item is passed to mold.record_insert with the
+      "resultTable" property set to an internal temp table (#bulk_result),
+      so record_insert writes its (status, detail, identity) row into that
+      table instead of returning it via select. This is what allows
+      record_bulk_insert to be called via INSERT ... EXEC by the caller
+      without nested INSERT-EXEC errors.
+    - Transaction handling:
+        * transaction = true (default): the whole loop runs inside one
+          transaction. On failure (any item throws) the batch is rolled
+          back and error 50007 is raised. If the caller already has a
+          transaction open, a SAVEPOINT is used so only our work is
+          rolled back and the caller's transaction is left intact.
+        * transaction = false: no transaction is opened. Each item runs
+          independently; a failure still propagates as 50007 and aborts
+          the remaining items, but rows already inserted are not rolled
+          back.
+    - "timeout" is applied with SET LOCK_TIMEOUT for the duration of the
+      procedure and restored to -1 afterwards. Note: LOCK_TIMEOUT only
+      governs lock waits, not CPU/IO time. It cannot abort a long-running
+      batch after N ms of wall-clock time — for that, use a client-side
+      command timeout.
+    - "dryRun" passes through to each record_insert call; each item lands
+      as its own 'DRY RUN' row in the result set, with the generated
+      INSERT SQL in "detail". No rows are inserted into the target table.
+    - On any error, status 'ERROR' with detail = "error <number>: <message>"
+      is reported per row when the item's record_insert used
+      onError = "return"; otherwise the whole proc raises 50007.
+    - The proc creates a temp table #bulk_result in the current session.
+      If a stale #bulk_result exists it is dropped first.
+
+  Raises:
+    50000  spec failed JSON/object validation (_validate_json_spec)
+    50001  a column identifier failed validation (from record_insert)
+    50006  record_bulk_insert-specific validation failure:
+             - required property missing ("table" or "data")
+             - unknown property present
+             - "table" not a non-empty string
+             - "data" not a JSON array, or empty
+             - "identity" not a string
+             - "dryRun" not a boolean
+             - "transaction" not a boolean
+             - "timeout" not an integer, or less than -1
+             - table name could not be resolved / table does not exist
+    50007  an item insert failed and could not be completed; the message
+           carries the underlying error message. In transactional mode
+           the whole batch is rolled back before this is raised.
+
+Examples:
+    declare @result table (
+      [status] varchar(20),
+      [detail] nvarchar(2000),
+      [identity] bigint
+    );
+
+    insert into @result
+    exec mold.record_bulk_insert @spec = N'{
+      "table": "Products",
+      "data": [
+        { "name": "sample product 1", "price": 120000 },
+        { "name": "sample product 2", "price": 130000 }
+      ],
+      "identity": "Id"
+    }';
+
+    select * from @result;
+
+    -- dry run to inspect the generated INSERT statements:
+    insert into @result
+    exec mold.record_bulk_insert @spec = N'{
+      "table": "Products",
+      "data": [ { "name": "x", "price": 1 } ],
+      "dryRun": true
+    }';
+
+    -- non-transactional: partial success is possible
+    insert into @result
+    exec mold.record_bulk_insert @spec = N'{
+      "table": "Products",
+      "data": [ { "code": "A1" }, { "code": "DUP" } ],
+      "transaction": false,
+      "timeout": 5000
+    }';
+
+Depends on:
+    mold._validate_json_spec
+    mold.record_insert
+    mold.parse_table_name
+    mold.quote_name
+============================================= */
 create or alter proc mold.record_bulk_insert
     @spec nvarchar(max)
 as
@@ -26567,6 +26693,8 @@ begin
 
     declare @item_json nvarchar(max);
     declare @item_spec nvarchar(max);
+    declare @table_json nvarchar(4000);
+    declare @identity_json nvarchar(4000);
 
     -- Create the temp result table.
     if object_id(N'tempdb..#bulk_result') is not null
@@ -26579,10 +26707,16 @@ begin
         [identity] bigint
     );
 
-    set @use_txn = 1;
+    declare @tran_count_before int = @@trancount;
     declare @started_txn bit = 0;
 
     -- ... (timeout via sp_executesql set lock_timeout, same as before)
+
+    set @table_json = N'"' + replace(replace(@table, N'\', N'\\'), N'"', N'\"') + N'"';
+    set @identity_json =
+        case when @identity_col is not null
+             then N',"identity":' + N'"' + replace(replace(@identity_col, N'\', N'\\'), N'"', N'\"') + N'"'
+             else N'' end;
 
     declare data_cursor cursor local fast_forward for
         select [value] from openjson(@data) order by try_convert(int, [key]);
@@ -26595,29 +26729,36 @@ begin
         begin
             begin transaction;
             set @started_txn = 1;
+            if @tran_count_before > 0
+                save transaction record_bulk_insert_txn;
         end;
 
         while @@fetch_status = 0
         begin
             set @item_spec =
-                N'{"table":' + string_escape(@table, 'json') +
+                N'{"table":' + @table_json +
                 N',"data":' + @item_json +
-                case when @identity_col is not null
-                     then N',"identity":' + string_escape(@identity_col, 'json')
-                     else N'' end +
+                @identity_json +
                 case when @dry_run = 1
                      then N',"dryRun":true'
                      else N'' end +
+                N',"onError":"return"' +
                 N',"resultTable":"#bulk_result"' +
                 N'}';
 
             exec mold.record_insert @spec = @item_spec;
+
+            if exists (select 1 from #bulk_result where [status] = 'ERROR')
+                break;
 
             fetch next from data_cursor into @item_json;
         end;
 
         close data_cursor;
         deallocate data_cursor;
+
+        if exists (select 1 from #bulk_result where [status] = 'ERROR')
+            throw 50007, N'One or more rows failed; see result set.', 1;
 
         if @started_txn = 1
             commit transaction;
@@ -26626,7 +26767,13 @@ begin
         if @started_txn = 1 and @@trancount > 0
         begin
             begin try
-                rollback transaction;
+                if @tran_count_before > 0
+                begin
+                    rollback transaction record_bulk_insert_txn;
+                    commit transaction;
+                end
+                else
+                    rollback transaction;
             end try
             begin catch
             end catch;

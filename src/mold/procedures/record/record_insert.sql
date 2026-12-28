@@ -11,7 +11,8 @@
       "table":    "dbo.Products",        -- target table; schema-, db- and temp-qualified forms supported
       "data":     { "name": "x", ... },  -- row payload: column name -> value
       "identity": "Id",                  -- optional; name of the identity column to report
-      "dryRun":   false                  -- optional; if true, emit the generated SQL instead of executing it
+      "dryRun":   false,                 -- optional; if true, emit the generated SQL instead of executing it
+      "onError": "throw",                -- optional if "return", it does not throws on errors. default is "throw".
       "resultTable": "#tmp_results"      -- optional; write the result row into this table instead of returning it
     }
 
