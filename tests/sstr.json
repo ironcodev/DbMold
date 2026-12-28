@@ -236,6 +236,9 @@
       "skip": true
     },
     "record_bulk_insert": {
+      "skip": true
+    },
+    "record_delete": {
       "skip": false
     }
   }

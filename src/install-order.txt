@@ -174,5 +174,6 @@ mold/procedures/table/rename_table.sql
 mold/procedures/record/record_exists.sql
 mold/procedures/record/record_insert.sql
 mold/procedures/record/record_bulk_insert.sql
+mold/procedures/record/record_delete.sql
 
 helpers/_end.sql
