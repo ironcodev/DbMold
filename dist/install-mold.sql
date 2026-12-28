@@ -25970,6 +25970,363 @@ go
 
 
 -- ---------------------------------------------
+-- mold/procedures/record/record_insert.sql
+-- ---------------------------------------------
+/*=============================================
+  mold.record_insert
+  =============================================
+
+  Inserts a single row into the given table from a JSON payload and
+  returns a one-row result set describing the outcome: status, detail,
+  and the newly generated identity value when applicable.
+
+  Input (@spec nvarchar(max)):
+    {
+      "table":    "dbo.Products",        -- target table; schema-, db- and temp-qualified forms supported
+      "data":     { "name": "x", ... },  -- row payload: column name -> value
+      "identity": "Id",                  -- optional; name of the identity column to report
+      "dryRun":   false                  -- optional; if true, emit the generated SQL instead of executing it
+    }
+
+  Result: one row (status, detail, identity).
+    status    'INSERTED' | 'DRY RUN' | 'ERROR'
+    detail    human summary, the generated SQL for a dry run, or
+              "error <number>: <message>" when onError = "return"
+    identity  value of the identity column (or its new value); NULL if
+              none, on dry run, or on error
+
+  Notes:
+    - @spec is validated with mold._validate_json_spec (@type = 'object'),
+      so null/empty/whitespace specs and non-object roots are rejected.
+    - Unknown properties are rejected; only "table", "data", "identity"
+      and "dryRun" are accepted.
+    - "table" is resolved with mold.parse_table_name, which handles
+      'Table', 'Schema.Table', 'Db.Schema.Table', bracketed names and
+      temp tables (#x / ##x). An unresolvable name is rejected; a missing
+      table raises "Table not found.".
+    - "data" must be a JSON object with at least one property. Each
+      property name is validated as an identifier via
+      mold._validate_where_expression, then quoted with
+      mold.quote_name so injection attempts are neutralized.
+    - Property values are converted to SQL literals by JSON type:
+        string  -> N'...'   (single quotes doubled)
+        number  -> as-is
+        boolean -> 1 / 0
+        null    -> NULL
+      Arrays and nested objects are rejected; only primitives and null
+      are accepted.
+    - "identity" is optional. When supplied it must be a string and
+      match a column on the target table that is marked as identity;
+      the generated insert uses SCOPE_IDENTITY() to capture the new
+      value. If the table has no identity column and "identity" was
+      supplied, the call fails.
+    - Column list is emitted in the order the properties appear in the
+      "data" object (JSON document order), preserving deterministic SQL.
+    - The insert is executed via sp_executesql; on success the row is
+      reflected back as status 'INSERTED'. On dryRun, no insert happens
+      and detail carries the generated SQL.
+
+  Raises:
+    50000  spec failed JSON/object validation (_validate_json_spec)
+    50001  a column identifier or expression failed validation
+    50004  record_insert-specific validation failure:
+             - required property missing ("table" or "data")
+             - unknown property present
+             - "table" not a non-empty string
+             - "data" not a JSON object, or empty
+             - "identity" not a string, or not an identity column
+             - "dryRun" not a boolean
+             - a "data" value is not a primitive or null
+             - table name could not be resolved / table does not exist
+    50005  SQL execution failed (e.g. constraint violation, type mismatch)
+
+Depends on:
+    mold._validate_json_spec
+    mold.parse_table_name
+    mold._validate_where_expression
+    mold.quote_name
+============================================= */
+create or alter proc mold.record_insert
+    @spec nvarchar(max)
+as
+begin
+    set nocount on;
+
+    declare @validated_spec nvarchar(max);
+    declare @validated int;
+
+    exec @validated = mold._validate_json_spec
+        @owner = N'record_insert',
+        @type = 'object',
+        @spec = @spec,
+        @validated_spec = @validated_spec out;
+
+    if @validated = 0
+        throw 50004, 'A record_insert specification is required.', 1;
+
+    declare @table nvarchar(max);
+    declare @data nvarchar(max);
+    declare @identity_col nvarchar(max);
+    declare @dry_run bit = 0;
+
+    declare @table_type int;
+    declare @data_type int;
+    declare @identity_type int;
+    declare @dry_run_type int;
+
+    declare @properties table
+    (
+        property_name nvarchar(4000),
+        property_value nvarchar(max),
+        property_type int
+    );
+
+    insert into @properties (property_name, property_value, property_type)
+    select [key], [value], [type]
+    from openjson(@validated_spec);
+
+    if exists
+    (
+        select 1
+        from @properties
+        where lower(property_name) not in (N'table', N'data', N'identity', N'dryrun', N'onerror')
+    )
+        throw 50004, 'Unsupported property in record_insert specification.', 1;
+
+    -- table (required, non-empty string)
+    if (select count(*) from @properties where lower(property_name) = N'table') <> 1
+        throw 50004, 'The record_insert specification must contain exactly one table property.', 1;
+
+    select @table = property_value, @table_type = property_type
+    from @properties
+    where lower(property_name) = N'table';
+
+    if @table_type <> 1 or len(ltrim(rtrim(@table))) = 0
+        throw 50004, 'The table property must be a non-empty string.', 1;
+
+    -- data (required, object)
+    if (select count(*) from @properties where lower(property_name) = N'data') <> 1
+        throw 50004, 'The record_insert specification must contain exactly one data property.', 1;
+
+    select @data = property_value, @data_type = property_type
+    from @properties
+    where lower(property_name) = N'data';
+
+    if @data_type <> 5
+        throw 50004, 'The data property must be a JSON object.', 1;
+
+    -- identity (optional, string)
+    select @identity_col = property_value, @identity_type = property_type
+    from @properties
+    where lower(property_name) = N'identity';
+
+    if @identity_type is not null and @identity_type <> 1
+        throw 50004, 'The identity property must be a string.', 1;
+
+    if @identity_type = 1 and len(ltrim(rtrim(@identity_col))) = 0
+        throw 50004, 'The identity property cannot be empty.', 1;
+
+    -- dryRun (optional, boolean)
+    select @dry_run_type = property_type
+    from @properties
+    where lower(property_name) = N'dryrun';
+
+    if @dry_run_type is not null and @dry_run_type <> 3
+        throw 50004, 'The dryRun property must be a boolean.', 1;
+
+    select @dry_run = case when property_type = 3 and property_value = N'true' then 1 else 0 end
+    from @properties
+    where lower(property_name) = N'dryrun';
+
+    -- onError (optional, 'throw' | 'return'; default 'throw')
+    declare @on_error nvarchar(20) = N'throw';
+    declare @on_error_type int;
+
+    select @on_error_type = property_type, @on_error = lower(property_value)
+    from @properties
+    where lower(property_name) = N'onerror';
+
+    if @on_error_type is not null
+       and (@on_error_type <> 1 or @on_error not in (N'throw', N'return'))
+        throw 50004, 'The onError property must be ''throw'' or ''return''.', 1;
+
+    -- Resolve the table.
+    declare @table_info table
+    (
+        [object_id]     int null,
+        [db]            sysname null,
+        [schema]        sysname null,
+        [table]         sysname null,
+        [column]        sysname null,
+        [real_table]    sysname null,
+        [quoted_table]  mold.object_name null,
+        [quoted_column] mold.object_name null
+    );
+
+    insert into @table_info
+    select *
+    from mold.parse_table_name(@table);
+
+    declare @object_id int;
+    declare @quoted_table mold.object_name;
+
+    select @object_id = [object_id], @quoted_table = [quoted_table]
+    from @table_info;
+
+    if @quoted_table is null
+        throw 50004, 'Invalid table name.', 1;
+
+    if @object_id is null
+        throw 50004, 'Table not found.', 1;
+
+    -- Validate the identity column, if supplied.
+    declare @quoted_identity_col mold.object_name = null;
+    declare @identity_column_id int = null;
+    declare @db sysname;
+
+    select @db = [db] from @table_info;
+
+    if @identity_col is not null
+    begin
+        if @db = N'tempdb'
+            select
+                @identity_column_id = c.column_id,
+                @quoted_identity_col = mold.quote_name(null, null, null, @identity_col)
+            from tempdb.sys.columns c
+            where c.object_id = @object_id
+              and c.name = @identity_col
+              and c.is_identity = 1;
+        else
+            select
+                @identity_column_id = c.column_id,
+                @quoted_identity_col = mold.quote_name(null, null, null, @identity_col)
+            from sys.columns c
+            where c.object_id = @object_id
+              and c.name = @identity_col
+              and c.is_identity = 1;
+
+        if @identity_column_id is null
+            throw 50004, 'The specified identity column was not found or is not an identity column.', 1;
+    end;
+
+    -- Build column/value lists from the data object.
+    declare @columns table
+    (
+        col_id int identity(1, 1) primary key,
+        column_name nvarchar(4000),
+        quoted_column nvarchar(4000),
+        value_sql nvarchar(max)
+    );
+
+    declare @key nvarchar(4000);
+    declare @value nvarchar(max);
+    declare @type int;
+
+    declare data_cursor cursor local fast_forward for
+        select [key], [value], [type]
+        from openjson(@data);
+
+    open data_cursor;
+
+    fetch next from data_cursor into @key, @value, @type;
+
+    while @@fetch_status = 0
+    begin
+        if @type not in (0, 1, 2, 3)
+            throw 50004, 'Data values must be primitives or null.', 1;
+
+        declare @safe_col nvarchar(max);
+        exec mold._validate_where_expression
+            @expression = @key,
+            @result = @safe_col out;
+
+        declare @sql_value nvarchar(max) =
+            case @type
+                when 0 then N'NULL'
+                when 1 then N'N''' + replace(@value, N'''', N'''''') + N''''
+                when 2 then @value
+                when 3 then case @value when N'true' then N'1' else N'0' end
+            end;
+
+        insert into @columns (column_name, quoted_column, value_sql)
+        values (@key, mold.quote_name(null, null, null, @key), @sql_value);
+
+        fetch next from data_cursor into @key, @value, @type;
+    end;
+
+    close data_cursor;
+    deallocate data_cursor;
+
+    if not exists (select 1 from @columns)
+        throw 50004, 'The data object cannot be empty.', 1;
+
+    declare @col_list nvarchar(max);
+    declare @val_list nvarchar(max);
+
+    select @col_list = string_agg(cast(quoted_column as nvarchar(max)), N', ') within group (order by col_id)
+    from @columns;
+
+    select @val_list = string_agg(cast(value_sql as nvarchar(max)), N', ') within group (order by col_id)
+    from @columns;
+
+    -- Compose the INSERT.
+    declare @sql nvarchar(max);
+    declare @returns_identity bit = case when @identity_col is not null then 1 else 0 end;
+
+    if @returns_identity = 1
+        set @sql =
+            N'set @id_out = null; ' +
+            N'insert into ' + @quoted_table + N' (' + @col_list + N') values (' + @val_list + N'); ' +
+            N'set @id_out = convert(bigint, scope_identity());';
+    else
+        set @sql =
+            N'insert into ' + @quoted_table + N' (' + @col_list + N') values (' + @val_list + N');';
+
+    if @dry_run = 1
+    begin
+        select
+            [status] = 'DRY RUN',
+            [detail] = @sql,
+            [identity] = cast(null as bigint);
+        return;
+    end;
+
+    declare @new_id bigint = null;
+    declare @row_count int = 0;
+
+    begin try
+        if @returns_identity = 1
+            exec sp_executesql @sql, N'@id_out bigint out', @id_out = @new_id out;
+        else
+            exec sp_executesql @sql;
+    end try
+    begin catch
+        if @on_error = N'return'
+        begin
+            declare @err_detail nvarchar(2000) =
+                N'error ' + cast(error_number() as nvarchar(20)) +
+                N': ' + error_message();
+
+            select
+                [status] = 'ERROR',
+                [detail] = @err_detail,
+                [identity] = cast(null as bigint);
+            return;
+        end;
+
+        declare @msg nvarchar(2000) = error_message();
+        throw 50005, @msg, 1;
+    end catch;
+
+    select
+        [status] = 'INSERTED',
+        [detail] = N'1 row inserted into ' + @quoted_table,
+        [identity] = @new_id;
+end;
+go
+
+
+-- ---------------------------------------------
 -- helpers/_end.sql
 -- ---------------------------------------------
 drop proc if exists mold._json_equals_init;
